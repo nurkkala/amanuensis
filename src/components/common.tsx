@@ -1,0 +1,219 @@
+import DOMPurify from "dompurify";
+import katex from "katex";
+import { marked } from "marked";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createStore, useStore } from "../lib/store";
+
+// ------------------------------------------------------------------ icons
+
+const paths: Record<string, string> = {
+  quill: "M20 4c-6 1-11 6-13 12l-2 4 4-2c6-2 11-7 12-13l-1-1Zm-13 12 5-5",
+  plus: "M12 5v14M5 12h14",
+  search: "m21 21-4.3-4.3M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14Z",
+  check: "m5 12 5 5L20 7",
+  x: "M6 6l12 12M18 6 6 18",
+  gear: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm7.4-3a7.4 7.4 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7.5 7.5 0 0 0-2-1.2L14.5 3h-5l-.4 2.6a7.5 7.5 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7.4 7.4 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7.5 7.5 0 0 0 2 1.2l.4 2.6h5l.4-2.6a7.5 7.5 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z",
+  sun: "M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10ZM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4",
+  moon: "M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z",
+  doc: "M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8l-5-5Zm0 0v5h5M9 13h6M9 17h6",
+  trash: "M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3",
+  panel: "M4 4h16v16H4zM15 4v16",
+  sidebar: "M4 4h16v16H4zM9 4v16",
+  focus: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5",
+  sparkle: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3ZM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z",
+  book: "M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14ZM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5",
+  chat: "M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12Z",
+  flask: "M9 3h6M10 3v6L4.5 18.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3",
+  margin: "M4 6h10M4 12h10M4 18h7M18 5v14",
+  link: "M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1",
+  bold: "M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z",
+  italic: "M19 4h-9M14 20H5M15 4 9 20",
+  code: "m8 8-4 4 4 4M16 8l4 4-4 4",
+  sigma: "M18 4H6l6 8-6 8h12",
+  send: "M22 2 11 13M22 2l-7 20-4-9-9-4 20-7Z",
+  globe: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20",
+  stop: "M6 6h12v12H6z",
+  download: "M12 3v12m0 0-4-4m4 4 4-4M4 17v3h16v-3",
+  print: "M6 9V3h12v6M6 18H4v-7h16v7h-2M8 14h8v7H8z",
+  eye: "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12ZM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z",
+  refresh: "M20 11a8 8 0 0 0-14.7-4.3L4 8M4 4v4h4M4 13a8 8 0 0 0 14.7 4.3L20 16m0 4v-4h-4",
+};
+
+export function Icon({ name, size = 16, className }: { name: keyof typeof paths | string; size?: number; className?: string }) {
+  return (
+    <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d={paths[name] ?? ""} />
+    </svg>
+  );
+}
+
+// ------------------------------------------------------------------ markdown (for model output)
+
+marked.use({ gfm: true, breaks: false });
+
+function renderMath(html: string) {
+  return html
+    .replace(/\$\$([^$]+)\$\$/g, (_, tex) => {
+      try {
+        return katex.renderToString(tex, { displayMode: true, throwOnError: false });
+      } catch {
+        return tex;
+      }
+    })
+    .replace(/(^|[^\\$])\$([^$\n]+?)\$/g, (_, pre, tex) => {
+      try {
+        return pre + katex.renderToString(tex, { throwOnError: false });
+      } catch {
+        return pre + tex;
+      }
+    });
+}
+
+export function Markdown({ text, className }: { text: string; className?: string }) {
+  const html = useMemo(() => {
+    const raw = marked.parse(text, { async: false }) as string;
+    const clean = DOMPurify.sanitize(renderMath(raw), { ADD_ATTR: ["target"] });
+    return clean.replace(/<a /g, '<a target="_blank" rel="noopener noreferrer" ');
+  }, [text]);
+  return <div className={`md ${className ?? ""}`} dangerouslySetInnerHTML={{ __html: html }} />;
+}
+
+export function MathPreview({ latex, display }: { latex: string; display: boolean }) {
+  const html = useMemo(() => {
+    try {
+      return katex.renderToString(latex || "\\;", { displayMode: display, throwOnError: true });
+    } catch (err) {
+      return `<span class="math-error">${(err as Error).message.replace(/</g, "&lt;")}</span>`;
+    }
+  }, [latex, display]);
+  return <div className="math-preview" dangerouslySetInnerHTML={{ __html: html }} />;
+}
+
+export function hostOf(url: string) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+}
+
+export function Spinner() {
+  return <span className="spinner" aria-label="Working" />;
+}
+
+// ------------------------------------------------------------------ dialogs
+
+interface DialogSpec {
+  title: string;
+  body: (close: (value: unknown) => void) => ReactNode;
+  wide?: boolean;
+}
+
+const dialogs = createStore<{ stack: (DialogSpec & { id: number; resolve: (v: unknown) => void })[] }>({ stack: [] });
+let dialogId = 0;
+
+/** Open a modal; resolves with whatever the body passes to close(), or null on cancel. */
+export function openDialog<T>(spec: DialogSpec): Promise<T | null> {
+  return new Promise((resolve) => {
+    dialogs.set((s) => ({ stack: [...s.stack, { ...spec, id: ++dialogId, resolve: resolve as (v: unknown) => void }] }));
+  });
+}
+
+export function DialogHost() {
+  const stack = useStore(dialogs, (s) => s.stack);
+  return (
+    <>
+      {stack.map((d) => {
+        const close = (v: unknown) => {
+          dialogs.set((s) => ({ stack: s.stack.filter((x) => x.id !== d.id) }));
+          d.resolve(v);
+        };
+        return (
+          <div key={d.id} className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && close(null)}>
+            <div className={`modal ${d.wide ? "modal-wide" : ""}`} role="dialog" aria-label={d.title} onKeyDown={(e) => e.key === "Escape" && close(null)}>
+              <div className="modal-head">
+                <h2>{d.title}</h2>
+                <button className="icon-btn" onClick={() => close(null)} aria-label="Close">
+                  <Icon name="x" />
+                </button>
+              </div>
+              {d.body(close)}
+            </div>
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+export function promptText(title: string, opts: { label?: string; initial?: string; placeholder?: string; multiline?: boolean; chips?: string[] } = {}) {
+  return openDialog<string>({
+    title,
+    body: (close) => <PromptBody close={close} {...opts} />,
+  });
+}
+
+function PromptBody({ close, label, initial = "", placeholder, multiline, chips }: { close: (v: unknown) => void; label?: string; initial?: string; placeholder?: string; multiline?: boolean; chips?: string[] }) {
+  const [value, setValue] = useState(initial);
+  const ref = useRef<HTMLTextAreaElement & HTMLInputElement>(null);
+  useEffect(() => {
+    ref.current?.focus();
+    ref.current?.select();
+  }, []);
+  const submit = () => value.trim() && close(value.trim());
+  return (
+    <div className="modal-body">
+      {label && <label className="field-label">{label}</label>}
+      {multiline ? (
+        <textarea
+          ref={ref}
+          className="input"
+          rows={4}
+          value={value}
+          placeholder={placeholder}
+          onChange={(e) => setValue(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && (e.metaKey || e.ctrlKey) && submit()}
+        />
+      ) : (
+        <input ref={ref} className="input" value={value} placeholder={placeholder} onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submit()} />
+      )}
+      {chips && (
+        <div className="chips">
+          {chips.map((c) => (
+            <button key={c} className="chip" onClick={() => setValue(c)}>
+              {c}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="modal-actions">
+        <span className="muted small">{multiline ? "⌘↵ to submit" : "↵ to submit"}</span>
+        <button className="btn" onClick={() => close(null)}>
+          Cancel
+        </button>
+        <button className="btn btn-primary" onClick={submit} disabled={!value.trim()}>
+          OK
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function confirmDialog(title: string, message: string, okLabel = "OK") {
+  return openDialog<boolean>({
+    title,
+    body: (close) => (
+      <div className="modal-body">
+        <p>{message}</p>
+        <div className="modal-actions">
+          <button className="btn" onClick={() => close(false)}>
+            Cancel
+          </button>
+          <button className="btn btn-danger" onClick={() => close(true)} autoFocus>
+            {okLabel}
+          </button>
+        </div>
+      </div>
+    ),
+  });
+}

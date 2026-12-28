@@ -1,0 +1,220 @@
+import { useEffect, useState } from "react";
+import { Assistant } from "./components/Assistant";
+import { Backstage } from "./components/Backstage";
+import { DialogHost, Icon } from "./components/common";
+import { askAmanuensis, EditorPane, saveNow } from "./components/EditorPane";
+import { SettingsDialog } from "./components/Settings";
+import { Sidebar } from "./components/Sidebar";
+import { checkSelection, PRESETS, propose, researchSelection, reviewDocument, reviewParagraphAtCursor } from "./lib/amanuensis";
+import { api } from "./lib/api";
+import { app, backendLabel, editorRef, reportError } from "./lib/app";
+import { joinFrontMatter } from "./lib/doc";
+import { useStore } from "./lib/store";
+import { connectTrace, setBackstage, traceStore } from "./lib/trace";
+
+export function App() {
+  const theme = useStore(app, (s) => s.theme);
+  const focus = useStore(app, (s) => s.focus);
+  const sidebar = useStore(app, (s) => s.sidebar);
+  const docId = useStore(app, (s) => s.docId);
+  const backstage = useStore(traceStore, (s) => s.open);
+  const [panel, setPanel] = useState(true);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem("am-theme", theme);
+  }, [theme]);
+
+  useEffect(() => {
+    api
+      .settings()
+      .then((settings) => app.set({ settings }))
+      .catch(reportError);
+    api
+      .docs()
+      .then((docs) => {
+        const last = localStorage.getItem("am-doc");
+        const pick = docs.find((d) => d.id === last) ?? docs[0];
+        if (pick) app.set({ docId: pick.id });
+      })
+      .catch(reportError);
+    connectTrace(); // keeps the eye button's count of calls in progress current
+    const flush = () => void saveNow();
+    window.addEventListener("beforeunload", flush);
+    return () => window.removeEventListener("beforeunload", flush);
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey;
+      if (!mod) return;
+      if (e.altKey && e.code === "KeyB") {
+        e.preventDefault();
+        setBackstage(!traceStore.get().open);
+        return;
+      }
+      const editor = editorRef.current;
+      const k = e.key.toLowerCase();
+      if (k === "s") {
+        e.preventDefault();
+        void saveNow();
+      } else if (k === "k" && !e.shiftKey && editor) {
+        e.preventDefault();
+        void askAmanuensis(editor);
+      } else if (k === "j" && editor) {
+        e.preventDefault();
+        const p = PRESETS.find((x) => x.id === "continue")!;
+        void propose(p.instruction, p.label, { replace: false });
+      } else if (k === "enter" && e.shiftKey && editor) {
+        e.preventDefault();
+        reviewParagraphAtCursor();
+      } else if (k === "e" && e.shiftKey && editor) {
+        e.preventDefault();
+        void researchSelection();
+      } else if (k === "f" && e.shiftKey && editor) {
+        e.preventDefault();
+        checkSelection();
+      } else if (k === ".") {
+        e.preventDefault();
+        app.set((s) => ({ focus: !s.focus }));
+      } else if (k === "\\") {
+        e.preventDefault();
+        app.set((s) => ({ sidebar: !s.sidebar }));
+      } else if (k === ",") {
+        e.preventDefault();
+        app.set({ settingsOpen: true });
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem("am-sidebar", sidebar ? "1" : "0");
+  }, [sidebar]);
+
+  const showSidebar = sidebar && !focus;
+  const showBackstage = backstage && !focus;
+  const showPanel = (panel && !focus && docId) || showBackstage;
+  return (
+    <div className={`app ${showSidebar ? "with-sidebar" : ""} ${showPanel ? "with-panel" : ""} ${showBackstage ? "with-backstage" : ""} ${focus ? "focus" : ""}`}>
+      {showSidebar && <Sidebar />}
+      <main className="main">
+        <TopBar panel={panel} setPanel={setPanel} />
+        <EditorPane />
+        <StatusBar />
+      </main>
+      {showBackstage ? <Backstage /> : showPanel && <Assistant />}
+      <SettingsDialog />
+      <DialogHost />
+      <Toast />
+    </div>
+  );
+}
+
+function TopBar({ panel, setPanel }: { panel: boolean; setPanel: (v: boolean) => void }) {
+  const theme = useStore(app, (s) => s.theme);
+  const focus = useStore(app, (s) => s.focus);
+  const sidebar = useStore(app, (s) => s.sidebar);
+  const docId = useStore(app, (s) => s.docId);
+  const download = () => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    const { meta } = app.get();
+    const blob = new Blob([joinFrontMatter(meta, editor.getMarkdown())], { type: "text/markdown" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${docId ?? "document"}.md`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+  return (
+    <div className="topbar">
+      {!focus && (
+        <button className="icon-btn" onClick={() => app.set({ sidebar: !sidebar })} title="Documents (⌘\)">
+          <Icon name="sidebar" />
+        </button>
+      )}
+      <span className="grow" />
+      {docId && (
+        <>
+          <button className="icon-btn" onClick={download} title="Download Markdown">
+            <Icon name="download" />
+          </button>
+          <button className="icon-btn" onClick={() => window.print()} title="Print or save as PDF">
+            <Icon name="print" />
+          </button>
+          <button className="icon-btn" onClick={() => void reviewDocument()} title="Review the whole document">
+            <Icon name="sparkle" />
+          </button>
+        </>
+      )}
+      <BackstageButton />
+      <button className={`icon-btn ${focus ? "on" : ""}`} onClick={() => app.set({ focus: !focus })} title="Focus mode (⌘.)">
+        <Icon name="focus" />
+      </button>
+      <button className="icon-btn" onClick={() => app.set({ theme: theme === "dark" ? "light" : "dark" })} title="Light / dark">
+        <Icon name={theme === "dark" ? "sun" : "moon"} />
+      </button>
+      <button className="icon-btn" onClick={() => app.set({ settingsOpen: true })} title="Settings (⌘,)">
+        <Icon name="gear" />
+      </button>
+      {!focus && docId && (
+        <button className={`icon-btn ${panel ? "on" : ""}`} onClick={() => setPanel(!panel)} title="Amanuensis panel">
+          <Icon name="panel" />
+        </button>
+      )}
+    </div>
+  );
+}
+
+function BackstageButton() {
+  const open = useStore(traceStore, (s) => s.open);
+  const running = useStore(traceStore, (s) => s.entries.filter((e) => e.status === "running").length);
+  return (
+    <button className={`icon-btn bs-btn ${open ? "on" : ""}`} onClick={() => setBackstage(!open)} title="Behind the scenes: see every exchange with the models (⌘⌥B)">
+      <Icon name="eye" />
+      {running > 0 && <span className="bs-badge">{running}</span>}
+    </button>
+  );
+}
+
+function StatusBar() {
+  const words = useStore(app, (s) => s.words);
+  const save = useStore(app, (s) => s.saveState);
+  const activity = useStore(app, (s) => s.activity);
+  const mode = useStore(app, (s) => s.settings?.watch.mode);
+  const settings = useStore(app, (s) => s.settings);
+  const docId = useStore(app, (s) => s.docId);
+  if (!docId) return null;
+  const busy = activity.reviewing + activity.checking + activity.researching;
+  const cycle = () => {
+    if (!settings) return;
+    const next = settings.watch.mode === "off" ? "pauses" : settings.watch.mode === "pauses" ? "active" : "off";
+    const s = { ...settings, watch: { ...settings.watch, mode: next } } as typeof settings;
+    api.saveSettings(s).then((saved) => app.set({ settings: saved })).catch(reportError);
+  };
+  return (
+    <div className="statusbar">
+      <span>{words.toLocaleString()} words</span>
+      <span className={`save save-${save}`}>{save === "saved" ? "Saved" : save === "saving" ? "Saving…" : save === "dirty" ? "Edited" : "Save failed"}</span>
+      <span className="grow" />
+      {activity.error && (
+        <button className="status-error" onClick={() => app.set((s) => ({ activity: { ...s.activity, error: "" } }))} title={activity.error}>
+          ⚠ {activity.error.slice(0, 90)}
+          {activity.error.length > 90 ? "…" : ""} ✕
+        </button>
+      )}
+      <button className="watch-toggle" onClick={cycle} title="Click to change how actively the Amanuensis watches">
+        <span className={`pulse ${busy ? "busy" : ""} ${mode === "off" ? "off" : ""}`} />
+        {mode === "off" ? "Watching off" : mode === "active" ? "Watching actively" : "Watching on pauses"}
+        <span className="muted"> · {backendLabel("watcher")}</span>
+      </button>
+    </div>
+  );
+}
+
+function Toast() {
+  const toast = useStore(app, (s) => s.toast);
+  return toast ? <div className="toast">{toast}</div> : null;
+}

@@ -1,0 +1,85 @@
+import type {
+  BackendConfig,
+  BackendStatus,
+  DocContext,
+  DocReview,
+  FactCheck,
+  Research,
+  Review,
+  Settings,
+  StreamEvent,
+} from "../../shared/schemas";
+
+export interface DocInfo {
+  id: string;
+  title: string;
+  mode: string;
+  updated: number;
+  words: number;
+}
+
+async function call<T>(method: string, url: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+  const res = await fetch(url, {
+    method,
+    signal,
+    headers: body === undefined ? undefined : { "content-type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((data as { error?: string }).error ?? `${res.status} ${res.statusText}`);
+  return data as T;
+}
+
+export const api = {
+  settings: () => call<Settings>("GET", "/api/settings"),
+  saveSettings: (s: Settings) => call<Settings>("PUT", "/api/settings", s),
+  status: () => call<BackendStatus[]>("GET", "/api/backends/status"),
+  testBackend: (b: BackendConfig) => call<BackendStatus>("POST", "/api/backends/test", b),
+
+  docs: () => call<DocInfo[]>("GET", "/api/docs"),
+  doc: (id: string) => call<{ markdown: string }>("GET", `/api/docs/${id}`),
+  saveDoc: (id: string, markdown: string) => call<{ ok: boolean }>("PUT", `/api/docs/${id}`, { markdown }),
+  createDoc: (title: string, mode: string) => call<{ id: string }>("POST", "/api/docs", { title, mode }),
+  deleteDoc: (id: string) => call<{ ok: boolean }>("DELETE", `/api/docs/${id}`),
+
+  review: (context: DocContext, passage: string, before: string, dismissed: string[], signal?: AbortSignal) =>
+    call<Review>("POST", "/api/review", { context, passage, before, dismissed }, signal),
+  factCheck: (context: DocContext, claim: string, sentence: string, signal?: AbortSignal) =>
+    call<FactCheck>("POST", "/api/factcheck", { context, claim, sentence }, signal),
+  research: (context: DocContext, passage: string, question: string, signal?: AbortSignal) =>
+    call<Research>("POST", "/api/research", { context, passage, question }, signal),
+  docReview: (context: DocContext, markdown: string, signal?: AbortSignal) =>
+    call<DocReview>("POST", "/api/docreview", { context, markdown }, signal),
+};
+
+/** POST and read a server-sent event stream of StreamEvents. */
+export async function stream(url: string, body: unknown, onEvent: (e: StreamEvent) => void, signal?: AbortSignal) {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  });
+  if (!res.ok || !res.body) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error((data as { error?: string }).error ?? `${res.status}`);
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let idx: number;
+    while ((idx = buffer.indexOf("\n\n")) >= 0) {
+      const chunk = buffer.slice(0, idx);
+      buffer = buffer.slice(idx + 2);
+      const line = chunk.split("\n").find((l) => l.startsWith("data:"));
+      if (!line) continue;
+      const event = JSON.parse(line.slice(5)) as StreamEvent;
+      if (event.type === "error") throw new Error(event.message);
+      onEvent(event);
+    }
+  }
+}

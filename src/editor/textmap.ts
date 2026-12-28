@@ -1,0 +1,150 @@
+import type { Node as PMNode } from "@tiptap/pm/model";
+
+/**
+ * The text of a block as the Amanuensis sees it (inline math as $…$, citations as
+ * [@key]), with a map from each character back to its document position, so a
+ * quote the model returns can be located precisely.
+ */
+export interface BlockText {
+  pos: number; // position before the block
+  end: number; // position after the block
+  type: string;
+  text: string;
+  map: number[];
+}
+
+const SKIP = new Set(["codeBlock", "blockMath", "horizontalRule", "image", "table"]);
+
+export function blockText(node: PMNode, pos: number): BlockText {
+  let text = "";
+  const map: number[] = [];
+  let firstTextblock = true;
+  node.descendants((child, childPos) => {
+    const abs = pos + 1 + childPos;
+    if (child.isTextblock) {
+      if (!firstTextblock) {
+        text += "\n";
+        map.push(abs);
+      }
+      firstTextblock = false;
+      return true;
+    }
+    if (child.isText) {
+      const t = child.text ?? "";
+      for (let i = 0; i < t.length; i++) map.push(abs + i);
+      text += t;
+      return false;
+    }
+    if (child.isInline) {
+      let rep = "";
+      if (child.type.name === "inlineMath") rep = `$${child.attrs.latex}$`;
+      else if (child.type.name === "citation") rep = `[@${child.attrs.key}]`;
+      else if (child.type.name === "hardBreak") rep = "\n";
+      else rep = "\uFFFC";
+      for (let i = 0; i < rep.length; i++) map.push(abs);
+      text += rep;
+      return false;
+    }
+    return true;
+  });
+  return { pos, end: pos + node.nodeSize, type: node.type.name, text, map };
+}
+
+/** Top-level blocks worth reviewing. */
+export function reviewableBlocks(doc: PMNode): BlockText[] {
+  const out: BlockText[] = [];
+  doc.forEach((node, offset) => {
+    if (SKIP.has(node.type.name)) return;
+    const bt = blockText(node, offset);
+    if (bt.text.trim()) out.push(bt);
+  });
+  return out;
+}
+
+/** Document range of `quote` inside the block, or null if it isn't there. */
+export function locate(bt: BlockText, quote: string, near = 0): { from: number; to: number } | null {
+  if (!quote) return null;
+  let idx = bt.text.indexOf(quote, near);
+  if (idx < 0) idx = bt.text.indexOf(quote);
+  if (idx < 0) return null;
+  const from = bt.map[idx];
+  const last = bt.map[idx + quote.length - 1];
+  return { from, to: last + 1 };
+}
+
+/** Plain text of the blocks just before `pos`, for context. */
+const leafText = (node: PMNode) =>
+  node.type.name === "inlineMath" ? `$${node.attrs.latex}$` : node.type.name === "citation" ? `[@${node.attrs.key}]` : node.type.name === "hardBreak" ? "\n" : "";
+
+/**
+ * The text around a range, including the rest of the paragraph the range sits in,
+ * which textBefore/textAfter (whole blocks only) leave out.
+ */
+export function surroundings(doc: PMNode, from: number, to: number, maxBefore = 3000, maxAfter = 800) {
+  const $from = doc.resolve(from);
+  const $to = doc.resolve(to);
+  const startBlock = $from.depth > 0 ? $from.start(1) : from;
+  const endBlock = $to.depth > 0 ? $to.end(1) : to;
+  const inBefore = doc.textBetween(startBlock, from, "\n\n", leafText);
+  const inAfter = doc.textBetween(to, endBlock, "\n\n", leafText);
+  const outBefore = textBefore(doc, from, maxBefore);
+  const outAfter = textAfter(doc, to, maxAfter);
+  return {
+    before: [outBefore, inBefore].filter(Boolean).join("\n\n").slice(-maxBefore),
+    after: [inAfter, outAfter].filter(Boolean).join("\n\n").slice(0, maxAfter),
+    /** Just the words on either side within the same paragraph (for overlap trimming). */
+    inBefore,
+    inAfter,
+  };
+}
+
+/**
+ * Models rewriting part of a sentence sometimes repeat the words just outside the
+ * selection ("…at your elbow." when "elbow." already follows). Remove such overlaps.
+ */
+export function trimOverlap(text: string, inBefore: string, inAfter: string): string {
+  let t = text;
+  const isWord = (c: string | undefined) => !!c && /[\p{L}\p{N}]/u.test(c);
+  const a = inAfter.replace(/^\s+/, "").slice(0, 200);
+  for (let k = Math.min(t.length - 1, a.length); k >= 3; k--) {
+    const piece = a.slice(0, k);
+    if (!/\p{L}/u.test(piece) || isWord(a[k])) continue;
+    if (t.endsWith(piece) && !isWord(t[t.length - k - 1])) {
+      t = t.slice(0, t.length - k).replace(/\s+$/, "");
+      break;
+    }
+  }
+  const b = inBefore.replace(/\s+$/, "").slice(-200);
+  for (let k = Math.min(t.length - 1, b.length); k >= 4; k--) {
+    const piece = b.slice(b.length - k);
+    if (!/\p{L}/u.test(piece) || isWord(b[b.length - k - 1])) continue;
+    if (t.startsWith(piece) && !isWord(t[k])) {
+      t = t.slice(k).replace(/^\s+/, "");
+      break;
+    }
+  }
+  return t || text;
+}
+
+export function textBefore(doc: PMNode, pos: number, maxChars = 1500): string {
+  const parts: string[] = [];
+  let total = 0;
+  const blocks: string[] = [];
+  doc.forEach((node, offset) => {
+    if (offset + node.nodeSize <= pos) blocks.push(node.textContent);
+  });
+  for (let i = blocks.length - 1; i >= 0 && total < maxChars; i--) {
+    parts.unshift(blocks[i]);
+    total += blocks[i].length;
+  }
+  const joined = parts.join("\n\n");
+  return joined.length > maxChars ? joined.slice(-maxChars) : joined;
+}
+
+export function textAfter(doc: PMNode, pos: number, maxChars = 800): string {
+  const blocks: string[] = [];
+  doc.forEach((node, offset) => {
+    if (offset >= pos) blocks.push(node.textContent);
+  });
+  return blocks.join("\n\n").slice(0, maxChars);
+}

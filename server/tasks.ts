@@ -1,0 +1,212 @@
+import {
+  DocReviewSchema,
+  FactCheckSchema,
+  QueriesSchema,
+  ResearchSchema,
+  ReviewSchema,
+  type DocContext,
+  type Settings,
+  type Source,
+  type StreamEvent,
+} from "../shared/schemas.js";
+import type { Backend, ChatTurn } from "./backends/types.js";
+import * as P from "./prompts.js";
+import { readPage, webSearch, type SearchHit } from "./research/search.js";
+import { traceTool } from "./trace.js";
+
+// ------------------------------------------------------------ web evidence for local models
+
+interface Evidence {
+  text: string;
+  hits: SearchHit[];
+}
+
+/**
+ * For backends without their own web tools: plan queries with the model, search,
+ * read the top pages, and hand the excerpts to the model as numbered evidence.
+ * Code drives the loop, so it works even with small local models that are poor at tool calls.
+ */
+async function gatherEvidence(backend: Backend, settings: Settings, ctx: DocContext, topic: string, signal?: AbortSignal, onStatus?: (s: string) => void): Promise<Evidence> {
+  if (settings.search.provider === "none") {
+    return { text: "No web search is configured, so answer from your own knowledge, mark anything uncertain, and return no sources you cannot vouch for.", hits: [] };
+  }
+  let queries = [topic.slice(0, 200)];
+  try {
+    const planned = await backend.generateJson({
+      system: P.persona(ctx),
+      prompt: `Write 2 concise web search queries that would find authoritative sources to verify or enrich this:\n\n${topic}`,
+      schema: QueriesSchema,
+      name: "queries",
+      web: false,
+      effort: "low",
+      signal,
+    });
+    if (planned.data.queries.length) queries = planned.data.queries.slice(0, 2);
+  } catch {
+    /* fall back to searching for the topic itself */
+  }
+
+  const hits: SearchHit[] = [];
+  const seen = new Set<string>();
+  for (const q of queries) {
+    onStatus?.(`Searching: ${q}`);
+    try {
+      const found = await traceTool({ kind: "search", step: `Search ${settings.search.provider}: ${q}`, command: `${settings.search.provider} search "${q}"` }, async (t) => {
+        const r = await webSearch(settings.search, q, 5, signal);
+        t.set({ result: r, raw: r.map((h, i) => `${i + 1}. ${h.title}\n   ${h.url}\n   ${h.snippet}`).join("\n\n") || "(no results)" });
+        return r;
+      });
+      for (const hit of found) {
+        if (!seen.has(hit.url)) {
+          seen.add(hit.url);
+          hits.push(hit);
+        }
+      }
+    } catch (err) {
+      onStatus?.(`Search failed: ${(err as Error).message}`);
+    }
+  }
+  const top = hits.slice(0, 6);
+  onStatus?.(`Reading ${Math.min(3, top.length)} sources…`);
+  const pages = await Promise.all(
+    top.map((hit, i) =>
+      i < 3
+        ? traceTool({ kind: "read", step: `Read ${hit.url}`, command: `GET ${hit.url}` }, async (t) => {
+            const text = await readPage(hit.url, 5000, signal);
+            t.set({ raw: text, notes: [`${text.length.toLocaleString()} characters of readable text kept`] });
+            return text;
+          }).catch(() => hit.snippet)
+        : Promise.resolve(hit.snippet),
+    ),
+  );
+  const blocks = top.map((hit, i) => `[S${i + 1}] ${hit.title}\nURL: ${hit.url}\n${pages[i] || hit.snippet}`);
+  return {
+    text: blocks.length
+      ? `Evidence gathered from the web (use only these sources and cite them by their exact URL):\n\n${blocks.join("\n\n---\n\n")}`
+      : "The web search found nothing; say so and rely on your own knowledge only where you are confident.",
+    hits: top,
+  };
+}
+
+/** Drop sources whose URL the model didn't actually see (local models sometimes invent them). */
+function groundSources(sources: Source[], hits: SearchHit[]): Source[] {
+  if (!hits.length) return sources.filter((s) => /^https?:\/\//.test(s.url));
+  const urls = new Set(hits.map((h) => h.url));
+  return sources.filter((s) => urls.has(s.url));
+}
+
+// ------------------------------------------------------------ tasks
+
+export async function review(backend: Backend, ctx: DocContext, passage: string, before: string, dismissed: string[], signal?: AbortSignal) {
+  const { data } = await backend.generateJson({
+    system: P.persona(ctx),
+    prompt: P.reviewPrompt(passage, before, dismissed),
+    schema: ReviewSchema,
+    name: "review",
+    web: false,
+    effort: "low",
+    signal,
+  });
+  // Keep only suggestions whose quote really is in the passage.
+  return {
+    suggestions: data.suggestions.filter((s) => s.quote && passage.includes(s.quote) && s.quote !== s.replacement).slice(0, 6),
+    claims: data.claims.filter((c) => c.quote && passage.includes(c.quote)).slice(0, 4),
+  };
+}
+
+export async function factCheck(backend: Backend, settings: Settings, ctx: DocContext, claim: string, sentence: string, signal?: AbortSignal) {
+  if (backend.nativeWeb) {
+    const { data, sources } = await backend.generateJson({
+      system: P.persona(ctx),
+      prompt: P.factCheckPrompt(claim, sentence, ""),
+      schema: FactCheckSchema,
+      name: "fact_check",
+      web: true,
+      effort: "medium",
+      signal,
+    });
+    return { ...data, sources: data.sources.length ? data.sources : sources.slice(0, 5) };
+  }
+  const ev = await gatherEvidence(backend, settings, ctx, claim, signal);
+  const { data } = await backend.generateJson({
+    system: P.persona(ctx),
+    prompt: P.factCheckPrompt(claim, sentence, ev.text),
+    schema: FactCheckSchema,
+    name: "fact_check",
+    web: false,
+    effort: "medium",
+    signal,
+  });
+  return { ...data, sources: groundSources(data.sources, ev.hits) };
+}
+
+export async function research(backend: Backend, settings: Settings, ctx: DocContext, passage: string, question: string, signal?: AbortSignal) {
+  if (backend.nativeWeb) {
+    const { data } = await backend.generateJson({
+      system: P.persona(ctx),
+      prompt: P.researchPrompt(passage, question, ""),
+      schema: ResearchSchema,
+      name: "research",
+      web: true,
+      effort: "medium",
+      signal,
+    });
+    return data;
+  }
+  const ev = await gatherEvidence(backend, settings, ctx, question ? `${question}\n\n${passage}` : passage, signal);
+  const { data } = await backend.generateJson({
+    system: P.persona(ctx),
+    prompt: P.researchPrompt(passage, question, ev.text),
+    schema: ResearchSchema,
+    name: "research",
+    web: false,
+    effort: "medium",
+    signal,
+  });
+  return { ...data, findings: data.findings.map((f) => ({ ...f, sources: groundSources(f.sources, ev.hits) })) };
+}
+
+export async function docReview(backend: Backend, ctx: DocContext, markdown: string, signal?: AbortSignal) {
+  const { data } = await backend.generateJson({
+    system: P.persona(ctx),
+    prompt: P.docReviewPrompt(markdown),
+    schema: DocReviewSchema,
+    name: "document_review",
+    web: false,
+    effort: "high",
+    signal,
+  });
+  return data;
+}
+
+export function transform(backend: Backend, ctx: DocContext, instruction: string, selection: string, before: string, after: string, signal?: AbortSignal) {
+  return backend.streamText({
+    step: "transform",
+    system: P.transformSystem(ctx),
+    messages: [{ role: "user", content: P.transformPrompt(instruction, selection, before, after) }],
+    web: false,
+    effort: "medium",
+    signal,
+  });
+}
+
+export async function* chat(backend: Backend, settings: Settings, ctx: DocContext, markdown: string, messages: ChatTurn[], web: boolean, signal?: AbortSignal): AsyncIterable<StreamEvent> {
+  let evidence = "";
+  if (web && !backend.nativeWeb) {
+    const statuses: string[] = [];
+    const last = messages[messages.length - 1]?.content ?? "";
+    yield { type: "status", text: "Researching on the web…" };
+    const ev = await gatherEvidence(backend, settings, ctx, last, signal, (s) => statuses.push(s));
+    for (const s of statuses) yield { type: "status", text: s };
+    for (const hit of ev.hits) yield { type: "source", source: { title: hit.title, url: hit.url, quote: hit.snippet, stance: "context" } };
+    evidence = ev.text;
+  }
+  yield* backend.streamText({
+    step: "chat",
+    system: P.chatSystem(ctx, markdown, evidence),
+    messages,
+    web: web && backend.nativeWeb,
+    effort: "medium",
+    signal,
+  });
+}

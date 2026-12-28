@@ -1,0 +1,85 @@
+# Amanuensis
+
+An AI-assisted writing desk for scientific, technical and engineering documents, and for creative work too. You write in a calm, typographically careful editor. The **Amanuensis** reads along, and when you pause after a paragraph it:
+
+- leaves **suggestions** for clarity, correctness, concision, terminology, structure and evidence. They appear underlined in the text and as cards in the margin, and each can be accepted with one click.
+- spots **factual claims** and **checks them against the web**, then shows a verdict, the sources (each with a quote and its stance) and corrected wording.
+- **researches** a passage on request, returning corroborating evidence, precise figures and counterpoints, with sentences you can drop in and sources you can cite.
+- **rewrites, drafts and continues** text on request (Improve, Simplify, Formalize, Shorten, Expand, Add example, To LaTeX, To table, Continue writing, Ask…).
+- **chats** about the whole document, with web search, and offers insertable passages.
+- **reviews the whole document** structurally, as an expert reviewer in the field would.
+
+## Run it
+
+```sh
+npm install
+npm run dev        # http://localhost:5173  (API server on :8787)
+```
+
+For a single-process build: `npm run build && npm start`, then open http://127.0.0.1:8787.
+
+## Choosing an AI backend
+
+Open **Settings** (⌘,) and give each job to any backend:
+
+| Job | What it does |
+| --- | --- |
+| Watcher | Reviews each paragraph as you pause. It runs often, so a fast or local model works well. |
+| Researcher | Fact-checks claims and finds evidence on the web. |
+| Writer | Rewrites, drafts, chats and reviews the whole document. |
+
+| Backend | Notes |
+| --- | --- |
+| **Claude Code CLI** | Runs `claude -p` as a subprocess, so requests use your Claude subscription. Searches the web with Claude Code's WebSearch and WebFetch tools. This is the default. |
+| **Codex CLI** | Runs `codex exec` (read-only sandbox, ephemeral), so requests use your ChatGPT subscription. Searches the web with `--search`. |
+| **Ollama** | Local models at `http://localhost:11434`. JSON output is constrained to the schema with Ollama's `format`. |
+| **Local server** | oMLX (`http://localhost:8000/v1`), LM Studio, vLLM, llama.cpp server and similar, using their OpenAI-compatible endpoint. Uses `json_schema` response format when the server supports it. Only localhost and LAN addresses are accepted. |
+| **Demo** | Canned responses, for trying the interface without any AI. |
+
+**Subscriptions and local models only.** There is no pay-per-token API backend. Before launching `claude` or `codex`, the server removes `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_PROFILE`, `OPENAI_API_KEY` and `CODEX_API_KEY` from their environment, so they always use the subscription they're logged in with. The local-server backend refuses any address that isn't on this machine or the local network.
+
+Ollama and local servers can't browse, so for them Amanuensis does the research itself. The model plans the search queries, Amanuensis searches and reads the top pages, and the model judges the claim using only those excerpts. Sources it never saw are dropped. Search providers: Wikipedia (no key needed), SearXNG (self-hosted), Brave Search and Tavily.
+
+Settings are stored in `data/settings.json`, which is git-ignored and only readable by you. Keys (such as a local oMLX server's key, or a Brave or Tavily search key) are masked whenever they are sent to the browser.
+
+## Behind the scenes
+
+Click the eye in the top bar (⌘⌥B) to watch every exchange between the Amanuensis and its models and tools as it happens. Exchanges are grouped by what you did (a paragraph review, a fact-check, a rewrite). Each one shows:
+
+- the exact command line (`claude -p …`, `codex exec …`) or HTTP request,
+- the system prompt, the prompt sent on stdin, and the JSON Schema the answer must match,
+- the raw output, verbatim, streaming in while the model works,
+- the validated result, stderr, exit code, duration, and token usage; for `claude`, the API-price cost it reports (your subscription is billed, not that).
+
+Web searches and page reads that Amanuensis does itself for local models appear too. The server keeps the last 400 exchanges in memory only; nothing is written to disk, and Clear empties it.
+
+## Documents
+
+Documents are Markdown files in `./documents` (set `AMANUENSIS_DOCS` to use another folder). Each has YAML front matter holding the title, the kind of writing, the audience, style notes and a CSL-style `references` list. Math is written `$…$` and `$$…$$`, and citations are Pandoc-style `[@key]`, so the files work directly with Pandoc:
+
+```sh
+pandoc doc.md --citeproc -o doc.pdf
+```
+
+Deleting a document moves it to `documents/.trash`.
+
+## Keys
+
+| | |
+| --- | --- |
+| `/` | Blocks, equations, tables, citations, and the Amanuensis |
+| ⌘K | Ask the Amanuensis to write or rewrite |
+| ⌘J | Continue writing |
+| ⌘⇧↵ | Review the paragraph at the cursor |
+| ⌘⇧E | Research the selection or paragraph |
+| ⌘⇧F | Fact-check the selection |
+| ⌘S | Save now (it also autosaves) |
+| ⌘. | Focus mode |
+| ⌘\ | Show or hide documents |
+| ⌘⌥B | Behind the scenes |
+
+## How it's built
+
+- `src/`: React and Tiptap (ProseMirror). `editor/annotations.ts` keeps suggestions anchored to the text as you edit. `editor/textmap.ts` maps the model's verbatim quotes back to document positions. `lib/amanuensis.ts` is the watcher: it decides when a paragraph has settled, reviews it, cancels reviews of text that has since changed, and queues fact-checks.
+- `server/`: Express. `backends/` holds one adapter per backend behind a common interface: `generateJson` (schema-validated) and `streamText`. `tasks.ts` builds review, fact-check, research, transform and chat on top of them. `research/` holds search and page reading for local models.
+- `shared/schemas.ts`: zod schemas used on both sides. Each converts to a strict JSON Schema that every backend accepts (`claude --json-schema`, `codex --output-schema`, Ollama's `format`, and the `json_schema` response format).

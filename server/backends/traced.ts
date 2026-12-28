@@ -1,0 +1,65 @@
+import type { StreamEvent } from "../../shared/schemas.js";
+import { strictJsonSchema } from "../json.js";
+import { iterateWithTrace, runWithTrace, TraceHandle } from "../trace.js";
+import type { Backend, JsonRequest, JsonResult, StreamRequest } from "./types.js";
+
+/** Wraps a backend so every call it makes is recorded behind the scenes. */
+export class TracedBackend implements Backend {
+  constructor(private inner: Backend) {}
+
+  get config() {
+    return this.inner.config;
+  }
+  get nativeWeb() {
+    return this.inner.nativeWeb;
+  }
+
+  private start(step: string, mode: "json" | "stream", req: { system: string; web: boolean; effort: string }) {
+    const c = this.inner.config;
+    return new TraceHandle({
+      kind: "model",
+      step,
+      mode,
+      backendId: c.id,
+      backendLabel: c.label,
+      backendKind: c.kind,
+      model: c.model || "default",
+      web: req.web && this.inner.nativeWeb,
+      effort: req.effort,
+      system: req.system,
+    });
+  }
+
+  async generateJson<T>(req: JsonRequest<T>): Promise<JsonResult<T>> {
+    const t = this.start(req.name, "json", req);
+    t.set({ prompt: req.prompt, schema: strictJsonSchema(req.schema) });
+    try {
+      const res = await runWithTrace(t, () => this.inner.generateJson(req));
+      t.finish({ result: res.data });
+      return res;
+    } catch (err) {
+      t.fail(err, req.signal?.aborted);
+      throw err;
+    }
+  }
+
+  async *streamText(req: StreamRequest): AsyncIterable<StreamEvent> {
+    const t = this.start(req.step ?? "stream", "stream", req);
+    t.set({ messages: req.messages });
+    try {
+      for await (const e of iterateWithTrace(t, () => this.inner.streamText(req))) {
+        if (e.type === "text") t.output(e.text);
+        else if (e.type === "status") t.note(e.text);
+        yield e;
+      }
+      t.finish();
+    } catch (err) {
+      t.fail(err, req.signal?.aborted);
+      throw err;
+    }
+  }
+
+  health() {
+    return this.inner.health();
+  }
+}
