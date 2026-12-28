@@ -1,0 +1,438 @@
+// The outline is the document's own headings: there is no separate outline to keep in
+// sync. A planned section is a heading with a hidden intent note and nothing else yet.
+import type { Editor, JSONContent } from "@tiptap/core";
+import type { Node as PMNode } from "@tiptap/pm/model";
+import type { Outline, OutlineAction, OutlineGaps, OutlineOp, Restructure } from "../../shared/schemas";
+import { propose } from "./amanuensis";
+import { api } from "./api";
+import { app, bumpActivity, docContext, editorRef, toast } from "./app";
+import { keepBefore } from "./saving";
+import { createStore, uid } from "./store";
+
+export interface SectionInfo {
+  /** Position before the heading. */
+  pos: number;
+  /** End of the section, subsections included. */
+  end: number;
+  /** End of the section's own text, before its first subsection. */
+  bodyEnd: number;
+  level: number;
+  title: string;
+  intent: string;
+  /** Position of the intent note, if there is one. */
+  notePos: number | null;
+  /** Words in the section's own text (not its subsections). */
+  words: number;
+}
+
+const countWords = (s: string) => (s.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) ?? []).length;
+
+/** Every section in the document, in order. */
+export function sections(doc: PMNode): SectionInfo[] {
+  const blocks: { pos: number; end: number; node: PMNode }[] = [];
+  doc.forEach((node, pos) => blocks.push({ pos, end: pos + node.nodeSize, node }));
+  const out: SectionInfo[] = [];
+  blocks.forEach((b, i) => {
+    if (b.node.type.name !== "heading") return;
+    const level = b.node.attrs.level as number;
+    let j = i + 1;
+    let words = 0;
+    let bodyEnd = b.end;
+    let note: { pos: number; text: string } | null = null;
+    let inBody = true;
+    for (; j < blocks.length; j++) {
+      const n = blocks[j].node;
+      if (n.type.name === "heading") {
+        if ((n.attrs.level as number) <= level) break;
+        inBody = false;
+      }
+      if (!inBody) continue;
+      bodyEnd = blocks[j].end;
+      if (n.type.name === "sectionNote") {
+        if (!note && j === i + 1) note = { pos: blocks[j].pos, text: n.attrs.text as string };
+      } else if (n.type.name !== "rawBlock") words += countWords(n.textContent);
+    }
+    out.push({
+      pos: b.pos,
+      end: j > i + 1 ? blocks[j - 1].end : b.end,
+      bodyEnd,
+      level,
+      title: b.node.textContent,
+      intent: note?.text ?? "",
+      notePos: note?.pos ?? null,
+      words,
+    });
+  });
+  return out;
+}
+
+function ed(): Editor {
+  const e = editorRef.current;
+  if (!e) throw new Error("The editor isn't ready.");
+  return e;
+}
+
+/** The section whose heading is at `pos`, freshly computed. */
+export function sectionAtHeading(pos: number): SectionInfo | undefined {
+  return sections(ed().state.doc).find((s) => s.pos === pos);
+}
+
+function findExact(title: string): SectionInfo | undefined {
+  return sections(ed().state.doc).find((s) => norm(s.title) === norm(title));
+}
+
+export function findSection(title: string): SectionInfo | undefined {
+  const t = title.replace(/^#+\s*/, "").trim().toLowerCase();
+  const all = sections(ed().state.doc);
+  return all.find((s) => s.title.trim().toLowerCase() === t) ?? all.find((s) => s.title.toLowerCase().includes(t) || t.includes(s.title.toLowerCase()));
+}
+
+export function jumpToSection(pos: number) {
+  const editor = ed();
+  editor.chain().focus().setTextSelection(pos + 1).run();
+  const dom = editor.view.nodeDOM(pos) as HTMLElement | null;
+  dom?.scrollIntoView({ block: "start", behavior: "smooth" });
+}
+
+export function setIntent(headingPos: number, text: string) {
+  const editor = ed();
+  const s = sectionAtHeading(headingPos);
+  if (!s) return;
+  const heading = editor.state.doc.nodeAt(s.pos);
+  const after = s.pos + (heading?.nodeSize ?? 0);
+  const { tr } = editor.state;
+  if (s.notePos !== null) {
+    if (text.trim()) tr.setNodeMarkup(s.notePos, undefined, { text: text.trim() });
+    else tr.delete(s.notePos, s.notePos + 1);
+  } else if (text.trim()) {
+    tr.insert(after, editor.schema.nodes.sectionNote.create({ text: text.trim() }));
+  }
+  editor.view.dispatch(tr);
+}
+
+export function renameSection(headingPos: number, title: string) {
+  const editor = ed();
+  const node = editor.state.doc.nodeAt(headingPos);
+  if (!node || node.type.name !== "heading" || !title.trim()) return;
+  const { tr } = editor.state;
+  tr.replaceWith(headingPos + 1, headingPos + node.nodeSize - 1, editor.schema.text(title.trim()));
+  editor.view.dispatch(tr);
+}
+
+/** Move a section (with everything under it) to just before `targetPos`, or to the end. */
+export function moveSection(sectionPos: number, targetPos: number | "end") {
+  const editor = ed();
+  const s = sectionAtHeading(sectionPos);
+  if (!s) return;
+  const doc = editor.state.doc;
+  const target = targetPos === "end" ? doc.content.size : targetPos;
+  if (target >= s.pos && target <= s.end) return; // into itself: nothing to do
+  const slice = doc.slice(s.pos, s.end);
+  const { tr } = editor.state;
+  tr.delete(s.pos, s.end);
+  tr.insert(tr.mapping.map(target, target === doc.content.size ? 1 : -1), slice.content);
+  editor.view.dispatch(tr.scrollIntoView());
+}
+
+export function deleteSection(sectionPos: number) {
+  const editor = ed();
+  const s = sectionAtHeading(sectionPos);
+  if (!s) return;
+  keepBefore(`Before deleting “${s.title}”`, s.end - s.pos);
+  editor.view.dispatch(editor.state.tr.delete(s.pos, s.end));
+}
+
+function sectionNodes(items: { level: number; title: string; intent: string }[]): JSONContent[] {
+  return items.flatMap((it) => [
+    { type: "heading", attrs: { level: Math.min(6, Math.max(1, it.level)) }, content: [{ type: "text", text: it.title.replace(/^#+\s*/, "") }] },
+    ...(it.intent.trim() ? [{ type: "sectionNote", attrs: { text: it.intent.trim() } }] : []),
+  ]);
+}
+
+/** Insert planned sections (headings with intent notes) at a position. */
+export function insertSections(at: number, items: { level: number; title: string; intent: string }[]) {
+  if (!items.length) return;
+  ed().chain().focus().insertContentAt(at, sectionNodes(items)).run();
+}
+
+// ------------------------------------------------------------------ Amanuensis on the outline
+
+export type OutlinePlan =
+  | {
+      id: string;
+      action: "propose" | "expand";
+      status: "running" | "done" | "error";
+      target?: number;
+      targetTitle?: string;
+      data?: Outline;
+      error?: string;
+      /** A revision requested from the proposal card is under way, or failed. */
+      revising?: boolean;
+      reviseError?: string;
+      /** The author's revision requests so far, newest last. */
+      requests?: string[];
+    }
+  | { id: string; action: "missing"; status: "running" | "done" | "error"; data?: OutlineGaps; error?: string }
+  | { id: string; action: "restructure"; status: "running" | "done" | "error"; data?: Restructure; error?: string };
+
+export const outlineStore = createStore<{ plan: OutlinePlan | null }>({ plan: null });
+
+// A new document clears any plan made for the last one.
+let lastDoc = app.get().docId;
+app.subscribe(() => {
+  const { docId } = app.get();
+  if (docId !== lastDoc) {
+    lastDoc = docId;
+    ctl?.abort();
+    outlineStore.set({ plan: null });
+  }
+});
+
+let ctl: AbortController | null = null;
+
+async function ask(action: OutlineAction, target?: SectionInfo, description = "") {
+  ctl?.abort();
+  const c = (ctl = new AbortController());
+  const id = uid();
+  const base = { id, action, status: "running" as const, target: target?.pos, targetTitle: target?.title };
+  outlineStore.set({ plan: base as OutlinePlan });
+  app.set({ tab: "outline" });
+  bumpActivity("researching", 1);
+  try {
+    const data = await api.outline(docContext(), action, ed().getMarkdown(), description || app.get().meta.purpose, target?.title ?? "", c.signal);
+    if (outlineStore.get().plan?.id === id) outlineStore.set({ plan: { ...base, status: "done", data } as OutlinePlan });
+  } catch (err) {
+    if (!c.signal.aborted && outlineStore.get().plan?.id === id) outlineStore.set({ plan: { ...base, status: "error", error: (err as Error).message } as OutlinePlan });
+  } finally {
+    bumpActivity("researching", -1);
+  }
+}
+
+export const proposeOutline = (description = "") => ask("propose", undefined, description);
+
+/** A new document created with a description gets an outline proposal once it opens. */
+let pendingFor: string | null = null;
+export function outlineWhenOpened(docId: string) {
+  pendingFor = docId;
+}
+export function onDocLoaded(docId: string) {
+  if (pendingFor !== docId) return;
+  pendingFor = null;
+  void proposeOutline();
+}
+export const expandSection = (pos: number) => {
+  const s = sectionAtHeading(pos);
+  if (s) return ask("expand", s);
+};
+export const findGaps = () => ask("missing");
+export const suggestOrder = () => ask("restructure");
+
+/** Ask Amanuensis to revise the proposal on the card, as the author has edited it. */
+export async function reviseProposal(instruction: string, items: { level: number; title: string; intent: string }[]) {
+  const plan = outlineStore.get().plan;
+  if (!plan || (plan.action !== "propose" && plan.action !== "expand") || !instruction.trim()) return;
+  ctl?.abort();
+  const c = (ctl = new AbortController());
+  const requests = [...(plan.requests ?? []), instruction.trim()];
+  outlineStore.set({ plan: { ...plan, revising: true, reviseError: undefined, requests } });
+  const proposal = items.map((i) => `${"#".repeat(Math.max(1, i.level))} ${i.title}${i.intent ? ` — ${i.intent}` : ""}`).join("\n");
+  bumpActivity("researching", 1);
+  try {
+    const data = await api.outline<Outline>(docContext(), "revise", ed().getMarkdown(), app.get().meta.purpose, plan.targetTitle ?? "", c.signal, { proposal, instruction });
+    const now = outlineStore.get().plan;
+    if (now?.id === plan.id) outlineStore.set({ plan: { ...now, id: uid(), data, revising: false } as OutlinePlan });
+  } catch (err) {
+    const now = outlineStore.get().plan;
+    if (!c.signal.aborted && now?.id === plan.id) outlineStore.set({ plan: { ...now, revising: false, reviseError: (err as Error).message } as OutlinePlan });
+  } finally {
+    bumpActivity("researching", -1);
+  }
+}
+
+// ------------------------------------------------------------------ outline changes proposed in chat
+
+/** Parse a ```outline block from chat: a JSON array of operations (tolerating minor slips). */
+export function parseOutlineOps(text: string): OutlineOp[] | null {
+  const t = text.trim();
+  const start = t.indexOf("[");
+  const end = t.lastIndexOf("]");
+  if (start < 0 || end <= start) return null;
+  try {
+    const raw = JSON.parse(t.slice(start, end + 1).replace(/,\s*([\]}])/g, "$1"));
+    if (!Array.isArray(raw)) return null;
+    const ops = raw.filter((o) => o && typeof o === "object" && typeof o.op === "string") as OutlineOp[];
+    return ops.length ? ops : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A plain-language description of an operation, for its card. */
+export function describeOp(op: OutlineOp): string {
+  switch (op.op) {
+    case "add":
+      return `Add “${op.title}”${op.after ? ` after “${op.after}”` : " at the end"}`;
+    case "move":
+      return `Move “${op.section}”${op.before ? ` before “${op.before}”` : " to the end of its part"}`;
+    case "rename":
+      return `Rename “${op.section}” to “${op.title}”`;
+    case "note":
+      return `Change what “${op.section}” is for`;
+    case "split":
+      return `Split “${op.section}” into ${op.into.length} subsection${op.into.length === 1 ? "" : "s"}`;
+    case "delete":
+      return `Delete “${op.section}”`;
+    default:
+      return JSON.stringify(op);
+  }
+}
+
+/** Apply one operation. Returns an error message, or null when it worked. */
+export function applyOp(op: OutlineOp): string | null {
+  const need = (title: string) => findSection(title) ?? null;
+  switch (op.op) {
+    case "add": {
+      const after = op.after ? need(op.after) : null;
+      if (op.after && !after) return `Couldn't find “${op.after}”.`;
+      const at = after ? after.end : ed().state.doc.content.size;
+      insertSections(at, [{ level: op.level ?? after?.level ?? 2, title: op.title, intent: op.intent ?? "" }]);
+      return null;
+    }
+    case "move": {
+      const s = need(op.section);
+      if (!s) return `Couldn't find “${op.section}”.`;
+      acceptMove({ section: op.section, before: op.before ?? "", why: "" });
+      return null;
+    }
+    case "rename": {
+      const s = need(op.section);
+      if (!s) return `Couldn't find “${op.section}”.`;
+      renameSection(s.pos, op.title);
+      return null;
+    }
+    case "note": {
+      const s = need(op.section);
+      if (!s) return `Couldn't find “${op.section}”.`;
+      setIntent(s.pos, op.intent);
+      return null;
+    }
+    case "split": {
+      const s = need(op.section);
+      if (!s) return `Couldn't find “${op.section}”.`;
+      insertSections(s.end, op.into.map((x) => ({ level: s.level + 1, title: x.title, intent: x.intent ?? "" })));
+      return null;
+    }
+    case "delete": {
+      const s = need(op.section);
+      if (!s) return `Couldn't find “${op.section}”.`;
+      deleteSection(s.pos);
+      return null;
+    }
+    default:
+      return "Amanuensis proposed a change this version doesn't understand.";
+  }
+}
+
+export function closePlan() {
+  ctl?.abort();
+  outlineStore.set({ plan: null });
+}
+
+const norm = (t: string) => t.replace(/^#+\s*/, "").trim().toLowerCase();
+
+/** Which proposed sections already exist in the document (same heading text). */
+export function existingTitles(): Set<string> {
+  const e = editorRef.current;
+  return new Set(e ? sections(e.state.doc).map((s) => norm(s.title)) : []);
+}
+
+/**
+ * Accept proposed sections. Into an empty document, the whole outline goes in. Into one
+ * that already has sections (Rethink), only the new sections go in, each placed after the
+ * section that precedes it in the proposal. Subsections go at the end of their section.
+ */
+export function acceptSections(items: { level: number; title: string; intent: string }[]) {
+  const plan = outlineStore.get().plan;
+  if (!plan || (plan.action !== "propose" && plan.action !== "expand")) return;
+  const editor = ed();
+  if (plan.action === "propose" && sections(editor.state.doc).length > 0) {
+    let added = 0;
+    let anchor: string | null = null; // title of the last proposed section that exists in the document
+    for (const it of items) {
+      const there = findExact(it.title);
+      if (there) {
+        anchor = there.title;
+        continue;
+      }
+      const prev = anchor ? findExact(anchor) : undefined;
+      // After the previous section (and its subsections); with none before it, at the top.
+      const first = sections(editor.state.doc)[0];
+      insertSections(prev ? prev.end : first ? first.pos : 0, [it]);
+      anchor = it.title;
+      added++;
+    }
+    closePlan();
+    toast(added ? `Added ${added} new section${added === 1 ? "" : "s"}. Use Suggest order if you also want the existing ones rearranged.` : "Every proposed section is already in the document.");
+    return;
+  }
+  let at = editor.state.doc.content.size;
+  if (plan.action === "expand") {
+    const s = (plan.target !== undefined && sectionAtHeading(plan.target)) || (plan.targetTitle ? findSection(plan.targetTitle) : undefined);
+    if (!s) return toast("That section has moved or been renamed; try again.");
+    at = s.end;
+    // Subsections sit one level below their section, whatever levels the model used.
+    const top = Math.min(...items.map((i) => i.level));
+    items = items.map((i) => ({ ...i, level: s.level + 1 + (i.level - top) }));
+  } else if (editor.state.doc.childCount === 1 && !editor.state.doc.firstChild?.textContent.trim()) {
+    at = 0; // empty document: replace the empty paragraph
+    editor.commands.setContent("", { emitUpdate: false });
+  }
+  insertSections(at, items);
+  closePlan();
+  toast(`Added ${items.length} section${items.length === 1 ? "" : "s"} to the outline.`);
+}
+
+export function acceptAddition(a: OutlineGaps["additions"][number]) {
+  const editor = ed();
+  const after = a.after ? findSection(a.after) : undefined;
+  const at = after ? after.end : editor.state.doc.content.size;
+  const level = after ? after.level : a.level;
+  insertSections(at, [{ level, title: a.title, intent: a.intent }]);
+  dropFromPlan((p) => p.action === "missing" && p.data ? { ...p, data: { ...p.data, additions: p.data.additions.filter((x) => x !== a) } } : p);
+}
+
+export function acceptMove(m: Restructure["moves"][number]) {
+  const s = findSection(m.section);
+  if (!s) return toast(`Couldn't find the section “${m.section}”.`);
+  if (m.before) {
+    const t = findSection(m.before);
+    if (!t) return toast(`Couldn't find the section “${m.before}”.`);
+    moveSection(s.pos, t.pos);
+  } else {
+    // To the end of its parent: just before the next heading of a higher level, or the end.
+    const all = sections(ed().state.doc);
+    const parent = [...all].reverse().find((p) => p.pos < s.pos && p.level < s.level);
+    moveSection(s.pos, parent ? parent.end : "end");
+  }
+  dropFromPlan((p) => p.action === "restructure" && p.data ? { ...p, data: { ...p.data, moves: p.data.moves.filter((x) => x !== m) } } : p);
+}
+
+function dropFromPlan(f: (p: OutlinePlan) => OutlinePlan) {
+  const p = outlineStore.get().plan;
+  if (p) outlineStore.set({ plan: f(p) });
+}
+
+/** Draft a section's text from its intent note and its neighbours. */
+export function draftSection(pos: number) {
+  const s = sectionAtHeading(pos);
+  if (!s) return;
+  const instruction = [
+    `Draft the text of the section headed "${s.title}".`,
+    s.intent ? `Its purpose, in the author's note: ${s.intent}` : "",
+    s.words ? "Continue from what the section already says, without repeating it." : "",
+    "Write only the section's own body text (no heading, and don't write its subsections), in the document's voice and register, at a length that suits its purpose.",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return propose(instruction, `Draft: ${s.title}`, { replace: false, range: { from: s.pos + 1, to: Math.max(s.pos + 2, s.bodyEnd - 1) }, insertAt: s.bodyEnd });
+}

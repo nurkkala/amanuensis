@@ -1,0 +1,181 @@
+/* The library: the author's own sources */
+.library {
+  margin-bottom: 18px;
+}
+.lib-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  padding: 16px 12px;
+  margin: 4px 0 10px;
+  border: 1.5px dashed var(--line-2);
+  border-radius: var(--radius);
+  color: var(--ink-2);
+  text-align: center;
+}
+.lib-drop.over {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+.lib-file {
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.lib-file-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+.lib-file-main > .grow {
+  min-width: 0;
+}
+.lib-title {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 550;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+button.lib-title {
+  cursor: pointer;
+}
+button.lib-title:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.lib-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.lib-note {
+  margin-top: 4px;
+  color: var(--c-evidence);
+}
+.lib-more {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+.lib-more .muted {
+  overflow-wrap: anywhere;
+}
+.lib-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lib-link select {
+  flex: 1;
+  min-width: 0;
+}
+.lib-search {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.lib-hit {
+  padding: 10px 0 6px;
+  border-bottom: 1px solid var(--line);
+}
+.lib-hit-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.lib-hit-head:hover .lib-hit-title {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.lib-hit-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 550;
+}
+.lib-where {
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.lib-snippet {
+  margin: 4px 0;
+  font: 14.5px/1.45 var(--serif);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.library mark,
+.lib-page mark {
+  background: color-mix(in srgb, var(--c-evidence) 26%, transparent);
+  color: var(--ink);
+  border-radius: 2px;
+}
+
+.lib-reader {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+.lib-nav,
+.lib-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.lib-nav select {
+  width: auto;
+  max-width: 260px;
+}
+.lib-page {
+  height: min(52vh, 560px);
+  overflow: auto;
+  padding: 20px 24px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  font: 16.5px/1.6 var(--serif);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.source button.source-title {
+  display: block;
+}
+.lib-source-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+.lib-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  padding: 3px 4px 3px 9px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+}
+.lib-chip .grow {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

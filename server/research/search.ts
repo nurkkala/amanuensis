@@ -1,15 +1,19 @@
 // Web search and page reading for backends that can't browse on their own
 // (Ollama, oMLX and other OpenAI-compatible servers).
 // Uses official search APIs only; pages are read when a model cites or researches them.
+import { decodeEntities } from "../../shared/csl";
 import type { Settings } from "../../shared/schemas.js";
+import { CLIENT, fetchPage } from "../scholar/http";
 
 export interface SearchHit {
   title: string;
   url: string;
   snippet: string;
+  /** Text already in hand (a paper's abstract), so the page needn't be read. */
+  text?: string;
 }
 
-const UA = "Amanuensis/0.1 (local writing assistant)";
+const UA = CLIENT;
 
 export async function webSearch(settings: Settings["search"], query: string, limit = 6, signal?: AbortSignal): Promise<SearchHit[]> {
   switch (settings.provider) {
@@ -62,7 +66,7 @@ async function tavily(key: string, query: string, limit: number, signal?: AbortS
 /** Wikipedia's search API: no key needed, and a good first stop for technical and scientific claims. */
 async function wikipedia(query: string, limit: number, signal?: AbortSignal): Promise<SearchHit[]> {
   const url = `https://en.wikipedia.org/w/api.php?action=query&list=search&format=json&utf8=1&srlimit=${limit}&srsearch=${encodeURIComponent(query)}`;
-  const res = await fetch(url, { signal, headers: { "user-agent": UA, "api-user-agent": "Amanuensis/0.1 (local writing assistant)" } });
+  const res = await fetch(url, { signal, headers: { "user-agent": UA, "api-user-agent": UA } });
   if (!res.ok) throw new Error(`Wikipedia returned ${res.status}`);
   const body = (await res.json()) as { query?: { search?: { title: string; snippet: string }[] } };
   return (body.query?.search ?? []).map((r) => ({
@@ -74,20 +78,8 @@ async function wikipedia(query: string, limit: number, signal?: AbortSignal): Pr
 
 /** Fetch a page and reduce it to readable text. */
 export async function readPage(url: string, maxChars = 6000, signal?: AbortSignal): Promise<string> {
-  if (!/^https?:\/\//i.test(url)) throw new Error("Only http(s) pages can be read.");
-  const host = new URL(url).hostname;
-  if (/^(localhost|127\.|10\.|192\.168\.|169\.254\.|\[::1\])/.test(host)) throw new Error("Refusing to read a local-network address.");
-  const res = await fetch(url, {
-    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(12_000)]) : AbortSignal.timeout(12_000),
-    headers: { "user-agent": UA, accept: "text/html,text/plain;q=0.9,*/*;q=0.5" },
-    redirect: "follow",
-  });
-  if (!res.ok) throw new Error(`${res.status}`);
-  const type = res.headers.get("content-type") ?? "";
-  if (!/text|html|xml|json/.test(type)) throw new Error(`Unsupported content type ${type}`);
-  const raw = await res.text();
-  const text = /html/.test(type) ? htmlToText(raw) : raw;
-  return text.slice(0, maxChars);
+  const { type, body } = await fetchPage(url, signal);
+  return (/html/.test(type) ? htmlToText(body) : body).slice(0, maxChars);
 }
 
 export function htmlToText(html: string): string {
@@ -106,16 +98,4 @@ export function htmlToText(html: string): string {
 
 function stripTags(s: string) {
   return s.replace(/<[^>]+>/g, "");
-}
-
-function decodeEntities(s: string) {
-  return s
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#x27;|&#39;/g, "'")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCharCode(parseInt(n, 16)));
 }

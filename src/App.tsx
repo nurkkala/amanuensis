@@ -3,9 +3,12 @@ import { Assistant } from "./components/Assistant";
 import { Backstage } from "./components/Backstage";
 import { DialogHost, Icon } from "./components/common";
 import { askAmanuensis, EditorPane, saveNow } from "./components/EditorPane";
+import { openHistory } from "./components/HistoryDialog";
+import { ExportButton } from "./components/ExportDialog";
 import { SettingsDialog } from "./components/Settings";
 import { Sidebar } from "./components/Sidebar";
 import { checkSelection, PRESETS, propose, researchSelection, reviewDocument, reviewParagraphAtCursor } from "./lib/amanuensis";
+import { checkDocument } from "./lib/checkup";
 import { api } from "./lib/api";
 import { app, backendLabel, editorRef, reportError } from "./lib/app";
 import { joinFrontMatter } from "./lib/doc";
@@ -39,9 +42,6 @@ export function App() {
       })
       .catch(reportError);
     connectTrace(); // keeps the eye button's count of calls in progress current
-    const flush = () => void saveNow();
-    window.addEventListener("beforeunload", flush);
-    return () => window.removeEventListener("beforeunload", flush);
   }, []);
 
   useEffect(() => {
@@ -138,6 +138,10 @@ function TopBar({ panel, setPanel }: { panel: boolean; setPanel: (v: boolean) =>
       <span className="grow" />
       {docId && (
         <>
+          <button className="icon-btn" onClick={openHistory} title="History: earlier versions">
+            <Icon name="history" />
+          </button>
+          <ExportButton />
           <button className="icon-btn" onClick={download} title="Download Markdown">
             <Icon name="download" />
           </button>
@@ -146,6 +150,9 @@ function TopBar({ panel, setPanel }: { panel: boolean; setPanel: (v: boolean) =>
           </button>
           <button className="icon-btn" onClick={() => void reviewDocument()} title="Review the whole document">
             <Icon name="sparkle" />
+          </button>
+          <button className="icon-btn" onClick={() => void checkDocument()} title="Check the whole document for contradictions, inconsistencies and slips">
+            <Icon name="check" />
           </button>
         </>
       )}
@@ -197,7 +204,7 @@ function StatusBar() {
   return (
     <div className="statusbar">
       <span>{words.toLocaleString()} words</span>
-      <span className={`save save-${save}`}>{save === "saved" ? "Saved" : save === "saving" ? "Saving…" : save === "dirty" ? "Edited" : "Save failed"}</span>
+      <span className={`save save-${save}`}>{save === "saved" ? "Saved" : save === "saving" ? "Saving…" : save === "dirty" ? "Edited" : save === "conflict" ? "Not saved: changed elsewhere" : "Not saved, trying again"}</span>
       <span className="grow" />
       {activity.error && (
         <button className="status-error" onClick={() => app.set((s) => ({ activity: { ...s.activity, error: "" } }))} title={activity.error}>
@@ -205,7 +212,7 @@ function StatusBar() {
           {activity.error.length > 90 ? "…" : ""} ✕
         </button>
       )}
-      <button className="watch-toggle" onClick={cycle} title="Click to change how actively the Amanuensis watches">
+      <button className="watch-toggle" onClick={cycle} title="Click to change how actively Amanuensis watches">
         <span className={`pulse ${busy ? "busy" : ""} ${mode === "off" ? "off" : ""}`} />
         {mode === "off" ? "Watching off" : mode === "active" ? "Watching actively" : "Watching on pauses"}
         <span className="muted"> · {backendLabel("watcher")}</span>

@@ -1,6 +1,8 @@
-import type { Source } from "../../shared/schemas";
+import type { Author, Source } from "../../shared/schemas";
 import type { Annotation } from "../editor/annotations";
 import { applyCorrection, applySuggestion, citeAfterAnno, dismiss, focusAnno, watcher } from "../lib/amanuensis";
+import { isLibraryUrl } from "../../shared/library";
+import { LibrarySourceRow } from "./Library";
 import { hostOf, Icon, Spinner } from "./common";
 
 export const KIND_LABEL: Record<string, string> = {
@@ -23,6 +25,28 @@ export const VERDICT_LABEL: Record<string, string> = {
   refuted: "Refuted",
   unverifiable: "Unverifiable",
 };
+
+const KIND_SHORT: Record<string, string> = { "claude-cli": "Claude Code", "codex-cli": "Codex", ollama: "Ollama", openai: "Local server", demo: "Demo" };
+
+function authorText(a: Author) {
+  const name = (a.backend || KIND_SHORT[a.kind] || a.kind).replace(/\s*\([^)]*\)\s*$/, "");
+  return a.model && a.model !== name ? `${name} · ${a.model}` : name;
+}
+
+/** "Suggested by Claude Code CLI · claude-opus-5-6": which AI produced a card. */
+export function AuthorLine({ parts }: { parts: { verb: string; author?: Author }[] }) {
+  const shown = parts.filter((p) => p.author);
+  if (!shown.length) return null;
+  // One AI did everything: say it once.
+  const same = shown.every((p) => p.author && authorText(p.author) === authorText(shown[0].author!));
+  const raw = same && shown.length > 1 ? `By ${authorText(shown[0].author!)}` : shown.map((p) => `${p.verb} ${authorText(p.author!)}`).join(" · ");
+  const text = raw.charAt(0).toUpperCase() + raw.slice(1);
+  return (
+    <div className="author-line" title="The AI backend and model that produced this">
+      <Icon name="sparkle" size={11} /> {text}
+    </div>
+  );
+}
 
 export function SuggestionCard({ anno, onDone }: { anno: Annotation; onDone?: () => void }) {
   const s = anno.suggestion!;
@@ -56,6 +80,7 @@ export function SuggestionCard({ anno, onDone }: { anno: Annotation; onDone?: ()
           Dismiss
         </button>
       </div>
+      <AuthorLine parts={[{ verb: "Suggested by", author: anno.author }]} />
     </div>
   );
 }
@@ -120,11 +145,18 @@ export function ClaimCard({ anno }: { anno: Annotation }) {
           )}
         </>
       )}
+      <AuthorLine
+        parts={[
+          { verb: "Spotted by", author: anno.author },
+          { verb: "checked by", author: r?.author },
+        ]}
+      />
     </div>
   );
 }
 
 export function SourceRow({ source, onCite }: { source: Source; onCite?: () => void }) {
+  if (isLibraryUrl(source.url)) return <LibrarySourceRow source={source} onCite={onCite} />;
   return (
     <div className={`source stance-${source.stance}`}>
       <div className="source-main">

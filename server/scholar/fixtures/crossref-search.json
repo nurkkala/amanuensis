@@ -1,0 +1,290 @@
+{
+ "status": "ok",
+ "message-type": "work-list",
+ "message-version": "1.0.0",
+ "message": {
+  "facets": {},
+  "total-results": 888543,
+  "items": [
+   {
+    "DOI": "10.1037/e512592013-522",
+    "title": [
+     "Effects of sleep deprivation on memory consolidation and resistance to interference"
+    ],
+    "author": [
+     {
+      "given": "G.",
+      "family": "Deliens",
+      "sequence": "first",
+      "affiliation": [],
+      "role": [
+       {
+        "role": "author",
+        "vocabulary": "crossref"
+       }
+      ]
+     },
+     {
+      "given": "R.",
+      "family": "Schmitz",
+      "sequence": "additional",
+      "affiliation": [],
+      "role": [
+       {
+        "role": "author",
+        "vocabulary": "crossref"
+       }
+      ]
+     },
+     {
+      "given": "A.",
+      "family": "Mary",
+      "sequence": "additional",
+      "affiliation": [],
+      "role": [
+       {
+        "role": "author",
+        "vocabulary": "crossref"
+       }
+      ]
+     },
+     {
+      "given": "P.",
+      "family": "Peigneux",
+      "sequence": "additional",
+      "affiliation": [],
+      "role": [
+       {
+        "role": "author",
+        "vocabulary": "crossref"
+       }
+      ]
+     }
+    ],
+    "container-title": [
+     "PsycEXTRA Dataset"
+    ],
+    "issued": {
+     "date-parts": [
+      [
+       2011
+      ]
+     ]
+    },
+    "type": "dataset",
+    "URL": "https://doi.org/10.1037/e512592013-522",
+    "publisher": "American Psychological Association (APA)"
+   },
+   {
+    "publisher": "Elsevier BV",
+    "DOI": "10.1016/j.nlm.2020.107165",
+    "type": "journal-article",
+    "page": "107165",
+    "title": [
+     "Sleep deprivation directly following eyeblink-conditioning impairs memory consolidation"
+    ],
+    "volume": "170",
+    "author": [
+     {
+      "given": "Chris I.",
+      "family": "De Zeeuw",
+      "sequence": "first",
+      "affiliation": [],
+      "role": [
+       {
+        "vocabulary": "crossref",
+        "role": "author"
+       }
+      ]
+     },
+     {
+      "given": "Cathrin B.",
+      "family": "Canto",
+      "sequence": "additional",
+      "affiliation": [],
+      "role": [
+       {
+        "vocabulary": "crossref",
+        "role": "author"
+       }
+      ]
+     }
+    ],
+    "container-title": [
+     "Neurobiology of Learning and Memory"
+    ],
+    "issued": {
+     "date-parts": [
+      [
+       2020,
+       4
+      ]
+     ]
+    },
+    "URL": "https://doi.org/10.1016/j.nlm.2020.107165"
+   },
+   {
+    "publisher": "Frontiers Media SA",
+    "DOI": "10.3389/conf.neuro.08.2009.09.311",
+    "type": "journal-article",
+    "title": [
+     "Sleep deprivation and memory: effects in acquisition, consolidation, retrieval and extinction."
+    ],
+    "volume": "3",
+    "author": [
+     {
+      "given": "Tiba",
+      "family": "Paula",
+      "sequence": "first",
+      "affiliation": [],
+      "role": [
+       {
+        "role": "author",
+        "vocabulary": "crossref"
+       }
+      ]
+     }
+    ],
+    "container-title": [
+     "Frontiers in Behavioral Neuroscience"
+    ],
+    "issued": {
+     "date-parts": [
+      [
+       2009
+      ]
+     ]
+    },
+    "URL": "https://doi.org/10.3389/conf.neuro.08.2009.09.311"
+   },
+   {
+    "publisher": "Elsevier BV",
+    "issue": "5",
+    "DOI": "10.1016/0031-9384(84)90032-5",
+    "type": "journal-article",
+    "page": "687-692",
+    "title": [
+     "Does paradoxical sleep deprivation disturb memory trace consolidation?"
+    ],
+    "volume": "33",
+    "author": [
+     {
+      "given": "T",
+      "family": "ONIANI",
+      "sequence": "first",
+      "affiliation": [],
+      "role": [
+       {
+        "role": "author",
+        "vocabulary": "crossref"
+       }
+      ]
+     }
+    ],
+    "container-title": [
+     "Physiology &amp; Behavior"
+    ],
+    "issued": {
+     "date-parts": [
+      [
+       1984,
+       11
+      ]
+     ]
+    },
+    "URL": "https://doi.org/10.1016/0031-9384(84)90032-5"
+   },
+   {
+    "publisher": "Wiley",
+    "issue": "2",
+    "DOI": "10.1111/j.1365-2869.2010.00895.x",
+    "type": "journal-article",
+    "page": "259-266",
+    "title": [
+     "Sleep deprivation impairs contextual fear conditioning and attenuates subsequent behavioural, endocrine and neuronal responses"
+    ],
+    "volume": "20",
+    "author": [
+     {
+      "given": "ROELINA",
+      "family": "HAGEWOUD",
+      "sequence": "first",
+      "affiliation": [],
+      "role": [
+       {
+        "role": "author",
+        "vocabulary": "crossref"
+       }
+      ]
+     },
+     {
+      "given": "LILLIAN J.",
+      "family": "BULTSMA",
+      "sequence": "additional",
+      "affiliation": [],
+      "role": [
+       {
+        "role": "author",
+        "vocabulary": "crossref"
+       }
+      ]
+     },
+     {
+      "given": "R. PAULIEN",
+      "family": "BARF",
+      "sequence": "additional",
+      "affiliation": [],
+      "role": [
+       {
+        "role": "author",
+        "vocabulary": "crossref"
+       }
+      ]
+     },
+     {
+      "given": "JAAP M.",
+      "family": "KOOLHAAS",
+      "sequence": "additional",
+      "affiliation": [],
+      "role": [
+       {
+        "role": "author",
+        "vocabulary": "crossref"
+       }
+      ]
+     },
+     {
+      "given": "PETER",
+      "family": "MEERLO",
+      "sequence": "additional",
+      "affiliation": [],
+      "role": [
+       {
+        "role": "author",
+        "vocabulary": "crossref"
+       }
+      ]
+     }
+    ],
+    "container-title": [
+     "Journal of Sleep Research"
+    ],
+    "issued": {
+     "date-parts": [
+      [
+       2010,
+       10,
+       14
+      ]
+     ]
+    },
+    "URL": "https://doi.org/10.1111/j.1365-2869.2010.00895.x"
+   }
+  ],
+  "items-per-page": 5,
+  "query": {
+   "start-index": 0,
+   "search-terms": null
+  }
+ }
+}

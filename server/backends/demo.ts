@@ -39,7 +39,11 @@ export class DemoBackend implements Backend {
           confidence: 0.3,
           summary: "Demo mode: no real research was done. Choose a real AI backend in Settings to check claims against the web.",
           correction: "",
-          sources: [{ title: "Example source", url: "https://example.com/", quote: "", stance: "context" }],
+          sources: [
+            // Shows how a library source looks, when the document has one.
+            ...(req.prompt.includes("<library>") ? [{ title: "", url: "library:L1", quote: req.prompt.match(/cite as:.*\n\n(.{10,120}?[.\n])/)?.[1] ?? "", stance: "supports" }] : []),
+            { title: "Example source", url: "https://example.com/", quote: "", stance: "context" },
+          ],
         };
         break;
       case "research":
@@ -60,6 +64,44 @@ export class DemoBackend implements Backend {
         break;
       case "queries":
         data = { queries: ["example query"] };
+        break;
+      case "citation_check": {
+        const quote = req.prompt.match(/<source>\n([\s\S]*?)\n<\/source>/)?.[1].match(/[^.!?\n]{40,}[.!?]/)?.[0].trim() ?? "";
+        data = { verdict: quote ? "partly" : "cant_tell", quote, explanation: "Demo mode: no real judgement was made. The quote is just the source's first sentence." };
+        break;
+      }
+      case "check_extract": {
+        // Every sentence with a number, so the comparison step has something to do.
+        const part = req.prompt.match(/<part>\n([\s\S]*?)\n<\/part>/)?.[1] ?? "";
+        const facts = (part.match(/[^.!?\n|]*\d[^.!?\n|]*[.!?]/g) ?? []).slice(0, 10).map((q) => ({ type: "quantity", about: q.replace(/[\d.,%]+/g, "").trim().split(/\s+/).slice(0, 6).join(" "), quote: q.trim() }));
+        data = { facts, terms: [] };
+        break;
+      }
+      case "check_compare": {
+        const first = req.prompt.match(/Group 1\n\[(\d+)\].*\n\[(\d+)\]/);
+        data = { conflicts: first ? [{ a: Number(first[1]), b: Number(first[2]), why: "Demo mode: an example, not a real finding." }] : [] };
+        break;
+      }
+      case "check_confirm":
+        data = { verdicts: [...req.prompt.matchAll(/^Pair (\d+)$/gm)].map((m) => ({ n: Number(m[1]), reasoning: "", contradiction: true, explanation: "Demo mode: this shows how a contradiction looks. No AI compared these passages." })) };
+        break;
+      case "check_follow":
+        data = { verdicts: [] };
+        break;
+      case "check_terms":
+        data = { groups: [] };
+        break;
+      case "style_learn": {
+        const sample = req.prompt.match(/<sample>\n([\s\S]*?)\n<\/sample>/)?.[1] ?? "";
+        const example = sample.split("\n").find((l) => l.length > 20 && !l.startsWith("#"))?.slice(0, 80) ?? "";
+        data = { rules: example ? [{ rule: "Demo mode: a rule learned from the document would appear here.", example }] : [], terms: [], glossary: [] };
+        break;
+      }
+      case "figure_draft":
+        data = { source: 'flowchart LR\n  draft["Draft"] --> review{"Good enough?"}\n  review -->|"no"| draft\n  review -->|"yes"| done["Done"]', caption: "Demo mode: an example diagram" };
+        break;
+      case "caption":
+        data = { text: "Demo mode: a caption written from the surrounding text would appear here" };
         break;
       default:
         throw new Error(`Demo backend can't do ${req.name}`);

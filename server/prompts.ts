@@ -4,19 +4,30 @@ const MODE_GUIDANCE: Record<WritingMode, string> = {
   technical: `This is technical documentation. Value precision over flourish: one term per concept, used consistently; defined acronyms; concrete examples; numbered steps for procedures; units on every quantity; no ambiguity about who does what. Prefer active voice and the imperative for instructions.`,
   scientific: `This is scientific writing. Claims must be calibrated to the evidence: flag overclaiming (causation from correlation, "proves", unhedged generalisations) and underclaiming alike. Statistics need their context (n, effect size, uncertainty). Methods should be reproducible. Factual and quantitative statements about the world should be traceable to a source. Keep the register formal but readable; avoid needless nominalisation.`,
   engineering: `This is engineering documentation (specifications, design docs, reports). Requirements should be atomic, verifiable and use normative language consistently (SHALL/SHOULD/MAY per RFC 2119 if the document uses it). Quantities need units and tolerances. Assumptions, constraints, trade-offs and failure modes should be explicit. Flag vague words ("fast", "robust", "user-friendly") that can't be tested.`,
+  curriculum: `This is technical training material (a course, module, lesson, lab or workshop). Judge it as an instructional designer and a subject-matter expert would.
+- Learning objectives should be specific and measurable, using observable verbs (configure, explain, diagnose, compare) rather than "understand", "learn" or "know about".
+- Keep objectives, content, practice and assessment aligned: every objective is taught and then practised or assessed, and nothing is assessed that wasn't taught. Point out gaps either way.
+- Prerequisites should be stated, and nothing should be used before it is introduced. Introduce one new idea at a time, build from the concrete to the abstract, and follow worked examples with practice.
+- Watch the learner's cognitive load: break up long passages, define jargon on first use, and keep terms consistent across lessons.
+- Exercises and labs must be doable exactly as written: name the versions, setup and starting state; give the expected output or answer; and warn about common mistakes. Hands-on steps are numbered and in the imperative.
+- Quiz questions should test the objective, not trivia or reading comprehension. Distractors should be plausible, reflect real misconceptions, and not give the answer away. Answers come with a short explanation.
+- Address the learner directly ("you") in a warm, encouraging register that doesn't talk down. Examples should be realistic and inclusive.
+- Technical facts, commands, APIs and version details must be accurate and current. Flag anything that is likely out of date.`,
   creative: `This is creative writing. Protect the author's voice above all; never flatten it into generic prose. Help with imagery, rhythm, pacing, dialogue, point of view, continuity and showing rather than telling. Only raise factual points about real-world details the story depends on (history, science, places), never about invented ones.`,
   general: `This is general prose. Aim for clarity, flow and concision while keeping the author's voice.`,
 };
 
 export function persona(ctx: DocContext): string {
   return [
-    `You are the Amanuensis: a meticulous, tactful writing partner working beside an author as they write. You read closely, think like an expert reviewer in the document's field, and offer only help that is worth the author's attention. You never pad, flatter or nag.`,
+    `You are Amanuensis: a meticulous, tactful writing partner working beside an author as they write. You read closely, think like an expert reviewer in the document's field, and offer only help that is worth the author's attention. You never pad, flatter or nag.`,
     MODE_GUIDANCE[ctx.mode] ?? MODE_GUIDANCE.general,
     `Document: "${ctx.title || "Untitled"}".`,
+    ctx.purpose ? `What the document is for: ${ctx.purpose}` : "",
     ctx.audience ? `Intended audience: ${ctx.audience}.` : "",
     ctx.styleNotes ? `The author's style notes: ${ctx.styleNotes}` : "",
+    ctx.style ? `The author's style guide. Follow it, and never suggest anything that goes against it:\n${ctx.style}` : "",
     ctx.outline.length ? `Outline so far:\n${ctx.outline.map((h) => `- ${h}`).join("\n")}` : "",
-    `The document is Markdown: $…$ and $$…$$ are LaTeX math and [@key] is a citation; treat them as intentional.`,
+    `The document is Markdown: $…$ and $$…$$ are LaTeX math and [@key] is a citation (it may have more, like [see @key, p. 4]), and [^1] refers to a footnote; treat them as intentional. A hidden \`<!-- intent: … -->\` comment under a heading is the author's note on what that section is for: it is not part of the text, but judge the section against it.`,
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -63,14 +74,70 @@ export function docReviewPrompt(markdown: string): string {
   return `Here is the whole document as Markdown:\n<document>\n${markdown}\n</document>\n\nGive a structural review as an expert reviewer in this field would: does it achieve its purpose for its audience? Assess organisation, completeness (missing sections, steps, definitions, evidence), logical flow, consistency of terminology and notation, and the strength of its argument or specification. Be specific about where. Up to 8 issues, most important first.`;
 }
 
-export function transformSystem(ctx: DocContext): string {
-  return `${persona(ctx)}\n\nYou are editing text in place. Reply with only the new text, as Markdown (inline Markdown if the original is a sentence or fragment), with no preamble, no quotes around it and no explanation. Keep any $math$ and [@citations] intact unless asked to change them. Your output replaces exactly the selected text, which may be only part of a sentence: it must join seamlessly with the text before and after it, so don't repeat or complete words that lie outside the selection.`;
+export function alignmentPrompt(markdown: string): string {
+  const doc = markdown.length > 120_000 ? `${markdown.slice(0, 120_000)}\n\n[…document truncated…]` : markdown;
+  return `Here is training material as Markdown:\n<document>\n${doc}\n</document>
+
+Check its constructive alignment, as an instructional designer would.
+1. List the learning objectives. Use the ones the document states, verbatim. If it states none, infer the 3 to 6 objectives the content actually serves and mark them stated=false.
+2. For each objective, find where it is taught, where the learner practises it, and where it is assessed. Give each location as a short verbatim quote from that spot (copied exactly, so it can be found by searching), or an empty string if there is none. Don't stretch: a passing mention is not teaching, and reading is not practice.
+3. Judge whether each objective is measurable; if not, give a measurable rewording.
+4. List orphans: exercises, quiz questions or substantial sections that serve no objective.
+5. Give up to 6 concrete, prioritised suggestions to close the gaps.`;
 }
 
-export function transformPrompt(instruction: string, selection: string, before: string, after: string): string {
+export type Placement = "replace" | "insert";
+
+const OUTLINE_GUIDE: Record<string, string> = {
+  curriculum: "For training material, organise by module and lesson; each lesson should move from objectives through concepts and a worked example to practice and a knowledge check, and say what learners need before they start.",
+  scientific: "For a paper or report, follow the conventions of the field (typically introduction, methods, results, discussion, limitations, conclusion), adapted to the work.",
+  engineering: "For a specification or design document, cover scope and context, requirements, design and alternatives considered, interfaces, verification, risks and open questions, as the document needs.",
+  technical: "For technical documentation, decide whether each part is a tutorial, a how-to guide, a reference or an explanation, and don't mix them; put prerequisites before procedures.",
+  creative: "For creative work, outline by movement or scene, noting what changes in each, and keep it loose: it's a map, not a cage.",
+  general: "Organise so each section has one job and leads naturally to the next.",
+};
+
+export function outlinePrompt(action: string, markdown: string, description: string, target: string, mode: string, proposal = "", instruction = ""): string {
+  const doc = markdown.length > 120_000 ? `${markdown.slice(0, 120_000)}\n\n[…document truncated…]` : markdown;
+  const guide = OUTLINE_GUIDE[mode] ?? OUTLINE_GUIDE.general;
+  const has = doc.trim() ? `The document so far:\n<document>\n${doc}\n</document>` : "The document is empty.";
+  const about = description.trim() ? `What the author is making, in their words:\n<description>\n${description}\n</description>` : "";
+  switch (action) {
+    case "revise":
+      return [
+        has,
+        about,
+        `You proposed this outline (the author may have edited it since):\n<proposal>\n${proposal}\n</proposal>`,
+        `The author asks: ${instruction}`,
+        `Return the complete revised outline: every section that should remain, in order, with its level and one-sentence intent, changed as the author asks. Keep everything they didn't ask to change as it is, including their wording. Use "note" to say briefly what you changed. ${guide}`,
+      ]
+        .filter(Boolean)
+        .join("\n\n");
+    case "expand":
+      return [has, about, `Break the section headed "${target}" into subsections, one level below it. Return only the new subsections (not the section itself), in order, each with a one-sentence intent. Build on what the section already says and on its intent note; don't duplicate sections that already exist elsewhere. ${guide}`].filter(Boolean).join("\n\n");
+    case "missing":
+      return [has, about, `Which sections does this document lack, given its purpose, audience and kind of writing? Suggest only additions that matter (at most 6), each placed after an existing heading (give that heading's exact text). Empty additions are a fine answer for a well-structured document. ${guide}`].filter(Boolean).join("\n\n");
+    case "restructure":
+      return [has, about, `Would a different order of the existing sections serve the reader better? Propose moves of whole sections (a heading and everything under it), giving headings by their exact text. Keep moves to a minimum, and propose none if the order is already good. ${guide}`].filter(Boolean).join("\n\n");
+    default:
+      return [has, about, `Propose an outline for this document: headings (levels starting at 2; the title is already the document's) with a one-sentence intent for each. Aim for a structure the author can start writing into, usually 4 to 10 top-level sections with subsections only where they help. If the document already has content, propose the full outline that would incorporate it. ${guide}`].filter(Boolean).join("\n\n");
+  }
+}
+
+export function transformSystem(ctx: DocContext, placement: Placement = "replace", hasSource = true): string {
+  const common = `Reply with only the new text, as Markdown, with no preamble, no quotes around it and no explanation. Keep any $math$ and [@citations] intact unless asked to change them.`;
+  if (placement === "insert" && hasSource)
+    return `${persona(ctx)}\n\nYou are writing new material for the document, based on the source material the author selected. ${common} Your output is inserted into the document as new blocks next to the source, which stays where it is: never reproduce, quote back or rewrite the source material itself; write only what is new.`;
+  if (placement === "insert")
+    return `${persona(ctx)}\n\nYou are writing new material at the cursor. ${common} It must follow on from the text before it without repeating it.`;
+  return `${persona(ctx)}\n\nYou are editing text in place. ${common} Use inline Markdown if the original is a sentence or fragment. Your output replaces exactly the selected text, which may be only part of a sentence: it must join seamlessly with the text before and after it, so don't repeat or complete words that lie outside the selection.`;
+}
+
+export function transformPrompt(instruction: string, selection: string, before: string, after: string, placement: Placement = "replace"): string {
+  const label = placement === "insert" ? "Source material (work from it; do not reproduce it)" : "Selected text";
   return [
     before ? `Text before (context, do not repeat):\n<before>\n${before}\n</before>` : "",
-    selection ? `Selected text:\n<selection>\n${selection}\n</selection>` : `There is no selection; the cursor sits between the before and after text.`,
+    selection ? `${label}:\n<selection>\n${selection}\n</selection>` : `There is no selection; the cursor sits between the before and after text.`,
     after ? `Text after (context, do not repeat):\n<after>\n${after}\n</after>` : "",
     `Instruction: ${instruction}`,
   ]
@@ -78,11 +145,21 @@ export function transformPrompt(instruction: string, selection: string, before: 
     .join("\n\n");
 }
 
+const OUTLINE_OPS_GUIDE = `The document's outline is its headings; a hidden \`<!-- intent: … -->\` comment under a heading says what that section is for. When the author asks you to change the structure (add, move, rename, split or remove sections, or change what a section is for), explain briefly and then put the changes in a fenced block marked \`\`\`outline containing a JSON array of operations, which the author can apply with one click each:
+- {"op":"add","title":"…","level":2,"intent":"…","after":"<exact existing heading, or empty for the end>"}
+- {"op":"move","section":"<exact heading>","before":"<exact heading at the same level, or empty for the end of its parent>"}
+- {"op":"rename","section":"<exact heading>","title":"<new heading>"}
+- {"op":"note","section":"<exact heading>","intent":"<what the section is for>"}
+- {"op":"split","section":"<exact heading>","into":[{"title":"…","intent":"…"}]}  (adds subsections one level below)
+- {"op":"delete","section":"<exact heading>"}  (removes the section and all its text: only when asked)
+Refer to headings by their exact text, without # marks. Apply operations in order. Only propose outline operations when the author wants structural changes; for discussion, just answer.`;
+
 export function chatSystem(ctx: DocContext, markdown: string, evidence: string): string {
   const doc = markdown.length > 120_000 ? `${markdown.slice(0, 120_000)}\n\n[…document truncated…]` : markdown;
   return [
     persona(ctx),
     `The author is talking with you in a side panel while writing. Answer helpfully and concisely in Markdown. When you propose text for the document, put it in a fenced block marked \`\`\`insert so the author can drop it in with one click. When you rely on web sources, cite them inline as Markdown links.`,
+    OUTLINE_OPS_GUIDE,
     `The current document:\n<document>\n${doc}\n</document>`,
     evidence,
   ]

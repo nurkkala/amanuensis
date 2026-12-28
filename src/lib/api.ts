@@ -2,6 +2,9 @@ import type {
   BackendConfig,
   BackendStatus,
   DocContext,
+  Alignment,
+  Author,
+  OutlineAction,
   DocReview,
   FactCheck,
   Research,
@@ -38,18 +41,21 @@ export const api = {
 
   docs: () => call<DocInfo[]>("GET", "/api/docs"),
   doc: (id: string) => call<{ markdown: string }>("GET", `/api/docs/${id}`),
-  saveDoc: (id: string, markdown: string) => call<{ ok: boolean }>("PUT", `/api/docs/${id}`, { markdown }),
-  createDoc: (title: string, mode: string) => call<{ id: string }>("POST", "/api/docs", { title, mode }),
+  createDoc: (title: string, mode: string, purpose = "") => call<{ id: string }>("POST", "/api/docs", { title, mode, purpose }),
   deleteDoc: (id: string) => call<{ ok: boolean }>("DELETE", `/api/docs/${id}`),
 
   review: (context: DocContext, passage: string, before: string, dismissed: string[], signal?: AbortSignal) =>
-    call<Review>("POST", "/api/review", { context, passage, before, dismissed }, signal),
+    call<Review & { author?: Author }>("POST", "/api/review", { context, passage, before, dismissed }, signal),
   factCheck: (context: DocContext, claim: string, sentence: string, signal?: AbortSignal) =>
-    call<FactCheck>("POST", "/api/factcheck", { context, claim, sentence }, signal),
+    call<FactCheck & { author?: Author }>("POST", "/api/factcheck", { context, claim, sentence }, signal),
   research: (context: DocContext, passage: string, question: string, signal?: AbortSignal) =>
     call<Research>("POST", "/api/research", { context, passage, question }, signal),
   docReview: (context: DocContext, markdown: string, signal?: AbortSignal) =>
     call<DocReview>("POST", "/api/docreview", { context, markdown }, signal),
+  outline: <T,>(context: DocContext, action: OutlineAction, markdown: string, description: string, target: string, signal?: AbortSignal, extra: { proposal?: string; instruction?: string } = {}) =>
+    call<T>("POST", "/api/outline", { context, action, markdown, description, target, ...extra }, signal),
+  alignment: (context: DocContext, markdown: string, signal?: AbortSignal) =>
+    call<Alignment>("POST", "/api/alignment", { context, markdown }, signal),
 };
 
 /** POST and read a server-sent event stream of StreamEvents. */

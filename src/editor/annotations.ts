@@ -1,7 +1,7 @@
 import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
-import type { Claim, FactCheck, Suggestion } from "../../shared/schemas";
+import type { Author, Claim, FactCheck, Suggestion } from "../../shared/schemas";
 
 export type FactStatus = "queued" | "checking" | "done" | "error";
 
@@ -14,7 +14,9 @@ export interface Annotation {
   type: "suggestion" | "claim";
   suggestion?: Suggestion;
   claim?: Claim;
-  fact?: { status: FactStatus; result?: FactCheck; error?: string };
+  fact?: { status: FactStatus; result?: FactCheck & { author?: Author }; error?: string };
+  /** The AI that wrote the suggestion or spotted the claim. */
+  author?: Author;
   createdAt: number;
 }
 

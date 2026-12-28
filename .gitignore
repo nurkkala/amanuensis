@@ -2,3 +2,7 @@ node_modules
 dist
 data/settings.json
 .DS_Store
+data/style.json
+data/learning.json
+documents/.amanuensis/
+documents/.trash/

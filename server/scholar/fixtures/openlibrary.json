@@ -1,0 +1,46 @@
+{
+ "numFound": 1,
+ "start": 0,
+ "numFoundExact": true,
+ "num_found": 1,
+ "documentation_url": "https://openlibrary.org/dev/docs/api/search",
+ "q": "isbn:9780262035613",
+ "offset": null,
+ "docs": [
+  {
+   "author_name": [
+    "Ian Goodfellow",
+    "Yoshua Bengio",
+    "Aaron Courville",
+    "Francis Bach"
+   ],
+   "first_publish_year": 2016,
+   "key": "/works/OL17801809W",
+   "publisher": [
+    "MIT Press",
+    "deeplearningbook.org"
+   ],
+   "title": "Deep Learning",
+   "editions": {
+    "numFound": 2,
+    "start": 0,
+    "numFoundExact": true,
+    "docs": [
+     {
+      "title": "Deep Learning",
+      "publisher": [
+       "MIT Press"
+      ],
+      "publish_date": [
+       "2017"
+      ],
+      "isbn": [
+       "9780262035613",
+       "0262035618"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

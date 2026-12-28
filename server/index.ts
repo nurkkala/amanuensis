@@ -1,76 +1,45 @@
-import express, { type Request, type Response } from "express";
+import express from "express";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import type { DocContext, Role, Settings, StreamEvent } from "../shared/schemas.js";
-import { describeError } from "./errors.js";
+import type { Role } from "../shared/schemas.js";
 import type { ChatTurn } from "./backends/types.js";
-import { createDoc, listDocs, readDoc, trashDoc, writeDoc } from "./docs.js";
+import { describeError } from "./errors.js";
+import { abortOnClose, ctxOf, json, sse } from "./http-helpers.js";
+import { localOnly } from "./local-only.js";
+import { libraryTextFor } from "./library/store.js";
+import { authoring } from "./routes/authoring.js";
+import { safetyRoutes } from "./routes/safety.js";
+import { scholarship } from "./routes/scholarship.js";
+import { registerCitationTextProvider } from "./scholar/evidence.js";
+import { checksRouter, styleContext } from "./routes/checks.js";
 import { backendById, backendFor, createBackend, getSettings, publicSettings, saveSettings } from "./settings.js";
+import { checkBackend } from "./settings-check.js";
+import { libraryRouter } from "./routes/sources.js";
+import { exportRouter } from "./routes/export.js";
 import * as tasks from "./tasks.js";
 import { clearTraces, recentTraces, traceEvents, withActivity } from "./trace.js";
 
 const app = express();
+app.use(localOnly);
 app.use(express.json({ limit: "20mb" }));
+app.use(styleContext); // adds the style guide to the document context sent with AI requests
+app.use("/api", safetyRoutes);
+app.use("/api", authoring);
+app.use("/api/library", libraryRouter);
+app.use(checksRouter);
 
 const PORT = Number(process.env.PORT ?? 8787);
-
-/** Abort the model call when the browser goes away (e.g. the author kept typing). */
-function abortOnClose(res: Response) {
-  const ctl = new AbortController();
-  res.on("close", () => {
-    if (!res.writableFinished) ctl.abort();
-  });
-  return ctl.signal;
-}
-
-function fail(res: Response, err: unknown) {
-  if ((err as Error)?.name === "AbortError" || res.destroyed) return;
-  const message = describeError(err);
-  console.error("[amanuensis]", message);
-  if (!res.headersSent) res.status(500).json({ error: message });
-}
-
-const json =
-  (fn: (req: Request, res: Response, signal: AbortSignal) => Promise<unknown>, activity?: string) =>
-  async (req: Request, res: Response) => {
-    const signal = abortOnClose(res);
-    const work = () => fn(req, res, signal);
-    try {
-      res.json(await (activity ? withActivity(activity, work) : work()));
-    } catch (err) {
-      fail(res, err);
-    }
-  };
-
-async function sse(res: Response, events: AsyncIterable<StreamEvent>) {
-  res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
-  const send = (e: StreamEvent) => res.write(`data: ${JSON.stringify(e)}\n\n`);
-  try {
-    for await (const e of events) {
-      if (res.destroyed) return;
-      send(e);
-    }
-    send({ type: "done" });
-  } catch (err) {
-    if ((err as Error)?.name !== "AbortError") send({ type: "error", message: describeError(err) });
-  } finally {
-    res.end();
-  }
-}
-
-const ctxOf = (req: Request): DocContext => ({
-  title: "",
-  mode: "general",
-  audience: "",
-  styleNotes: "",
-  outline: [],
-  ...(req.body?.context ?? {}),
-});
 
 // ---------------------------------------------------------------- settings & backends
 
 app.get("/api/settings", (_req, res) => res.json(publicSettings()));
-app.put("/api/settings", (req, res) => res.json(saveSettings(req.body as Settings)));
+app.put("/api/settings", (req, res) => {
+  try {
+    res.json(saveSettings(req.body));
+  } catch (err) {
+    res.status(400).json({ error: describeError(err) });
+  }
+});
 
 app.get(
   "/api/backends/status",
@@ -90,40 +59,12 @@ app.get(
 app.post(
   "/api/backends/test",
   json(async (req) => {
-    const backend = createBackend(req.body);
+    const backend = createBackend(checkBackend(req.body));
     return { ...(await backend.health()), nativeWeb: backend.nativeWeb };
   }),
 );
 
-// ---------------------------------------------------------------- documents
-
-app.get("/api/docs", (_req, res) => res.json(listDocs()));
-app.post("/api/docs", (req, res) => res.json({ id: createDoc(req.body?.title ?? "Untitled", req.body?.mode ?? "technical") }));
-app.get("/api/docs/:id", (req, res) => {
-  try {
-    res.json({ markdown: readDoc(req.params.id) });
-  } catch {
-    res.status(404).json({ error: "Not found" });
-  }
-});
-app.put("/api/docs/:id", (req, res) => {
-  try {
-    writeDoc(req.params.id, String(req.body?.markdown ?? ""));
-    res.json({ ok: true, savedAt: Date.now() });
-  } catch (err) {
-    res.status(400).json({ error: (err as Error).message });
-  }
-});
-app.delete("/api/docs/:id", (req, res) => {
-  try {
-    trashDoc(req.params.id);
-    res.json({ ok: true });
-  } catch (err) {
-    res.status(400).json({ error: (err as Error).message });
-  }
-});
-
-// ---------------------------------------------------------------- the Amanuensis
+// ---------------------------------------------------------------- Amanuensis
 
 const role = (r: Role) => backendFor(r);
 
@@ -147,16 +88,39 @@ app.post(
   json((req, _res, signal) => tasks.docReview(role("writer"), ctxOf(req), String(req.body.markdown ?? ""), signal), "Document review"),
 );
 
+app.post(
+  "/api/outline",
+  json((req, _res, signal) => {
+    const b = req.body;
+    const action = ["propose", "expand", "missing", "restructure", "revise"].includes(b.action) ? b.action : "propose";
+    return tasks.outline(role("writer"), ctxOf(req), action, String(b.markdown ?? ""), String(b.description ?? ""), String(b.target ?? ""), signal, String(b.proposal ?? ""), String(b.instruction ?? ""));
+  }, "Outline"),
+);
+
+app.post(
+  "/api/alignment",
+  json((req, _res, signal) => tasks.alignment(role("writer"), ctxOf(req), String(req.body.markdown ?? ""), signal), "Alignment check"),
+);
+
 app.post("/api/transform", (req, res) => {
   const signal = abortOnClose(res);
   const b = req.body;
-  void withActivity(`Rewrite: ${String(b.instruction).slice(0, 60)}`, () => sse(res, tasks.transform(role("writer"), ctxOf(req), String(b.instruction), String(b.selection ?? ""), String(b.before ?? ""), String(b.after ?? ""), signal)));
+  void withActivity(`Rewrite: ${String(b.instruction).slice(0, 60)}`, () => sse(res, tasks.transform(role("writer"), ctxOf(req), String(b.instruction), String(b.selection ?? ""), String(b.before ?? ""), String(b.after ?? ""), b.placement === "insert" ? "insert" : "replace", signal, Boolean(b.library))));
 });
 
 app.post("/api/chat", (req, res) => {
   const signal = abortOnClose(res);
   const b = req.body;
-  void withActivity("Chat", () => sse(res, tasks.chat(role("writer"), getSettings(), ctxOf(req), String(b.markdown ?? ""), (b.messages ?? []) as ChatTurn[], Boolean(b.web), signal)));
+  void withActivity("Chat", () => sse(res, tasks.chat(role("writer"), getSettings(), ctxOf(req), String(b.markdown ?? ""), (b.messages ?? []) as ChatTurn[], Boolean(b.web), signal, String(b.librarySource ?? ""))));
+});
+
+app.use("/api/export", exportRouter);
+app.use("/api/scholarship", scholarship);
+
+// The citation check reads attached files before looking for a source online.
+registerCitationTextProvider(async (ref, { docId }) => {
+  const found = docId ? libraryTextFor(docId, ref.id) : null;
+  return found && { label: found.file.title, pages: found.pages };
 });
 
 // ---------------------------------------------------------------- behind the scenes

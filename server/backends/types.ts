@@ -34,6 +34,8 @@ export interface JsonResult<T> {
   data: T;
   /** Sources the backend consulted on its own (native web tools). */
   sources: Source[];
+  /** The model that actually answered, when the backend reports it. */
+  model?: string;
 }
 
 export interface Backend {

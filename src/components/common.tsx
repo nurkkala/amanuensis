@@ -1,7 +1,7 @@
 import DOMPurify from "dompurify";
 import katex from "katex";
 import { marked } from "marked";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { createStore, useStore } from "../lib/store";
 
 // ------------------------------------------------------------------ icons
@@ -34,8 +34,11 @@ const paths: Record<string, string> = {
   globe: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20",
   stop: "M6 6h12v12H6z",
   download: "M12 3v12m0 0-4-4m4 4 4-4M4 17v3h16v-3",
+  export: "M12 15V3m0 0L8 7m4-4 4 4M6 11H5v10h14V11h-1",
   print: "M6 9V3h12v6M6 18H4v-7h16v7h-2M8 14h8v7H8z",
+  outline: "M4 5h4M4 12h4M4 19h4M11 5h9M14 12h6M14 19h6",
   eye: "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12ZM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z",
+  history: "M4 4v5h5M4.6 9a8 8 0 1 1-.6 4.5M12 8v4.5l3 2",
   refresh: "M20 11a8 8 0 0 0-14.7-4.3L4 8M4 4v4h4M4 13a8 8 0 0 0 14.7 4.3L20 16m0 4v-4h-4",
 };
 
@@ -119,6 +122,42 @@ export function openDialog<T>(spec: DialogSpec): Promise<T | null> {
   });
 }
 
+/**
+ * Keep the keyboard in an open dialog. Safari doesn't focus a button when it's clicked, so
+ * without this Esc and Tab would go to the page behind.
+ */
+export function DialogBox(props: ComponentProps<"div">) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    const before = document.activeElement as HTMLElement | null;
+    if (el && !el.contains(before)) el.focus({ preventScroll: true });
+    // A dialog opened from another one hands the keyboard back to it.
+    return () => {
+      const parent = before?.closest<HTMLElement>(".modal");
+      if (parent?.isConnected) setTimeout(() => document.activeElement === document.body && parent.focus({ preventScroll: true }));
+    };
+  }, []);
+  return <div {...props} ref={ref} tabIndex={-1} role="dialog" aria-modal="true" />;
+}
+
+/** One open dialog. */
+function DialogFrame({ d, close }: { d: DialogSpec; close: (v: unknown) => void }) {
+  return (
+    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && close(null)}>
+      <DialogBox className={`modal ${d.wide ? "modal-wide" : ""}`} aria-label={d.title} onKeyDown={(e) => e.key === "Escape" && close(null)}>
+        <div className="modal-head">
+          <h2>{d.title}</h2>
+          <button className="icon-btn" onClick={() => close(null)} aria-label="Close">
+            <Icon name="x" />
+          </button>
+        </div>
+        {d.body(close)}
+      </DialogBox>
+    </div>
+  );
+}
+
 export function DialogHost() {
   const stack = useStore(dialogs, (s) => s.stack);
   return (
@@ -128,19 +167,7 @@ export function DialogHost() {
           dialogs.set((s) => ({ stack: s.stack.filter((x) => x.id !== d.id) }));
           d.resolve(v);
         };
-        return (
-          <div key={d.id} className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && close(null)}>
-            <div className={`modal ${d.wide ? "modal-wide" : ""}`} role="dialog" aria-label={d.title} onKeyDown={(e) => e.key === "Escape" && close(null)}>
-              <div className="modal-head">
-                <h2>{d.title}</h2>
-                <button className="icon-btn" onClick={() => close(null)} aria-label="Close">
-                  <Icon name="x" />
-                </button>
-              </div>
-              {d.body(close)}
-            </div>
-          </div>
-        );
+        return <DialogFrame key={d.id} d={d} close={close} />;
       })}
     </>
   );

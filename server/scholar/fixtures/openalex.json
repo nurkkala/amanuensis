@@ -1,0 +1,1029 @@
+{
+ "meta": {
+  "count": 105834
+ },
+ "results": [
+  {
+   "id": "https://openalex.org/W4409361801",
+   "doi": "https://doi.org/10.21649/akemu.v30i4.5799",
+   "title": "Sleep Deprivation, Memory Complaints, and Aggression among Medical Students",
+   "type": "article",
+   "publication_date": "2024-12-31",
+   "authorships": [
+    {
+     "author": {
+      "display_name": "Najia Zülfiqar"
+     }
+    },
+    {
+     "author": {
+      "display_name": "Alveera Habib"
+     }
+    },
+    {
+     "author": {
+      "display_name": "Hifza Akram"
+     }
+    }
+   ],
+   "primary_location": {
+    "id": "doi:10.21649/akemu.v30i4.5799",
+    "doi": "https://doi.org/10.21649/akemu.v30i4.5799",
+    "is_oa": true,
+    "landing_page_url": "https://doi.org/10.21649/akemu.v30i4.5799",
+    "pdf_url": "https://annalskemu.org/journal/index.php/annals/article/download/5799/3361",
+    "source": {
+     "id": "https://openalex.org/S2737983511",
+     "display_name": "Annals of King Edward Medical University",
+     "issn_l": "2079-0694",
+     "issn": [
+      "2079-0694",
+      "2079-7192"
+     ],
+     "is_oa": true,
+     "is_in_doaj": true,
+     "is_core": false,
+     "is_suspected_hijacked": false,
+     "listed_in": [
+      "doaj",
+      "poland-20",
+      "russia-white-list-3"
+     ],
+     "host_organization": "https://openalex.org/P4310319300",
+     "host_organization_name": "King Edward Medical University",
+     "host_organization_lineage": [
+      "https://openalex.org/P4310319300"
+     ],
+     "host_organization_lineage_names": [
+      "King Edward Medical University"
+     ],
+     "type": "journal"
+    },
+    "license": "cc-by",
+    "license_id": "https://openalex.org/licenses/cc-by",
+    "version": "publishedVersion",
+    "is_accepted": true,
+    "is_published": true,
+    "raw_source_name": "Annals of King Edward Medical University",
+    "raw_type": "journal-article"
+   },
+   "biblio": {
+    "volume": "30",
+    "issue": "4",
+    "first_page": "423",
+    "last_page": "428"
+   },
+   "ids": {
+    "openalex": "https://openalex.org/W4409361801",
+    "doi": "https://doi.org/10.21649/akemu.v30i4.5799"
+   },
+   "is_retracted": false,
+   "abstract_inverted_index": {
+    "Background:": [
+     0
+    ],
+    "Medical": [
+     1
+    ],
+    "education": [
+     2
+    ],
+    "is": [
+     3,
+     23
+    ],
+    "a": [
+     4,
+     59,
+     195,
+     213
+    ],
+    "stressful": [
+     5
+    ],
+    "academic": [
+     6
+    ],
+    "journey": [
+     7
+    ],
+    "that": [
+     8,
+     109,
+     183
+    ],
+    "harms": [
+     9
+    ],
+    "its": [
+     10
+    ],
+    "seekers'": [
+     11
+    ],
+    "cognitive": [
+     12,
+     228
+    ],
+    "and": [
+     13,
+     36,
+     51,
+     68,
+     98,
+     100,
+     116,
+     122,
+     135,
+     145,
+     173,
+     193,
+     229,
+     235
+    ],
+    "behavioral": [
+     14,
+     230
+    ],
+    "functioning.": [
+     15,
+     231
+    ],
+    "Where": [
+     16
+    ],
+    "one": [
+     17
+    ],
+    "whole": [
+     18
+    ],
+    "night": [
+     19
+    ],
+    "of": [
+     20,
+     32,
+     45,
+     62,
+     119,
+     125,
+     155,
+     185,
+     201,
+     207,
+     215,
+     223
+    ],
+    "sleep": [
+     21,
+     27,
+     46,
+     114,
+     133,
+     140,
+     186,
+     225
+    ],
+    "satiation": [
+     22
+    ],
+    "crucial": [
+     24
+    ],
+    "for": [
+     25,
+     226
+    ],
+    "health,": [
+     26
+    ],
+    "deprivation": [
+     28,
+     47,
+     165
+    ],
+    "can": [
+     29
+    ],
+    "impair": [
+     30
+    ],
+    "memory": [
+     31,
+     49,
+     120,
+     148,
+     162,
+     171,
+     174,
+     191
+    ],
+    "the": [
+     33,
+     43,
+     77,
+     91,
+     199,
+     221
+    ],
+    "learned": [
+     34
+    ],
+    "material": [
+     35
+    ],
+    "emotional": [
+     37
+    ],
+    "regulation.": [
+     38
+    ],
+    "Objective:": [
+     39
+    ],
+    "This": [
+     40
+    ],
+    "study": [
+     41,
+     83
+    ],
+    "examined": [
+     42
+    ],
+    "link": [
+     44
+    ],
+    "with": [
+     48,
+     170,
+     177,
+     190
+    ],
+    "complaints": [
+     50,
+     121,
+     149,
+     192
+    ],
+    "aggression": [
+     52
+    ],
+    "among": [
+     53
+    ],
+    "medical": [
+     54,
+     63,
+     110,
+     127,
+     156,
+     202,
+     208,
+     242
+    ],
+    "students.": [
+     55,
+     203,
+     243
+    ],
+    "Method:": [
+     56
+    ],
+    "It": [
+     57
+    ],
+    "was": [
+     58,
+     187
+    ],
+    "cross-sectional": [
+     60
+    ],
+    "survey": [
+     61
+    ],
+    "students": [
+     64,
+     111,
+     157,
+     209
+    ],
+    "aged": [
+     65
+    ],
+    "between": [
+     66
+    ],
+    "19": [
+     67
+    ],
+    "22": [
+     69
+    ],
+    "(M": [
+     70
+    ],
+    "=": [
+     71,
+     74
+    ],
+    "20.5,": [
+     72
+    ],
+    "SD": [
+     73
+    ],
+    "0.87)": [
+     75
+    ],
+    "from": [
+     76
+    ],
+    "Abbottabad": [
+     78
+    ],
+    "district": [
+     79
+    ],
+    "in": [
+     80,
+     210
+    ],
+    "Pakistan.": [
+     81
+    ],
+    "The": [
+     82,
+     105,
+     179,
+     205
+    ],
+    "involved": [
+     84
+    ],
+    "convenience": [
+     85
+    ],
+    "sampling": [
+     86
+    ],
+    "to": [
+     87,
+     219,
+     240
+    ],
+    "gather": [
+     88
+    ],
+    "information": [
+     89
+    ],
+    "on": [
+     90,
+     198
+    ],
+    "Epworth": [
+     92
+    ],
+    "Sleepiness": [
+     93
+    ],
+    "Scale,": [
+     94,
+     97
+    ],
+    "Memory": [
+     95
+    ],
+    "Complaint": [
+     96
+    ],
+    "Buss": [
+     99
+    ],
+    "Perry": [
+     101
+    ],
+    "Aggression": [
+     102
+    ],
+    "Questionnaire.": [
+     103
+    ],
+    "Results:": [
+     104
+    ],
+    "descriptive": [
+     106
+    ],
+    "analysis": [
+     107
+    ],
+    "shows": [
+     108
+    ],
+    "experienced": [
+     112
+    ],
+    "moderate-to-severe": [
+     113
+    ],
+    "problems": [
+     115
+    ],
+    "moderate": [
+     117,
+     139,
+     143
+    ],
+    "levels": [
+     118
+    ],
+    "aggression.": [
+     123,
+     178
+    ],
+    "Out": [
+     124
+    ],
+    "300": [
+     126
+    ],
+    "students,": [
+     128
+    ],
+    "48.7%": [
+     129
+    ],
+    "reported": [
+     130,
+     137
+    ],
+    "having": [
+     131,
+     138
+    ],
+    "high": [
+     132
+    ],
+    "deprivation,": [
+     134
+    ],
+    "42.7%": [
+     136
+    ],
+    "deprivation.": [
+     141
+    ],
+    "While": [
+     142
+    ],
+    "(47.7%)": [
+     144
+    ],
+    "severe": [
+     146
+    ],
+    "(32.7%)": [
+     147
+    ],
+    "were": [
+     150
+    ],
+    "more": [
+     151
+    ],
+    "common,": [
+     152
+    ],
+    "only": [
+     153
+    ],
+    "3.7%": [
+     154
+    ],
+    "said": [
+     158
+    ],
+    "they": [
+     159
+    ],
+    "had": [
+     160,
+     166,
+     194
+    ],
+    "no": [
+     161
+    ],
+    "problems.": [
+     163
+    ],
+    "Sleep": [
+     164
+    ],
+    "significant": [
+     167
+    ],
+    "positive": [
+     168
+    ],
+    "correlation": [
+     169
+    ],
+    "issues,": [
+     172
+    ],
+    "issues": [
+     175
+    ],
+    "correlated": [
+     176
+    ],
+    "study's": [
+     180
+    ],
+    "findings": [
+     181
+    ],
+    "demonstrated": [
+     182
+    ],
+    "lack": [
+     184,
+     214
+    ],
+    "strongly": [
+     188
+    ],
+    "associated": [
+     189
+    ],
+    "negligible": [
+     196
+    ],
+    "effect": [
+     197
+    ],
+    "aggressiveness": [
+     200
+    ],
+    "Conclusion:": [
+     204
+    ],
+    "majority": [
+     206
+    ],
+    "Pakistan": [
+     211
+    ],
+    "experience": [
+     212
+    ],
+    "sleep.": [
+     216
+    ],
+    "They": [
+     217
+    ],
+    "need": [
+     218
+    ],
+    "value": [
+     220
+    ],
+    "importance": [
+     222
+    ],
+    "sufficient": [
+     224
+    ],
+    "effective": [
+     227
+    ],
+    "Adequate": [
+     232
+    ],
+    "screening,": [
+     233
+    ],
+    "prevention,": [
+     234
+    ],
+    "intervention": [
+     236
+    ],
+    "should": [
+     237
+    ],
+    "be": [
+     238
+    ],
+    "administered": [
+     239
+    ],
+    "at-risk": [
+     241
+    ]
+   },
+   "open_access": {
+    "is_oa": true,
+    "oa_status": "gold",
+    "oa_url": "https://annalskemu.org/journal/index.php/annals/article/download/5799/3361",
+    "any_repository_has_fulltext": true
+   }
+  },
+  {
+   "id": "https://openalex.org/W2114469406",
+   "doi": "https://doi.org/10.1177/0956797614534694",
+   "title": "Sleep Deprivation and False Memories",
+   "type": "article",
+   "publication_date": "2014-07-16",
+   "authorships": [
+    {
+     "author": {
+      "display_name": "Steven J. Frenda"
+     }
+    },
+    {
+     "author": {
+      "display_name": "Lawrence Patihis"
+     }
+    },
+    {
+     "author": {
+      "display_name": "Elizabeth F. Loftus"
+     }
+    },
+    {
+     "author": {
+      "display_name": "Holly C. Lewis"
+     }
+    },
+    {
+     "author": {
+      "display_name": "Kimberly M. Fenn"
+     }
+    }
+   ],
+   "primary_location": {
+    "id": "doi:10.1177/0956797614534694",
+    "doi": "https://doi.org/10.1177/0956797614534694",
+    "is_oa": false,
+    "landing_page_url": "https://doi.org/10.1177/0956797614534694",
+    "pdf_url": null,
+    "source": {
+     "id": "https://openalex.org/S58854535",
+     "display_name": "Psychological Science",
+     "issn_l": "0956-7976",
+     "issn": [
+      "0956-7976",
+      "1467-9280"
+     ],
+     "is_oa": false,
+     "is_in_doaj": false,
+     "is_core": true,
+     "is_suspected_hijacked": false,
+     "listed_in": [
+      "abdc-a-star",
+      "anvur-scientific",
+      "cwts-core",
+      "dongbi-a",
+      "erih-plus",
+      "fnege-2",
+      "ft50",
+      "jufo-3",
+      "ki-jl-3",
+      "medline",
+      "norway-2",
+      "poland-200",
+      "russia-white-list-1",
+      "vabb-shw",
+      "xinrui-top"
+     ],
+     "host_organization": "https://openalex.org/P4310320017",
+     "host_organization_name": "SAGE Publishing",
+     "host_organization_lineage": [
+      "https://openalex.org/P4310320017"
+     ],
+     "host_organization_lineage_names": [
+      "SAGE Publishing"
+     ],
+     "type": "journal"
+    },
+    "license": null,
+    "license_id": null,
+    "version": "publishedVersion",
+    "is_accepted": true,
+    "is_published": true,
+    "raw_source_name": "Psychological Science",
+    "raw_type": "journal-article"
+   },
+   "biblio": {
+    "volume": "25",
+    "issue": "9",
+    "first_page": "1674",
+    "last_page": "1681"
+   },
+   "ids": {
+    "openalex": "https://openalex.org/W2114469406",
+    "doi": "https://doi.org/10.1177/0956797614534694",
+    "mag": "2114469406",
+    "pmid": "https://pubmed.ncbi.nlm.nih.gov/25031301"
+   },
+   "is_retracted": false,
+   "abstract_inverted_index": {
+    "Many": [
+     0
+    ],
+    "studies": [
+     1
+    ],
+    "have": [
+     2,
+     13,
+     98,
+     128
+    ],
+    "investigated": [
+     3,
+     14
+    ],
+    "factors": [
+     4
+    ],
+    "that": [
+     5,
+     29,
+     63
+    ],
+    "affect": [
+     6
+    ],
+    "susceptibility": [
+     7,
+     57,
+     122
+    ],
+    "to": [
+     8,
+     58,
+     114,
+     123
+    ],
+    "false": [
+     9,
+     24,
+     44,
+     59,
+     75,
+     81,
+     124
+    ],
+    "memories.": [
+     10,
+     60,
+     76
+    ],
+    "However,": [
+     11
+    ],
+    "few": [
+     12
+    ],
+    "the": [
+     15,
+     21,
+     37,
+     47,
+     71,
+     103,
+     112,
+     116
+    ],
+    "role": [
+     16
+    ],
+    "of": [
+     17,
+     23,
+     49,
+     52,
+     73,
+     118
+    ],
+    "sleep": [
+     18,
+     30,
+     41,
+     54,
+     67,
+     78,
+     90,
+     119
+    ],
+    "deprivation": [
+     19,
+     31,
+     55,
+     68,
+     79,
+     104,
+     120
+    ],
+    "in": [
+     20,
+     83
+    ],
+    "formation": [
+     22
+    ],
+    "memories,": [
+     25,
+     125
+    ],
+    "despite": [
+     26
+    ],
+    "overwhelming": [
+     27
+    ],
+    "evidence": [
+     28
+    ],
+    "impairs": [
+     32
+    ],
+    "cognitive": [
+     33
+    ],
+    "function.": [
+     34
+    ],
+    "We": [
+     35,
+     61
+    ],
+    "examined": [
+     36
+    ],
+    "relationship": [
+     38
+    ],
+    "between": [
+     39
+    ],
+    "self-reported": [
+     40
+    ],
+    "duration": [
+     42
+    ],
+    "and": [
+     43,
+     46
+    ],
+    "memories": [
+     45,
+     82
+    ],
+    "effect": [
+     48,
+     101,
+     117
+    ],
+    "24": [
+     50
+    ],
+    "hr": [
+     51
+    ],
+    "total": [
+     53
+    ],
+    "on": [
+     56,
+     121
+    ],
+    "found": [
+     62
+    ],
+    "under": [
+     64
+    ],
+    "certain": [
+     65
+    ],
+    "conditions,": [
+     66
+    ],
+    "can": [
+     69,
+     127
+    ],
+    "increase": [
+     70
+    ],
+    "risk": [
+     72
+    ],
+    "developing": [
+     74
+    ],
+    "Specifically,": [
+     77
+    ],
+    "increased": [
+     80
+    ],
+    "a": [
+     84,
+     99
+    ],
+    "misinformation": [
+     85
+    ],
+    "task": [
+     86
+    ],
+    "when": [
+     87,
+     102
+    ],
+    "participants": [
+     88
+    ],
+    "were": [
+     89
+    ],
+    "deprived": [
+     91
+    ],
+    "during": [
+     92
+    ],
+    "event": [
+     93,
+     107
+    ],
+    "encoding,": [
+     94
+    ],
+    "but": [
+     95
+    ],
+    "did": [
+     96
+    ],
+    "not": [
+     97
+    ],
+    "significant": [
+     100
+    ],
+    "occurred": [
+     105
+    ],
+    "after": [
+     106
+    ],
+    "encoding.": [
+     108
+    ],
+    "These": [
+     109
+    ],
+    "experiments": [
+     110
+    ],
+    "are": [
+     111
+    ],
+    "first": [
+     113
+    ],
+    "investigate": [
+     115
+    ],
+    "which": [
+     126
+    ],
+    "dire": [
+     129
+    ],
+    "consequences.": [
+     130
+    ]
+   },
+   "open_access": {
+    "is_oa": true,
+    "oa_status": "green",
+    "oa_url": "https://papers.ssrn.com/sol3/Delivery.cfm/SSRN_ID2554561_code1050716.pdf?abstractid=2554561&mirid=1",
+    "any_repository_has_fulltext": true
+   }
+  }
+ ],
+ "group_by": []
+}

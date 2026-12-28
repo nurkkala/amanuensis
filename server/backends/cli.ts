@@ -75,6 +75,19 @@ async function version(command: string): Promise<string> {
   return (await collect(proc)).trim();
 }
 
+/**
+ * The model that answered, from a `claude -p` result's modelUsage. Claude Code also
+ * uses a small helper model (Haiku) to digest fetched web pages, which can produce more
+ * tokens than the main model, so helpers are set aside when another model is present.
+ */
+function mainModel(usage?: Record<string, { outputTokens?: number }>): string | undefined {
+  let entries = Object.entries(usage ?? {});
+  if (!entries.length) return undefined;
+  const main = entries.filter(([name]) => !/haiku/i.test(name));
+  if (main.length) entries = main;
+  return entries.sort((a, b) => (b[1].outputTokens ?? 0) - (a[1].outputTokens ?? 0))[0][0];
+}
+
 /** Pull token usage out of a `claude -p` result message into the trace. */
 function recordClaudeUsage(msg: any) {
   const u = msg?.usage;
@@ -131,11 +144,11 @@ export class ClaudeCliBackend implements Backend {
     } catch (err) {
       throw new Error(`claude ${(err as Error).message}`);
     }
-    const result = JSON.parse(out) as { is_error?: boolean; result?: string; structured_output?: unknown };
+    const result = JSON.parse(out) as { is_error?: boolean; result?: string; structured_output?: unknown; modelUsage?: Record<string, { outputTokens?: number }> };
     recordClaudeUsage(result);
     if (result.is_error) throw new Error(`claude: ${result.result ?? "unknown error"}`);
     const value = result.structured_output ?? extractJson(result.result ?? "");
-    return { data: validate(req.schema, value), sources: [] };
+    return { data: validate(req.schema, value), sources: [], model: mainModel(result.modelUsage) };
   }
 
   async *streamText(req: StreamRequest): AsyncIterable<StreamEvent> {

@@ -1,0 +1,257 @@
+/* References, paper search and the citation check */
+
+/* Five tabs have to fit the panel, even with a count and a spinner showing. */
+.tabs {
+  gap: 0;
+  padding: 8px 4px 0;
+  container-type: inline-size;
+}
+.tabs button {
+  flex: 0 1 auto;
+  gap: 5px;
+  padding: 8px 5px 9px;
+  white-space: nowrap;
+  font-size: 13px;
+}
+@container (max-width: 382px) {
+  .tabs button > svg {
+    display: none;
+  }
+}
+/* A count or spinner takes the icon's place. */
+.tabs button:has(.count, .spinner) > svg {
+  display: none;
+}
+
+.sch-add {
+  margin-bottom: 12px;
+}
+.sch-add-row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.sch-add-row textarea {
+  flex: 1;
+  resize: none;
+  min-width: 0;
+  field-sizing: content;
+  max-height: 160px;
+}
+.sch-add-row .btn {
+  flex: none;
+  white-space: nowrap;
+}
+.sch-add-more {
+  display: flex;
+  gap: 14px;
+  margin: 6px 2px 0;
+}
+.sch-add-more .link-btn {
+  color: var(--accent);
+}
+.sch-note {
+  margin: 6px 2px 0;
+  color: var(--v-supported);
+}
+.sch-note.bad {
+  color: var(--v-disputed);
+}
+.sch-add .working {
+  margin-top: 6px;
+}
+
+.sch-papers {
+  margin-top: 12px;
+}
+.sch-papers > .small-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.sch-paper,
+.sch-ref {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.sch-paper details summary,
+.sch-places summary {
+  cursor: pointer;
+  color: var(--ink-2);
+  width: fit-content;
+}
+.sch-abstract {
+  margin: 4px 0 0;
+  color: var(--ink-2);
+  max-height: 220px;
+  overflow: auto;
+}
+
+.sch-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sch-tools .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.sch-ref-title {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.sch-ref-title a {
+  color: var(--ink);
+  text-decoration: none;
+}
+.sch-ref-title a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.sch-ref-line {
+  color: var(--ink-2);
+}
+.sch-ref-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+.sch-ref-meta .mono {
+  overflow-wrap: anywhere;
+}
+.sch-places {
+  margin-top: 4px;
+}
+.sch-places .link-btn {
+  font-size: 12px;
+  display: block;
+  text-align: left;
+  color: var(--ink-2);
+  padding: 4px 0 4px 10px;
+  border-left: 2px solid var(--line-2);
+  margin-top: 4px;
+}
+.sch-places .link-btn:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.sch-ref-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 6px;
+}
+.sch-block {
+  display: block;
+}
+
+.sch-missing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-start;
+  gap: 4px 10px;
+  margin-bottom: 10px;
+}
+.sch-missing .link-btn {
+  font-family: var(--mono);
+  font-size: 12px;
+  text-decoration: underline;
+}
+.sch-undo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  margin: 8px 0;
+  border-radius: 8px;
+  background: var(--accent-soft);
+}
+
+a.tag.sch-notice {
+  text-decoration: underline;
+}
+.tag.sch-notice {
+  color: var(--v-refuted);
+  background: color-mix(in srgb, var(--v-refuted) 14%, transparent);
+  width: fit-content;
+}
+.tag.sch-concern {
+  color: var(--v-disputed);
+  background: color-mix(in srgb, var(--v-disputed) 14%, transparent);
+}
+.sch-warning {
+  color: var(--v-refuted);
+}
+
+.sch-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 14px;
+}
+.sch-form .wide {
+  grid-column: 1 / -1;
+}
+.sch-form .input {
+  width: 100%;
+}
+
+.sch-form .modal-actions {
+  position: sticky;
+  bottom: -18px;
+  margin: 0 0 -18px;
+  padding: 12px 0;
+  background: var(--raised);
+  border-top: 1px solid var(--line);
+}
+
+.sch-zotero {
+  max-height: 340px;
+  margin-top: 10px;
+}
+.sch-zotero-item {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 7px 4px;
+  cursor: pointer;
+}
+
+.sch-check {
+  border-left: 3px solid var(--line-2);
+  padding-left: 10px;
+}
+.sch-check.sch-v-supported {
+  border-left-color: var(--v-supported);
+}
+.sch-check.sch-v-partially_supported {
+  border-left-color: var(--v-partial);
+}
+.sch-check.sch-v-refuted {
+  border-left-color: var(--v-refuted);
+}
+.sch-check .card-head {
+  flex-wrap: wrap;
+}
+.sch-who {
+  color: var(--ink-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sch-statement {
+  display: block;
+  text-align: left;
+}
+.scholarly-setting {
+  display: block;
+  margin-top: 12px;
+}
+
+.sch-flash {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}

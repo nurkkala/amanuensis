@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
 import path from "node:path";
 import type { BackendConfig, Role, Settings } from "../shared/schemas.js";
 import { ClaudeCliBackend, CodexCliBackend } from "./backends/cli.js";
@@ -6,6 +6,8 @@ import { DemoBackend } from "./backends/demo.js";
 import { OllamaBackend, OpenAICompatBackend } from "./backends/http.js";
 import { TracedBackend } from "./backends/traced.js";
 import type { Backend } from "./backends/types.js";
+import { writeFileAtomic } from "./fs-safe.js";
+import { checkSettings } from "./settings-check.js";
 
 export const DATA_DIR = path.resolve(process.env.AMANUENSIS_DATA ?? "data");
 const FILE = path.join(DATA_DIR, "settings.json");
@@ -14,7 +16,7 @@ function defaults(): Settings {
   const backends: BackendConfig[] = [
     { id: "claude-cli", kind: "claude-cli", label: "Claude Code CLI (subscription)", model: "", baseUrl: "", apiKey: "", command: "claude" },
     { id: "codex-cli", kind: "codex-cli", label: "Codex CLI (subscription)", model: "", baseUrl: "", apiKey: "", command: "codex" },
-    { id: "ollama", kind: "ollama", label: "Ollama", model: "qwen3:8b", baseUrl: "http://localhost:11434", apiKey: "", command: "" },
+    { id: "ollama", kind: "ollama", label: "Ollama", model: "gemma4:12b", baseUrl: "http://localhost:11434", apiKey: "", command: "" },
     { id: "omlx", kind: "openai", label: "oMLX", model: "", baseUrl: "http://localhost:8000/v1", apiKey: "", command: "" },
     { id: "demo", kind: "demo", label: "Demo (no AI)", model: "", baseUrl: "", apiKey: "", command: "" },
   ];
@@ -23,7 +25,7 @@ function defaults(): Settings {
     backends,
     roles: { watcher: main, researcher: main, writer: main },
     watch: { mode: "pauses", delayMs: 2500, autoFactCheck: true },
-    search: { provider: "wikipedia", baseUrl: "", apiKey: "" },
+    search: { provider: "wikipedia", baseUrl: "", apiKey: "", scholarly: "auto" },
   };
 }
 
@@ -47,7 +49,12 @@ export function getSettings(): Settings {
       }
       return current;
     } catch {
-      /* corrupt file: start over */
+      // Unreadable: start over, but keep the file, which may hold keys worth recovering.
+      try {
+        renameSync(FILE, path.join(DATA_DIR, `settings.unreadable-${Date.now()}.json`));
+      } catch {
+        /* leave it */
+      }
     }
   }
   current = base;
@@ -67,7 +74,8 @@ export function publicSettings(): Settings {
   };
 }
 
-export function saveSettings(next: Settings): Settings {
+export function saveSettings(input: unknown): Settings {
+  const next = checkSettings(input);
   const prev = getSettings();
   // A masked value coming back from the browser means "unchanged".
   const keep = (incoming: string, old: string) => (incoming.startsWith(MASK) ? old : incoming);
@@ -80,8 +88,7 @@ export function saveSettings(next: Settings): Settings {
     if (!merged.backends.some((b) => b.id === merged.roles[role])) merged.roles[role] = merged.backends[0]?.id ?? "demo";
   }
   mkdirSync(DATA_DIR, { recursive: true });
-  writeFileSync(FILE, JSON.stringify(merged, null, 2));
-  chmodSync(FILE, 0o600);
+  writeFileAtomic(FILE, JSON.stringify(merged, null, 2), 0o600);
   current = merged;
   instances.clear();
   return publicSettings();

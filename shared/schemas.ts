@@ -49,7 +49,7 @@ export const SourceSchema = z.object({
 
 export const FactCheckSchema = z.object({
   verdict: z.enum(["supported", "partially_supported", "disputed", "refuted", "unverifiable"]),
-  confidence: z.number().describe("0 to 1"),
+  confidence: z.number().describe("How sure you are of the verdict, as a fraction from 0 to 1 (e.g. 0.85)."),
   summary: z.string().describe("Two or three sentences on what the evidence says."),
   correction: z.string().describe("A corrected version of the claim's wording if it is wrong or imprecise, else empty string."),
   sources: z.array(SourceSchema),
@@ -80,6 +80,76 @@ export const DocReviewSchema = z.object({
   ),
 });
 
+const Location = z
+  .string()
+  .describe("Where in the document, as a short verbatim quote (at most 12 words, copied character for character) from that place; empty string if nowhere.");
+
+/** Curriculum: how learning objectives line up with teaching, practice and assessment. */
+export const AlignmentSchema = z.object({
+  summary: z.string().describe("Two or three sentences on how well the material is aligned overall."),
+  objectives: z.array(
+    z.object({
+      objective: z.string().describe("The objective as written in the document, verbatim; or, if the document states none, a concise objective inferred from the content."),
+      stated: z.boolean().describe("True if the document states this objective explicitly."),
+      measurable: z.boolean().describe("True if it uses an observable, assessable verb (configure, explain, diagnose…), not 'understand', 'know' or 'learn about'."),
+      rewrite: z.string().describe("A specific, measurable rewording if it is not measurable or is vague; otherwise an empty string."),
+      taught: Location.describe("Where the material teaches this objective: a short verbatim quote from there, or empty if it is never taught."),
+      practised: Location.describe("Where the learner practises it (exercise, lab, activity): a short verbatim quote, or empty."),
+      assessed: Location.describe("Where it is assessed (quiz, knowledge check, assignment): a short verbatim quote, or empty."),
+      gap: z.string().describe("What is missing or weak for this objective, in one sentence; empty if it is fully covered."),
+    }),
+  ),
+  orphans: z
+    .array(
+      z.object({
+        quote: Location.describe("A short verbatim quote from the orphaned item."),
+        problem: z.string().describe("Why it is orphaned, e.g. a quiz question that tests something no objective covers, or a long section that serves no objective."),
+      }),
+    )
+    .describe("Practice, assessment or substantial content that does not map to any objective."),
+  suggestions: z.array(
+    z.object({
+      priority: z.enum(["high", "medium", "low"]),
+      suggestion: z.string().describe("A concrete change that would improve alignment."),
+    }),
+  ),
+});
+
+const OutlineSection = z.object({
+  level: z.number().int().describe("Heading level, 1 to 4."),
+  title: z.string().describe("The heading text, without any # marks."),
+  intent: z.string().describe("One sentence on what this section must achieve for the reader (its purpose, not a summary)."),
+});
+
+/** A proposed outline, or the subsections of one section. */
+export const OutlineSchema = z.object({
+  note: z.string().describe("One or two sentences explaining the structure you chose."),
+  sections: z.array(OutlineSection),
+});
+
+/** Sections the document lacks. */
+export const OutlineGapsSchema = z.object({
+  summary: z.string().describe("One or two sentences on the structure as a whole."),
+  additions: z.array(
+    OutlineSection.extend({
+      after: z.string().describe("The exact text of the existing heading this new section should follow; empty string to put it at the end."),
+      why: z.string().describe("Why the document needs this section, in one sentence."),
+    }),
+  ),
+});
+
+/** A better order for existing sections. */
+export const RestructureSchema = z.object({
+  summary: z.string().describe("One or two sentences on why the new order reads better; say so if the current order is fine."),
+  moves: z.array(
+    z.object({
+      section: z.string().describe("The exact text of the heading to move (it moves with everything under it)."),
+      before: z.string().describe("The exact text of the heading it should come before, at the same level; empty string to move it to the end of its parent."),
+      why: z.string(),
+    }),
+  ),
+});
+
 export const QueriesSchema = z.object({ queries: z.array(z.string()) });
 
 export type Suggestion = z.infer<typeof SuggestionSchema>;
@@ -90,17 +160,36 @@ export type FactCheck = z.infer<typeof FactCheckSchema>;
 export type Finding = z.infer<typeof FindingSchema>;
 export type Research = z.infer<typeof ResearchSchema>;
 export type DocReview = z.infer<typeof DocReviewSchema>;
+export type Alignment = z.infer<typeof AlignmentSchema>;
+export type Outline = z.infer<typeof OutlineSchema>;
+export type OutlineGaps = z.infer<typeof OutlineGapsSchema>;
+export type Restructure = z.infer<typeof RestructureSchema>;
+export type OutlineAction = "propose" | "expand" | "missing" | "restructure" | "revise";
 
-export const WRITING_MODES = ["technical", "scientific", "engineering", "creative", "general"] as const;
+/** A change to the document's outline that chat can propose, applied with one click. */
+export type OutlineOp =
+  | { op: "add"; title: string; level?: number; intent?: string; after?: string }
+  | { op: "move"; section: string; before?: string }
+  | { op: "rename"; section: string; title: string }
+  | { op: "note"; section: string; intent: string }
+  | { op: "split"; section: string; into: { title: string; intent?: string }[] }
+  | { op: "delete"; section: string };
+
+export const WRITING_MODES = ["technical", "scientific", "engineering", "curriculum", "creative", "general"] as const;
 export type WritingMode = (typeof WRITING_MODES)[number];
 
 /** What the browser tells the server about the document being written. */
 export interface DocContext {
   title: string;
   mode: WritingMode;
+  purpose: string;
   audience: string;
   styleNotes: string;
   outline: string[]; // headings, in order
+  /** Lets the server draw on the document's library and style guide. */
+  docId?: string;
+  /** The author's style guide as prompt lines, filled in by the server. */
+  style?: string;
 }
 
 /** "openai" means a local server that speaks the OpenAI-compatible protocol (oMLX, LM Studio…), never a cloud API. */
@@ -117,13 +206,16 @@ export interface BackendConfig {
   baseUrl: string; // ollama / openai-compatible
   apiKey: string; // openai-compatible (masked when sent to the browser)
   command: string; // CLI backends: path to the executable
+  /** Ollama: let thinking-capable models reason before answering (slower; off by default). */
+  think?: boolean;
 }
 
 export interface Settings {
   backends: BackendConfig[];
   roles: Record<Role, string>; // role -> backend id
   watch: { mode: WatchMode; delayMs: number; autoFactCheck: boolean };
-  search: { provider: SearchProviderKind; baseUrl: string; apiKey: string };
+  /** `scholarly`: search Crossref, OpenAlex, PubMed and arXiv too. "auto" (the default) does so when the topic calls for it. */
+  search: { provider: SearchProviderKind; baseUrl: string; apiKey: string; scholarly?: "auto" | "always" | "off" };
 }
 
 export interface BackendStatus {
@@ -141,6 +233,13 @@ export type StreamEvent =
   | { type: "source"; source: Source }
   | { type: "error"; message: string }
   | { type: "done" };
+
+/** Which AI produced a result, shown on its card. */
+export interface Author {
+  backend: string; // the backend's label, e.g. "Claude Code CLI"
+  kind: BackendKind;
+  model?: string; // the model that answered, when known
+}
 
 /** One exchange behind the scenes: a model call, a web search or a page read. */
 export interface TraceEntry {

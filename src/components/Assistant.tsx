@@ -1,12 +1,20 @@
 import type { Editor } from "@tiptap/core";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { annoState, dispatchAnno, type Annotation } from "../editor/annotations";
-import { appendToParagraph, cite, insertAfter, researchSelection, reviewDocument, reviewParagraphAtCursor } from "../lib/amanuensis";
+import { appendToParagraph, checkAlignment, cite, insertAfter, jumpTo, researchSelection, reviewDocument, reviewParagraphAtCursor, rewriteObjective } from "../lib/amanuensis";
 import { stream } from "../lib/api";
+import type { Alignment } from "../../shared/schemas";
 import { app, backendLabel, docContext, editorRef, rememberSources, type ChatMessage, type ResearchItem, type Tab } from "../lib/app";
 import { uid, useStore } from "../lib/store";
-import { ClaimCard, SourceRow, SuggestionCard } from "./cards";
+import { AuthorLine, ClaimCard, SourceRow, SuggestionCard } from "./cards";
 import { confirmDialog, Icon, Markdown, Spinner } from "./common";
+import { CitationCheckCard } from "./CitationCheck";
+import { ChatSourceChip } from "./Library";
+import { CheckCount, ChecksTab, LearnCard } from "./ChecksTab";
+import { OutlineTab } from "./OutlineTab";
+import { SourcesTab } from "./SourcesTab";
+import { chatLibrary, linkLibraryCitations } from "../lib/library";
+import { applyOp, describeOp, findSection, parseOutlineOps } from "../lib/outline";
 
 /** Re-render on every editor transaction (annotations live in editor state). */
 function useEditorTick(): Editor | null {
@@ -30,6 +38,8 @@ function useEditorTick(): Editor | null {
 
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: "margin", label: "Margin", icon: "margin" },
+  { id: "outline", label: "Outline", icon: "outline" },
+  { id: "checks", label: "Checks", icon: "check" },
   { id: "research", label: "Research", icon: "flask" },
   { id: "chat", label: "Chat", icon: "chat" },
   { id: "sources", label: "Sources", icon: "book" },
@@ -48,12 +58,15 @@ export function Assistant() {
             <Icon name={t.icon} size={15} />
             {t.label}
             {t.id === "margin" && annos.length > 0 && <span className="count">{annos.length}</span>}
+            {t.id === "checks" && <CheckCount />}
             {t.id === "research" && researchCount > 0 && <Spinner />}
           </button>
         ))}
       </nav>
       <div className="tab-body">
         {tab === "margin" && <Margin annos={annos} />}
+        {tab === "outline" && <OutlineTab />}
+        {tab === "checks" && <ChecksTab />}
         {tab === "research" && <ResearchTab />}
         {tab === "chat" && <ChatTab />}
         {tab === "sources" && <SourcesTab />}
@@ -68,6 +81,7 @@ function Margin({ annos }: { annos: Annotation[] }) {
   const [filter, setFilter] = useState<"all" | "suggestion" | "claim">("all");
   const activity = useStore(app, (s) => s.activity);
   const mode = useStore(app, (s) => s.settings?.watch.mode ?? "pauses");
+  const docMode = useStore(app, (s) => s.meta.mode);
   const shown = annos.filter((a) => filter === "all" || a.type === filter);
   const hover = (id: string | null) => editorRef.current && dispatchAnno(editorRef.current, { type: "hover", id });
   const suggestions = annos.filter((a) => a.type === "suggestion");
@@ -90,8 +104,14 @@ function Margin({ annos }: { annos: Annotation[] }) {
           <button className="btn btn-small" onClick={reviewDocument}>
             Review document
           </button>
+          {docMode === "curriculum" && (
+            <button className="btn btn-small" onClick={() => void checkAlignment()} title="Map objectives to where they're taught, practised and assessed">
+              Check alignment
+            </button>
+          )}
         </div>
       </div>
+      <LearnCard />
       {annos.length > 0 && (
         <div className="filter-row">
           {(["all", "suggestion", "claim"] as const).map((f) => (
@@ -119,7 +139,7 @@ function Margin({ annos }: { annos: Annotation[] }) {
           <p>
             {mode === "off"
               ? "Watching is off. Use Review paragraph, or turn watching on in Settings."
-              : "Write freely. When you pause after a paragraph, the Amanuensis reads it and leaves suggestions here and underlined in the text. Factual claims get checked against the web."}
+              : "Write freely. When you pause after a paragraph, Amanuensis reads it and leaves suggestions here and underlined in the text. Factual claims get checked against the web."}
           </p>
           <p className="muted small">Select text for Improve, Check and Research. Type / for blocks, equations and drafting. ⌘K asks anything.</p>
         </div>
@@ -170,11 +190,12 @@ function ResearchTab() {
 }
 
 function ResearchCard({ item }: { item: ResearchItem }) {
+  if (item.kind === "citations") return <CitationCheckCard item={item} />;
   const remove = () => app.set((s) => ({ research: s.research.filter((r) => r.id !== item.id) }));
   return (
     <div className="card research-card">
       <div className="card-head">
-        <span className="tag">{item.kind === "docreview" ? "Document review" : "Research"}</span>
+        <span className="tag">{item.kind === "docreview" ? "Document review" : item.kind === "alignment" ? "Alignment check" : "Research"}</span>
         <span className="grow" />
         <button className="icon-btn subtle" onClick={remove} aria-label="Remove">
           <Icon name="x" size={14} />
@@ -183,7 +204,7 @@ function ResearchCard({ item }: { item: ResearchItem }) {
       {item.kind === "research" && <div className="quote">{item.title}</div>}
       {item.status === "running" && (
         <div className="working">
-          <Spinner /> {item.kind === "docreview" ? "Reading the whole document…" : "Searching and reading sources…"}
+          <Spinner /> {item.kind === "research" ? "Searching and reading sources…" : "Reading the whole document…"}
         </div>
       )}
       {item.status === "error" && <div className="error-box">{item.error}</div>}
@@ -216,6 +237,8 @@ function ResearchCard({ item }: { item: ResearchItem }) {
           ))}
         </>
       )}
+      {item.alignment && <AlignmentView a={item.alignment} />}
+      {item.status === "done" && <AuthorLine parts={[{ verb: "By", author: (item.research ?? item.review ?? item.alignment)?.author }]} />}
       {item.review && (
         <>
           <p className="card-text">{item.review.overall}</p>
@@ -242,6 +265,98 @@ function ResearchCard({ item }: { item: ResearchItem }) {
         </>
       )}
     </div>
+  );
+}
+
+function Where({ quote, label }: { quote: string; label: string }) {
+  if (!quote.trim()) return <span className="al-cell al-missing" title={`Not ${label.toLowerCase()} anywhere`}>✕</span>;
+  return (
+    <button className="al-cell al-ok" title={`${label}: “${quote}” (click to jump there)`} onClick={() => jumpTo(quote)}>
+      ✓
+    </button>
+  );
+}
+
+function AlignmentView({ a }: { a: Alignment }) {
+  const covered = a.objectives.filter((o) => o.taught && o.practised && o.assessed).length;
+  return (
+    <>
+      <p className="card-text">{a.summary}</p>
+      <div className="small-head">
+        Objectives · {covered} of {a.objectives.length} taught, practised and assessed
+      </div>
+      <table className="al-table">
+        <thead>
+          <tr>
+            <th>Objective</th>
+            <th title="Taught">Teach</th>
+            <th title="Practised">Practise</th>
+            <th title="Assessed">Assess</th>
+          </tr>
+        </thead>
+        <tbody>
+          {a.objectives.map((o, i) => (
+            <tr key={i}>
+              <td>
+                <div className={`al-obj ${o.stated ? "" : "al-inferred"}`}>
+                  {o.stated ? (
+                    <button className="link-btn" onClick={() => jumpTo(o.objective)} title="Jump to this objective">
+                      {o.objective}
+                    </button>
+                  ) : (
+                    o.objective
+                  )}
+                </div>
+                {!o.stated && <div className="muted small">Inferred: the document doesn't state it</div>}
+                {!o.measurable && o.rewrite && (
+                  <div className="al-rewrite">
+                    <span className="muted small">Not measurable. Try:</span> {o.rewrite}
+                    {o.stated && (
+                      <button className="btn btn-small" onClick={() => rewriteObjective(o.objective, o.rewrite)}>
+                        Use this
+                      </button>
+                    )}
+                  </div>
+                )}
+                {o.gap && <div className="al-gap">{o.gap}</div>}
+              </td>
+              <td>
+                <Where quote={o.taught} label="Taught" />
+              </td>
+              <td>
+                <Where quote={o.practised} label="Practised" />
+              </td>
+              <td>
+                <Where quote={o.assessed} label="Assessed" />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {a.orphans.length > 0 && (
+        <>
+          <div className="small-head">Not tied to any objective</div>
+          {a.orphans.map((o, i) => (
+            <div key={i} className="issue pri-low">
+              {o.quote && (
+                <button className="link-btn quote-link" onClick={() => jumpTo(o.quote)}>
+                  “{o.quote}”
+                </button>
+              )}
+              <div className="muted">{o.problem}</div>
+            </div>
+          ))}
+        </>
+      )}
+      {a.suggestions.map((s, i) => (
+        <div key={i} className={`issue pri-${s.priority}`}>
+          <div className="issue-head">
+            <span className={`tag pri-${s.priority}`}>{s.priority}</span>
+          </div>
+          <div className="issue-text">{s.suggestion}</div>
+        </div>
+      ))}
+    </>
   );
 }
 
@@ -279,6 +394,7 @@ function ChatTab() {
           markdown: editor.getMarkdown(),
           messages: history.map((m) => ({ role: m.role, content: m.content })),
           web,
+          ...chatLibrary(),
         },
         (e) => {
           if (e.type === "text") patch({ content: current().content + e.text, status: undefined });
@@ -302,7 +418,7 @@ function ChatTab() {
         {messages.length === 0 && (
           <div className="hint-box">
             <Icon name="chat" size={22} />
-            <p>Talk through the document with the Amanuensis: ask what's missing, test an argument, get a derivation checked, or have it draft a section. It can see the whole document{web ? " and search the web" : ""}.</p>
+            <p>Talk through the document with Amanuensis: ask what's missing, test an argument, get a derivation checked, or have it draft a section. It can see the whole document{web ? " and search the web" : ""}.</p>
             <div className="chips">
               {["What's the weakest part of this argument?", "What would a skeptical reviewer ask?", "Suggest a better structure", "What terms should I define?"].map((c) => (
                 <button key={c} className="chip" onClick={() => setInput(c)}>
@@ -318,6 +434,7 @@ function ChatTab() {
         <div ref={endRef} />
       </div>
       <div className="chat-input">
+        <ChatSourceChip />
         <textarea
           className="input"
           rows={2}
@@ -332,7 +449,7 @@ function ChatTab() {
           }}
         />
         <div className="row">
-          <label className="toggle small" title="Let the Amanuensis search the web">
+          <label className="toggle small" title="Let Amanuensis search the web">
             <input type="checkbox" checked={web} onChange={(e) => setWeb(e.target.checked)} />
             <Icon name="globe" size={14} /> Web
           </label>
@@ -359,8 +476,9 @@ function ChatTab() {
 
 function ChatBubble({ m }: { m: ChatMessage }) {
   if (m.role === "user") return <div className="bubble-user">{m.content}</div>;
-  // Split out ```insert blocks so they can be dropped into the document.
-  const parts = m.content.split(/```insert\n([\s\S]*?)(?:```|$)/);
+  // Split out ```insert blocks (text to drop into the document) and ```outline blocks
+  // (structural changes to apply). split() with two groups yields [text, kind, body, text…].
+  const parts = m.content.split(/```(insert|outline)[^\n]*\n([\s\S]*?)(?:```|$)/);
   return (
     <div className="bubble-ai">
       {m.status && (
@@ -369,7 +487,9 @@ function ChatBubble({ m }: { m: ChatMessage }) {
         </div>
       )}
       {parts.map((part, i) =>
-        i % 2 === 1 ? (
+        i % 3 === 1 ? null : i % 3 === 2 && parts[i - 1] === "outline" ? (
+          <OutlineOpsBlock key={i} text={part} streaming={!!m.streaming} />
+        ) : i % 3 === 2 ? (
           <div key={i} className="insert-block">
             <Markdown text={part} />
             <div className="card-actions">
@@ -382,7 +502,7 @@ function ChatBubble({ m }: { m: ChatMessage }) {
             </div>
           </div>
         ) : (
-          part.trim() && <Markdown key={i} text={part} />
+          part.trim() && <Markdown key={i} text={linkLibraryCitations(part)} />
         ),
       )}
       {m.streaming && !m.content && !m.status && <Spinner />}
@@ -399,52 +519,61 @@ function ChatBubble({ m }: { m: ChatMessage }) {
   );
 }
 
-// ------------------------------------------------------------------ sources
-
-function SourcesTab() {
-  const refs = useStore(app, (s) => s.meta.references);
-  const seen = useStore(app, (s) => s.seen);
-  const unused = seen.filter((s) => !refs.some((r) => r.URL === s.url));
-  const removeRef = async (id: string) => {
-    if (!(await confirmDialog("Remove reference", `Remove @${id} from the references? Citations to it in the text will show as missing.`, "Remove"))) return;
-    const { meta } = app.get();
-    app.set({ meta: { ...meta, references: meta.references.filter((r) => r.id !== id) } });
+/** Outline changes proposed in chat, each applied with one click. */
+function OutlineOpsBlock({ text, streaming }: { text: string; streaming: boolean }) {
+  const ops = parseOutlineOps(text);
+  const [state, setState] = useState<Record<number, string>>({}); // index -> "done" or an error
+  if (!ops) return <div className="working small">{streaming ? <><Spinner /> Preparing outline changes…</> : "Amanuensis proposed outline changes it couldn't express clearly; ask it to try again."}</div>;
+  const apply = async (i: number) => {
+    const op = ops[i];
+    if (op.op === "delete") {
+      const s = findSection(op.section);
+      if (s && s.words > 0 && !(await confirmDialog("Delete section", `Delete “${s.title}” and everything in it (${s.words} words)? You can undo with ⌘Z.`, "Delete"))) return;
+    }
+    const err = applyOp(op);
+    setState((st) => ({ ...st, [i]: err ?? "done" }));
   };
+  const applyAll = async () => {
+    for (let i = 0; i < ops.length; i++) if (state[i] !== "done") await apply(i);
+  };
+  const pending = ops.filter((_, i) => state[i] !== "done").length;
   return (
-    <div className="sources-tab">
-      <div className="small-head">References in this document</div>
-      {refs.length === 0 && <p className="muted pad">None yet. Choose Cite on any source to add it here and put [n] in the text. They're saved in the document's front matter, so Pandoc can format them.</p>}
-      <ol className="ref-ol">
-        {refs.map((r) => (
-          <li key={r.id}>
-            <div className="ref-row">
-              <div>
-                <a href={r.URL} target="_blank" rel="noopener noreferrer">
-                  {r.title}
-                </a>
-                <div className="muted small">
-                  @{r.id}
-                  {r.accessed && ` · accessed ${r.accessed}`}
-                </div>
-              </div>
-              <button className="btn btn-small btn-ghost" onClick={() => editorRef.current?.chain().focus().insertCitation(r.id).run()}>
-                Cite
-              </button>
-              <button className="icon-btn subtle" onClick={() => removeRef(r.id)} aria-label="Remove reference">
-                <Icon name="trash" size={14} />
-              </button>
-            </div>
-          </li>
-        ))}
-      </ol>
-      {unused.length > 0 && (
-        <>
-          <div className="small-head">Found while researching</div>
-          {unused.map((s, i) => (
-            <SourceRow key={i} source={s} onCite={() => cite(s)} />
-          ))}
-        </>
-      )}
+    <div className="ops-block">
+      <div className="ops-head">
+        <Icon name="outline" size={14} /> Outline changes
+        <span className="grow" />
+        {pending > 1 && !streaming && (
+          <button className="btn btn-small btn-primary" onClick={() => void applyAll()}>
+            Apply all
+          </button>
+        )}
+      </div>
+      {ops.map((op, i) => (
+        <div key={i} className={`op-row ${state[i] === "done" ? "done" : ""}`}>
+          <div className="grow">
+            <div>{describeOp(op)}</div>
+            {op.op === "add" && op.intent && <div className="outline-intent static">{op.intent}</div>}
+            {op.op === "note" && <div className="outline-intent static">{op.intent}</div>}
+            {op.op === "split" && (
+              <ul className="plain-list small">
+                {op.into.map((x, j) => (
+                  <li key={j}>{x.title}</li>
+                ))}
+              </ul>
+            )}
+            {state[i] && state[i] !== "done" && <div className="error-box small">{state[i]}</div>}
+          </div>
+          {state[i] === "done" ? (
+            <span className="op-done">
+              <Icon name="check" size={14} /> Done
+            </span>
+          ) : (
+            <button className="btn btn-small" disabled={streaming} onClick={() => void apply(i)}>
+              Apply
+            </button>
+          )}
+        </div>
+      ))}
     </div>
   );
 }

@@ -7,6 +7,13 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import "./styles.css";
+import "./styles/safety.css";
+import "./styles/sources.css";
+import "./styles/export.css";
+import "./styles/scholarship.css";
+import "./styles/checks.css";
+import "./styles/fidelity.css";
+import "./styles/authoring.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
@@ -16,7 +23,7 @@ createRoot(document.getElementById("root")!).render(
 
 // Handy for debugging from the browser console in development.
 if (import.meta.env.DEV) {
-  void Promise.all([import("./lib/app"), import("./lib/amanuensis")]).then(([a, am]) => {
-    (window as unknown as Record<string, unknown>).__am = { ...a, ...am };
+  void Promise.all([import("./lib/app"), import("./lib/amanuensis"), import("./lib/saving")]).then(([a, am, sv]) => {
+    (window as unknown as Record<string, unknown>).__am = { ...a, ...am, ...sv };
   });
 }

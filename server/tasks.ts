@@ -1,4 +1,10 @@
+import type { z } from "zod";
 import {
+  AlignmentSchema,
+  OutlineGapsSchema,
+  OutlineSchema,
+  RestructureSchema,
+  type OutlineAction,
   DocReviewSchema,
   FactCheckSchema,
   QueriesSchema,
@@ -11,7 +17,10 @@ import {
 } from "../shared/schemas.js";
 import type { Backend, ChatTurn } from "./backends/types.js";
 import * as P from "./prompts.js";
+import { checkLibraryCitations, libraryEvidence, libraryPrompt } from "./library/evidence.js";
 import { readPage, webSearch, type SearchHit } from "./research/search.js";
+import { normUrl } from "../shared/csl";
+import { interleave, paperEvidence, wantsPapers } from "./scholar/papers";
 import { traceTool } from "./trace.js";
 
 // ------------------------------------------------------------ web evidence for local models
@@ -27,7 +36,8 @@ interface Evidence {
  * Code drives the loop, so it works even with small local models that are poor at tool calls.
  */
 async function gatherEvidence(backend: Backend, settings: Settings, ctx: DocContext, topic: string, signal?: AbortSignal, onStatus?: (s: string) => void): Promise<Evidence> {
-  if (settings.search.provider === "none") {
+  const papersToo = wantsPapers(settings.search.scholarly, topic, ctx.mode) && (settings.search.provider !== "none" || settings.search.scholarly === "always");
+  if (settings.search.provider === "none" && !papersToo) {
     return { text: "No web search is configured, so answer from your own knowledge, mark anything uncertain, and return no sources you cannot vouch for.", hits: [] };
   }
   let queries = [topic.slice(0, 200)];
@@ -46,9 +56,11 @@ async function gatherEvidence(backend: Backend, settings: Settings, ctx: DocCont
     /* fall back to searching for the topic itself */
   }
 
+  // Papers and the web at the same time; papers come with their abstracts.
+  const papersFound = papersToo ? Promise.all(queries.map((q) => paperEvidence(q, 3, signal).catch(() => []))) : Promise.resolve([]);
   const hits: SearchHit[] = [];
   const seen = new Set<string>();
-  for (const q of queries) {
+  for (const q of settings.search.provider === "none" ? [] : queries) {
     onStatus?.(`Searching: ${q}`);
     try {
       const found = await traceTool({ kind: "search", step: `Search ${settings.search.provider}: ${q}`, command: `${settings.search.provider} search "${q}"` }, async (t) => {
@@ -66,17 +78,20 @@ async function gatherEvidence(backend: Backend, settings: Settings, ctx: DocCont
       onStatus?.(`Search failed: ${(err as Error).message}`);
     }
   }
-  const top = hits.slice(0, 6);
-  onStatus?.(`Reading ${Math.min(3, top.length)} sources…`);
+  if (papersToo) onStatus?.("Searching scholarly papers…");
+  const [first = [], second = []] = await papersFound;
+  const top: SearchHit[] = interleave(interleave<SearchHit>(first, second, 3), hits, 6);
+  const toRead = new Set(top.filter((h) => !h.text).slice(0, 3));
+  onStatus?.(`Reading ${top.filter((h) => h.text).length + toRead.size} sources…`);
   const pages = await Promise.all(
-    top.map((hit, i) =>
-      i < 3
+    top.map((hit) =>
+      toRead.has(hit)
         ? traceTool({ kind: "read", step: `Read ${hit.url}`, command: `GET ${hit.url}` }, async (t) => {
             const text = await readPage(hit.url, 5000, signal);
             t.set({ raw: text, notes: [`${text.length.toLocaleString()} characters of readable text kept`] });
             return text;
           }).catch(() => hit.snippet)
-        : Promise.resolve(hit.snippet),
+        : Promise.resolve(hit.text ?? hit.snippet),
     ),
   );
   const blocks = top.map((hit, i) => `[S${i + 1}] ${hit.title}\nURL: ${hit.url}\n${pages[i] || hit.snippet}`);
@@ -91,8 +106,8 @@ async function gatherEvidence(backend: Backend, settings: Settings, ctx: DocCont
 /** Drop sources whose URL the model didn't actually see (local models sometimes invent them). */
 function groundSources(sources: Source[], hits: SearchHit[]): Source[] {
   if (!hits.length) return sources.filter((s) => /^https?:\/\//.test(s.url));
-  const urls = new Set(hits.map((h) => h.url));
-  return sources.filter((s) => urls.has(s.url));
+  const urls = new Map(hits.map((h) => [normUrl(h.url), h.url]));
+  return sources.flatMap((s) => (urls.has(normUrl(s.url)) ? [{ ...s, url: urls.get(normUrl(s.url))! }] : []));
 }
 
 // ------------------------------------------------------------ tasks
@@ -115,55 +130,66 @@ export async function review(backend: Backend, ctx: DocContext, passage: string,
 }
 
 export async function factCheck(backend: Backend, settings: Settings, ctx: DocContext, claim: string, sentence: string, signal?: AbortSignal) {
+  const lib = await libraryEvidence(ctx.docId, claim);
   if (backend.nativeWeb) {
     const { data, sources } = await backend.generateJson({
       system: P.persona(ctx),
-      prompt: P.factCheckPrompt(claim, sentence, ""),
+      prompt: P.factCheckPrompt(claim, sentence, libraryPrompt(lib, "sources")),
       schema: FactCheckSchema,
       name: "fact_check",
       web: true,
       effort: "medium",
       signal,
     });
-    return { ...data, sources: data.sources.length ? data.sources : sources.slice(0, 5) };
+    return { ...data, confidence: fraction(data.confidence), sources: data.sources.length ? lib.ground(data.sources) : sources.slice(0, 5) };
   }
   const ev = await gatherEvidence(backend, settings, ctx, claim, signal);
   const { data } = await backend.generateJson({
     system: P.persona(ctx),
-    prompt: P.factCheckPrompt(claim, sentence, ev.text),
+    prompt: P.factCheckPrompt(claim, sentence, libraryPrompt(lib, "sources", ev.text)),
     schema: FactCheckSchema,
     name: "fact_check",
     web: false,
     effort: "medium",
     signal,
   });
-  return { ...data, sources: groundSources(data.sources, ev.hits) };
+  return { ...data, confidence: fraction(data.confidence), sources: lib.ground(data.sources, (web) => groundSources(web, ev.hits)) };
+}
+
+/** Models sometimes give confidence as a percentage or on a 1–5 or 1–10 scale. */
+function fraction(x: number): number {
+  if (!Number.isFinite(x) || x < 0) return 0;
+  if (x <= 1) return x;
+  if (x <= 5) return x / 5;
+  if (x <= 10) return x / 10;
+  return Math.min(1, x / 100);
 }
 
 export async function research(backend: Backend, settings: Settings, ctx: DocContext, passage: string, question: string, signal?: AbortSignal) {
+  const lib = await libraryEvidence(ctx.docId, `${question}\n${passage}`);
   if (backend.nativeWeb) {
     const { data } = await backend.generateJson({
       system: P.persona(ctx),
-      prompt: P.researchPrompt(passage, question, ""),
+      prompt: P.researchPrompt(passage, question, libraryPrompt(lib, "research")),
       schema: ResearchSchema,
       name: "research",
       web: true,
       effort: "medium",
       signal,
     });
-    return data;
+    return { ...data, findings: data.findings.map((f) => ({ ...f, sources: lib.ground(f.sources) })) };
   }
   const ev = await gatherEvidence(backend, settings, ctx, question ? `${question}\n\n${passage}` : passage, signal);
   const { data } = await backend.generateJson({
     system: P.persona(ctx),
-    prompt: P.researchPrompt(passage, question, ev.text),
+    prompt: P.researchPrompt(passage, question, libraryPrompt(lib, "research", ev.text)),
     schema: ResearchSchema,
     name: "research",
     web: false,
     effort: "medium",
     signal,
   });
-  return { ...data, findings: data.findings.map((f) => ({ ...f, sources: groundSources(f.sources, ev.hits) })) };
+  return { ...data, findings: data.findings.map((f) => ({ ...f, sources: lib.ground(f.sources, (web) => groundSources(web, ev.hits)) })) };
 }
 
 export async function docReview(backend: Backend, ctx: DocContext, markdown: string, signal?: AbortSignal) {
@@ -179,18 +205,48 @@ export async function docReview(backend: Backend, ctx: DocContext, markdown: str
   return data;
 }
 
-export function transform(backend: Backend, ctx: DocContext, instruction: string, selection: string, before: string, after: string, signal?: AbortSignal) {
-  return backend.streamText({
+export async function alignment(backend: Backend, ctx: DocContext, markdown: string, signal?: AbortSignal) {
+  const { data } = await backend.generateJson({
+    system: P.persona(ctx),
+    prompt: P.alignmentPrompt(markdown),
+    schema: AlignmentSchema,
+    name: "alignment",
+    web: false,
+    effort: "high",
+    signal,
+  });
+  return data;
+}
+
+export async function outline(backend: Backend, ctx: DocContext, action: OutlineAction, markdown: string, description: string, target: string, signal?: AbortSignal, proposal = "", instruction = "") {
+  const schema = action === "missing" ? OutlineGapsSchema : action === "restructure" ? RestructureSchema : OutlineSchema;
+  const { data } = await backend.generateJson<unknown>({
+    system: P.persona(ctx),
+    prompt: P.outlinePrompt(action, markdown, description, target, ctx.mode, proposal, instruction),
+    schema: schema as z.ZodType<unknown>,
+    name: `outline_${action}`,
+    web: false,
+    effort: "medium",
+    signal,
+  });
+  return data;
+}
+
+export async function* transform(backend: Backend, ctx: DocContext, instruction: string, selection: string, before: string, after: string, placement: P.Placement, signal?: AbortSignal, useLibrary = false): AsyncIterable<StreamEvent> {
+  const lib = await libraryEvidence(useLibrary ? ctx.docId : undefined, `${instruction}\n${selection || before.slice(-600)}`, 6000);
+  const prompt = P.transformPrompt(instruction, selection, before, after, placement);
+  yield* backend.streamText({
     step: "transform",
-    system: P.transformSystem(ctx),
-    messages: [{ role: "user", content: P.transformPrompt(instruction, selection, before, after) }],
+    system: P.transformSystem(ctx, placement, !!selection.trim()),
+    messages: [{ role: "user", content: [libraryPrompt(lib, "draft"), prompt].filter(Boolean).join("\n\n") }],
     web: false,
     effort: "medium",
     signal,
   });
 }
 
-export async function* chat(backend: Backend, settings: Settings, ctx: DocContext, markdown: string, messages: ChatTurn[], web: boolean, signal?: AbortSignal): AsyncIterable<StreamEvent> {
+export async function* chat(backend: Backend, settings: Settings, ctx: DocContext, markdown: string, messages: ChatTurn[], web: boolean, signal?: AbortSignal, librarySource = ""): AsyncIterable<StreamEvent> {
+  const lib = await libraryEvidence(ctx.docId, chatQuery(messages), librarySource ? 14_000 : 8000, librarySource);
   let evidence = "";
   if (web && !backend.nativeWeb) {
     const statuses: string[] = [];
@@ -201,12 +257,20 @@ export async function* chat(backend: Backend, settings: Settings, ctx: DocContex
     for (const hit of ev.hits) yield { type: "source", source: { title: hit.title, url: hit.url, quote: hit.snippet, stance: "context" } };
     evidence = ev.text;
   }
-  yield* backend.streamText({
+  const reply = backend.streamText({
     step: "chat",
-    system: P.chatSystem(ctx, markdown, evidence),
+    system: P.chatSystem(ctx, markdown, libraryPrompt(lib, "chat", evidence)),
     messages,
     web: web && backend.nativeWeb,
     effort: "medium",
     signal,
   });
+  yield* checkLibraryCitations(lib, reply);
+}
+
+/** What to look up for a chat message; a short follow-up ("and the tolerance?") needs the one before it. */
+function chatQuery(messages: ChatTurn[]): string {
+  const asked = messages.filter((m) => m.role === "user").map((m) => m.content);
+  const last = asked[asked.length - 1] ?? "";
+  return last.split(/\s+/).length < 8 ? `${last}\n${asked[asked.length - 2] ?? ""}` : last;
 }

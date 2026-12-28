@@ -7,8 +7,10 @@ export interface SlashItem {
   id: string;
   title: string;
   hint: string;
-  group: "Write" | "Insert" | "Amanuensis";
+  group: "Write" | "Insert" | "Amanuensis" | "Curriculum";
   keywords: string;
+  /** Only offered for these kinds of writing. */
+  modes?: string[];
   run: (editor: Editor, range: Range) => void;
 }
 
@@ -20,14 +22,24 @@ export const slashState = createStore<{
   pick: ((item: SlashItem) => void) | null;
 }>({ open: false, items: [], index: 0, rect: null, pick: null });
 
-/** Hooks the app fills in, so the menu can open dialogs and call the Amanuensis. */
+/** Hooks the app fills in, so the menu can open dialogs and call Amanuensis. */
 export const slashActions = {
   equation: (_editor: Editor) => {},
   citation: (_editor: Editor) => {},
   image: (_editor: Editor) => {},
+  diagram: (_editor: Editor) => {},
+  drawDiagram: (_editor: Editor) => {},
+  crossRef: (_editor: Editor) => {},
   ask: (_editor: Editor) => {},
   continueWriting: (_editor: Editor) => {},
   research: (_editor: Editor) => {},
+  preset: (_editor: Editor, _id: string) => {},
+  alignment: (_editor: Editor) => {},
+  outline: (_editor: Editor) => {},
+  checkDocument: (_editor: Editor) => {},
+  sectionNote: (_editor: Editor) => {},
+  /** The current document's kind of writing. */
+  mode: (): string => "general",
 };
 
 const ITEMS: SlashItem[] = [
@@ -37,23 +49,37 @@ const ITEMS: SlashItem[] = [
   { id: "ul", group: "Write", title: "Bulleted list", hint: "Unordered points", keywords: "bullet list ul", run: (e, r) => e.chain().focus().deleteRange(r).toggleBulletList().run() },
   { id: "ol", group: "Write", title: "Numbered list", hint: "Steps, procedures", keywords: "ordered numbered steps ol", run: (e, r) => e.chain().focus().deleteRange(r).toggleOrderedList().run() },
   { id: "task", group: "Write", title: "Checklist", hint: "Tasks with checkboxes", keywords: "todo task check", run: (e, r) => e.chain().focus().deleteRange(r).toggleTaskList().run() },
+  { id: "note", group: "Write", title: "Section note", hint: "Hidden note on what this section is for", keywords: "intent note purpose comment plan", run: (e, r) => { e.chain().focus().deleteRange(r).run(); slashActions.sectionNote(e); } },
   { id: "quote", group: "Write", title: "Quotation", hint: "Block quote", keywords: "blockquote quote", run: (e, r) => e.chain().focus().deleteRange(r).toggleBlockquote().run() },
   { id: "code", group: "Insert", title: "Code block", hint: "Syntax-highlighted", keywords: "code snippet program", run: (e, r) => e.chain().focus().deleteRange(r).toggleCodeBlock().run() },
   { id: "eq", group: "Insert", title: "Equation", hint: "Display math (LaTeX)", keywords: "math latex equation formula katex", run: (e, r) => { e.chain().focus().deleteRange(r).run(); slashActions.equation(e); } },
   { id: "imath", group: "Insert", title: "Inline math", hint: "Type $x^2$ in text", keywords: "math inline latex", run: (e, r) => e.chain().focus().deleteRange(r).insertContent({ type: "inlineMath", attrs: { latex: "x" } }).run() },
   { id: "table", group: "Insert", title: "Table", hint: "3 × 3 with header", keywords: "table grid", run: (e, r) => e.chain().focus().deleteRange(r).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
+  { id: "ref", group: "Insert", title: "Cross-reference", hint: "Refer to a figure, table, equation or section", keywords: "ref reference cross-reference figure table equation section label", run: (e, r) => { e.chain().focus().deleteRange(r).run(); slashActions.crossRef(e); } },
   { id: "cite", group: "Insert", title: "Citation", hint: "Cite a reference", keywords: "cite reference bibliography source", run: (e, r) => { e.chain().focus().deleteRange(r).run(); slashActions.citation(e); } },
-  { id: "img", group: "Insert", title: "Image", hint: "From a URL", keywords: "image figure picture", run: (e, r) => { e.chain().focus().deleteRange(r).run(); slashActions.image(e); } },
+  { id: "footnote", group: "Insert", title: "Footnote", hint: "A note at the end of the document", keywords: "footnote note reference", run: (e, r) => e.chain().focus().deleteRange(r).insertFootnote().run() },
+  { id: "raw", group: "Insert", title: "Raw Markdown", hint: "HTML, LaTeX or any Pandoc syntax, saved as you type it", keywords: "raw html latex pandoc source markdown div comment", run: (e, r) => e.chain().focus().deleteRange(r).setNode("rawBlock").run() },
+  { id: "img", group: "Insert", title: "Image", hint: "From a file or the web; or just paste one", keywords: "image figure picture photo screenshot upload", run: (e, r) => { e.chain().focus().deleteRange(r).run(); slashActions.image(e); } },
+  { id: "diagram", group: "Insert", title: "Diagram", hint: "Flowchart, sequence, timeline… in Mermaid", keywords: "diagram mermaid flowchart sequence state gantt figure chart", run: (e, r) => { e.chain().focus().deleteRange(r).run(); slashActions.diagram(e); } },
   { id: "hr", group: "Insert", title: "Divider", hint: "Horizontal rule", keywords: "hr divider line rule", run: (e, r) => e.chain().focus().deleteRange(r).setHorizontalRule().run() },
+  { id: "outline", group: "Amanuensis", title: "Outline", hint: "Plan this section's subsections, or the whole document", keywords: "outline plan structure sections toc", run: (e, r) => { e.chain().focus().deleteRange(r).run(); slashActions.outline(e); } },
   { id: "continue", group: "Amanuensis", title: "Continue writing", hint: "Draft what comes next", keywords: "ai continue write draft next", run: (e, r) => { e.chain().focus().deleteRange(r).run(); slashActions.continueWriting(e); } },
-  { id: "ask", group: "Amanuensis", title: "Ask the Amanuensis…", hint: "Write, draft or explain anything", keywords: "ai ask prompt draft generate", run: (e, r) => { e.chain().focus().deleteRange(r).run(); slashActions.ask(e); } },
+  { id: "ask", group: "Amanuensis", title: "Ask Amanuensis…", hint: "Write, draft or explain anything", keywords: "ai ask prompt draft generate", run: (e, r) => { e.chain().focus().deleteRange(r).run(); slashActions.ask(e); } },
+  { id: "draw", group: "Amanuensis", title: "Draw a diagram…", hint: "From a description", keywords: "ai draw diagram figure mermaid flowchart illustrate", run: (e, r) => { e.chain().focus().deleteRange(r).run(); slashActions.drawDiagram(e); } },
   { id: "research", group: "Amanuensis", title: "Research this paragraph", hint: "Find evidence on the web", keywords: "ai research sources evidence web", run: (e, r) => { e.chain().focus().deleteRange(r).run(); slashActions.research(e); } },
+  { id: "checkdoc", group: "Amanuensis", title: "Check document", hint: "Contradictions and slips", keywords: "check consistency proofread review document style contradictions", run: (e, r) => { e.chain().focus().deleteRange(r).run(); slashActions.checkDocument(e); } },
+  { id: "objectives", group: "Curriculum", modes: ["curriculum"], title: "Learning objectives", hint: "Draft measurable objectives for this section", keywords: "objectives outcomes goals learning bloom", run: (e, r) => { e.chain().focus().deleteRange(r).run(); slashActions.preset(e, "objectives"); } },
+  { id: "quiz", group: "Curriculum", modes: ["curriculum"], title: "Knowledge check", hint: "Quiz questions with answers for this section", keywords: "quiz questions assessment test knowledge check mcq", run: (e, r) => { e.chain().focus().deleteRange(r).run(); slashActions.preset(e, "quiz"); } },
+  { id: "lab", group: "Curriculum", modes: ["curriculum"], title: "Make it a lab", hint: "Turn this section into a hands-on exercise", keywords: "lab exercise hands-on practice activity", run: (e, r) => { e.chain().focus().deleteRange(r).run(); slashActions.preset(e, "lab"); } },
+  { id: "alignment", group: "Curriculum", modes: ["curriculum"], title: "Check alignment", hint: "Objectives vs. teaching, practice, assessment", keywords: "alignment objectives assessment coverage map gaps", run: (e, r) => { e.chain().focus().deleteRange(r).run(); slashActions.alignment(e); } },
 ];
 
 function filter(query: string) {
   const q = query.toLowerCase().trim();
-  if (!q) return ITEMS;
-  return ITEMS.filter((i) => i.title.toLowerCase().includes(q) || i.keywords.includes(q));
+  const mode = slashActions.mode();
+  const items = ITEMS.filter((i) => !i.modes || i.modes.includes(mode));
+  if (!q) return items;
+  return items.filter((i) => i.title.toLowerCase().includes(q) || i.keywords.includes(q));
 }
 
 export const SlashCommands = Extension.create({
@@ -70,7 +96,7 @@ export const SlashCommands = Extension.create({
         command: ({ editor, range, props }) => props.run(editor, range),
         allow: ({ state, range }) => {
           const $from = state.doc.resolve(range.from);
-          return $from.parent.type.name !== "codeBlock";
+          return !$from.parent.type.spec.code;
         },
         render: () => ({
           onStart: (props) =>

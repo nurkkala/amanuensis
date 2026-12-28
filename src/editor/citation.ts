@@ -1,4 +1,7 @@
 import { Node, mergeAttributes } from "@tiptap/core";
+import { emptyIndex, lookup, renderRefs, targetName, type CrossRefIndex } from "../lib/crossref";
+import { parseCitation } from "../lib/pandoc";
+import { isLabel } from "./crossrefs";
 
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
@@ -8,9 +11,30 @@ declare module "@tiptap/core" {
   }
 }
 
+/** Callback the app fills in to edit a citation's source (opens a small dialog). */
+export const citationHandlers = {
+  edit: (_pos: number, _source: string) => {},
+  /** Go to what a cross-reference points at. False if it can't, and the click should edit it. */
+  jump: (_source: string): boolean => false,
+};
+
+/** A citation as written in Markdown. */
+export const citationSource = (attrs: Record<string, unknown> | undefined) => String(attrs?.source || `[@${attrs?.key ?? ""}]`);
+
+/** A citation node for some source, or null if that isn't one citation. */
+export function citationNode(source: string) {
+  const parts = parseCitation(source);
+  if (!parts) return null;
+  const key = parts.items[0].key;
+  // The plain form needs no source of its own.
+  return { type: "citation", attrs: { key, source: source === `[@${key}]` ? null : source } };
+}
+
 /**
- * An inline citation, written as Pandoc-style `[@key]` in Markdown. It renders as a
- * numbered chip; numbers follow the order of first appearance (see numberCitations).
+ * An inline citation in any of Pandoc's forms: `[@key]`, `[see @a, p. 4; -@b]`, `@key`.
+ * `source` holds the citation as written (null for a plain `[@key]`) and `key` its first
+ * key; use parseCitation(citationSource(attrs)) for the parts. It renders as a numbered
+ * chip; numbers follow the order of first appearance (see numberCitations).
  */
 export const Citation = Node.create({
   name: "citation",
@@ -26,6 +50,11 @@ export const Citation = Node.create({
         parseHTML: (el) => el.getAttribute("data-key"),
         renderHTML: (attrs) => ({ "data-key": attrs.key }),
       },
+      source: {
+        default: null,
+        parseHTML: (el) => el.getAttribute("data-source"),
+        renderHTML: (attrs) => (attrs.source ? { "data-source": attrs.source } : {}),
+      },
     };
   },
 
@@ -34,17 +63,25 @@ export const Citation = Node.create({
   },
 
   renderHTML({ HTMLAttributes, node }) {
-    return ["span", mergeAttributes(HTMLAttributes, { "data-cite": "", class: "cite" }), `[@${node.attrs.key}]`];
+    return ["span", mergeAttributes(HTMLAttributes, { "data-cite": "", class: "cite" }), citationSource(node.attrs)];
   },
 
+  renderText: ({ node }) => citationSource(node.attrs),
+
   addNodeView() {
-    return ({ node }) => {
+    return ({ node, getPos }) => {
       const dom = document.createElement("span");
       dom.className = "cite";
       dom.dataset.cite = "";
       dom.dataset.key = node.attrs.key;
+      dom.dataset.source = citationSource(node.attrs);
       dom.contentEditable = "false";
       dom.textContent = "[?]";
+      dom.addEventListener("click", (e) => {
+        if (!e.altKey && citationHandlers.jump(citationSource(node.attrs))) return;
+        const pos = getPos();
+        if (pos !== undefined) citationHandlers.edit(pos, citationSource(node.attrs));
+      });
       return { dom };
     };
   },
@@ -58,30 +95,50 @@ export const Citation = Node.create({
     };
   },
 
-  parseMarkdown: (token) => ({ type: "citation", attrs: { key: token.key } }),
-  renderMarkdown: (node) => `[@${node.attrs?.key ?? ""}]`,
-  markdownTokenizer: {
-    name: "citation",
-    level: "inline",
-    start: (src: string) => src.indexOf("[@"),
-    tokenize: (src: string) => {
-      const m = src.match(/^\[@([\w:./-]+)\]/);
-      if (!m) return;
-      return { type: "citation", raw: m[0], key: m[1] };
-    },
-  },
+  // Parsing is in markdown/lexer.ts, with the rest of Pandoc's inline syntax.
+  renderMarkdown: (node) => citationSource(node.attrs),
 });
 
 /** Give every citation chip its number and tooltip. Call after each document change. */
-export function numberCitations(root: HTMLElement, references: { id: string; title: string; URL: string }[]) {
+export function numberCitations(root: HTMLElement, references: { id: string; title: string; URL: string }[], index: CrossRefIndex = emptyIndex()) {
   const order = new Map<string, number>();
   root.querySelectorAll<HTMLElement>("span.cite[data-key]").forEach((el) => {
-    const key = el.dataset.key ?? "";
-    if (!order.has(key)) order.set(key, order.size + 1);
-    const ref = references.find((r) => r.id === key);
-    el.textContent = `[${order.get(key)}]`;
-    el.title = ref ? `${ref.title}${ref.URL ? `\n${ref.URL}` : ""}` : `Unknown reference “${key}”`;
-    el.classList.toggle("cite-missing", !ref);
+    const parts = parseCitation(el.dataset.source ?? `[@${el.dataset.key}]`);
+    if (!parts) return;
+    const tips: string[] = [];
+    let missing = false;
+    // Figures, tables and so on, worded as exports word them; literature cited with them follows.
+    const refs = parts.items.filter((i) => isLabel(i.key, index, references));
+    const cited = parts.items.filter((i) => !refs.includes(i));
+    const said = refs.length ? renderRefs(refs, index) : null;
+    for (const { key } of refs) {
+      const target = lookup(index, key);
+      tips.push(target ? `${targetName(target)}${target.title && target.kind !== "eq" ? `: ${target.title}` : ""}\nClick to go there, ⌥-click to edit` : `Nothing has the label ${key}`);
+    }
+    const labels = cited.map((item) => {
+      const known = references.some((r) => r.id === item.key);
+      // An unknown `@name` in a sentence may be a handle or a numbered example: no number.
+      if (parts.textual && !known) {
+        tips.push(`No reference called “${item.key}”`);
+        return { label: "", item };
+      }
+      if (!order.has(item.key)) order.set(item.key, order.size + 1);
+      const ref = references.find((r) => r.id === item.key);
+      if (!ref) missing = true;
+      tips.push(ref ? `${ref.title}${ref.URL ? `\n${ref.URL}` : ""}` : `Unknown reference “${item.key}”`);
+      return { label: String(order.get(item.key)), item };
+    });
+    const xref = said?.text ?? "";
+    if (!labels.length) el.textContent = xref;
+    else if (parts.textual) {
+      const { label, item } = labels[0];
+      const detail = [label, item.suffix].filter(Boolean).join(", ");
+      el.textContent = `@${item.key}${detail ? ` [${detail}]` : ""}`;
+    } else el.textContent = `${xref && `${xref} `}[${labels.map(({ label, item }) => `${item.prefix ? `${item.prefix} ` : ""}${label}${item.suffix}`).join("; ")}]`;
+    el.title = tips.join("\n\n");
+    el.classList.toggle("cite-textual", parts.textual);
+    el.classList.toggle("cite-xref", !!said);
+    el.classList.toggle("cite-missing", missing || !!said?.missing.length);
   });
   return order;
 }

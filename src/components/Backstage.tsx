@@ -87,7 +87,7 @@ export function Backstage() {
           {groups.length === 0 && (
             <div className="hint-box">
               <Icon name="eye" size={22} />
-              <p>Every exchange between the Amanuensis and its models and tools will appear here as it happens: the exact command, the prompts, the raw replies and the parsed results.</p>
+              <p>Every exchange between Amanuensis and its models and tools will appear here as it happens: the exact command, the prompts, the raw replies and the parsed results.</p>
               <p className="muted small">Start writing, or select text and choose Improve.</p>
             </div>
           )}

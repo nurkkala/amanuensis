@@ -1,0 +1,697 @@
+# Amanuensis user guide
+
+Amanuensis is a writing desk with an expert reader beside you. As you write, it reads along, suggests improvements, checks facts against the web, finds supporting evidence, and drafts or rewrites text when you ask. It is built for scientific, technical, engineering and training material, and it works for creative writing too.
+
+Everything runs on your own machine. The AI comes from subscriptions you already have (the `claude` and `codex` command-line tools) or from local models (Ollama, oMLX and similar). There is no pay-per-token API.
+
+**Contents**
+
+1. [Getting started](#getting-started)
+2. [Documents](#documents)
+3. [Saving, history and trash](#saving-history-and-trash)
+4. [Writing in the editor](#writing-in-the-editor)
+5. [Figures, tables and equations](#figures-tables-and-equations)
+6. [Your Markdown stays yours](#your-markdown-stays-yours)
+7. [While you write](#while-you-write)
+8. [Asking for help](#asking-for-help)
+9. [Outlining](#outlining)
+10. [Checking the whole document](#checking-the-whole-document)
+11. [Your style guide](#your-style-guide)
+12. [Kinds of writing](#kinds-of-writing)
+13. [Curriculum tools](#curriculum-tools)
+14. [Research](#research)
+15. [Your library](#your-library)
+16. [References and citations](#references-and-citations)
+17. [Chat](#chat)
+18. [Exporting](#exporting)
+19. [Behind the scenes](#behind-the-scenes)
+20. [Settings and AI backends](#settings-and-ai-backends)
+21. [Keyboard shortcuts](#keyboard-shortcuts)
+22. [Files and Pandoc](#files-and-pandoc)
+23. [Troubleshooting](#troubleshooting)
+
+---
+
+## Getting started
+
+From the project folder:
+
+```sh
+npm install      # first time only
+npm run dev
+```
+
+Then open **http://localhost:5173**. Stop it with Ctrl-C.
+
+By default every AI job runs on the `claude` command-line tool, using your Claude subscription, so make sure you're logged in to it (`claude` in a terminal, then `/login` if asked). To use something else, see [Settings and AI backends](#settings-and-ai-backends).
+
+The screen has three parts:
+
+- **Documents** on the left (show or hide with ⌘\\).
+- **The editor** in the middle, with the document's title, its kind of writing and its purpose and audience at the top.
+- **Amanuensis panel** on the right, with tabs: **Margin** (suggestions and fact-checks), **Outline**, **Checks** (problems across the whole document), **Research**, **Chat** and **Sources** (your library and references).
+
+The status bar at the bottom shows the word count, whether the document is saved, and whether Amanuensis is watching.
+
+---
+
+## Documents
+
+**New document** (top left) asks for:
+
+- a **title**;
+- the **kind of writing**: Technical, Scientific, Engineering, Curriculum, Creative or General (see [Kinds of writing](#kinds-of-writing)); you can change it later;
+- optionally, **what you're making**: its goal, audience and scope. If you fill this in, Amanuensis proposes an outline as soon as the document opens (see [Outlining](#outlining)).
+
+Click a document in the list to open it. Documents save automatically, keep a history, and go to a trash you can restore from when you delete them: see [Saving, history and trash](#saving-history-and-trash).
+
+Under the title, **Purpose & audience** opens three fields Amanuensis takes into account in everything it does:
+
+- **Purpose**: what the document is for.
+- **Audience**: who will read it.
+- **Style notes**: anything special about this document's style. For rules you want everywhere, use [your style guide](#your-style-guide).
+
+---
+
+## Saving, history and trash
+
+### Saving
+
+Your document is saved a moment after you stop typing. The status bar says where things stand: **Saved**, **Edited**, **Saving…**, or, if a save fails, **Not saved, trying again**. Amanuensis keeps trying until it succeeds. ⌘S saves at once. Opening a document without editing it never changes the file.
+
+If you close the tab with something unsaved, Amanuensis sends a last save and also keeps the text in this browser. If that save didn't get through, a bar offers the text the next time you open the document: **Restore them**, **Compare** or **Discard**. (What you discard is still kept in History.)
+
+### When a document changes elsewhere
+
+You can have a document open in two tabs, or edit its file in another program. Amanuensis notices within a few seconds while its window is in view.
+
+- If you have nothing unsaved, the new text simply appears, with your cursor where it was.
+- If you have unsaved edits, a bar says **This document was changed elsewhere**, and nothing more is saved until you choose:
+  - **Keep mine** saves your version.
+  - **Use theirs** shows the other version.
+  - **Compare** shows the differences first.
+
+Whichever you choose, the other version goes into History.
+
+If the file is moved or deleted while you have it open, you can **Save it again** or **Close it**.
+
+### History
+
+The **History** button (the clock in the top bar) lists earlier versions of the document, with the time, the word count and how much it changed. Pick one to see what has changed since: additions are highlighted and removals struck through.
+
+- **Restore this version** goes back to it. The text it replaces is kept in History first, and ⌘Z also undoes it.
+- **Save a named version** keeps the document as it is now under a name, such as "Draft sent to reviewers".
+
+Amanuensis keeps a version about every ten minutes while you write, and before anything drastic: a large deletion, a restore, a conflict, or a large rewrite you accept from Amanuensis. Older versions are thinned out: all of the last day's are kept, then one an hour for a week, one a day for two months, and one a week after that. Named versions are never removed.
+
+### Notes, chat and research
+
+Margin notes, fact-checks, research, chat, the sources Amanuensis found and the suggestions you dismissed are remembered with each document, so they're there when you come back. A note disappears if the text it was about is gone. Anything still running when you closed the document is marked as interrupted, so you can start it again.
+
+### Trash
+
+Deleting a document moves it to the trash along with its images, notes and history. **Trash**, at the bottom of the document list, shows what's there; **Restore** brings a document back and opens it. To delete for good, empty the `.trash` folder inside `documents`.
+
+### Where it's kept
+
+History and notes are in `documents/.amanuensis/`, in a folder for each document. Versions are ordinary Markdown files. If you back up or move `documents`, include that folder.
+
+### Privacy and safety
+
+Amanuensis answers only its own page on this computer; other websites open in your browser can't reach it. When it reads web pages for a local model, it refuses addresses on this computer or your local network.
+
+---
+
+## Writing in the editor
+
+The editor works like a good word processor, and it saves Markdown underneath.
+
+- **Markdown shortcuts** as you type: `## ` for a heading, `- ` for a list, `1. ` for a numbered list, `> ` for a quotation, ` ``` ` for a code block, `[ ] ` for a checklist.
+- **Formatting**: select text for a toolbar with bold, italic, code, link and math, plus Amanuensis actions.
+- **The slash menu**: type `/` at the start of a line or after a space to insert headings, lists, code, tables, equations, citations, images, dividers and section notes, or to call Amanuensis. Keep typing to filter; Enter to choose.
+- **Math**: write inline math between dollar signs, like `$E = mc^2$`, or insert a display equation with `/equation`. Click any formula to edit it with a live preview.
+- **Code blocks** are syntax-highlighted.
+- **Citations**: `/citation` inserts a reference from the document's reference list; it shows as a number like [1]. See [References and citations](#references-and-citations).
+- **Focus mode** (⌘.) hides everything but the page. **Dark mode** is the moon icon in the top bar.
+
+---
+
+## Figures, tables and equations
+
+### Pictures
+
+Paste a picture, or drop a file into the text. You can also type `/image` to choose a file or link to one on the web. PNG, JPEG, GIF, WebP, AVIF and SVG work, up to 25 MB each. Pictures are kept beside your documents, in `assets/<document>/`, and go to the trash and come back with their document. Scripts in SVG files are removed.
+
+Click a picture for its size buttons: **Small**, **Medium**, **Full** and **Natural**. Or drag the blue square in its corner. Exports use the same width.
+
+**Alt text** describes a picture for people who can't see it. Without it, the caption is read out.
+
+### Captions and numbers
+
+Click **Add a caption** under a picture or diagram and type. Press Enter to finish. Captions can hold Markdown, such as `*italics*` and `$x^2$`; those of diagrams and code are plain text.
+
+For a table, put the cursor in it and click **Add a caption** below it, or type `: ` at the start of the line under it. For code, put the cursor in the block to see **Add a caption** above it. For an equation, click it and tick **Number this equation**.
+
+Numbers appear by themselves, and change as you move things around. They're the ones you'll see in exports. A picture with no caption and no label has no number.
+
+**Suggest**, beside a caption's label, writes one from the surrounding text; you can change it before it goes in. **Suggest from the text** does the same for alt text. Amanuensis never sends the picture itself to a model.
+
+### Referring to them
+
+Type `/ref` and choose a figure, table, equation, listing or section. The text shows “Figure 3”, and keeps up when the number changes. The citation picker has a link to the same list.
+
+- Click a reference to go to what it points at. ⌥-click to edit it.
+- A reference to something that isn't there shows “Figure ??” in red.
+- Sections are named by their title, or by number once you've exported this document with **Numbered sections** on.
+
+References work through labels, such as `#fig:test-rig`. Amanuensis makes them from captions, or when you first refer to something. Click a label to change it; every reference changes with it. A label used twice is shown in red.
+
+### Diagrams
+
+Type `/diagram` for a [Mermaid](https://mermaid.js.org/intro/) diagram: flowcharts, sequences, states, timelines and more. Click the drawing, or **Edit**, to change its source; the drawing follows as you type. If there's a mistake, you'll see which line it's on, and the last good drawing stays until it's fixed.
+
+To have one drawn for you, select the text that describes it and choose **More → Draw a diagram**, or type `/draw` and say what it should show. You see the drawing before you choose **Insert** or **Try again**.
+
+Diagrams go into every export as pictures, except plain text, Markdown and any that can't be drawn, which keep their source.
+
+### In the file
+
+It's all ordinary Pandoc Markdown:
+
+````markdown
+![The test rig](assets/my-report/rig.png){#fig:rig width=60%}
+
+| Length | Delay |
+|--------|-------|
+| 1 m    | 5 ns  |
+
+: Delays measured {#tbl:delays}
+
+$$ d = l / v $$ {#eq:delay}
+
+```{.mermaid #fig:flow caption="How a request flows"}
+flowchart LR
+  A[Browser] --> B[Server]
+```
+
+```{.python #lst:mean caption="Taking the mean"}
+def mean(xs): return sum(xs) / len(xs)
+```
+
+See [@fig:rig; @fig:flow], [@tbl:delays], [@eq:delay] and [@sec:methods].
+````
+
+---
+
+## Your Markdown stays yours
+
+Amanuensis opens Markdown and Pandoc files and saves only what you change. A paragraph, list or table you haven't touched is written back exactly as it was, including its line breaks and spacing. When you do edit a block, Amanuensis keeps its style (bullet characters, `_` or `*`, code fences, wrapped lines) and doesn't add backslashes to prices, `snake_case`, `&` or `[ ]`.
+
+### Citations
+
+Every Pandoc form works: `[@key]`, `[see @key, p. 4; @other]`, `[-@key]` to leave out the author, and `@key` in a sentence. Type one and it becomes a citation when you close the bracket. Click a citation to edit it. A citation in red has no matching entry in your references.
+
+### Footnotes
+
+Type `/footnote` to add a numbered footnote: the cursor moves to the new note at the end of the document, ready for its text. Typing `[^1]` in your text also refers to note 1. Point at a footnote number to read the note; click it to go there.
+
+### Labels and attributes
+
+Pandoc attributes such as `{#sec:intro}`, `{#fig:setup width=80%}` and `{.python #lst:mean}` are kept on headings, images, equations and code blocks. See [Figures, tables and equations](#figures-tables-and-equations).
+
+### Raw Markdown
+
+Anything else (HTML, comments, LaTeX, `:::` blocks, definition lists, grid tables, line blocks) appears as its source, in small type. You can edit it in place, and it is saved exactly as you type it. Press ⌘↵ to leave a raw block, or type `/raw` and choose **Raw Markdown** to start one. Text between `:::` lines is edited as usual.
+
+### Front matter
+
+Fields Amanuensis doesn't use, such as `author`, `bibliography` or `tags`, stay in the file with their order and comments. So do extra details of your references, such as the journal or DOI. If the front matter isn't valid YAML, Amanuensis tells you under the title and leaves it as it is; changes to the title, settings and references aren't saved until you correct it in a text editor.
+
+---
+
+## While you write
+
+When you pause after finishing a paragraph, Amanuensis reads it and may leave:
+
+- **Suggestions**, underlined in the text and listed in the **Margin** tab: clarity, correctness, concision, terminology, structure, evidence and more. Each card explains why. **Accept** applies the change; **Dismiss** removes it, and Amanuensis won't suggest the same thing again. Hover over a card to see the passage it refers to; click underlined text to see its card.
+- **Factual claims**, checked against the web automatically. Each gets a verdict (Supported, Partly supported, Disputed, Refuted or Unverifiable), sources with short quotes, and suggested wording where needed. **Use this wording** replaces the claim; **Cite** next to a source adds it to your references and inserts a citation.
+
+The bottom of every card says which AI produced it, for example "Suggested by Claude Code CLI · claude-opus-5-6". A claim found by one AI and checked by another names both. Research, document reviews, alignment checks and outline proposals are labelled the same way.
+
+It only reviews a paragraph once it reads as finished (it ends with punctuation, or you've moved on), and only paragraphs you've changed: opening a document doesn't trigger reviews of everything in it. If you edit a paragraph while it's being reviewed, that review is cancelled and redone.
+
+The watching mode is in the status bar; click it to cycle through:
+
+- **Watching on pauses** (the default): as described above.
+- **Watching actively**: reviews every changed paragraph after each pause, even mid-sentence, and checks more claims. Uses the most AI time.
+- **Watching off**: nothing runs unless you ask.
+
+You can always ask directly: **Review paragraph** in the Margin tab (⌘⇧↵), or select text and choose **Check** to fact-check it (⌘⇧F).
+
+---
+
+## Asking for help
+
+Select text and use the toolbar:
+
+- **Improve**: clearer, tighter and more precise, in your voice.
+- **Check**: fact-check the selection.
+- **Research**: find evidence and sources for it (results go to the Research tab).
+- **Ask…** (⌘K): tell it what you want in your own words, such as "rewrite as a numbered procedure". Suggested requests are offered to click.
+- **More**: Simplify, Formalize, Shorten, Expand, Add example, To LaTeX, To table, and the curriculum tools in curriculum documents.
+
+With nothing selected, ⌘K asks it to write something new at the cursor, and ⌘J continues writing from the cursor.
+
+Every request produces a **proposal** next to the text. Nothing changes until you choose: **Replace selection** or **Insert** (⌘↵), **Try again**, **Copy**, or close it (Esc). Rewrites of part of a sentence are joined seamlessly to the words around them.
+
+**Review document** (the sparkle in the top bar, or the Margin tab) reads the whole document as an expert reviewer would and lists its strengths and prioritised issues in the Research tab.
+
+---
+
+## Outlining
+
+The outline is simply your document's headings. A section you've planned but not written is a heading with a short **section note** saying what it's for. You can outline before you write, while you write, or long after.
+
+### The Outline tab
+
+The **Outline** tab shows the document's sections as a live tree. For each section you see its title, its note, and its length ("to write" for empty sections). The section the cursor is in is highlighted.
+
+- **Click** a title to go there; **double-click** to rename it.
+- **Click a note** (or "Add a note on its purpose") to edit it.
+- **Drag** a section to reorder it. Its text and subsections move with it. Drop it on the line at the bottom to move it to the end.
+- Hover over a section for three actions:
+  - **✦ Draft** writes the section from its note and the sections around it, as a proposal you accept or discard. If the section already has text, the draft continues it.
+  - **＋ Break into subsections** proposes subsections for it.
+  - **Delete** removes the section and everything in it (⌘Z undoes it).
+
+At the top of the tab:
+
+- **What's missing?** compares the document with its purpose and kind of writing and suggests sections it lacks, each with a reason and an **Add** button that puts it in the right place.
+- **Suggest order** proposes a better order for the sections, as a list of moves you apply one at a time.
+- **Rethink** proposes a complete outline that incorporates what you've already written. Sections you already have are marked **already in the document**, and only the new ones are added. Existing sections aren't moved, renamed or removed.
+
+### Proposing an outline
+
+In an empty document, the Outline tab asks what you're making. Describe its goal, audience, scope and rough length, and paste in notes if you have them. Amanuensis proposes sections, each with a note on its purpose, shaped by the kind of writing: modules and lessons for curriculum, the usual structure of a paper for scientific writing, scope, requirements, design and verification for engineering, and so on.
+
+Before anything goes into the document you can edit the proposal: rename sections, rewrite their notes, change their levels with ‹ and ›, and untick ones you don't want.
+
+You can also **ask for changes**: type a request in the box under the proposal, such as "merge modules 2 and 3" or "add a lab after each concept section", and click **Revise** (or press Enter). Amanuensis revises the proposal, starting from your edits and leaving out anything you unticked. Repeat as often as you like. When you're happy with it, click **Add … sections**.
+
+The same happens automatically if you fill in "What are you making?" when you create a document. `/outline` in the editor breaks the section at the cursor into subsections, or opens the Outline tab if there are no headings yet.
+
+### Section notes
+
+A section note sits under its heading as a faint line marked **Purpose**. Click it to edit it, or use `/note`. Notes are **hidden from readers**: they're saved as comments in the Markdown (`<!-- intent: … -->`), so they don't appear when the document is rendered, printed or converted with Pandoc. Amanuensis reads them, though, and judges each section against its purpose.
+
+---
+
+## Checking the whole document
+
+Some problems only show when you compare one part of a document with another. The **Checks** tab lists them.
+
+**Slips** are found on your machine without any AI, and the list stays current as you write:
+
+- acronyms used before they're explained, explained twice or never used again;
+- one term spelled several ways, such as “e-mail” and “email”, and British spelling mixed with American;
+- units, numbers, percentages and dates written in different ways, or metric units mixed with imperial;
+- skipped heading levels, sections with the same title, and headings that mix sentence case and title case;
+- references to sections, figures or tables that don't exist, and links within the document that lead nowhere;
+- repeated words and leftover placeholders;
+- in engineering documents, requirements that can't be tested, and unclear use of “shall”, “must” and “may not”.
+
+Long sentences, long paragraphs, empty sections and unexplained acronyms are listed under **Minor notes**. Code, math, links and quotations are left alone. Creative writing gets only a few of these checks.
+
+**Check document** (the tick in the top bar, the button in the Checks tab, or `/consistency`) also asks the Writer to compare the sections. It looks for:
+
+- contradictions: two places that give different numbers, dates, rules or definitions;
+- promises in the text that no section keeps, and conclusions the document doesn't support;
+- one thing that goes by several names.
+
+Amanuensis reads the document in parts and compares related statements a few at a time, so this works on long documents and with small local models. It takes longer than a paragraph review. A smaller model may miss some problems, so a clean result isn't a guarantee.
+
+For each finding:
+
+- Click a place to go to it. Point at a finding to see all its places marked in the text.
+- A button such as **Use “email” (2 changes)** fixes every place at once. Point at the button first to see what would change. ⌘Z undoes the whole fix.
+- **Ignore** hides the finding until you open the document again. **Always ignore** hides it in this document for good; you can bring it back under **Ignored findings** in the style guide.
+- When an AI names two terms for one thing, **Always write “…”** adds your choice to the document's style guide.
+
+A finding from the AI disappears when you change the text it quotes.
+
+---
+
+## Your style guide
+
+The style guide tells Amanuensis how you, or your organisation, write. Open it with **Style guide** in the Checks tab, or from Settings.
+
+- **Every document** applies everywhere. **This document** adds to it or overrides it, and you can switch off single entries from the general guide.
+- **Conventions**: spelling, serial comma, headings, contractions, person, voice, units and percentages.
+- **Preferred terms**: the word to use and the ones to avoid, separated by commas.
+- **Glossary**: terms, what acronyms stand for, and their meaning.
+- **Rules**: anything else, in your own words, such as “Introduce every table with a sentence.”
+
+Most conventions and all preferred terms are checked in the Checks tab as you write. Rules, person and voice also need judgement, so the AI follows them when it reviews, rewrites and drafts. To keep requests short, it's sent only the terms that occur in the passage at hand.
+
+**Learn from this document** reads the open document and lists the habits it finds. Tick the ones you want, then choose **Add**. **Export** saves the guide as a text file you can read, edit and share, and **Import…** reads one back, either adding to your guide or replacing it.
+
+### Learning from your choices
+
+When you dismiss the same kind of suggestion three times, Amanuensis offers a rule in the Margin tab: “You keep dismissing suggestions about the passive voice. Stop making them?” Choose **Add rule**, **Only in this document** or **No**. It does the same when you accept the same change of wording three times. Nothing is added unless you say so.
+
+To do this it keeps a count for each kind of suggestion and each short word swap, on your machine only. See and delete them under **What Amanuensis has noticed** in the style guide for every document.
+
+The style guide is saved in `data/style.json`, the counts in `data/learning.json`, and a document's own guide in `.amanuensis/<document>/style.json` in the documents folder.
+
+---
+
+## Kinds of writing
+
+The kind of writing changes what Amanuensis looks for. Switch it under the title at any time.
+
+| Kind | For | What Amanuensis attends to |
+| --- | --- | --- |
+| **Technical** | Documentation, guides, API references | Precision, one term per concept, defined acronyms, numbered steps, units on every quantity |
+| **Scientific** | Papers, reports | Claims calibrated to the evidence, statistics in context, reproducible methods, traceable facts |
+| **Engineering** | Specifications, design documents | Atomic, verifiable requirements; consistent SHALL/SHOULD; units and tolerances; explicit assumptions and failure modes; untestable words like "fast" |
+| **Curriculum** | Courses, lessons, labs, workshops | Measurable objectives; alignment of objectives, teaching, practice and assessment; prerequisites; cognitive load; labs that work as written; good quiz questions |
+| **Creative** | Fiction, essays | Your voice above all; imagery, rhythm, pacing, dialogue; only real-world facts get checked |
+| **General** | Anything else | Clarity, flow and concision |
+
+---
+
+## Curriculum tools
+
+In a **Curriculum** document, four more tools appear in the slash menu, the toolbar's **More** menu, and (for the alignment check) the Margin tab. With nothing selected, the first three work on the section the cursor is in (from its heading to the next heading of the same level).
+
+- **Learning objectives** (`/objectives`) drafts 3–6 measurable objectives ("By the end of this lesson, you will be able to…") using observable verbs, and inserts them under the section heading.
+- **Knowledge check** (`/quiz`) writes quiz questions on the section: multiple choice with plausible wrong answers drawn from real misconceptions, plus a question that asks the learner to apply the idea, and an answer key with explanations.
+- **Make it a lab** (`/lab`) turns the section into a hands-on exercise: goal, time, prerequisites and setup with versions, numbered steps with expected output, how to check your work, and troubleshooting.
+- **Check alignment** (`/alignment`) maps every objective to where it is taught, practised and assessed, in a table in the Research tab:
+  - ✓ means it's covered there; click it to jump to the spot. ✕ means it's missing.
+  - Objectives that aren't measurable ("understand…", "know about…") come with a better wording and a **Use this** button that replaces them in the text.
+  - Practice or quiz items that serve no objective are listed separately, followed by prioritised suggestions.
+  - If the document states no objectives, it infers them from the content and says so.
+
+---
+
+## Research
+
+**Research** (toolbar, ⌘⇧E, or the box at the top of the Research tab) looks for evidence about the selected passage, or the paragraph at the cursor. You can add a specific question. You get findings with sources and quoted evidence, plus sentences written in your document's voice that you can **Add to paragraph** or insert as a **New paragraph**.
+
+Sources Amanuensis has shown you collect in the **Sources** tab, where you can [add them to your references](#references-and-citations). It also draws on [your library](#your-library) when the document has one.
+
+---
+
+## Your library
+
+Each document has a library: the PDFs, specifications, standards, notes and transcripts you're working from. When there's something in it, Amanuensis looks there first, before the web, and tells you which file and page it used.
+
+### Add your sources
+
+Open the **Sources** tab. Under **Library**, drop files on the dashed area, or choose **Choose files**. For a transcript or an email, choose **Paste text**, give it a name and paste.
+
+Amanuensis reads PDF, Word (.docx), Markdown, HTML and plain text, up to 60 MB a file (10 MB for text files), 2,000 pages a PDF and 100 files a document. Long PDFs show their progress; you can keep writing.
+
+If a file can't be used, the reason appears with it:
+
+- **A scan** has pictures of pages and no text. Run it through text recognition (OCR) and add the result.
+- **A password-protected file** needs to be saved without the password first.
+
+### Find something
+
+Type in **Search the library…** to see matching passages with their page numbers. It searches for words, not meanings, so use the terms the source would use. Technical terms work however they're spaced: `ISO 9001`, `Vdd` and `10 kΩ` also find `ISO9001`, `V DD` and `10kΩ`.
+
+Choose a file's title or a passage to read the page. **Previous**, **Next** and the page menu move through the file, and **Open the PDF here** opens the original at the same page.
+
+Word, Markdown and HTML files have no fixed pages, so Amanuensis gives the section instead.
+
+### Quote and cite
+
+- **Quote**: select words on a page, then choose **Quote**. They go in at the cursor in quotation marks (or as a block quote if long), with a citation.
+- **Cite this page**: puts a citation at the cursor.
+- **Cite**, beside a file: cites the whole source.
+
+The first time you cite a file, Amanuensis adds it to the document's references, or uses the reference you already have if the title or DOI matches. To connect them yourself, choose the gear beside the file and pick a **Reference**. Check the author and date of a new reference: Amanuensis leaves them blank, because what PDFs say about themselves is often wrong.
+
+### Let Amanuensis use it
+
+There's nothing to turn on. Fact-checks, research, chat, drafting (**Ask…**, **Expand**, **Add example**, **Continue writing**) all use the library. **Improve**, **Simplify**, **Formalize**, **Shorten**, **To LaTeX** and **To table** don't, since they only reword what you wrote.
+
+- On cards, library sources say **Your library** with the page. Choose the title to read it there.
+- In chat, page citations are links to the page. Turning **Web** off doesn't turn the library off.
+- To talk about one file, choose the gear beside it, then **Ask about this source**. Choose × above the chat box to go back to everything.
+
+On cards, and in the list of sources under a chat reply, a quotation is shown only if those words really are on the page. If a chat reply puts quotation marks around words the source doesn't contain, a note under the reply says so. Text you have drafted isn't checked this way, so check any quotation in it yourself.
+
+### Good to know
+
+- Text taken from a PDF can lose superscripts and table columns: 10⁻³ may read as 10-3. For a critical figure, choose **Open the PDF here** and look.
+- For a question about a whole file, Amanuensis reads a selection of passages, not every page of a long one.
+- Files stay on your computer, in `.amanuensis/<document>/library/` inside your documents folder. The passages that match a question are sent to the AI you've chosen, so with a cloud AI, don't add anything you aren't allowed to share with it. With a local model they never leave your computer.
+- **Remove** (behind the gear) deletes Amanuensis's copy, not your original. Citations in the document stay.
+
+---
+
+## References and citations
+
+Open the **Sources** tab to add references, find papers and check your citations. References are saved in the document itself, in the form Pandoc uses, so `pandoc --citeproc` can format them in any citation style.
+
+### Add a reference
+
+One box takes everything. Type or paste, then press Enter:
+
+- **A DOI, arXiv number, PMID, ISBN or link.** Amanuensis looks up the authors, date, journal and the rest. You can paste several at once.
+- **BibTeX, RIS or CSL-JSON.** Paste the entries and choose **Import**, or use **Import a file…** for a .bib, .ris or .json file.
+- **A topic, title or author.** Choose **Find papers** to search Crossref, OpenAlex, PubMed and arXiv together. Open **Abstract** to read one, then choose **Add & cite** to cite it at the cursor, or **Add** to keep it for later.
+
+**From Zotero…** picks references from your Zotero library. Zotero must be open on this computer, with *Allow other applications on this computer to communicate with Zotero* turned on in its advanced settings.
+
+If a reference is already there, Amanuensis doesn't add it twice. It fills in the details if all you had was a link.
+
+Lookups can be wrong or incomplete, especially for books and web pages. Check the authors and date before you publish.
+
+### Cite
+
+Choose **Cite** beside a reference to cite it at the cursor. While writing, type `/` and choose **Citation**: search your references, or add a new one in the same box.
+
+### Look after your references
+
+Each reference shows how often it's cited. Open **Cited once** (or **Cited 3 times**) to see the sentences, and choose one to go to it.
+
+- **Not cited** marks references the text doesn't use. The **not cited** button at the top shows only those.
+- A red box lists citations that have no reference. Choose one to go to it.
+- **Edit** changes any field. If you change the citation key, the citations in the text change too.
+- **Copy BibTeX** copies one entry. **Export .bib** downloads them all.
+- The bin removes a reference. If it's cited, you choose between **Remove reference only** and **Remove reference and citations**. **Undo** brings the reference back; undo in the text (⌘Z) brings the citations back.
+
+### Check citations
+
+**Check citations** compares each sentence that cites something with what the source says. **Check**, beside a reference, does the same for that one. Results appear in the **Research** tab, problems first:
+
+- **Supported**: the source says this.
+- **Partly supported**: it says something weaker, narrower or different in detail.
+- **Not supported**: it says otherwise, or is about something else.
+- **Can't tell**: what could be read doesn't settle it.
+
+Every verdict except **Can't tell** comes with a quotation, and Amanuensis makes sure those words really are in the source. Choose your sentence on the card to go to it.
+
+Look at the line under the quotation. **Compared with the abstract only** means the full paper couldn't be read, so a detail may be in the paper even if the verdict is **Can't tell**. A title alone is never enough for **Supported**.
+
+**Retracted** and **Concern raised** mark papers with a retraction or an expression of concern in Crossref's or PubMed's records. The mark links to the notice where there is one. It appears when you look a paper up or check it, so run **Check citations** again before you publish.
+
+A check is a reading aid, not proof. Read the source yourself for anything important.
+
+### Papers as evidence
+
+Claude Code and Codex search the web themselves. For local models, Amanuensis also looks for papers when the topic calls for it, and gives the model their abstracts along with the web results. Change this in Settings under **Also search scholarly papers**: **When the topic calls for it**, **Always** or **Never**.
+
+### Good to know
+
+- Looking up a reference sends its identifier to the service that holds the record. Finding papers sends your search words. Your name, email and document aren't sent to them.
+- Checking citations sends your sentence, its paragraph and the source text to the AI you've chosen.
+- Services limit how often they can be asked. arXiv can take ten seconds or more, and OpenAlex allows about 100 searches a day. If one doesn't answer, you get results from the others and a note.
+
+---
+
+## Chat
+
+The **Chat** tab is a conversation with Amanuensis about the whole document: ask for feedback, explanations, alternatives or new material. With **Web** on, it can search the web while answering. When it proposes text for the document, the passage appears with **Insert at cursor** and **Copy** buttons.
+
+Chat can also **change the outline**. Ask for something like "move the quick reference before the capstone and add a glossary at the end", and the reply includes an **Outline changes** card listing each change: add, move, rename, split, delete, or a new purpose note. Click **Apply** on the ones you want, or **Apply all**. Nothing changes until you do, deleting a section that has text asks first, and ⌘Z undoes.
+
+---
+
+## Exporting
+
+Click **Export** (the box with an upward arrow in the top bar) to turn the document into a finished file. Amanuensis saves your latest edits first, and the file goes to your browser's downloads.
+
+| Format | What you get |
+| --- | --- |
+| **Word** | A `.docx` with real headings, captions, footnotes, tables and editable equations |
+| **PDF** | Typeset pages with page numbers and bookmarks |
+| **Web page** | One HTML file with everything inside it; it works offline |
+| **LaTeX** | A `.tex` file, or a `.zip` with its images when it has any |
+| **Plain text** | The words, with simple equations written in Unicode |
+| **Markdown** | The document itself, or a `.zip` with its images when it has any |
+
+Exporting uses [Pandoc](https://pandoc.org/installing.html) 3 or newer, a free converter you install once (on a Mac with Homebrew: `brew install pandoc`). Markdown works without it. The download button beside **Export** saves the Markdown in one click.
+
+### Choices
+
+- **Look**: **Clean report**, **Academic manuscript** (Times, 12 pt, widely spaced) or **Training handout** (sans serif, coloured headings and tables). For Word, **Use your own Word template…** takes any `.docx` and uses its styles, margins, headers and footers.
+- **Citation style** (when the document has citations): APA, IEEE, Chicago, Nature, Vancouver, ACM, Harvard or MLA. **Add a style…** takes a `.csl` file; [zotero.org/styles](https://www.zotero.org/styles) has thousands. The reference list goes at the end, under a “References” heading unless you've written one there.
+- **Title at the top**, with an **Author** (separate several with `;`) and a **Date**.
+- **Table of contents** and **Numbered sections**. Word fills in the table of contents when you open the file: choose Yes when it offers to update the fields.
+- **Include purpose notes** shows the hidden notes on what each section is for. It's off unless you turn it on.
+- **Download images from the web** appears when the document links to images on other sites. Turn it off and they're shown as links instead.
+- **Paper**: US Letter or A4.
+
+Your choices are remembered for each document.
+
+### How PDFs are made
+
+The dialog says what will make the PDF. If you have Typst, Tectonic, XeLaTeX or WeasyPrint, you can choose between them; otherwise Amanuensis uses Chrome, Edge, Chromium or Brave, in the background and without going online. The browser gives the closest match to the look you chose. If a document trips up Typst or LaTeX, Amanuensis uses the browser instead and tells you.
+
+### Things to check
+
+After an export, the dialog lists anything that didn't come out as written: a citation with no reference, an equation that couldn't be converted, a missing image, a reference to a figure that isn't there. The file is still made; fix what matters and click **Export again**.
+
+### Numbers and references
+
+Figures, tables, equations and listings have the numbers you see in the editor, and references to them become links (see [Figures, tables and equations](#figures-tables-and-equations)). With **Numbered sections** off, a reference to a section uses its title.
+
+### What an export can and can't use
+
+Only images in the document's own images folder can go into an export. Scripts and raw LaTeX in a document are left out, simple HTML such as `<br>` and `<sub>` is converted, and settings in its front matter can't make Pandoc read other files, so it's safe to export a document someone sent you.
+
+---
+
+## Behind the scenes
+
+The **eye** icon in the top bar (⌘⌥B) opens a view of every exchange between Amanuensis and its AI models and tools, as it happens. It's useful for understanding what Amanuensis is doing, why something is slow, or what exactly it asked.
+
+- Exchanges are grouped by what you did: a paragraph review, a fact-check, a rewrite, an outline proposal.
+- For each you can see the exact command that was run, the instructions and prompt sent to the model, the format its answer had to follow, its raw output (streaming in while it works), the final result, how long it took and how many tokens it used.
+- For local models it also shows the web searches and page reads that Amanuensis did on the model's behalf.
+- A badge on the eye shows how many requests are in progress.
+- **Follow** jumps to each new exchange; **Expand** makes the view full-screen; **Clear** empties it.
+
+The last 400 exchanges are kept in memory only, never on disk.
+
+---
+
+## Settings and AI backends
+
+Open **Settings** with the gear icon or ⌘,.
+
+### Jobs
+
+Amanuensis does three kinds of work, and each can use a different backend:
+
+| Job | What it does | Advice |
+| --- | --- | --- |
+| **Watcher** | Reviews paragraphs as you pause | Runs often: a fast or local model is a good fit |
+| **Researcher** | Fact-checks and finds evidence | Benefits most from a strong model with web search |
+| **Writer** | Rewrites, drafts, outlines, chats, reviews the document | Benefits from a strong model |
+
+### Backends
+
+| Backend | Uses | Web search |
+| --- | --- | --- |
+| **Claude Code CLI** | Your Claude subscription, via the `claude` command | Its own |
+| **Codex CLI** | Your ChatGPT subscription, via the `codex` command | Its own |
+| **Ollama** | Local models, such as `gemma4:12b` | Done for it by Amanuensis |
+| **Local server** | oMLX, LM Studio, vLLM or llama.cpp on this machine or your network | Done for it by Amanuensis |
+| **Demo** | Canned responses, for trying the interface | None |
+
+Each backend has a **Test** button and a model field. For Ollama and local servers, the model list comes from the server.
+
+Amanuensis never uses pay-per-token APIs. If your shell has `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` set, they're removed before `claude` or `codex` runs, so those tools always use your subscription. The local-server backend refuses any address that isn't on this machine or your local network.
+
+**Local models and the web.** Ollama and local servers can't browse, so Amanuensis researches for them: the model suggests search queries, Amanuensis searches and reads the top pages, and the model works only from those excerpts. Sources it never saw are dropped. Choose the search service under **Search**: Wikipedia (the default, no key needed; scholarly papers are searched too when the topic calls for it), SearXNG (self-hosted), Brave Search or Tavily (these need a key).
+
+**Local models and speed.** With Gemma 4 12B on a Mac, a paragraph review takes about 6 seconds, and a fact-check (with three web pages of evidence) or an alignment check about 16. Behind the scenes shows where the time goes.
+
+**Letting a local model think.** Some local models (Gemma 4, Qwen 3) can reason before they answer. That is off by default: in testing it made Gemma 3–10 times slower for the same answers, and on long fact-checks it could reason in circles for minutes without answering. To try it, turn on **Let the model think** in the Ollama backend's settings.
+
+### Watching
+
+- **Mode**: off, on pauses, or active (see [While you write](#while-you-write)).
+- **Pause before reviewing**: how long to wait after you stop typing (1–10 s).
+- **Fact-check claims automatically**: turn off to check claims only when you ask.
+
+Settings are saved in `data/settings.json`, readable only by you. Keys are masked whenever they're shown in the browser.
+
+---
+
+## Keyboard shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| `/` | Slash menu: blocks, equations, citations, outline and Amanuensis |
+| ⌘K | Ask Amanuensis (about the selection, or to write at the cursor) |
+| ⌘J | Continue writing |
+| ⌘⇧↵ | Review the paragraph at the cursor |
+| ⌘⇧E | Research the selection or paragraph |
+| ⌘⇧F | Fact-check the selection |
+| ⌘↵ | Accept the open proposal |
+| Esc | Close the open proposal |
+| ⌘S | Save now |
+| ⌘. | Focus mode |
+| ⌘\\ | Show or hide documents |
+| ⌘⌥B | Behind the scenes |
+| ⌘, | Settings |
+
+On Windows and Linux, use Ctrl in place of ⌘.
+
+---
+
+## Files and Pandoc
+
+Documents are plain Markdown files in the `documents` folder of the project (set `AMANUENSIS_DOCS` to keep them elsewhere). You can edit them with any other tool; Amanuensis picks up the changes.
+
+Each file starts with YAML front matter:
+
+```yaml
+---
+title: "Git branching workshop"
+mode: curriculum
+purpose: "A half-day workshop that teaches junior developers branching and pull requests"
+audience: Junior developers who can commit and push
+style-notes: British spelling
+references:
+  - id: pro-git
+    type: webpage
+    title: Pro Git, 2nd edition
+    URL: https://git-scm.com/book
+---
+```
+
+The body is Markdown with `$…$` and `$$…$$` math, `[@key]` citations, and hidden section notes. These are the conventions Pandoc uses, so besides [Exporting](#exporting) from Amanuensis you can run Pandoc yourself:
+
+```sh
+pandoc documents/my-doc.md --citeproc -o my-doc.docx
+```
+
+Alongside your documents, the folder holds `assets/` (images), `.amanuensis/` (history, notes, libraries) and `.trash/`. Back them up together.
+
+In the top bar, **Print** gives a clean printout without the interface or section notes.
+
+---
+
+## Troubleshooting
+
+**"Can't find the `claude` command" (or `codex`).** Install the tool and make sure it's on your PATH, then press **Test** in Settings.
+
+**The `claude` backend fails with a login error.** Run `claude` in a terminal and log in, then try again.
+
+**Ollama: "model is not pulled".** Run `ollama pull <model>`, for example `ollama pull gemma4:12b`, or pick an installed model in Settings.
+
+**Local server: "needs an API key".** oMLX and some other servers require a key; enter it in the backend's settings.
+
+**Suggestions stopped appearing.** Check the status bar: watching may be off. Also check that the paragraph reads as finished; in "on pauses" mode, half-written sentences are left alone.
+
+**Something is slow or fails.** Open Behind the scenes (⌘⌥B) to see the exact request, the model's raw output and any error.
+
+**A document changed unexpectedly.** ⌘Z undoes edits while the document is open, and [History](#history) has earlier versions. Deleted documents are in the **Trash**.

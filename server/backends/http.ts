@@ -54,33 +54,86 @@ function jsonInstruction(req: JsonRequest<unknown>) {
 
 // ---------------------------------------------------------------- Ollama
 
+/**
+ * Context window requested from Ollama. Without it Ollama uses a small default and
+ * silently drops the start of long prompts (evidence, whole documents). It is kept
+ * constant because changing num_ctx between requests makes Ollama reload the model.
+ */
+const OLLAMA_NUM_CTX = Number(process.env.AMANUENSIS_OLLAMA_CTX) || 32768;
+
 export class OllamaBackend implements Backend {
   nativeWeb = false;
+  private capabilities: Promise<string[]> | null = null;
   constructor(public config: BackendConfig) {}
 
   private get base() {
     return trimSlash(this.config.baseUrl || "http://localhost:11434");
   }
 
+  /** What the model supports ("thinking", "tools"…), from /api/show, looked up once. */
+  private caps(): Promise<string[]> {
+    this.capabilities ??= fetch(`${this.base}/api/show`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ model: this.config.model }),
+      signal: AbortSignal.timeout(5000),
+    })
+      .then((r) => (r.ok ? r.json() : {}))
+      .then((b: { capabilities?: string[] }) => b.capabilities ?? [])
+      .catch(() => {
+        this.capabilities = null; // try again next time
+        return [];
+      });
+    return this.capabilities;
+  }
+
+  /**
+   * Thinking is off unless the backend's "Let the model think" setting is on. In testing,
+   * Gemma 4 12B with thinking took 3–10× longer for the same answers, and on long
+   * evidence prompts it could loop in its reasoning for minutes without answering.
+   * Even when on, quick paragraph reviews skip it.
+   */
+  private async think(effort: string): Promise<{ think?: boolean }> {
+    if (!(await this.caps()).includes("thinking")) return {};
+    return { think: !!this.config.think && effort !== "low" };
+  }
+
   async generateJson<T>(req: JsonRequest<T>): Promise<JsonResult<T>> {
+    // Streamed, so a long think doesn't trip fetch's 5-minute wait for response headers,
+    // and so progress shows behind the scenes.
     const res = await tracedFetch(`${this.base}/api/chat`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       signal: req.signal,
       body: JSON.stringify({
         model: this.config.model,
-        stream: false,
+        stream: true,
         format: strictJsonSchema(req.schema), // Ollama constrains decoding to the schema
-        options: { temperature: 0.2 },
+        ...(await this.think(req.effort)),
+        options: { temperature: 0.2, num_ctx: OLLAMA_NUM_CTX },
         messages: [
           { role: "system", content: req.system },
           { role: "user", content: jsonInstruction(req) },
         ],
       }),
-    });
-    if (!res.ok) throw await failure(res, "Ollama");
-    const body = (await res.json()) as { message?: { content?: string } };
-    return { data: validate(req.schema, extractJson(body.message?.content ?? "")), sources: [] };
+    }, true);
+    if (!res.ok || !res.body) throw await failure(res, "Ollama");
+    let content = "";
+    const t = currentTrace();
+    for await (const line of lines(res.body)) {
+      const chunk = JSON.parse(line) as { message?: { content?: string; thinking?: string }; error?: string; done?: boolean; prompt_eval_count?: number; eval_count?: number };
+      if (chunk.error) throw new Error(`Ollama: ${chunk.error}`);
+      if (chunk.message?.thinking) t?.raw(chunk.message.thinking);
+      if (chunk.message?.content) {
+        content += chunk.message.content;
+        t?.output(chunk.message.content);
+      }
+      if (chunk.done && chunk.prompt_eval_count !== undefined) {
+        t?.set({ usage: { input: chunk.prompt_eval_count, output: chunk.eval_count ?? 0, cached: 0 } });
+        if (chunk.prompt_eval_count >= OLLAMA_NUM_CTX - 64) t?.note(`The prompt filled the ${OLLAMA_NUM_CTX}-token context window, so Ollama may have dropped its beginning.`);
+      }
+    }
+    return { data: validate(req.schema, extractJson(content)), sources: [], model: this.config.model };
   }
 
   async *streamText(req: StreamRequest): AsyncIterable<StreamEvent> {
@@ -91,14 +144,21 @@ export class OllamaBackend implements Backend {
       body: JSON.stringify({
         model: this.config.model,
         stream: true,
+        ...(await this.think(req.effort)),
+        options: { num_ctx: OLLAMA_NUM_CTX },
         messages: [{ role: "system", content: req.system }, ...req.messages],
       }),
     }, true);
     if (!res.ok || !res.body) throw await failure(res, "Ollama");
+    let thinking = false;
     for await (const line of lines(res.body)) {
       currentTrace()?.raw(line + "\n");
-      const chunk = JSON.parse(line) as { message?: { content?: string }; error?: string };
+      const chunk = JSON.parse(line) as { message?: { content?: string; thinking?: string }; error?: string };
       if (chunk.error) throw new Error(`Ollama: ${chunk.error}`);
+      if (chunk.message?.thinking && !thinking) {
+        thinking = true;
+        yield { type: "status", text: "Thinking…" };
+      }
       if (chunk.message?.content) yield { type: "text", text: chunk.message.content };
     }
   }
@@ -167,9 +227,9 @@ export class OpenAICompatBackend implements Backend {
       res = await this.complete(messages, req.signal);
     }
     if (!res.ok) throw await failure(res, this.config.label);
-    const body = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+    const body = (await res.json()) as { model?: string; choices?: { message?: { content?: string } }[] };
     const text = body.choices?.[0]?.message?.content ?? "";
-    return { data: validate(req.schema, extractJson(stripThinking(text))), sources: [] };
+    return { data: validate(req.schema, extractJson(stripThinking(text))), sources: [], model: body.model || this.config.model || undefined };
   }
 
   async *streamText(req: StreamRequest): AsyncIterable<StreamEvent> {

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="$if(lang)$$lang$$else$en$endif$"$if(dir)$ dir="$dir$"$endif$ class="AM-CLASSES">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:">
+$for(author-meta)$
+  <meta name="author" content="$author-meta$">
+$endfor$
+$if(date-meta)$
+  <meta name="dcterms.date" content="$date-meta$">
+$endif$
+$if(keywords)$
+  <meta name="keywords" content="$for(keywords)$$keywords$$sep$, $endfor$">
+$endif$
+  <title>$pagetitle$</title>
+  <style>
+$if(highlighting-css)$
+$highlighting-css$
+$endif$
+/*AM-STYLES*/
+  </style>
+</head>
+<body>
+<main>
+$if(title)$
+<header id="title-block-header">
+<h1 class="title">$title$</h1>
+$if(subtitle)$
+<p class="subtitle">$subtitle$</p>
+$endif$
+$if(author)$
+<p class="author">$for(author)$$author$$sep$, $endfor$</p>
+$endif$
+$if(date)$
+<p class="date">$date$</p>
+$endif$
+$if(abstract)$
+<div class="abstract">
+<p class="abstract-title">Abstract</p>
+$abstract$
+</div>
+$endif$
+</header>
+$endif$
+$if(toc)$
+<nav id="TOC" role="doc-toc">
+<h2 id="toc-title">Contents</h2>
+$table-of-contents$
+</nav>
+$endif$
+$body$
+</main>
+</body>
+</html>

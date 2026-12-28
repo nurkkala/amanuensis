@@ -1,6 +1,6 @@
 import type { StreamEvent } from "../../shared/schemas.js";
 import { strictJsonSchema } from "../json.js";
-import { iterateWithTrace, runWithTrace, TraceHandle } from "../trace.js";
+import { currentActivity, iterateWithTrace, runWithTrace, TraceHandle } from "../trace.js";
 import type { Backend, JsonRequest, JsonResult, StreamRequest } from "./types.js";
 
 /** Wraps a backend so every call it makes is recorded behind the scenes. */
@@ -35,7 +35,10 @@ export class TracedBackend implements Backend {
     t.set({ prompt: req.prompt, schema: strictJsonSchema(req.schema) });
     try {
       const res = await runWithTrace(t, () => this.inner.generateJson(req));
-      t.finish({ result: res.data });
+      const model = res.model || this.inner.config.model || undefined;
+      t.finish({ result: res.data, ...(res.model ? { model: res.model } : {}) });
+      const activity = currentActivity();
+      if (activity) activity.author = { backend: this.inner.config.label, kind: this.inner.config.kind, model };
       return res;
     } catch (err) {
       t.fail(err, req.signal?.aborted);

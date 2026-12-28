@@ -1,5 +1,7 @@
-import { parse, stringify } from "yaml";
+import type { CslItem } from "../../shared/csl";
 import type { Source, WritingMode } from "../../shared/schemas";
+import { readFrontMatter, writeFrontMatter, type FrontMatterSource } from "./frontmatter";
+import { referenceFromCsl, referenceToCsl } from "./reference";
 
 /** A bibliography entry, stored in the document's YAML front matter (CSL-ish, Pandoc-friendly). */
 export interface Reference {
@@ -10,59 +12,63 @@ export interface Reference {
   issued: string;
   accessed: string;
   note: string;
+  /**
+   * The full bibliography entry (CSL), including fields the app doesn't show. The strings above
+   * are a readable view of it; lib/reference.ts keeps them in step.
+   */
+  csl?: CslItem;
 }
 
 export interface DocMeta {
   title: string;
   mode: WritingMode;
+  /** What the document is for: its goal, scope and outcome. */
+  purpose: string;
   audience: string;
   styleNotes: string;
   references: Reference[];
+  /** The front matter as read from the file, so saving can leave the rest of it alone. */
+  source?: FrontMatterSource;
 }
 
-export const emptyMeta = (): DocMeta => ({ title: "", mode: "technical", audience: "", styleNotes: "", references: [] });
+export const emptyMeta = (): DocMeta => ({ title: "", mode: "technical", purpose: "", audience: "", styleNotes: "", references: [] });
+
+/** The metadata fields a file's front matter holds, as the app shows them. */
+function metaFrom(raw: Record<string, unknown>): DocMeta {
+  const meta = emptyMeta();
+  const text = (v: unknown) => (typeof v === "string" || typeof v === "number" ? String(v) : "");
+  meta.title = text(raw.title);
+  if (typeof raw.mode === "string") meta.mode = raw.mode as WritingMode;
+  meta.purpose = text(raw.purpose);
+  meta.audience = text(raw.audience);
+  meta.styleNotes = text(raw["style-notes"]);
+  if (Array.isArray(raw.references)) meta.references = raw.references.filter((r) => r && typeof r === "object").map((r) => referenceFromCsl(r as CslItem));
+  return meta;
+}
 
 export function splitFrontMatter(markdown: string): { meta: DocMeta; body: string } {
-  const m = markdown.match(/^---\n([\s\S]*?)\n---\n?/);
-  const meta = emptyMeta();
-  if (!m) return { meta, body: markdown };
-  try {
-    const raw = (parse(m[1]) ?? {}) as Record<string, unknown>;
-    if (typeof raw.title === "string") meta.title = raw.title;
-    if (typeof raw.mode === "string") meta.mode = raw.mode as WritingMode;
-    if (typeof raw.audience === "string") meta.audience = raw.audience;
-    if (typeof raw["style-notes"] === "string") meta.styleNotes = raw["style-notes"] as string;
-    if (Array.isArray(raw.references))
-      meta.references = (raw.references as Record<string, unknown>[]).map((r) => ({
-        id: String(r.id ?? ""),
-        title: String(r.title ?? ""),
-        URL: String(r.URL ?? r.url ?? ""),
-        author: String(r.author ?? ""),
-        issued: String(r.issued ?? ""),
-        accessed: String(r.accessed ?? ""),
-        note: String(r.note ?? ""),
-      }));
-  } catch {
-    /* leave defaults */
-  }
-  return { meta, body: markdown.slice(m[0].length) };
+  const { source, data, body } = readFrontMatter(markdown);
+  return { meta: { ...metaFrom(data), source }, body };
 }
 
+/** Rebuild the file, changing only the front matter fields that were edited in the app. */
 export function joinFrontMatter(meta: DocMeta, body: string): string {
-  const fm: Record<string, unknown> = { title: meta.title || "Untitled", mode: meta.mode };
-  if (meta.audience) fm.audience = meta.audience;
-  if (meta.styleNotes) fm["style-notes"] = meta.styleNotes;
-  if (meta.references.length)
-    fm.references = meta.references.map((r) => {
-      const out: Record<string, string> = { id: r.id, type: "webpage", title: r.title };
-      if (r.URL) out.URL = r.URL;
-      if (r.author) out.author = r.author;
-      if (r.issued) out.issued = r.issued;
-      if (r.accessed) out.accessed = r.accessed;
-      if (r.note) out.note = r.note;
-      return out;
-    });
-  return `---\n${stringify(fm, { lineWidth: 0 }).trimEnd()}\n---\n\n${tidy(body)}\n`;
+  const source: FrontMatterSource = meta.source ?? { yaml: null, open: "---\n", close: "---\n" };
+  const before = metaFrom(source.yaml === null || source.error ? {} : readFrontMatter(source.open + source.yaml + source.close).data);
+  const changed = new Map<string, unknown>();
+  const set = (key: string, now: string, was: string) => now !== was && changed.set(key, now || undefined);
+  if (!meta.source) changed.set("title", meta.title || "Untitled").set("mode", meta.mode);
+  else {
+    set("title", meta.title, before.title);
+    set("mode", meta.mode, before.mode);
+  }
+  set("purpose", meta.purpose, before.purpose);
+  set("audience", meta.audience, before.audience);
+  set("style-notes", meta.styleNotes, before.styleNotes);
+  const refs = meta.references.map(referenceToCsl);
+  if (JSON.stringify(refs) !== JSON.stringify(before.references.map(referenceToCsl))) changed.set("references", refs.length ? refs : undefined);
+  const text = body && !body.endsWith("\n") && !meta.source ? `${body}\n` : body;
+  return writeFrontMatter(source, changed, text);
 }
 
 /** Make a citation key like "nist2019" or "man7-clock". */
@@ -94,13 +100,4 @@ export function referenceFromSource(src: Source, existing: Reference[]): Referen
     accessed: new Date().toISOString().slice(0, 10),
     note: "",
   };
-}
-
-/** Collapse runs of blank lines (left by empty paragraphs and tables) outside code fences. */
-function tidy(body: string): string {
-  return body
-    .trim()
-    .split(/(^```[\s\S]*?^```$)/m)
-    .map((part, i) => (i % 2 === 1 ? part : part.replace(/\n[ \t\u00a0]*\n(?:[ \t\u00a0]*\n)+/g, "\n\n")))
-    .join("");
 }

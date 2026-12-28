@@ -2,9 +2,11 @@ import { useEffect, useState } from "react";
 import { WRITING_MODES, type WritingMode } from "../../shared/schemas";
 import { api, type DocInfo } from "../lib/api";
 import { app, reportError } from "../lib/app";
+import { outlineWhenOpened } from "../lib/outline";
+import { deleteDocument, readyToLeave } from "../lib/saving";
 import { useStore } from "../lib/store";
 import { confirmDialog, Icon, openDialog } from "./common";
-import { saveNow } from "./EditorPane";
+import { openTrash } from "./TrashDialog";
 
 export function Sidebar() {
   const docId = useStore(app, (s) => s.docId);
@@ -23,17 +25,16 @@ export function Sidebar() {
   }, [saveState]);
 
   const open = async (id: string) => {
-    if (id === docId) return;
-    await saveNow();
+    if (id === docId || !(await readyToLeave())) return;
     app.set({ docId: id });
     localStorage.setItem("am-doc", id);
   };
 
   const create = async () => {
-    const spec = await openDialog<{ title: string; mode: WritingMode }>({ title: "New document", body: (close) => <NewDoc close={close} /> });
-    if (!spec) return;
-    await saveNow();
-    const { id } = await api.createDoc(spec.title, spec.mode);
+    const spec = await openDialog<{ title: string; mode: WritingMode; purpose: string }>({ title: "New document", body: (close) => <NewDoc close={close} /> });
+    if (!spec || !(await readyToLeave())) return;
+    const { id } = await api.createDoc(spec.title, spec.mode, spec.purpose);
+    if (spec.purpose.trim()) outlineWhenOpened(id);
     app.set({ docId: id });
     localStorage.setItem("am-doc", id);
     refresh();
@@ -41,7 +42,11 @@ export function Sidebar() {
 
   const remove = async (d: DocInfo) => {
     if (!(await confirmDialog("Move to trash", `Move “${d.title}” to documents/.trash?`, "Move to trash"))) return;
-    await api.deleteDoc(d.id);
+    try {
+      await deleteDocument(d.id, api.deleteDoc);
+    } catch (err) {
+      return reportError(err);
+    }
     if (d.id === docId) app.set({ docId: null });
     refresh();
   };
@@ -70,7 +75,12 @@ export function Sidebar() {
           </div>
         ))}
       </nav>
-      <div className="sidebar-foot muted small">Files live in ./documents as Markdown.</div>
+      <div className="sidebar-foot muted small">
+        Files live in ./documents as Markdown.
+        <button className="link-btn" onClick={() => void openTrash().then((id) => (id ? open(id) : undefined)).then(refresh)}>
+          Trash
+        </button>
+      </div>
     </aside>
   );
 }
@@ -78,16 +88,18 @@ export function Sidebar() {
 function NewDoc({ close }: { close: (v: unknown) => void }) {
   const [title, setTitle] = useState("");
   const [mode, setMode] = useState<WritingMode>("technical");
+  const [purpose, setPurpose] = useState("");
   const blurbs: Record<WritingMode, string> = {
     technical: "Docs, guides, API references: precision and consistent terms",
     scientific: "Papers, reports: calibrated claims, evidence, citations",
     engineering: "Specs and design docs: verifiable requirements, units",
+    curriculum: "Training, courses, labs: objectives, exercises, assessment",
     creative: "Fiction, essays: voice, imagery, rhythm",
     general: "Anything else",
   };
   return (
     <div className="modal-body">
-      <input className="input input-big" autoFocus placeholder="Title" value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === "Enter" && close({ title, mode })} />
+      <input className="input input-big" autoFocus placeholder="Title" value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === "Enter" && close({ title, mode, purpose })} />
       <div className="mode-grid">
         {WRITING_MODES.map((m) => (
           <button key={m} className={`mode-card ${mode === m ? "on" : ""}`} onClick={() => setMode(m)}>
@@ -96,11 +108,21 @@ function NewDoc({ close }: { close: (v: unknown) => void }) {
           </button>
         ))}
       </div>
+      <label className="newdoc-purpose">
+        <span className="field-label">What are you making? (optional)</span>
+        <textarea
+          className="input"
+          rows={3}
+          value={purpose}
+          placeholder="Its goal, audience and scope. If you fill this in, Amanuensis proposes an outline to start from."
+          onChange={(e) => setPurpose(e.target.value)}
+        />
+      </label>
       <div className="modal-actions">
         <button className="btn" onClick={() => close(null)}>
           Cancel
         </button>
-        <button className="btn btn-primary" onClick={() => close({ title, mode })}>
+        <button className="btn btn-primary" onClick={() => close({ title, mode, purpose })}>
           Create
         </button>
       </div>

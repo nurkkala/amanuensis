@@ -1,19 +1,23 @@
 import type { Editor } from "@tiptap/core";
-import type { BackendStatus, DocContext, DocReview, Research, Settings, Source } from "../../shared/schemas";
+import type { Alignment, Author, BackendStatus, DocContext, DocReview, Research, Settings, Source } from "../../shared/schemas";
+import { isLibraryUrl } from "../../shared/library";
+import type { CitationRun } from "./citationCheck";
 import { emptyMeta, type DocMeta } from "./doc";
 import { createStore } from "./store";
 
-export type Tab = "margin" | "research" | "chat" | "sources";
+export type Tab = "margin" | "outline" | "checks" | "research" | "chat" | "sources";
 
 export interface ResearchItem {
   id: string;
-  kind: "research" | "docreview";
+  kind: "research" | "docreview" | "alignment" | "citations";
   title: string;
   passage: string;
   anchor: { from: number; to: number } | null;
   status: "running" | "done" | "error";
-  research?: Research;
-  review?: DocReview;
+  research?: Research & { author?: Author };
+  review?: DocReview & { author?: Author };
+  alignment?: Alignment & { author?: Author };
+  citations?: CitationRun;
   error?: string;
 }
 
@@ -28,6 +32,10 @@ export interface Proposal {
   from: number;
   to: number;
   replace: boolean;
+  /** Insert here instead of after the range (e.g. objectives go under the section heading). */
+  insertAt?: number;
+  /** How to make another, when it didn't come from a rewriting instruction. */
+  again?: () => void;
   top: number;
   left: number;
 }
@@ -47,7 +55,7 @@ export interface AppState {
   statuses: BackendStatus[];
   docId: string | null;
   meta: DocMeta;
-  saveState: "saved" | "saving" | "dirty" | "error";
+  saveState: "saved" | "saving" | "dirty" | "error" | "conflict";
   activity: { reviewing: number; checking: number; researching: number; error: string };
   research: ResearchItem[];
   proposal: Proposal | null;
@@ -88,12 +96,12 @@ export const app = createStore<AppState>({
 export const editorRef: { current: Editor | null } = { current: null };
 
 export function docContext(): DocContext {
-  const { meta } = app.get();
+  const { meta, docId } = app.get();
   const outline: string[] = [];
   editorRef.current?.state.doc.forEach((n) => {
     if (n.type.name === "heading") outline.push(`${"#".repeat(n.attrs.level)} ${n.textContent}`);
   });
-  return { title: meta.title, mode: meta.mode, audience: meta.audience, styleNotes: meta.styleNotes, outline };
+  return { title: meta.title, mode: meta.mode, purpose: meta.purpose, audience: meta.audience, styleNotes: meta.styleNotes, outline, docId: docId ?? undefined };
 }
 
 export function bumpActivity(key: "reviewing" | "checking" | "researching", delta: number) {
@@ -116,7 +124,7 @@ export function toast(text: string) {
 export function rememberSources(sources: Source[]) {
   app.set((s) => {
     const seen = [...s.seen];
-    for (const src of sources) if (src.url && !seen.some((x) => x.url === src.url)) seen.push(src);
+    for (const src of sources) if (src.url && !isLibraryUrl(src.url) && !seen.some((x) => x.url === src.url)) seen.push(src);
     return { seen };
   });
 }

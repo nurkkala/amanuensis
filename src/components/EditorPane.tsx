@@ -3,69 +3,57 @@ import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { WRITING_MODES, type WritingMode } from "../../shared/schemas";
+import { SafetyBars } from "./SafetyBars";
 import { annoState, dispatchAnno } from "../editor/annotations";
-import { numberCitations } from "../editor/citation";
+import { citationHandlers, numberCitations } from "../editor/citation";
 import { buildExtensions, mathHandlers } from "../editor/extensions";
+import { sectionNoteHandlers } from "../editor/sectionNote";
+import { expandSection, onDocLoaded, proposeOutline, sections, setIntent } from "../lib/outline";
 import { slashActions, slashState } from "../editor/slash";
-import { acceptProposal, checkSelection, closeProposal, PRESETS, propose, researchSelection, watcher } from "../lib/amanuensis";
-import { api } from "../lib/api";
+import { acceptProposal, checkAlignment, checkSelection, closeProposal, PRESETS, presetsFor, propose, researchSelection, runPreset, watcher } from "../lib/amanuensis";
 import { app, editorRef, reportError, toast } from "../lib/app";
-import { joinFrontMatter, referenceFromSource, splitFrontMatter, type Reference } from "../lib/doc";
+import { isPlacing, onEditorTransaction, onShown, openDocument, sync, watchWindow } from "../lib/saving";
 import { useStore } from "../lib/store";
 import { ClaimCard, SuggestionCard } from "./cards";
+import { pickReference } from "./ReferencePicker";
+import { pickCrossRef } from "./CrossRefPicker";
+import { Figure, insertImageDialog } from "./FigureDialogs";
+import { drawDiagram, insertDiagram, loadNumbering, updateEquation } from "../lib/authoring";
+import { figureIn } from "../lib/codeinfo";
+import { crossRefIndex, idOf, isLabel, jumpToLabel } from "../editor/crossrefs";
+import { cleanLabel, makeLabel } from "../lib/crossref";
+import { parseCitation } from "../lib/pandoc";
 import { Icon, Markdown, MathPreview, openDialog, promptText, Spinner } from "./common";
 
 const MODE_LABEL: Record<WritingMode, string> = {
   technical: "Technical",
   scientific: "Scientific",
   engineering: "Engineering",
+  curriculum: "Curriculum",
   creative: "Creative",
   general: "General",
 };
 
-// ------------------------------------------------------------------ saving
-
-let saveTimer: ReturnType<typeof setTimeout> | undefined;
-
-export async function saveNow() {
-  clearTimeout(saveTimer);
-  const editor = editorRef.current;
-  const { docId, meta } = app.get();
-  if (!editor || !docId) return;
-  app.set({ saveState: "saving" });
-  try {
-    await api.saveDoc(docId, joinFrontMatter(meta, editor.getMarkdown()));
-    if (app.get().saveState === "saving") app.set({ saveState: "saved" });
-  } catch (err) {
-    app.set({ saveState: "error" });
-    reportError(err);
-  }
-}
-
-function scheduleSave() {
-  app.set({ saveState: "dirty" });
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(saveNow, 1200);
-}
+export { saveNow } from "../lib/saving";
 
 // ------------------------------------------------------------------ editor
 
 export function EditorPane() {
   const docId = useStore(app, (s) => s.docId);
   const pageRef = useRef<HTMLDivElement>(null);
-  const loading = useRef(false);
 
   const editor = useEditor({
     extensions: buildExtensions(),
     content: "",
     editorProps: { attributes: { class: "prose", spellcheck: "true" } },
     onUpdate: ({ editor }) => {
-      if (loading.current) return;
-      scheduleSave();
+      if (isPlacing()) return;
+      sync.edited();
       watcher.onEdit();
       afterChange(editor);
     },
     onSelectionUpdate: () => watcher.onSelection(),
+    onTransaction: ({ transaction }) => onEditorTransaction(transaction),
   });
 
   useEffect(() => {
@@ -78,30 +66,23 @@ export function EditorPane() {
 
   // Load the document when it changes.
   useEffect(() => {
-    if (!editor || !docId) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const { markdown } = await api.doc(docId);
-        if (cancelled) return;
-        const { meta, body } = splitFrontMatter(markdown);
-        loading.current = true;
-        dispatchAnno(editor, { type: "clear" });
-        app.set({ meta, research: [], chat: [], seen: [], dismissed: [], proposal: null });
-        editor.commands.setContent(body, { contentType: "markdown", emitUpdate: false });
-        editor.commands.focus("start");
-        loading.current = false;
-        app.set({ saveState: "saved" });
-        watcher.attach(editor);
+    if (!editor || !docId || sync.id === docId) return;
+    onShown(afterChange);
+    openDocument(editor, docId)
+      .then((opened) => {
+        if (!opened) return;
         afterChange(editor);
-      } catch (err) {
+        onDocLoaded(docId);
+        void loadNumbering(editor, docId).then(() => afterChange(editor));
+      })
+      .catch((err) => {
         reportError(err);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
+        // Never leave one document's text under another's name.
+        if (app.get().docId === docId) app.set({ docId: sync.id });
+      });
   }, [editor, docId]);
+
+  useEffect(() => watchWindow(), []);
 
   // Save when the document's metadata changes too.
   useEffect(() => {
@@ -111,8 +92,8 @@ export function EditorPane() {
       if (meta !== prev) {
         const refsChanged = meta.references !== prev.references;
         prev = meta;
-        if (!loading.current && app.get().saveState !== "saving") scheduleSave();
-        if (refsChanged && editorRef.current) numberCitations(editorRef.current.view.dom, meta.references);
+        if (!isPlacing()) sync.edited();
+        if (refsChanged && editorRef.current) numberCitations(editorRef.current.view.dom, meta.references, crossRefIndex(editorRef.current.state));
       }
     });
   }, []);
@@ -123,6 +104,7 @@ export function EditorPane() {
   return (
     <div className="page-scroll">
       <div className="page" ref={pageRef}>
+        <SafetyBars />
         <DocHeader editor={editor} />
         <EditorContent editor={editor} className="editor" />
         <SelectionBar editor={editor} />
@@ -135,7 +117,7 @@ export function EditorPane() {
 }
 
 function afterChange(editor: Editor) {
-  numberCitations(editor.view.dom, app.get().meta.references);
+  numberCitations(editor.view.dom, app.get().meta.references, crossRefIndex(editor.state));
   app.set({ words: editor.storage.characterCount?.words?.() ?? 0 });
 }
 
@@ -185,17 +167,32 @@ function DocHeader({ editor }: { editor: Editor }) {
           ))}
         </div>
         <button className="btn btn-ghost btn-small" onClick={() => setMore(!more)}>
-          {more ? "Hide" : "Audience & style"}
+          {more ? "Hide" : "Purpose & audience"}
         </button>
       </div>
+      {meta.source?.error && (
+        <p className="front-matter-error" role="status">
+          This file's front matter isn't valid YAML ({meta.source.error}). Amanuensis keeps it as it is, so changes to the title, purpose, audience, style notes and references won't be saved until it is corrected.
+        </p>
+      )}
       {more && (
         <div className="doc-more">
+          <label>
+            <span className="field-label">Purpose</span>
+            <textarea
+              className="input"
+              rows={2}
+              value={meta.purpose}
+              placeholder="What is this for? e.g. a 2-day hands-on course that gets support engineers debugging Kubernetes networking on their own"
+              onChange={(e) => set({ purpose: e.target.value })}
+            />
+          </label>
           <label>
             <span className="field-label">Audience</span>
             <input className="input" value={meta.audience} placeholder="e.g. firmware engineers new to the codebase" onChange={(e) => set({ audience: e.target.value })} />
           </label>
           <label>
-            <span className="field-label">Style notes for the Amanuensis</span>
+            <span className="field-label">Style notes for Amanuensis</span>
             <textarea
               className="input"
               rows={2}
@@ -224,10 +221,8 @@ function SelectionBar({ editor }: { editor: Editor }) {
     }),
   });
   const [more, setMore] = useState(false);
-  const run = (id: string) => {
-    const p = PRESETS.find((x) => x.id === id)!;
-    propose(p.instruction, p.label);
-  };
+  const mode = useStore(app, (s) => s.meta.mode);
+  const run = (id: string) => void runPreset(id);
   return (
     <BubbleMenu
       editor={editor}
@@ -235,7 +230,7 @@ function SelectionBar({ editor }: { editor: Editor }) {
       shouldShow={({ editor, state }) => {
         const { empty } = state.selection;
         if (empty || !editor.isEditable) return false;
-        if (editor.isActive("codeBlock") || editor.isActive("blockMath") || editor.isActive("inlineMath") || editor.isActive("image")) return false;
+        if (editor.isActive("codeBlock") || editor.isActive("rawBlock") || editor.isActive("blockMath") || editor.isActive("inlineMath") || editor.isActive("image")) return false;
         return true;
       }}
       className="bubble"
@@ -281,7 +276,14 @@ function SelectionBar({ editor }: { editor: Editor }) {
         </button>
         {more && (
           <div className="bubble-dropdown" onMouseLeave={() => setMore(false)}>
-            {PRESETS.filter((p) => p.needsSelection && p.id !== "improve").map((p) => (
+            {presetsFor(mode, (p) => p.needsSelection && p.id !== "improve").map((p) => (
+              <button key={p.id} onClick={() => (setMore(false), run(p.id))}>
+                {p.label}
+              </button>
+            ))}
+            <button onClick={() => (setMore(false), void drawDiagram(editor))}>Draw a diagram</button>
+            {presetsFor(mode, (p) => !!p.section).length > 0 && <div className="dropdown-sep" />}
+            {presetsFor(mode, (p) => !!p.section).map((p) => (
               <button key={p.id} onClick={() => (setMore(false), run(p.id))}>
                 {p.label}
               </button>
@@ -303,12 +305,17 @@ async function editLink(editor: Editor) {
 
 export async function askAmanuensis(editor: Editor) {
   const hasSel = !editor.state.selection.empty;
-  const instruction = await promptText(hasSel ? "Ask the Amanuensis about the selection" : "Ask the Amanuensis to write", {
+  const curriculum = app.get().meta.mode === "curriculum";
+  const instruction = await promptText(hasSel ? "Ask Amanuensis about the selection" : "Ask Amanuensis to write", {
     multiline: true,
     placeholder: hasSel ? "e.g. Rewrite as a numbered procedure" : "e.g. Draft an introduction that motivates the problem",
-    chips: hasSel
-      ? ["Rewrite as a numbered procedure", "Explain this more intuitively", "Make the argument more rigorous", "Turn this into requirements (SHALL)", "Give it more vivid imagery"]
-      : ["Draft an introduction for this document", "Write a summary of the document so far", "Outline the next section", "Write a short worked example", "Write a limitations section"],
+    chips: curriculum
+      ? hasSel
+        ? ["Add a worked example before the practice", "Rewrite for a beginner, defining every term", "Turn this into a step-by-step demo", "Write a scenario-based question on this", "List common misconceptions and how to address them"]
+        : ["Outline a lesson: objectives, concepts, demo, practice, check", "Write a module overview with prerequisites and timing", "Draft a recap and key takeaways", "Write a facilitator note for this lesson", "Write a capstone exercise that combines the objectives"]
+      : hasSel
+        ? ["Rewrite as a numbered procedure", "Explain this more intuitively", "Make the argument more rigorous", "Turn this into requirements (SHALL)", "Give it more vivid imagery"]
+        : ["Draft an introduction for this document", "Write a summary of the document so far", "Outline the next section", "Write a short worked example", "Write a limitations section"],
   });
   if (instruction) propose(instruction, "Ask");
 }
@@ -401,13 +408,15 @@ function ProposalCard({ editor, pageRef }: { editor: Editor; pageRef: React.RefO
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [p]);
+  const theme = useStore(app, (s) => s.theme);
   if (!p || !pos) return null;
+  const figure = p.status === "done" ? figureIn(p.text) : null;
   return (
     <div className="proposal" style={pos}>
       <div className="proposal-head">
         <Icon name="quill" size={15} />
         <span className="proposal-label">{p.label}</span>
-        <span className="muted small proposal-instr">{p.label === "Ask" ? p.instruction : ""}</span>
+        <span className="muted small proposal-instr">{p.label === "Ask" || p.again ? p.instruction : ""}</span>
         <span className="grow" />
         {p.status === "streaming" && <Spinner />}
         <button className="icon-btn subtle" onClick={closeProposal} aria-label="Discard">
@@ -415,7 +424,7 @@ function ProposalCard({ editor, pageRef }: { editor: Editor; pageRef: React.RefO
         </button>
       </div>
       <div className="proposal-body">
-        {p.status === "error" ? <div className="error-box">{p.error}</div> : p.text ? <Markdown text={p.text} /> : <div className="muted">Writing…</div>}
+        {p.status === "error" ? <div className="error-box">{p.error}</div> : figure ? <Figure {...figure} theme={theme} /> : p.text ? <Markdown text={p.text} /> : <div className="muted">{p.again ? "Drawing…" : "Writing…"}</div>}
       </div>
       <div className="proposal-actions">
         {p.replace && (
@@ -424,9 +433,9 @@ function ProposalCard({ editor, pageRef }: { editor: Editor; pageRef: React.RefO
           </button>
         )}
         <button className={`btn btn-small ${p.replace ? "" : "btn-primary"}`} disabled={p.status !== "done"} onClick={() => acceptProposal("insert")}>
-          {p.replace ? "Insert below" : "Insert"}
+          {p.replace ? "Insert below" : p.insertAt !== undefined ? "Insert under heading" : "Insert"}
         </button>
-        <button className="btn btn-small" disabled={p.status === "streaming"} onClick={() => propose(p.instruction, p.label, { replace: p.replace })}>
+        <button className="btn btn-small" disabled={p.status === "streaming"} onClick={() => p.again ? p.again() : propose(p.instruction, p.label, { replace: p.replace, range: { from: p.from, to: p.to }, insertAt: p.insertAt })}>
           Try again
         </button>
         <button className="btn btn-small btn-ghost" onClick={() => navigator.clipboard.writeText(p.text).then(() => toast("Copied"))}>
@@ -443,25 +452,41 @@ function ProposalCard({ editor, pageRef }: { editor: Editor; pageRef: React.RefO
 
 function wireActions(editor: Editor) {
   mathHandlers.edit = async (kind, latex, pos) => {
-    const result = await editMath(kind === "block", latex);
+    if (kind === "block") {
+      const node = editor.state.doc.nodeAt(pos);
+      const result = await editEquation(editor, latex, node ? idOf(node) : "");
+      if (!result) return;
+      if (result.latex) updateEquation(editor, pos, result.latex, result.label);
+      else editor.chain().focus().deleteBlockMath({ pos }).run();
+      return;
+    }
+    const result = await editMath(latex);
     if (result === null) return;
-    if (result === "") {
-      if (kind === "block") editor.chain().focus().deleteBlockMath({ pos }).run();
-      else editor.chain().focus().deleteInlineMath({ pos }).run();
-    } else if (kind === "block") editor.chain().focus().updateBlockMath({ pos, latex: result }).run();
+    if (result === "") editor.chain().focus().deleteInlineMath({ pos }).run();
     else editor.chain().focus().updateInlineMath({ pos, latex: result }).run();
   };
+  citationHandlers.edit = async (pos, source) => {
+    const text = await promptText("Edit citation", { initial: source, placeholder: "[see @key, p. 4; @other]" });
+    if (text === null || text.trim() === source) return;
+    if (text.trim()) editor.chain().focus().insertContentAt({ from: pos, to: pos + 1 }, text.trim(), { contentType: "markdown" }).run();
+    else editor.chain().focus().deleteRange({ from: pos, to: pos + 1 }).run();
+  };
   slashActions.equation = async (e) => {
-    const latex = await editMath(true, "");
-    if (latex) e.chain().focus().insertBlockMath({ latex }).run();
+    const made = await editEquation(e, "", "");
+    if (made?.latex) e.chain().focus().insertContentAt(e.state.selection.to, { type: "blockMath", attrs: { latex: made.latex, pandocAttrs: made.label ? `{#${made.label}}` : null } }).run();
   };
-  slashActions.image = async (e) => {
-    const src = await promptText("Insert image", { placeholder: "https://… (image URL)" });
-    if (src) e.chain().focus().setImage({ src }).run();
+  citationHandlers.jump = (source) => {
+    const refs = (parseCitation(source)?.items ?? []).filter((i) => isLabel(i.key, crossRefIndex(editor.state), app.get().meta.references));
+    return refs.length > 0 && jumpToLabel(editor, refs[0].key);
   };
+  slashActions.image = (e) => void insertImageDialog(e);
+  slashActions.diagram = (e) => insertDiagram(e);
+  slashActions.drawDiagram = (e) => void drawDiagram(e);
+  slashActions.crossRef = (e) => void pickCrossRef(e);
   slashActions.citation = async (e) => {
     const ref = await pickReference();
-    if (ref) e.chain().focus().insertCitation(ref.id).run();
+    if (ref === "crossref") await pickCrossRef(e);
+    else if (ref) e.chain().focus().insertCitation(ref.id).run();
   };
   slashActions.ask = (e) => askAmanuensis(e);
   slashActions.continueWriting = () => {
@@ -469,18 +494,69 @@ function wireActions(editor: Editor) {
     propose(p.instruction, p.label, { replace: false });
   };
   slashActions.research = () => researchSelection();
+  slashActions.preset = (_e, id) => void runPreset(id);
+  slashActions.alignment = () => void checkAlignment();
+  slashActions.mode = () => app.get().meta.mode;
+  slashActions.outline = (e) => {
+    const pos = e.state.selection.from;
+    const here = [...sections(e.state.doc)].reverse().find((s) => s.pos <= pos);
+    if (here) void expandSection(here.pos);
+    else {
+      app.set({ tab: "outline" });
+      if (e.state.doc.textContent.trim()) void proposeOutline();
+    }
+  };
+  slashActions.sectionNote = async (e) => {
+    const pos = e.state.selection.from;
+    const here = [...sections(e.state.doc)].reverse().find((s) => s.pos <= pos);
+    if (!here) return toast("Put the cursor in a section (under a heading) first.");
+    const text = await promptText(`What is “${here.title}” for?`, { initial: here.intent, multiline: true, placeholder: "What must this section achieve for the reader?" });
+    if (text !== null) setIntent(here.pos, text);
+  };
+  sectionNoteHandlers.edit = async (notePos, current) => {
+    const text = await promptText("What is this section for?", { initial: current, multiline: true, placeholder: "A hidden note: it isn't part of the text, but Amanuensis judges the section against it." });
+    if (text === null) return;
+    const { tr } = editor.state;
+    if (text.trim()) tr.setNodeMarkup(notePos, undefined, { text: text.trim() });
+    else tr.delete(notePos, notePos + 1);
+    editor.view.dispatch(tr);
+  };
 }
 
-function editMath(display: boolean, initial: string) {
-  return openDialog<string>({
-    title: display ? "Equation" : "Inline math",
+function editMath(initial: string) {
+  return openDialog<string>({ title: "Inline math", wide: true, body: (close) => <MathEditor display={false} initial={initial} close={close} /> });
+}
+
+/** An equation and its label. An empty label means it isn't numbered. */
+function editEquation(editor: Editor, latex: string, label: string) {
+  const index = crossRefIndex(editor.state);
+  const { from } = editor.state.selection;
+  const section = [...index.targets].reverse().find((t) => t.kind === "sec" && t.pos < from)?.title ?? "";
+  const suggested = makeLabel("eq", section, (id) => index.labels.has(id));
+  return openDialog<{ latex: string; label: string }>({
+    title: "Equation",
     wide: true,
-    body: (close) => <MathEditor display={display} initial={initial} close={close} />,
+    body: (close) => <MathEditor display initial={latex} label={label} suggested={suggested} taken={(id) => id !== label && index.labels.has(id)} close={(v) => close(typeof v === "string" ? { latex: v, label: "" } : v)} />,
   });
 }
 
-function MathEditor({ display, initial, close }: { display: boolean; initial: string; close: (v: unknown) => void }) {
+interface MathEditorProps {
+  display: boolean;
+  initial: string;
+  label?: string;
+  suggested?: string;
+  taken?: (id: string) => boolean;
+  close: (v: unknown) => void;
+}
+
+function MathEditor({ display, initial, label: was = "", suggested = "", taken, close }: MathEditorProps) {
   const [latex, setLatex] = useState(initial);
+  const [label, setLabel] = useState(was);
+  const id = label.trim() ? cleanLabel("eq", label) : "";
+  const clash = !!id && !!taken?.(id);
+  const save = () => {
+    if (latex.trim() && !clash && id !== null) close(display ? { latex: latex.trim(), label: id } : latex.trim());
+  };
   return (
     <div className="modal-body">
       <textarea
@@ -490,9 +566,18 @@ function MathEditor({ display, initial, close }: { display: boolean; initial: st
         value={latex}
         placeholder={display ? "E = mc^2" : "x^2"}
         onChange={(e) => setLatex(e.target.value)}
-        onKeyDown={(e) => e.key === "Enter" && (e.metaKey || e.ctrlKey) && close(latex.trim())}
+        onKeyDown={(e) => e.key === "Enter" && (e.metaKey || e.ctrlKey) && save()}
       />
       <MathPreview latex={latex} display={display} />
+      {display && (
+        <div className="eq-label">
+          <label>
+            <input type="checkbox" checked={!!label} onChange={(e) => setLabel(e.target.checked ? was || suggested : "")} /> Number this equation
+          </label>
+          {label && <input className="input input-small mono" value={label} aria-label="Label" onChange={(e) => setLabel(e.target.value || "eq:")} />}
+          {clash && <span className="eq-clash">Something else has this label.</span>}
+        </div>
+      )}
       <div className="modal-actions">
         {initial && (
           <button className="btn btn-danger" onClick={() => close("")}>
@@ -504,52 +589,8 @@ function MathEditor({ display, initial, close }: { display: boolean; initial: st
         <button className="btn" onClick={() => close(null)}>
           Cancel
         </button>
-        <button className="btn btn-primary" onClick={() => close(latex.trim())} disabled={!latex.trim()}>
+        <button className="btn btn-primary" onClick={save} disabled={!latex.trim() || clash || id === null}>
           Save
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function pickReference() {
-  return openDialog<Reference>({
-    title: "Cite a reference",
-    body: (close) => <ReferencePicker close={close} />,
-  });
-}
-
-function ReferencePicker({ close }: { close: (v: unknown) => void }) {
-  const refs = useStore(app, (s) => s.meta.references);
-  const [q, setQ] = useState("");
-  const [url, setUrl] = useState("");
-  const [title, setTitle] = useState("");
-  const shown = refs.filter((r) => `${r.title} ${r.id} ${r.URL}`.toLowerCase().includes(q.toLowerCase()));
-  const add = () => {
-    if (!url.trim() && !title.trim()) return;
-    const { meta } = app.get();
-    const ref = referenceFromSource({ title: title.trim() || url.trim(), url: url.trim(), quote: "", stance: "context" }, meta.references);
-    app.set({ meta: { ...meta, references: [...meta.references, ref] } });
-    close(ref);
-  };
-  return (
-    <div className="modal-body">
-      {refs.length > 0 && <input className="input" autoFocus placeholder="Search references…" value={q} onChange={(e) => setQ(e.target.value)} />}
-      <div className="ref-list">
-        {shown.map((r) => (
-          <button key={r.id} className="ref-item" onClick={() => close(r)}>
-            <span className="ref-key">@{r.id}</span>
-            <span>{r.title}</span>
-          </button>
-        ))}
-        {refs.length === 0 && <p className="muted">No references yet. Add one below, or cite a source from a fact-check or research result.</p>}
-      </div>
-      <div className="field-label">New reference</div>
-      <div className="row">
-        <input className="input" placeholder="Title" value={title} onChange={(e) => setTitle(e.target.value)} />
-        <input className="input" placeholder="URL or DOI link" value={url} onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} />
-        <button className="btn" onClick={add}>
-          Add & cite
         </button>
       </div>
     </div>

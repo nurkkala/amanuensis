@@ -3,7 +3,8 @@ import type { BackendConfig, BackendKind, BackendStatus, Role, Settings } from "
 import { api } from "../lib/api";
 import { app, reportError, toast } from "../lib/app";
 import { uid, useStore } from "../lib/store";
-import { Icon, Spinner } from "./common";
+import { DialogBox, Icon, Spinner } from "./common";
+import { openStyleGuide } from "./StyleGuide";
 
 const KIND_INFO: Record<BackendKind, { name: string; blurb: string; fields: ("model" | "baseUrl" | "apiKey" | "command")[] }> = {
   "claude-cli": { name: "Claude Code CLI", blurb: "Runs `claude -p` so requests use your Claude subscription. Web search via Claude Code's tools.", fields: ["model", "command"] },
@@ -66,12 +67,13 @@ export function SettingsDialog() {
       toast("Settings saved");
     } catch (err) {
       reportError(err);
+      toast((err as Error).message); // the status bar is behind this dialog
     }
   };
 
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && close()}>
-      <div className="modal modal-settings" role="dialog" aria-label="Settings" onKeyDown={(e) => e.key === "Escape" && close()}>
+      <DialogBox className="modal modal-settings" aria-label="Settings" onKeyDown={(e) => e.key === "Escape" && close()}>
         <div className="modal-head">
           <h2>Settings</h2>
           <button className="icon-btn" onClick={close} aria-label="Close">
@@ -183,6 +185,12 @@ export function SettingsDialog() {
                           <input className="input" type="password" value={b.apiKey} onChange={(e) => setBackend(b.id, { apiKey: e.target.value })} />
                         </label>
                       )}
+                      {b.kind === "ollama" && (
+                        <label className="toggle" title="For models that can reason before answering, such as Gemma 4 or Qwen 3. Slower, and not always better.">
+                          <input type="checkbox" checked={!!b.think} onChange={(e) => setBackend(b.id, { think: e.target.checked })} />
+                          Let the model think (slower)
+                        </label>
+                      )}
                       {info.fields.includes("command") && (
                         <label>
                           <span className="field-label">Command</span>
@@ -207,6 +215,14 @@ export function SettingsDialog() {
           </section>
 
           <section>
+            <h3>Style guide</h3>
+            <p className="muted small">Preferred terms, a glossary and house rules, followed in everything Amanuensis writes and suggests.</p>
+            <button className="btn" onClick={() => (close(), openStyleGuide("everywhere"))}>
+              Open style guide
+            </button>
+          </section>
+
+          <section>
             <h3>Web research for local models</h3>
             <p className="muted small">Claude Code and Codex search the web themselves. For Ollama and local servers, Amanuensis searches with this provider, reads the top pages, and passes them to the model as evidence.</p>
             <div className="row">
@@ -224,6 +240,15 @@ export function SettingsDialog() {
                 <input className="input" type="password" placeholder="API key" value={draft.search.apiKey} onChange={(e) => setDraft({ ...draft, search: { ...draft.search, apiKey: e.target.value } })} />
               )}
             </div>
+            <label className="field scholarly-setting">
+              <span className="field-label">Also search scholarly papers</span>
+              <select className="input" value={draft.search.scholarly ?? "auto"} onChange={(e) => setDraft({ ...draft, search: { ...draft.search, scholarly: e.target.value as "auto" | "always" | "off" } })}>
+                <option value="auto">When the topic calls for it</option>
+                <option value="always">Always</option>
+                <option value="off">Never</option>
+              </select>
+              <span className="muted small">Crossref and OpenAlex, plus PubMed for medicine and biology and arXiv for physics, maths and computing. No keys needed. Only the search terms are sent.</span>
+            </label>
           </section>
         </div>
         <div className="modal-actions modal-foot">
@@ -235,7 +260,7 @@ export function SettingsDialog() {
             Save
           </button>
         </div>
-      </div>
+      </DialogBox>
     </div>
   );
 }

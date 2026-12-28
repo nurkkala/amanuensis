@@ -1,0 +1,125 @@
+/* ───────────── the Export dialog */
+
+.export-form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.export-body {
+  min-height: 90px;
+}
+.export-body section {
+  margin-top: 16px;
+}
+.export-formats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.export-formats .mode-card {
+  gap: 1px;
+  padding: 8px 12px;
+}
+.export-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.export-line select {
+  flex: 1;
+  min-width: 200px;
+}
+.export-hint {
+  margin: 6px 0 0;
+}
+.export-hint + .export-line {
+  margin-top: 8px;
+}
+.export-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+section > .toggle + .export-pair {
+  margin-top: 10px;
+}
+.export-date {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.export-engine {
+  display: block;
+  padding: 7px 0;
+}
+.export-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+.export-notice,
+.export-error,
+.export-result {
+  margin: 16px 0 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--desk);
+}
+.export-notice {
+  border-left: 3px solid var(--c-evidence);
+}
+.export-notice a {
+  color: var(--accent);
+}
+.export-error {
+  border-left: 3px solid var(--c-correct);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.export-result {
+  border-left: 3px solid var(--v-supported);
+}
+.export-result p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.export-result p > span {
+  flex: 1;
+}
+.export-result p svg {
+  flex-shrink: 0;
+  color: var(--v-supported);
+}
+.export-result .export-check {
+  margin-top: 8px;
+  font-weight: 600;
+}
+.export-warnings {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+.export-warnings li {
+  margin: 5px 0;
+}
+.export-warnings code {
+  display: block;
+  margin-top: 2px;
+  font: 11.5px/1.4 var(--mono);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.export-md {
+  margin-right: auto;
+}
+@media (max-width: 560px) {
+  .export-formats {
+    grid-template-columns: 1fr 1fr;
+  }
+  .export-pair {
+    grid-template-columns: 1fr;
+  }
+}

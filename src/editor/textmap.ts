@@ -1,8 +1,9 @@
 import type { Node as PMNode } from "@tiptap/pm/model";
+import { atomSource } from "./markdown/serialize";
 
 /**
- * The text of a block as the Amanuensis sees it (inline math as $…$, citations as
- * [@key]), with a map from each character back to its document position, so a
+ * The text of a block as Amanuensis sees it (inline math, citations, notes
+ * and images as their Markdown source), with a map from each character back to its document position, so a
  * quote the model returns can be located precisely.
  */
 export interface BlockText {
@@ -13,7 +14,7 @@ export interface BlockText {
   map: number[];
 }
 
-const SKIP = new Set(["codeBlock", "blockMath", "horizontalRule", "image", "table"]);
+const SKIP = new Set(["codeBlock", "blockMath", "horizontalRule", "image", "table", "rawBlock", "sectionNote"]);
 
 export function blockText(node: PMNode, pos: number): BlockText {
   let text = "";
@@ -37,10 +38,8 @@ export function blockText(node: PMNode, pos: number): BlockText {
     }
     if (child.isInline) {
       let rep = "";
-      if (child.type.name === "inlineMath") rep = `$${child.attrs.latex}$`;
-      else if (child.type.name === "citation") rep = `[@${child.attrs.key}]`;
-      else if (child.type.name === "hardBreak") rep = "\n";
-      else rep = "\uFFFC";
+      if (child.type.name === "hardBreak") rep = "\n";
+      else rep = atomSource(child.type.name, child.attrs) ?? "\uFFFC";
       for (let i = 0; i < rep.length; i++) map.push(abs);
       text += rep;
       return false;
@@ -61,6 +60,16 @@ export function reviewableBlocks(doc: PMNode): BlockText[] {
   return out;
 }
 
+/** Every top-level block with text, code and tables included (for finding quotes). */
+export function allBlocks(doc: PMNode): BlockText[] {
+  const out: BlockText[] = [];
+  doc.forEach((node, offset) => {
+    const bt = blockText(node, offset);
+    if (bt.text.trim()) out.push(bt);
+  });
+  return out;
+}
+
 /** Document range of `quote` inside the block, or null if it isn't there. */
 export function locate(bt: BlockText, quote: string, near = 0): { from: number; to: number } | null {
   if (!quote) return null;
@@ -74,7 +83,7 @@ export function locate(bt: BlockText, quote: string, near = 0): { from: number; 
 
 /** Plain text of the blocks just before `pos`, for context. */
 const leafText = (node: PMNode) =>
-  node.type.name === "inlineMath" ? `$${node.attrs.latex}$` : node.type.name === "citation" ? `[@${node.attrs.key}]` : node.type.name === "hardBreak" ? "\n" : "";
+  node.type.name === "hardBreak" ? "\n" : (atomSource(node.type.name, node.attrs) ?? "");
 
 /**
  * The text around a range, including the rest of the paragraph the range sits in,

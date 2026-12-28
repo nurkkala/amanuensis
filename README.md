@@ -1,6 +1,6 @@
 # Amanuensis
 
-An AI-assisted writing desk for scientific, technical and engineering documents, and for creative work too. You write in a calm, typographically careful editor. The **Amanuensis** reads along, and when you pause after a paragraph it:
+An AI-assisted writing desk for scientific, technical and engineering documents, and for creative work too. You write in a calm, typographically careful editor. **Amanuensis** reads along, and when you pause after a paragraph it:
 
 - leaves **suggestions** for clarity, correctness, concision, terminology, structure and evidence. They appear underlined in the text and as cards in the margin, and each can be accepted with one click.
 - spots **factual claims** and **checks them against the web**, then shows a verdict, the sources (each with a quote and its stance) and corrected wording.
@@ -9,12 +9,25 @@ An AI-assisted writing desk for scientific, technical and engineering documents,
 - **chats** about the whole document, with web search, and offers insertable passages.
 - **reviews the whole document** structurally, as an expert reviewer in the field would.
 
+It also:
+
+- keeps a **library** of your own PDFs, specs and notes for each document, and cites them by page;
+- finds papers, imports references (DOI, BibTeX, RIS, Zotero) and **checks each citation** against its source;
+- **checks the whole document** for contradictions, inconsistent terms and broken references, and follows your **style guide**;
+- numbers **figures, tables and equations**, with cross-references and Mermaid diagrams;
+- **exports** to Word, PDF, LaTeX and HTML in eight citation styles;
+- changes only what you edit in your Markdown, and keeps a **history** of every document.
+
+**The [user guide](docs/user-guide.md) explains every feature in detail.**
+
 ## Run it
 
 ```sh
 npm install
 npm run dev        # http://localhost:5173  (API server on :8787)
 ```
+
+Exporting to anything but Markdown needs [Pandoc](https://pandoc.org/installing.html) 3 or newer. PDFs use Chrome, Edge, Chromium or Brave unless you have Typst, Tectonic, XeLaTeX or WeasyPrint.
 
 For a single-process build: `npm run build && npm start`, then open http://127.0.0.1:8787.
 
@@ -44,7 +57,7 @@ Settings are stored in `data/settings.json`, which is git-ignored and only reada
 
 ## Behind the scenes
 
-Click the eye in the top bar (⌘⌥B) to watch every exchange between the Amanuensis and its models and tools as it happens. Exchanges are grouped by what you did (a paragraph review, a fact-check, a rewrite). Each one shows:
+Click the eye in the top bar (⌘⌥B) to watch every exchange between Amanuensis and its models and tools as it happens. Exchanges are grouped by what you did (a paragraph review, a fact-check, a rewrite). Each one shows:
 
 - the exact command line (`claude -p …`, `codex exec …`) or HTTP request,
 - the system prompt, the prompt sent on stdin, and the JSON Schema the answer must match,
@@ -55,20 +68,20 @@ Web searches and page reads that Amanuensis does itself for local models appear 
 
 ## Documents
 
-Documents are Markdown files in `./documents` (set `AMANUENSIS_DOCS` to use another folder). Each has YAML front matter holding the title, the kind of writing, the audience, style notes and a CSL-style `references` list. Math is written `$…$` and `$$…$$`, and citations are Pandoc-style `[@key]`, so the files work directly with Pandoc:
+Documents are Markdown files in `./documents` (set `AMANUENSIS_DOCS` to use another folder). Each has YAML front matter holding the title, the kind of writing, the audience, style notes and a CSL-style `references` list. Math is written `$…$` and `$$…$$`, and citations are Pandoc-style `[@key]`, so the files work directly with Pandoc as well as with **Export**:
 
 ```sh
-pandoc doc.md --citeproc -o doc.pdf
+pandoc doc.md --citeproc -o doc.docx
 ```
 
-Deleting a document moves it to `documents/.trash`.
+Images are in `documents/assets/`. History, notes, chat and each document's library are in `documents/.amanuensis/`. Deleting a document moves all of it to `documents/.trash`, and **Trash** in the document list restores it.
 
 ## Keys
 
 | | |
 | --- | --- |
-| `/` | Blocks, equations, tables, citations, and the Amanuensis |
-| ⌘K | Ask the Amanuensis to write or rewrite |
+| `/` | Blocks, equations, tables, citations, and Amanuensis |
+| ⌘K | Ask Amanuensis to write or rewrite |
 | ⌘J | Continue writing |
 | ⌘⇧↵ | Review the paragraph at the cursor |
 | ⌘⇧E | Research the selection or paragraph |
@@ -78,8 +91,18 @@ Deleting a document moves it to `documents/.trash`.
 | ⌘\ | Show or hide documents |
 | ⌘⌥B | Behind the scenes |
 
+## Tests
+
+```sh
+npm test           # vitest
+npm run typecheck
+```
+
 ## How it's built
 
 - `src/`: React and Tiptap (ProseMirror). `editor/annotations.ts` keeps suggestions anchored to the text as you edit. `editor/textmap.ts` maps the model's verbatim quotes back to document positions. `lib/amanuensis.ts` is the watcher: it decides when a paragraph has settled, reviews it, cancels reviews of text that has since changed, and queues fact-checks.
 - `server/`: Express. `backends/` holds one adapter per backend behind a common interface: `generateJson` (schema-validated) and `streamText`. `tasks.ts` builds review, fact-check, research, transform and chat on top of them. `research/` holds search and page reading for local models.
 - `shared/schemas.ts`: zod schemas used on both sides. Each converts to a strict JSON Schema that every backend accepts (`claude --json-schema`, `codex --output-schema`, Ollama's `format`, and the `json_schema` response format).
+- `src/editor/markdown/`: reads and writes Pandoc Markdown, keeping the original source of every block you haven't changed.
+- `server/`, by feature: `library/` (attached files), `scholar/` (Crossref, OpenAlex, PubMed, arXiv, Zotero, citation checks), `export/` (Pandoc and PDF engines), `history.ts` and `doc-state.ts` (versions, notes and chat), `local-only.ts` and `net-guard.ts` (request checks).
+- `src/lib/checks/`: the whole-document checks that need no AI.

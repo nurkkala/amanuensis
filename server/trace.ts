@@ -1,9 +1,9 @@
-// "Behind the scenes": a record of every exchange between the Amanuensis and its
+// "Behind the scenes": a record of every exchange between Amanuensis and its
 // models and tools, kept in memory and streamed to the browser.
 import { AsyncLocalStorage } from "node:async_hooks";
 import { EventEmitter } from "node:events";
 import { randomUUID } from "node:crypto";
-import type { TraceEntry } from "../shared/schemas.js";
+import type { Author, TraceEntry } from "../shared/schemas.js";
 
 const MAX_ENTRIES = 400;
 const MAX_TEXT = 400_000;
@@ -26,6 +26,8 @@ export function clearTraces() {
 interface Activity {
   id: string;
   label: string;
+  /** The AI that produced the activity's result (the last model call to succeed). */
+  author?: Author;
 }
 
 interface Ctx {
@@ -38,6 +40,10 @@ const als = new AsyncLocalStorage<Ctx>();
 /** Run `fn` as one user-level activity (e.g. "Fact-check"), grouping the calls it makes. */
 export function withActivity<T>(label: string, fn: () => T): T {
   return als.run({ activity: { id: randomUUID(), label } }, fn);
+}
+
+export function currentActivity(): Activity | undefined {
+  return als.getStore()?.activity;
 }
 
 /** The trace of the model call currently in progress, if any (used by backends to add details). */
