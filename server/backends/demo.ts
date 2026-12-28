@@ -116,6 +116,16 @@ export class DemoBackend implements Backend {
             ] }
           : { note: "Demo mode: an example outline.", sections: [{ level: 2, title: "Introduction", intent: "Say what this is for." }] };
         break;
+      case "rewrite_elsewhere": {
+        // The first later mention of a word the rewrite changed.
+        const doc = req.prompt.match(/<document>\n([\s\S]*?)\n<\/document>/)?.[1] ?? "";
+        const m = doc.match(/[^.\n]*\butili[sz]ed?\b[^.\n]*/i)?.[0].trim();
+        data = { edits: m ? [{ old: m, new: m.replace(/utili[sz]e/i, "use"), why: "Demo mode: the same word elsewhere" }] : [] };
+        break;
+      }
+      case "note_reply":
+        data = { reply: "Demo mode: a real answer would appear here.", outcome: "keep", replacement: "" };
+        break;
       default:
         throw new Error(`Demo backend can't do ${req.name}`);
     }

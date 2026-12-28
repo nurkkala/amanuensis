@@ -1,3 +1,4 @@
+import { NoteReply } from "./NoteReply";
 import type { Author, Source } from "../../shared/schemas";
 import type { Annotation } from "../editor/annotations";
 import { applyCorrection, applySuggestion, citeAfterAnno, dismiss, focusAnno, watcher } from "../lib/amanuensis";
@@ -80,6 +81,7 @@ export function SuggestionCard({ anno, onDone }: { anno: Annotation; onDone?: ()
           Dismiss
         </button>
       </div>
+      <NoteReply anno={anno} onDone={onDone} />
       <AuthorLine parts={[{ verb: "Suggested by", author: anno.author }]} />
     </div>
   );

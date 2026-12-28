@@ -1,3 +1,4 @@
+import { assertFits } from "./context.js";
 import type { BackendConfig, StreamEvent } from "../../shared/schemas.js";
 import { extractJson, strictJsonSchema, validate } from "../json.js";
 import { currentTrace } from "../trace.js";
@@ -61,30 +62,39 @@ function jsonInstruction(req: JsonRequest<unknown>) {
  */
 const OLLAMA_NUM_CTX = Number(process.env.AMANUENSIS_OLLAMA_CTX) || 32768;
 
+interface ModelInfo {
+  capabilities?: string[];
+  model_info?: Record<string, unknown>;
+  details?: { format?: string; runner?: string };
+}
+
 export class OllamaBackend implements Backend {
   nativeWeb = false;
-  private capabilities: Promise<string[]> | null = null;
+  private shown: Promise<{ info: ModelInfo | null }> | null = null;
   constructor(public config: BackendConfig) {}
 
   private get base() {
     return trimSlash(this.config.baseUrl || "http://localhost:11434");
   }
 
-  /** What the model supports ("thinking", "tools"…), from /api/show, looked up once. */
-  private caps(): Promise<string[]> {
-    this.capabilities ??= fetch(`${this.base}/api/show`, {
+  /** What /api/show says about the model, looked up once. */
+  private show(): Promise<{ info: ModelInfo | null }> {
+    this.shown ??= fetch(`${this.base}/api/show`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ model: this.config.model }),
       signal: AbortSignal.timeout(5000),
     })
-      .then((r) => (r.ok ? r.json() : {}))
-      .then((b: { capabilities?: string[] }) => b.capabilities ?? [])
+      .then(async (r) => ({ info: r.ok ? ((await r.json()) as ModelInfo) : null }))
       .catch(() => {
-        this.capabilities = null; // try again next time
-        return [];
+        this.shown = null; // try again next time
+        return { info: null };
       });
-    return this.capabilities;
+    return this.shown;
+  }
+
+  private async caps(): Promise<string[]> {
+    return (await this.show()).info?.capabilities ?? [];
   }
 
   /**
@@ -98,7 +108,24 @@ export class OllamaBackend implements Backend {
     return { think: !!this.config.think && effort !== "low" };
   }
 
+  /**
+   * How much the model will really read. Ollama's MLX engine ignores num_ctx and goes by the
+   * model's own limit; its llama.cpp engine keeps to num_ctx and drops what doesn't fit.
+   */
+  private async room(): Promise<number> {
+    const { info } = await this.show();
+    const own = Number(Object.entries(info?.model_info ?? {}).find(([k]) => k.endsWith(".context_length"))?.[1]) || 0;
+    if (info?.details?.runner === "mlx" || info?.details?.format === "safetensors") return own || OLLAMA_NUM_CTX;
+    return own ? Math.min(own, OLLAMA_NUM_CTX) : OLLAMA_NUM_CTX;
+  }
+
+  private async fits(parts: string[]) {
+    assertFits(parts, await this.room(), this.config.model, "Work on a shorter part of the document, or choose Claude or Codex for this job in Settings. If your computer has the memory, you can give Ollama more room: start Amanuensis with AMANUENSIS_OLLAMA_CTX set to a larger number.");
+  }
+
   async generateJson<T>(req: JsonRequest<T>): Promise<JsonResult<T>> {
+    const room = await this.room();
+    await this.fits([req.system, jsonInstruction(req)]);
     // Streamed, so a long think doesn't trip fetch's 5-minute wait for response headers,
     // and so progress shows behind the scenes.
     const res = await tracedFetch(`${this.base}/api/chat`, {
@@ -130,13 +157,14 @@ export class OllamaBackend implements Backend {
       }
       if (chunk.done && chunk.prompt_eval_count !== undefined) {
         t?.set({ usage: { input: chunk.prompt_eval_count, output: chunk.eval_count ?? 0, cached: 0 } });
-        if (chunk.prompt_eval_count >= OLLAMA_NUM_CTX - 64) t?.note(`The prompt filled the ${OLLAMA_NUM_CTX}-token context window, so Ollama may have dropped its beginning.`);
+        if (chunk.prompt_eval_count >= room - 64) t?.note(`The prompt filled the ${room}-token context window, so Ollama may have dropped its beginning.`);
       }
     }
     return { data: validate(req.schema, extractJson(content)), sources: [], model: this.config.model };
   }
 
   async *streamText(req: StreamRequest): AsyncIterable<StreamEvent> {
+    await this.fits([req.system, ...req.messages.map((m) => m.content)]);
     const res = await tracedFetch(`${this.base}/api/chat`, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -199,6 +227,25 @@ export class OpenAICompatBackend implements Backend {
     return h;
   }
 
+  /** How much the model can take, where the server says: vLLM and oMLX with the model, llama.cpp at /props. */
+  private room: Promise<number | null> | null = null;
+  private contextSize(): Promise<number | null> {
+    const get = (url: string) => fetch(url, { headers: this.headers(), signal: AbortSignal.timeout(3000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    this.room ??= (async () => {
+      const list = (await get(`${this.base}/models`)) as { data?: { id: string; max_model_len?: number }[] } | null;
+      const mine = list?.data?.find((m) => m.id === this.config.model) ?? (list?.data?.length === 1 ? list.data[0] : undefined);
+      const props = mine?.max_model_len ? null : ((await get(`${this.base.replace(/\/v1$/, "")}/props`)) as { default_generation_settings?: { n_ctx?: number } } | null);
+      const size = Number(mine?.max_model_len ?? props?.default_generation_settings?.n_ctx ?? 0);
+      if (!list) this.room = null; // not running yet: look again next time
+      return size > 0 ? size : null;
+    })();
+    return this.room;
+  }
+
+  private async fits(parts: string[]) {
+    assertFits(parts, await this.contextSize(), this.config.model, "Work on a shorter part of the document, choose Claude or Codex for this job in Settings, or start the server with a larger context.");
+  }
+
   private async complete(messages: { role: string; content: string }[], signal: AbortSignal | undefined, responseFormat?: unknown) {
     const res = await tracedFetch(`${this.base}/chat/completions`, {
       method: "POST",
@@ -219,6 +266,7 @@ export class OpenAICompatBackend implements Backend {
       { role: "system", content: req.system },
       { role: "user", content: jsonInstruction(req) },
     ];
+    await this.fits(messages.map((m) => m.content));
     const format = { type: "json_schema", json_schema: { name: req.name, strict: true, schema: strictJsonSchema(req.schema) } };
     let res = await this.complete(messages, req.signal, format);
     // Not every local server implements json_schema; fall back to prompt-only JSON.
@@ -233,6 +281,7 @@ export class OpenAICompatBackend implements Backend {
   }
 
   async *streamText(req: StreamRequest): AsyncIterable<StreamEvent> {
+    await this.fits([req.system, ...req.messages.map((m) => m.content)]);
     const res = await tracedFetch(`${this.base}/chat/completions`, {
       method: "POST",
       headers: this.headers(),

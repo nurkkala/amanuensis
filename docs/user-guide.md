@@ -233,7 +233,7 @@ Fields Amanuensis doesn't use, such as `author`, `bibliography` or `tags`, stay 
 
 When you pause after finishing a paragraph, Amanuensis reads it and may leave:
 
-- **Suggestions**, underlined in the text and listed in the **Margin** tab: clarity, correctness, concision, terminology, structure, evidence and more. Each card explains why. **Accept** applies the change; **Dismiss** removes it, and Amanuensis won't suggest the same thing again. Hover over a card to see the passage it refers to; click underlined text to see its card.
+- **Suggestions**, underlined in the text and listed in the **Margin** tab: clarity, correctness, concision, terminology, structure, evidence and more. Each card explains why. **Accept** applies the change; **Dismiss** removes it, and Amanuensis won't suggest the same thing again. Hover over a card to see the passage it refers to; click underlined text to see its card. **Reply** lets you disagree, ask why, or ask for other wording: Amanuensis answers on the card, and may change its suggestion or agree to withdraw it. The conversation is kept with the document's other notes.
 - **Factual claims**, checked against the web automatically. Each gets a verdict (Supported, Partly supported, Disputed, Refuted or Unverifiable), sources with short quotes, and suggested wording where needed. **Use this wording** replaces the claim; **Cite** next to a source adds it to your references and inserts a citation.
 
 The bottom of every card says which AI produced it, for example "Suggested by Claude Code CLI · claude-opus-5-6". A claim found by one AI and checked by another names both. Research, document reviews, alignment checks and outline proposals are labelled the same way.
@@ -263,6 +263,13 @@ Select text and use the toolbar:
 With nothing selected, ⌘K asks it to write something new at the cursor, and ⌘J continues writing from the cursor.
 
 Every request produces a **proposal** next to the text. Nothing changes until you choose: **Replace selection** or **Insert** (⌘↵), **Try again**, **Copy**, or close it (Esc). Rewrites of part of a sentence are joined seamlessly to the words around them.
+
+### Working on a rewrite
+
+- **Changes** marks up what's different from your text: removals struck through, additions highlighted. **Result** shows how the new text will look, and **Edit** lets you change it yourself before accepting. When the text is changed out of recognition (a sentence made into a table, say), only Result and Edit are offered.
+- **Ask for a change to this version** by typing ("keep the second sentence", "mention the timeout") or choosing **Shorter**, **Simpler** or **Closer to the original**. Edits you've made by hand are kept. Each request makes a new version; ‹ and › step between them.
+- **Missing from this version** appears if the rewrite lost a citation, link, cross-reference, label, footnote, picture or equation. **Put them back** asks for a version that has them. A citation that isn't in your references is pointed out too, since an AI can make one up.
+- **Find matching changes elsewhere** reads the rest of the document for places that no longer agree with the rewrite, such as a renamed term or a changed number. Untick any you don't want; the rest are made along with the rewrite when you choose **Replace selection**, and one ⌘Z undoes them all.
 
 **Review document** (the sparkle in the top bar, or the Margin tab) reads the whole document as an expert reviewer would and lists its strengths and prioritised issues in the Research tab.
 
@@ -718,6 +725,10 @@ In the top bar, **Print** gives a clean printout without the interface or sectio
 **The `claude` backend fails with a login error.** Run `claude` in a terminal and log in, then try again.
 
 **Ollama: "model is not pulled".** Run `ollama pull <model>`, for example `ollama pull gemma4:12b`, or pick an installed model in Settings.
+
+**A ⚠ in the status bar about an AI or its model.** The AI chosen for one of the jobs can't be reached, or its model isn't installed. The message says which and what to do; click it to open Settings. It's checked when Amanuensis opens, when you change settings, and when you come back to the window.
+
+**"This is too long for…"** A local model can only take in so much at once, and some servers silently drop the beginning of anything longer. Amanuensis estimates the length and stops instead. Work on a shorter part, choose Claude or Codex for that job, or give the model more room: for Ollama models that keep to a set size, start Amanuensis with `AMANUENSIS_OLLAMA_CTX` set to a larger number, such as `AMANUENSIS_OLLAMA_CTX=65536 npm run dev`. (Ollama's MLX models, such as Gemma 4 on a recent Mac, already use all the room they have.)
 
 **Local server: "needs an API key".** oMLX and some other servers require a key; enter it in the backend's settings.
 

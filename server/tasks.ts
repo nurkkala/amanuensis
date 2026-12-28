@@ -1,3 +1,4 @@
+import { followUpPrompt } from "./prompts/rewrite.js";
 import { DEFAULT_LEVEL, isLevel } from "../shared/curriculum.js";
 import type { z } from "zod";
 import {
@@ -236,13 +237,13 @@ export async function outline(backend: Backend, ctx: DocContext, action: Outline
   return data;
 }
 
-export async function* transform(backend: Backend, ctx: DocContext, instruction: string, selection: string, before: string, after: string, placement: P.Placement, signal?: AbortSignal, useLibrary = false): AsyncIterable<StreamEvent> {
+export async function* transform(backend: Backend, ctx: DocContext, instruction: string, selection: string, before: string, after: string, placement: P.Placement, signal?: AbortSignal, useLibrary = false, previous?: { text: string; asks: string[] }): AsyncIterable<StreamEvent> {
   const lib = await libraryEvidence(useLibrary ? ctx.docId : undefined, `${instruction}\n${selection || before.slice(-600)}`, 6000);
   const prompt = P.transformPrompt(instruction, selection, before, after, placement);
   yield* backend.streamText({
     step: "transform",
     system: P.transformSystem(ctx, placement, !!selection.trim()),
-    messages: [{ role: "user", content: [libraryPrompt(lib, "draft"), prompt].filter(Boolean).join("\n\n") }],
+    messages: [{ role: "user", content: [libraryPrompt(lib, "draft"), prompt, previous ? followUpPrompt(previous.text, previous.asks) : ""].filter(Boolean).join("\n\n") }],
     web: false,
     effort: "medium",
     signal,

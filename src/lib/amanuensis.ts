@@ -253,6 +253,27 @@ export function applySuggestion(a: Annotation) {
   noteChoice(s, "accepted");
 }
 
+/** Answer the author's reply to a margin note, changing or withdrawing the note if they're right. */
+export async function replyToNote(a: Annotation, message: string) {
+  const editor = ed();
+  const s = a.suggestion;
+  if (!s || !message.trim() || a.replying) return;
+  const thread = [...(a.thread ?? []), { role: "user" as const, content: message.trim() }];
+  const update = (patch: Partial<Annotation>) => dispatchAnno(editor, { type: "update", id: a.id, patch });
+  update({ thread, replying: true, replyError: undefined });
+  const { doc } = editor.state;
+  const $at = doc.resolve(a.from);
+  const passage = $at.depth ? textAt(editor, $at.start(1), $at.end(1)) : a.text;
+  try {
+    const r = await api.noteReply({ context: docContext(), passage, quote: s.quote, replacement: s.replacement, explanation: s.explanation, thread });
+    if (editor.isDestroyed) return;
+    const changed = r.outcome === "change" && r.replacement.trim() && r.replacement !== s.quote;
+    update({ thread: [...thread, { role: "assistant", content: r.reply }], replying: false, withdrawn: r.outcome === "withdraw", ...(changed ? { suggestion: { ...s, replacement: r.replacement } } : {}) });
+  } catch (err) {
+    if (!editor.isDestroyed) update({ thread: a.thread, replying: false, replyError: (err as Error).message });
+  }
+}
+
 export function dismiss(a: Annotation) {
   if (a.suggestion) app.set((s) => ({ dismissed: [...s.dismissed, `${a.suggestion!.quote} → ${a.suggestion!.replacement || a.suggestion!.explanation}`] }));
   dispatchAnno(ed(), { type: "remove", ids: [a.id] });
@@ -399,30 +420,103 @@ export async function propose(instruction: string, label: string, opts: { replac
     if (p?.id === id) app.set({ proposal: { ...p, ...patch } });
   };
   const around = surroundings(editor.state.doc, from, to);
-  try {
+  const source = selection ? selectionMarkdown(editor, from, to) : "";
+  const context = docContext();
+  const run = async (signal: AbortSignal, previous?: { text: string; asks: string[] }) => {
+    let raw = "";
     await stream(
       "/api/transform",
-      {
-        context: docContext(),
-        instruction,
-        selection: selection ? selectionMarkdown(editor, from, to) : "",
-        before: around.before,
-        after: around.after,
-        placement: replace ? "replace" : "insert",
-        library: wantsLibrary(label),
-      },
+      { context, instruction, selection: source, before: around.before, after: around.after, placement: replace ? "replace" : "insert", library: wantsLibrary(label), previous },
       (e) => {
-        if (e.type === "text") update({ text: (app.get().proposal?.text ?? "") + e.text });
+        if (e.type !== "text" || signal.aborted) return;
+        raw += e.text;
+        update({ text: raw });
       },
-      ctl.signal,
+      signal,
     );
-    const raw = (app.get().proposal?.text ?? "").trim();
+    raw = raw.trim();
     // Only an in-place edit of part of a paragraph can collide with the words around it.
     const text = replace && selection ? trimOverlap(raw, around.inBefore, around.inAfter) : raw;
-    update({ status: "done", text: opts.finish && text ? opts.finish(text) : text });
+    return opts.finish && text ? opts.finish(text) : text;
+  };
+  const refine = async (ask: string) => {
+    const p = app.get().proposal;
+    if (p?.id !== id || !ask.trim() || p.status !== "done") return;
+    const versions = (p.versions ?? []).slice(0, (p.at ?? 0) + 1);
+    const kept = { text: p.text, versions: p.versions, at: p.at };
+    const next = (proposalCtl = new AbortController());
+    update({ status: "streaming", text: "", refineError: undefined, elsewhere: undefined });
+    try {
+      const text = await run(next.signal, { text: kept.text, asks: [...versions.slice(1).map((v) => v.ask), ask.trim()] });
+      if (!text.trim()) throw new Error("Nothing came back. Try asking another way.");
+      update({ status: "done", text, versions: [...versions, { text, ask: ask.trim() }], at: versions.length });
+    } catch (err) {
+      if (!next.signal.aborted) update({ ...kept, status: "done", refineError: (err as Error).message });
+    }
+  };
+  try {
+    const text = await run(ctl.signal);
+    update({ status: "done", text, original: replace && source ? source : undefined, versions: [{ text, ask: "" }], at: 0, refine: (ask) => void refine(ask) });
   } catch (err) {
     if (!ctl.signal.aborted) update({ status: "error", error: (err as Error).message });
   }
+}
+
+const patchProposal = (id: string, patch: Partial<NonNullable<ReturnType<typeof app.get>["proposal"]>>) => {
+  const p = app.get().proposal;
+  if (p?.id === id) app.set({ proposal: { ...p, ...patch } });
+};
+
+/** The author's own change to the proposed text. */
+export function editProposal(text: string) {
+  const p = app.get().proposal;
+  if (!p?.versions) return;
+  patchProposal(p.id, { text, elsewhere: undefined, versions: p.versions.map((v, i) => (i === p.at ? { ...v, text } : v)) });
+}
+
+export function showVersion(at: number) {
+  const p = app.get().proposal;
+  const v = p?.versions?.[at];
+  if (p && v) patchProposal(p.id, { at, text: v.text, elsewhere: undefined, refineError: undefined });
+}
+
+/** Where the words of a matching change are now: once in the document, and outside the passage being rewritten. */
+function placeElsewhere(old: string, p: { from: number; to: number }) {
+  const found = allBlocks(ed().state.doc).flatMap((b) => {
+    const r = locate(b, old);
+    return r ? [{ ...r, again: b.text.indexOf(old, b.text.indexOf(old) + 1) >= 0 }] : [];
+  });
+  return found.length === 1 && !found[0].again && (found[0].to <= p.from || found[0].from >= p.to) ? found[0] : null;
+}
+
+/** Look for places that should change along with the rewrite. */
+export async function findElsewhere() {
+  const p = app.get().proposal;
+  if (!p?.original || p.status !== "done") return;
+  const { id, text } = p;
+  const mine = () => app.get().proposal?.id === id && app.get().proposal?.text === text;
+  patchProposal(id, { elsewhere: { status: "running", edits: [] } });
+  try {
+    // Without the passage itself, or small models find their "matches" in it.
+    const document = allBlocks(ed().state.doc)
+      .map((b) => {
+        const kept = (test: (at: number) => boolean) => [...b.map.keys()].filter((i) => test(b.map[i])).map((i) => b.text[i]).join("");
+        const [head, tail] = [kept((at) => at < p.from), kept((at) => at >= p.to)];
+        return head.length + tail.length === b.text.length ? b.text : `${head}[…]${tail}`;
+      })
+      .join("\n\n");
+    const { edits } = await api.elsewhere(docContext(), document, p.original, text, proposalCtl?.signal);
+    // The model's quotes are only trusted where the document really has them, once.
+    const now = app.get().proposal;
+    if (now && mine()) patchProposal(id, { elsewhere: { status: "done", edits: edits.filter((e) => e.old.trim() && e.old !== e.new && placeElsewhere(e.old, now)).map((e) => ({ ...e, keep: true })) } });
+  } catch (err) {
+    if (mine()) patchProposal(id, { elsewhere: { status: "error", edits: [], error: (err as Error).message } });
+  }
+}
+
+export function keepElsewhere(index: number, keep: boolean) {
+  const p = app.get().proposal;
+  if (p?.elsewhere) patchProposal(p.id, { elsewhere: { ...p.elsewhere, edits: p.elsewhere.edits.map((e, i) => (i === index ? { ...e, keep } : e)) } });
 }
 
 export function selectionMarkdown(editor: Editor, from: number, to: number) {
@@ -446,7 +540,16 @@ export function acceptProposal(how: "replace" | "insert") {
   if (how === "insert" && p.insertAt !== undefined) {
     editor.chain().focus().insertContentAt(p.insertAt, text, { contentType: "markdown" }).run();
   } else if (how === "replace" && p.from !== p.to) {
-    editor.chain().focus().insertContentAt({ from: p.from, to: p.to }, text, { contentType: "markdown" }).run();
+    // The rewrite and its matching changes go in as one step, last first so that places stay right.
+    const others = (p.elsewhere?.edits ?? []).filter((e) => e.keep).map((e) => ({ at: placeElsewhere(e.old, p), text: e.new }));
+    const edits = [{ at: { from: p.from, to: p.to } as { from: number; to: number } | null, text }, ...others].flatMap((e) => (e.at ? [{ from: e.at.from, to: e.at.to, text: e.text }] : [])).sort((a, b) => b.from - a.from);
+    const chain = editor.chain().focus();
+    for (const e of edits) {
+      if (e.text) chain.insertContentAt({ from: e.from, to: e.to }, e.text, { contentType: "markdown" });
+      else chain.deleteRange({ from: e.from, to: e.to });
+    }
+    chain.run();
+    if (others.length) toast(`Changed here and in ${edits.length - 1} other place${edits.length === 2 ? "" : "s"}.${edits.length - 1 < others.length ? ` ${others.length - edits.length + 1} no longer matched and was left alone.` : ""}`);
   } else if (inline && p.from === p.to) {
     editor.chain().focus().insertContentAt(p.to, text, { contentType: "markdown" }).run();
   } else {

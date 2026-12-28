@@ -1,3 +1,4 @@
+import type { NoteTurn } from "../../shared/rewrite";
 import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
@@ -15,6 +16,12 @@ export interface Annotation {
   suggestion?: Suggestion;
   claim?: Claim;
   fact?: { status: FactStatus; result?: FactCheck & { author?: Author }; error?: string };
+  /** What the author and Amanuensis have said about the suggestion. */
+  thread?: NoteTurn[];
+  replying?: boolean;
+  replyError?: string;
+  /** Amanuensis agreed that the suggestion should go. */
+  withdrawn?: boolean;
   /** The AI that wrote the suggestion or spotted the claim. */
   author?: Author;
   createdAt: number;

@@ -1,0 +1,23 @@
+.proposal-views { display: flex; align-items: center; gap: 8px; margin: -4px 0 10px; font: 13px/1.4 var(--sans); }
+.proposal-views .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.proposal-views .seg button { padding: 3px 11px; border: 0; background: none; color: var(--ink-2, var(--ink)); font: inherit; cursor: pointer; }
+.proposal-views .seg button.on { background: var(--paper); color: var(--ink); font-weight: 600; }
+.proposal-versions { display: inline-flex; align-items: center; gap: 4px; }
+.proposal-versions button:disabled { opacity: 0.3; }
+.proposal-edit { width: 100%; box-sizing: border-box; min-height: 90px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); font: 14px/1.6 var(--mono); resize: none; overflow: hidden; }
+.proposal-warnings, .proposal-elsewhere, .proposal-follow { padding: 9px 14px; border-top: 1px solid var(--line); font: 13px/1.5 var(--sans); }
+.proposal-warnings { display: grid; gap: 8px; border-left: 3px solid var(--warn, #c98a2b); }
+.proposal-warnings > div { display: flex; align-items: center; gap: 10px; justify-content: space-between; overflow-wrap: anywhere; }
+.proposal-warnings .btn { flex: none; }
+.proposal-follow { display: flex; gap: 6px; }
+.proposal-follow .input { flex: 1; min-width: 120px; }
+.proposal-follow .btn { flex: none; }
+.proposal-elsewhere { display: grid; gap: 7px; max-height: 24vh; overflow-y: auto; }
+.proposal-elsewhere > .btn { justify-self: start; }
+.proposal-elsewhere label { display: flex; gap: 8px; align-items: baseline; cursor: pointer; }
+.note-reply-open { margin-top: 4px; }
+.note-thread { display: grid; gap: 8px; margin-top: 10px; font-size: 13px; }
+.note-turn { padding: 7px 10px; border-radius: 9px; overflow-wrap: anywhere; }
+.note-user { background: var(--paper); border: 1px solid var(--line); margin-left: 18px; white-space: pre-wrap; }
+.note-assistant { margin-right: 8px; padding-left: 0; }
+.note-thread .input { width: 100%; box-sizing: border-box; resize: vertical; }

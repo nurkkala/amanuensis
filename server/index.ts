@@ -1,3 +1,4 @@
+import { rewriteRoutes } from "./routes/rewrite.js";
 import express from "express";
 import { existsSync } from "node:fs";
 import path from "node:path";
@@ -27,6 +28,7 @@ app.use("/api", safetyRoutes);
 app.use("/api", authoring);
 app.use("/api/library", libraryRouter);
 app.use(checksRouter);
+app.use("/api", rewriteRoutes);
 
 const PORT = Number(process.env.PORT ?? 8787);
 
@@ -102,10 +104,17 @@ app.post(
   json((req, _res, signal) => tasks.alignment(role("writer"), ctxOf(req), String(req.body.markdown ?? ""), signal), "Alignment check"),
 );
 
+/** An earlier version of the same rewrite, and what the author has asked for since. */
+function previousOf(v: unknown): { text: string; asks: string[] } | undefined {
+  const p = v as { text?: unknown; asks?: unknown } | undefined;
+  const asks = Array.isArray(p?.asks) ? p.asks.map((a) => String(a).slice(0, 4000)).slice(-10) : [];
+  return p && asks.length ? { text: String(p.text ?? ""), asks } : undefined;
+}
+
 app.post("/api/transform", (req, res) => {
   const signal = abortOnClose(res);
   const b = req.body;
-  void withActivity(`Rewrite: ${String(b.instruction).slice(0, 60)}`, () => sse(res, tasks.transform(role("writer"), ctxOf(req), String(b.instruction), String(b.selection ?? ""), String(b.before ?? ""), String(b.after ?? ""), b.placement === "insert" ? "insert" : "replace", signal, Boolean(b.library))));
+  void withActivity(`Rewrite: ${String(b.instruction).slice(0, 60)}`, () => sse(res, tasks.transform(role("writer"), ctxOf(req), String(b.instruction), String(b.selection ?? ""), String(b.before ?? ""), String(b.after ?? ""), b.placement === "insert" ? "insert" : "replace", signal, Boolean(b.library), previousOf(b.previous))));
 });
 
 app.post("/api/chat", (req, res) => {

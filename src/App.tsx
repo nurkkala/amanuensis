@@ -1,3 +1,4 @@
+import { ModelWarning } from "./components/ModelWarning";
 import { useEffect, useState } from "react";
 import { Assistant } from "./components/Assistant";
 import { Backstage } from "./components/Backstage";
@@ -206,6 +207,7 @@ function StatusBar() {
       <span>{words.toLocaleString()} words</span>
       <span className={`save save-${save}`}>{save === "saved" ? "Saved" : save === "saving" ? "Saving…" : save === "dirty" ? "Edited" : save === "conflict" ? "Not saved: changed elsewhere" : "Not saved, trying again"}</span>
       <span className="grow" />
+      <ModelWarning />
       {activity.error && (
         <button className="status-error" onClick={() => app.set((s) => ({ activity: { ...s.activity, error: "" } }))} title={activity.error}>
           ⚠ {activity.error.slice(0, 90)}

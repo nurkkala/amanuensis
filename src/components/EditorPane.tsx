@@ -1,3 +1,4 @@
+import { ProposalElsewhere, ProposalFollowUp, ProposalText, ProposalWarnings } from "./ProposalParts";
 import "../lib/curriculum";
 import "./AssessmentDialog";
 import { DEFAULT_LEVEL, LEVEL_NAME, LEVELS, type Level } from "../../shared/curriculum";
@@ -26,7 +27,7 @@ import { figureIn } from "../lib/codeinfo";
 import { crossRefIndex, idOf, isLabel, jumpToLabel } from "../editor/crossrefs";
 import { cleanLabel, makeLabel } from "../lib/crossref";
 import { parseCitation } from "../lib/pandoc";
-import { Icon, Markdown, MathPreview, openDialog, promptText, Spinner } from "./common";
+import { Icon, MathPreview, openDialog, promptText, Spinner } from "./common";
 
 const MODE_LABEL: Record<WritingMode, string> = {
   technical: "Technical",
@@ -439,8 +440,11 @@ function ProposalCard({ editor, pageRef }: { editor: Editor; pageRef: React.RefO
         </button>
       </div>
       <div className="proposal-body">
-        {p.status === "error" ? <div className="error-box">{p.error}</div> : figure ? <Figure {...figure} theme={theme} /> : p.text ? <Markdown text={p.text} /> : <div className="muted">{p.again ? "Drawing…" : "Writing…"}</div>}
+        {p.status === "error" ? <div className="error-box">{p.error}</div> : figure ? <Figure {...figure} theme={theme} /> : p.again && !p.text ? <div className="muted">Drawing…</div> : <ProposalText key={p.id} p={p} />}
       </div>
+      <ProposalWarnings p={p} />
+      <ProposalFollowUp key={p.id} p={p} />
+      <ProposalElsewhere p={p} />
       <div className="proposal-actions">
         {p.replace && (
           <button className="btn btn-small btn-primary" disabled={p.status !== "done"} onClick={() => acceptProposal("replace")}>

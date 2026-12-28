@@ -1,3 +1,4 @@
+import type { ElsewhereEdit } from "../../shared/rewrite";
 import { assessmentOf, DEFAULT_LEVEL, levelOf } from "../../shared/curriculum";
 import { parseAttrs } from "./pandoc";
 import type { Editor } from "@tiptap/core";
@@ -34,6 +35,16 @@ export interface Proposal {
   from: number;
   to: number;
   replace: boolean;
+  /** For a rewrite: the text it replaces, as Markdown. */
+  original?: string;
+  /** Every version so far, with what was asked for to get it. `text` is the one at `at`. */
+  versions?: { text: string; ask: string }[];
+  at?: number;
+  /** Asks for another version. */
+  refine?: (ask: string) => void;
+  refineError?: string;
+  /** Changes elsewhere in the document that would match this one. */
+  elsewhere?: { status: "running" | "done" | "error"; edits: (ElsewhereEdit & { keep: boolean })[]; error?: string };
   /** Tidies the finished text before it can be accepted. */
   finish?: (text: string) => string;
   /** Insert here instead of after the range (e.g. outcomes go under the section heading). */
