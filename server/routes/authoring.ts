@@ -1,7 +1,7 @@
 // Pictures, and Amanuensis's help with captions and diagrams.
 import express, { Router, type Request, type Response } from "express";
-import { CAPTION_KINDS, CaptionSchema, FigureSchema, type CaptionRequest, type FigureRequest, type StoredImage } from "../../shared/authoring.js";
-import { isFigureLanguage } from "../../shared/figures.js";
+import { CAPTION_KINDS, CaptionSchema, FigureSchema, MAX_REVISED, type CaptionRequest, type FigureRequest, type StoredImage } from "../../shared/authoring.js";
+import { isFigureLanguage, type FigureLanguage } from "../../shared/figures.js";
 import { copyAsset, readAsset, saveAsset } from "../assets.js";
 import { MAX_IMAGE } from "../export/images.js";
 import { ctxOf, json } from "../http-helpers.js";
@@ -63,11 +63,18 @@ authoring.use("/assets", (err: Error & { status?: number }, _req: Request, res: 
 
 /** Models put fences round it, or write \n for a line break, however they're asked not to. */
 export function tidySource(source: string, language: string): string {
+  if (language === "illustration") {
+    const svg = /<svg[\s>][\s\S]*<\/svg>/i.exec(source)?.[0] ?? source;
+    return tidySvg(svg.includes("\n") ? svg : svg.replace(/\\n/g, "\n"));
+  }
   const fenced = /```[^\n]*\n([\s\S]*?)\n?```/.exec(source);
   let s = (fenced ? fenced[1] : source).replace(/\r\n?/g, "\n").trim();
   if (!s.includes("\n") && s.includes("\\n")) s = s.replace(/\\n/g, "\n");
   return (s.startsWith(`${language}\n`) ? s.slice(language.length) : s).trim();
 }
+
+/** A line for each element, so that it can be read and edited. Text is left as it is. */
+const tidySvg = (svg: string) => (svg.split("\n").length > 3 ? svg : svg.replace(/>\s*<(?!\/?t(?:ext|span))/g, ">\n<")).trim();
 
 /** One line, without the number, quotes or label a model may add. */
 export function tidyCaption(text: string): string {
@@ -83,13 +90,15 @@ authoring.post(
   "/authoring/figure",
   json(async (req, _res, signal) => {
     const b = req.body ?? {};
-    if (!isFigureLanguage(b.language)) throw new Error("Amanuensis can't draw that kind of figure.");
+    // Charts are designed around the author's data, in routes/studio.ts: never written whole by a model.
+    if (!isFigureLanguage(b.language) || b.language === "chart") throw new Error("Amanuensis can't draw that kind of figure.");
     const request: FigureRequest = {
-      language: b.language,
+      language: b.language as FigureLanguage,
+      approach: words(b.approach, 400),
       description: words(b.description, 2000),
       selection: words(b.selection, 12_000),
       nearby: words(b.nearby, 3000),
-      existing: b.existing ? { source: words(b.existing.source, 12_000), caption: words(b.existing.caption, 500) } : undefined,
+      existing: b.existing ? { source: words(b.existing.source, MAX_REVISED), caption: words(b.existing.caption, 500) } : undefined,
       failed: b.failed ? { source: words(b.failed.source, 12_000), error: words(b.failed.error, 800) } : undefined,
     };
     if (!request.description.trim() && !request.selection.trim()) throw new Error("Say what to draw, or select a passage.");

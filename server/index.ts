@@ -16,6 +16,7 @@ import { checksRouter, styleContext } from "./routes/checks.js";
 import { backendById, backendFor, createBackend, getSettings, publicSettings, saveSettings } from "./settings.js";
 import { checkBackend } from "./settings-check.js";
 import { libraryRouter } from "./routes/sources.js";
+import { studio } from "./routes/studio.js";
 import { exportRouter } from "./routes/export.js";
 import * as tasks from "./tasks.js";
 import { clearTraces, recentTraces, traceEvents, withActivity } from "./trace.js";
@@ -125,6 +126,7 @@ app.post("/api/chat", (req, res) => {
 
 app.use("/api/export", exportRouter);
 app.use("/api/scholarship", scholarship);
+app.use("/api/studio", studio);
 
 // The citation check reads attached files before looking for a source online.
 registerCitationTextProvider(async (ref, { docId }) => {

@@ -8,16 +8,13 @@ import { captionCode, captionImage, figureHandlers } from "../editor/figure";
 import { imageHandlers } from "../editor/imagePaste";
 import { surroundings } from "../editor/textmap";
 import { promptText } from "../components/common";
-import { selectionMarkdown } from "./amanuensis";
 import { app, bumpActivity, docContext, reportError, toast } from "./app";
-import { figureFence, getKv, readInfo, withKv } from "./codeinfo";
+import { getKv, readInfo, withKv } from "./codeinfo";
 import { cleanLabel, KIND_NAME, kindOf, makeLabel, type Target } from "./crossref";
 import { diagramRenderer, exportApi } from "./export";
 import { drawFigure, figureRenderer, figureTheme } from "./figures";
-import { draftFigure } from "./figureDraft";
 import { copyImage, ownerOf, uploadImage } from "./images";
 import { formatAttrs, parseAttrs } from "./pandoc";
-import { uid } from "./store";
 
 // Exports go on white paper, whatever the editor looks like.
 diagramRenderer.current = async (source, language) => (await drawFigure(language, source, "light")).svg;
@@ -27,7 +24,7 @@ followTheme();
 app.subscribe(followTheme);
 
 /** Follow a position through the edits made while something is awaited. */
-function track(editor: Editor, start: number) {
+export function track(editor: Editor, start: number) {
   let pos = start;
   const follow = ({ transaction }: { transaction: { mapping: { map: (p: number) => number } } }) => {
     pos = transaction.mapping.map(pos);
@@ -39,7 +36,7 @@ function track(editor: Editor, start: number) {
 // ------------------------------------------------------------------ pictures
 
 /** Where a block can go: beside the paragraph a position is in, or in place of an empty one. */
-function blockPlace(editor: Editor, pos: number): { from: number; to: number } {
+export function blockPlace(editor: Editor, pos: number): { from: number; to: number } {
   const $pos = editor.state.doc.resolve(pos);
   let depth = $pos.depth;
   while (depth > 0 && !$pos.node(depth).isTextblock) depth--;
@@ -246,49 +243,6 @@ export function insertDiagram(editor: Editor, language: "mermaid" = "mermaid") {
     .setTextSelection(place.from + 1 + text.length)
     .focus()
     .run();
-}
-
-let drawing: AbortController | null = null;
-
-/** Draw the selection, or what the author describes, and offer the result. */
-export async function drawDiagram(editor: Editor, description = "", range?: { from: number; to: number }) {
-  const { from, to } = range ?? editor.state.selection;
-  const selection = from === to ? "" : selectionMarkdown(editor, from, to);
-  if (!selection && !description) {
-    const typed = await promptText("Draw a diagram", {
-      multiline: true,
-      placeholder: "What should it show? e.g. how a request travels from the browser to the database",
-      chips: ["The process this section describes, step by step", "How the parts described here fit together", "The states and what moves between them"],
-    });
-    if (!typed) return;
-    description = typed;
-  }
-  drawing?.abort();
-  const ctl = (drawing = new AbortController());
-  const id = uid();
-  const mine = () => app.get().proposal?.id === id;
-  const coords = editor.view.coordsAtPos(Math.min(to, editor.state.doc.content.size));
-  app.set({
-    proposal: { id, label: "Draw a diagram", instruction: description, text: "", status: "streaming", from, to, replace: false, top: coords.bottom + window.scrollY + 8, left: coords.left, again: () => void drawDiagram(editor, description, { from, to }) },
-  });
-  // Closing the card, or starting something else, stops the work.
-  const unsubscribe = app.subscribe(() => {
-    if (!mine()) ctl.abort();
-  });
-  const update = (patch: object) => {
-    const p = app.get().proposal;
-    if (p?.id === id) app.set({ proposal: { ...p, ...patch } });
-  };
-  try {
-    const around = surroundings(editor.state.doc, from, to, 2000, 800);
-    const { language, source, caption } = await draftFigure({ description, selection, nearby: [around.before, around.after].filter(Boolean).join("\n\n") }, ctl.signal);
-    const label = caption ? makeLabel("fig", caption, (l) => crossRefIndex(editor.state).labels.has(l)) : "";
-    update({ status: "done", text: figureFence(language, source, caption, label) });
-  } catch (err) {
-    if (!ctl.signal.aborted) update({ status: "error", error: (err as Error).message });
-  } finally {
-    unsubscribe();
-  }
 }
 
 /** The caption and source of a figure block, for whoever wants to edit it. */

@@ -22,7 +22,9 @@ import { ClaimCard, SuggestionCard } from "./cards";
 import { pickReference } from "./ReferencePicker";
 import { pickCrossRef } from "./CrossRefPicker";
 import { Figure, insertImageDialog } from "./FigureDialogs";
-import { drawDiagram, insertDiagram, loadNumbering, updateEquation } from "../lib/authoring";
+import { insertDiagram, loadNumbering, updateEquation } from "../lib/authoring";
+import { newFigure, studio } from "../lib/studio/open";
+import { figureMemory } from "../lib/studio/memory";
 import { figureIn } from "../lib/codeinfo";
 import { crossRefIndex, idOf, isLabel, jumpToLabel } from "../editor/crossrefs";
 import { cleanLabel, makeLabel } from "../lib/crossref";
@@ -77,6 +79,7 @@ export function EditorPane() {
         if (!opened) return;
         afterChange(editor);
         onDocLoaded(docId);
+        void figureMemory.load(editor, docId);
         void loadNumbering(editor, docId).then(() => afterChange(editor));
       })
       .catch((err) => {
@@ -297,7 +300,7 @@ function SelectionBar({ editor }: { editor: Editor }) {
                 {p.label}
               </button>
             ))}
-            <button onClick={() => (setMore(false), void drawDiagram(editor))}>Draw a diagram</button>
+            <button onClick={() => (setMore(false), newFigure(editor))}>Draw a figure…</button>
             {presetsFor(mode, (p) => !!p.section).length > 0 && <div className="dropdown-sep" />}
             {presetsFor(mode, (p) => !!p.section).map((p) => (
               <button key={p.id} onClick={() => (setMore(false), run(p.id))}>
@@ -500,7 +503,8 @@ function wireActions(editor: Editor) {
   };
   slashActions.image = (e) => void insertImageDialog(e);
   slashActions.diagram = (e) => insertDiagram(e);
-  slashActions.drawDiagram = (e) => void drawDiagram(e);
+  slashActions.figure = (e, language) => newFigure(e, { language });
+  slashActions.suggestFigures = () => studio.set({ suggesting: true });
   slashActions.crossRef = (e) => void pickCrossRef(e);
   slashActions.citation = async (e) => {
     const ref = await pickReference();

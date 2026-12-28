@@ -5,6 +5,7 @@ import { Backstage } from "./components/Backstage";
 import { DialogHost, Icon } from "./components/common";
 import { askAmanuensis, EditorPane, saveNow } from "./components/EditorPane";
 import { openHistory } from "./components/HistoryDialog";
+import { StudioHost } from "./components/FigureStudio";
 import { ExportButton } from "./components/ExportDialog";
 import { SettingsDialog } from "./components/Settings";
 import { Sidebar } from "./components/Sidebar";
@@ -107,6 +108,7 @@ export function App() {
       </main>
       {showBackstage ? <Backstage /> : showPanel && <Assistant />}
       <SettingsDialog />
+      <StudioHost />
       <DialogHost />
       <Toast />
     </div>

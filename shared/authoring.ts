@@ -14,6 +14,9 @@ export const FigureSchema = z.object({
 });
 export type FigureDraft = z.infer<typeof FigureSchema>;
 
+/** Longer sources than this can't be changed by asking: part of them would be lost. */
+export const MAX_REVISED = 12_000;
+
 export interface FigureRequest {
   language: FigureLanguage;
   /** What the author asked for, in their words. */
@@ -24,6 +27,8 @@ export interface FigureRequest {
   nearby: string;
   /** A figure to change, rather than drawing a new one. */
   existing?: { source: string; caption: string };
+  /** How this design should differ from others drawn for the same request. */
+  approach?: string;
   /** A first attempt that couldn't be drawn, and what was wrong. */
   failed?: { source: string; error: string };
 }

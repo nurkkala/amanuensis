@@ -251,7 +251,7 @@ describe("the style guide", () => {
   });
   it("reads habits off a sample", () => {
     const m = readMechanics(modelOf(readFileSync("docs/user-guide.md", "utf8")));
-    expect(Object.fromEntries(m.map((x) => [x.key, x.value]))).toMatchObject({ spelling: "uk", headings: "sentence" });
+    expect(Object.fromEntries(m.map((x) => [x.key, x.value]))).toMatchObject({ spelling: "us", headings: "sentence" });
   });
 });
 

@@ -148,7 +148,7 @@ Click a picture for its size buttons: **Small**, **Medium**, **Full** and **Natu
 
 ### Captions and numbers
 
-Click **Add a caption** under a picture or diagram and type. Press Enter to finish. Captions can hold Markdown, such as `*italics*` and `$x^2$`; those of diagrams and code are plain text.
+Click **Add a caption** under a picture or diagram and type. Press Enter to finish. Captions can hold Markdown, such as `*italics*` and `$x^2$`; those of drawn figures and code are plain text.
 
 For a table, put the cursor in it and click **Add a caption** below it, or type `: ` at the start of the line under it. For code, put the cursor in the block to see **Add a caption** above it. For an equation, click it and tick **Number this equation**.
 
@@ -166,13 +166,67 @@ Type `/ref` and choose a figure, table, equation, listing or section. The text s
 
 References work through labels, such as `#fig:test-rig`. Amanuensis makes them from captions, or when you first refer to something. Click a label to change it; every reference changes with it. A label used twice is shown in red.
 
-### Diagrams
+### Drawing a figure
 
-Type `/diagram` for a [Mermaid](https://mermaid.js.org/intro/) diagram: flowcharts, sequences, states, timelines and more. Click the drawing, or **Edit**, to change its source; the drawing follows as you type. If there's a mistake, you'll see which line it's on, and the last good drawing stays until it's fixed.
+Amanuensis draws three kinds of figure:
 
-To have one drawn for you, select the text that describes it and choose **More → Draw a diagram**, or type `/draw` and say what it should show. You see the drawing before you choose **Insert** or **Try again**.
+- a **diagram** shows steps, parts, messages, or states, and how they connect (in [Mermaid](https://mermaid.js.org/intro/));
+- a **chart** shows numbers from a table or from data you paste;
+- an **illustration** is a simple schematic drawing (in SVG).
 
-Diagrams go into every export as pictures, except plain text, Markdown and any that can't be drawn, which keep their source.
+There are five ways to start one:
+
+- Select the text that describes it and choose **More → Draw a figure…**.
+- Type `/draw`, then choose what to draw it from: the section, a table, or only what you say.
+- Put the cursor in a table of numbers and click **Draw a chart** below it.
+- Type `/chart` to choose a table, paste data, or open a CSV file.
+- Type `/diagram` to write the Mermaid yourself in the document.
+
+**Start it by hand** opens the same place without any AI.
+
+For ideas, type `/suggest`. Amanuensis reads the document and proposes up to four figures, each with a reason and a place. **Draw it** opens the figure for you to look over. The suggestions you haven't used are there the next time you type `/suggest`.
+
+### The figure studio
+
+The studio opens for each new figure, and when you click **Edit** on one in the document. It shows the figure as it will look, on light or dark, and has three tabs:
+
+- **Ask**: say what should change, such as “highlight the failure path” or “use a log scale”.
+- **Edit**: change the caption, size, colors, labels, and source yourself. A chart also has its type, columns, scales, titles, and data here.
+- **Compare designs**: see three designs of the same figure, and pick one.
+
+Each request and each design you pick makes a new version. Click a number under the picture, or **Back** and **Forward**, to move between them. The document changes only when you click **Insert** or **Save** (⌘↵), and ⌘Z undoes it. Amanuensis remembers the last 20 versions of a figure, so you can go back another day.
+
+**Download SVG** saves the picture as a file. **Convert to SVG** turns a diagram or chart into a drawing whose lines and labels you can fine-tune by hand. **Go back to the diagram** (or **chart**) brings the original back.
+
+Check a drawing before you use it. Amanuensis warns you about numbers in the labels that your text doesn't have, but it can still draw a step or a shape wrongly. Small local models draw diagrams and charts well, and illustrations roughly.
+
+### Charts and your numbers
+
+Every number in a chart comes from your table or your pasted data. The AI sees the column names, the number of rows, and a few example values. It chooses the design (the type, columns, scales, colors, and titles), and Amanuensis fills in the values. A title or caption with a number that isn't in your data or text is left out.
+
+Charts can be bars (grouped, stacked, or sideways), lines, scatter plots, areas, and histograms, with error bars from a column of your own.
+
+- Numbers may have units and separators, such as `1,200 ms`. A column should keep to one unit.
+- An empty cell shows as a gap.
+- A cell that isn't a number stops the chart, and you'll see which one. Correct it, or tick **Leave out cells that aren't numbers**.
+- A chart needs a table or pasted data. To chart numbers from a paragraph, select it and choose **More → To table** first.
+
+A chart converted to SVG can be changed only by hand, because asking the AI to redraw it could change your numbers.
+
+### When the text changes
+
+Amanuensis remembers the text or table each figure was drawn from. When that changes, a note appears under the figure:
+
+- **Update…** opens the studio with the figure brought up to date. A chart takes the new numbers and keeps its design, without any AI. You decide whether to save it.
+- **Keep as it is** removes the note until the next change.
+
+For a chart, only the columns it draws count. Figures you wrote by hand in the document, and those made before the studio, have no such note.
+
+These notes and the versions are kept beside the document, in `.amanuensis/`, and add nothing to your Markdown. A `.md` file you copy elsewhere keeps its figures and leaves the versions behind.
+
+### Figures in exports
+
+Figures go into Word, PDF, web page, and LaTeX exports as pictures on white. Plain text and Markdown exports keep their source, and so does a figure with a mistake in it.
 
 ### In the file
 
@@ -192,6 +246,16 @@ $$ d = l / v $$ {#eq:delay}
 ```{.mermaid #fig:flow caption="How a request flows"}
 flowchart LR
   A[Browser] --> B[Server]
+```
+
+```{.chart #fig:delay caption="Delay by length"}
+type: bar
+x: Length
+y: Delay
+---
+Length,Delay
+1 m,5 ns
+2 m,10 ns
 ```
 
 ```{.python #lst:mean caption="Taking the mean"}
@@ -236,9 +300,9 @@ When you pause after finishing a paragraph, Amanuensis reads it and may leave:
 - **Suggestions**, underlined in the text and listed in the **Margin** tab: clarity, correctness, concision, terminology, structure, evidence and more. Each card explains why. **Accept** applies the change; **Dismiss** removes it, and Amanuensis won't suggest the same thing again. Hover over a card to see the passage it refers to; click underlined text to see its card. **Reply** lets you disagree, ask why, or ask for other wording: Amanuensis answers on the card, and may change its suggestion or agree to withdraw it. The conversation is kept with the document's other notes.
 - **Factual claims**, checked against the web automatically. Each gets a verdict (Supported, Partly supported, Disputed, Refuted or Unverifiable), sources with short quotes, and suggested wording where needed. **Use this wording** replaces the claim; **Cite** next to a source adds it to your references and inserts a citation.
 
-The bottom of every card says which AI produced it, for example "Suggested by Claude Code CLI · claude-opus-5-6". A claim found by one AI and checked by another names both. Research, document reviews, alignment checks and outline proposals are labelled the same way.
+The bottom of every card says which AI produced it, for example "Suggested by Claude Code CLI · claude-opus-5-6". A claim found by one AI and checked by another names both. Research, document reviews, alignment checks and outline proposals are labeled the same way.
 
-It only reviews a paragraph once it reads as finished (it ends with punctuation, or you've moved on), and only paragraphs you've changed: opening a document doesn't trigger reviews of everything in it. If you edit a paragraph while it's being reviewed, that review is cancelled and redone.
+It only reviews a paragraph once it reads as finished (it ends with punctuation, or you've moved on), and only paragraphs you've changed: opening a document doesn't trigger reviews of everything in it. If you edit a paragraph while it's being reviewed, that review is canceled and redone.
 
 The watching mode is in the status bar; click it to cycle through:
 
@@ -258,7 +322,7 @@ Select text and use the toolbar:
 - **Check**: fact-check the selection.
 - **Research**: find evidence and sources for it (results go to the Research tab).
 - **Ask…** (⌘K): tell it what you want in your own words, such as "rewrite as a numbered procedure". Suggested requests are offered to click.
-- **More**: Simplify, Formalize, Shorten, Expand, Add example, To LaTeX, To table, and the curriculum tools in curriculum documents.
+- **More**: Simplify, Formalize, Shorten, Expand, Add example, To LaTeX, To table, [Draw a figure…](#drawing-a-figure), and the curriculum tools in curriculum documents.
 
 With nothing selected, ⌘K asks it to write something new at the cursor, and ⌘J continues writing from the cursor.
 
@@ -271,7 +335,7 @@ Every request produces a **proposal** next to the text. Nothing changes until yo
 - **Missing from this version** appears if the rewrite lost a citation, link, cross-reference, label, footnote, picture or equation. **Put them back** asks for a version that has them. A citation that isn't in your references is pointed out too, since an AI can make one up.
 - **Find matching changes elsewhere** reads the rest of the document for places that no longer agree with the rewrite, such as a renamed term or a changed number. Untick any you don't want; the rest are made along with the rewrite when you choose **Replace selection**, and one ⌘Z undoes them all.
 
-**Review document** (the sparkle in the top bar, or the Margin tab) reads the whole document as an expert reviewer would and lists its strengths and prioritised issues in the Research tab.
+**Review document** (the sparkle in the top bar, or the Margin tab) reads the whole document as an expert reviewer would and lists its strengths and prioritized issues in the Research tab.
 
 ---
 
@@ -350,7 +414,7 @@ A finding from the AI disappears when you change the text it quotes.
 
 ## Your style guide
 
-The style guide tells Amanuensis how you, or your organisation, write. Open it with **Style guide** in the Checks tab, or from Settings.
+The style guide tells Amanuensis how you, or your organization, write. Open it with **Style guide** in the Checks tab, or from Settings.
 
 - **Every document** applies everywhere. **This document** adds to it or overrides it, and you can switch off single entries from the general guide.
 - **Conventions**: spelling, serial comma, headings, contractions, person, voice, units and percentages.
@@ -397,7 +461,7 @@ One document can hold any part of it. Say which with **This is a…** under the 
 
 In the **Outline** tab, a label beside each section says what it is, such as **Unit 2** or **Lesson 3**. Click the label to change it; for a section without one, point at the row and click **＋**. The numbers follow the order of the sections. A label in red marks a part in the wrong place, such as a unit inside a lesson.
 
-Amanuensis labels the sections it proposes. Titles you've written like “Unit 2: Networking” or “Module 2: Networking” are recognised without a label. Labels are saved as Pandoc classes on the heading (`## Networking {.unit}`), and readers don't see them in exports.
+Amanuensis labels the sections it proposes. Titles you've written like “Unit 2: Networking” or “Module 2: Networking” are recognized without a label. Labels are saved as Pandoc classes on the heading (`## Networking {.unit}`), and readers don't see them in exports.
 
 ### Learning outcomes
 
@@ -422,7 +486,7 @@ The heading is marked with its purpose (`{.assessment .formative}`), which shows
 
 ### Check alignment
 
-**Check alignment** (`/alignment`, or the button in the Margin tab) lists each lesson's outcomes in the Research tab, and shows where each is taught, practised, assessed formatively and assessed summatively.
+**Check alignment** (`/alignment`, or the button in the Margin tab) lists each lesson's outcomes in the Research tab, and shows where each is taught, practiced, assessed formatively and assessed summatively.
 
 - ✓ means it's covered; click it to go there. ✕ means it's missing. The summative assessment may be in the lesson's unit or course.
 - An outcome that isn't measurable (“understand…”, “know about…”) comes with a better wording and a **Use this** button.
@@ -577,7 +641,7 @@ Exporting uses [Pandoc](https://pandoc.org/installing.html) 3 or newer, a free c
 
 ### Choices
 
-- **Look**: **Clean report**, **Academic manuscript** (Times, 12 pt, widely spaced) or **Training handout** (sans serif, coloured headings and tables). For Word, **Use your own Word template…** takes any `.docx` and uses its styles, margins, headers and footers.
+- **Look**: **Clean report**, **Academic manuscript** (Times, 12 pt, widely spaced) or **Training handout** (sans serif, colored headings and tables). For Word, **Use your own Word template…** takes any `.docx` and uses its styles, margins, headers and footers.
 - **Citation style** (when the document has citations): APA, IEEE, Chicago, Nature, Vancouver, ACM, Harvard or MLA. **Add a style…** takes a `.csl` file; [zotero.org/styles](https://www.zotero.org/styles) has thousands. The reference list goes at the end, under a “References” heading unless you've written one there.
 - **Title at the top**, with an **Author** (separate several with `;`) and a **Date**.
 - **Table of contents** and **Numbered sections**. Word fills in the table of contents when you open the file: choose Yes when it offers to update the fields.
@@ -667,7 +731,7 @@ Settings are saved in `data/settings.json`, readable only by you. Keys are maske
 
 | Shortcut | Action |
 | --- | --- |
-| `/` | Slash menu: blocks, equations, citations, outline and Amanuensis |
+| `/` | Slash menu: blocks, equations, figures, citations, outline, and Amanuensis |
 | ⌘K | Ask Amanuensis (about the selection, or to write at the cursor) |
 | ⌘J | Continue writing |
 | ⌘⇧↵ | Review the paragraph at the cursor |

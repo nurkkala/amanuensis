@@ -12,6 +12,10 @@ export interface DraftRequest {
   nearby?: string;
   /** Revise this figure instead of drawing a new one. */
   existing?: { source: string; caption: string };
+  /** How to differ from other designs for the same request. */
+  approach?: string;
+  /** Looks over the source before it's drawn; throws a FigureError to send it back. */
+  check?: (source: string) => void;
 }
 
 export interface DraftedFigure extends FigureDraft {
@@ -39,10 +43,11 @@ async function ask(request: FigureRequest, signal?: AbortSignal): Promise<Figure
 /** Write a figure's source with the writer model. What comes back has been drawn, so it's known to work. */
 export async function draftFigure(r: DraftRequest, signal?: AbortSignal, asker = ask): Promise<DraftedFigure> {
   const language = r.language ?? "mermaid";
-  const request: FigureRequest = { language, description: r.description ?? "", selection: r.selection ?? "", nearby: r.nearby ?? "", existing: r.existing };
+  const request: FigureRequest = { language, description: r.description ?? "", selection: r.selection ?? "", nearby: r.nearby ?? "", existing: r.existing, approach: r.approach };
   for (let attempt = 1; ; attempt++) {
     const draft = await asker(request, signal);
     try {
+      r.check?.(draft.source);
       return { ...draft, language, drawn: await drawFigure(language, draft.source) };
     } catch (err) {
       if (!(err instanceof FigureError)) throw err;

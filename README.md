@@ -14,7 +14,8 @@ It also:
 - keeps a **library** of your own PDFs, specs and notes for each document, and cites them by page;
 - finds papers, imports references (DOI, BibTeX, RIS, Zotero) and **checks each citation** against its source;
 - **checks the whole document** for contradictions, inconsistent terms and broken references, and follows your **style guide**;
-- numbers **figures, tables and equations**, with cross-references and Mermaid diagrams;
+- numbers **figures, tables, and equations**, with cross-references;
+- suggests and draws **diagrams, charts, and illustrations**, takes every chart value from your own data, and [tells you when the text behind a figure changes](docs/user-guide.md#when-the-text-changes);
 - **exports** to Word, PDF, LaTeX and HTML in eight citation styles;
 - changes only what you edit in your Markdown, and keeps a **history** of every document.
 

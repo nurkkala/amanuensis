@@ -14,6 +14,7 @@ import "./styles/scholarship.css";
 import "./styles/checks.css";
 import "./styles/fidelity.css";
 import "./styles/authoring.css";
+import "./styles/studio.css";
 import "./styles/rewrite.css";
 
 createRoot(document.getElementById("root")!).render(

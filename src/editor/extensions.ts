@@ -15,6 +15,7 @@ import { Annotations } from "./annotations";
 import { Citation } from "./citation";
 import { CrossRefs } from "./crossrefs";
 import { FigureCode, FigureImage, inlineImageView, TableCaption } from "./figure";
+import { FigureFlags } from "./figureFlags";
 import { ImagePaste } from "./imagePaste";
 import { atomSource, PandocMarkdown } from "./markdown/manager";
 import { FootnoteDef, FootnoteRef, InlineImage, PandocAttributes, PandocInput, RawBlock, RawInline, Written } from "./markdown/nodes";
@@ -22,6 +23,7 @@ import { SectionNote } from "./sectionNote";
 import { SlashCommands } from "./slash";
 
 const lowlight = createLowlight(common);
+lowlight.registerAlias({ xml: ["illustration"], yaml: ["chart"] });
 
 export const mathHandlers = {
   edit: (_kind: "inline" | "block", _latex: string, _pos: number) => {},
@@ -70,6 +72,7 @@ export function buildExtensions(): Extensions {
     FigureImage,
     TableCaption,
     CrossRefs,
+    FigureFlags,
     ImagePaste,
     Highlight,
     Subscript,

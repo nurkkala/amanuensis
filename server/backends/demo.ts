@@ -97,7 +97,29 @@ export class DemoBackend implements Backend {
         data = { rules: example ? [{ rule: "Demo mode: a rule learned from the document would appear here.", example }] : [], terms: [], glossary: [] };
         break;
       }
+      case "figure_suggest": {
+        const blocks = [...req.prompt.matchAll(/^\[(\d+)\] \(([^)]+)\)/gm)].map((m) => ({ n: Number(m[1]), kind: m[2] }));
+        const text = blocks.find((b) => b.kind === "text");
+        const table = blocks.find((b) => b.kind === "table with numbers");
+        data = {
+          figures: [
+            ...(text ? [{ block: text.n, kind: "diagram", shows: "Demo mode: the steps this paragraph describes", reason: "An example suggestion, not a real one." }] : []),
+            ...(table ? [{ block: table.n, kind: "chart", shows: "Demo mode: the numbers in this table", reason: "A chart shows the pattern at a glance." }] : []),
+          ],
+        };
+        break;
+      }
+      case "chart_design": {
+        const columns = [...req.prompt.matchAll(/^- "(.*)": (number|date|text|empty)/gm)].map((m) => ({ name: m[1], kind: m[2] }));
+        const x = columns.find((c) => c.kind !== "number") ?? columns[0];
+        data = { type: /different/.test(req.prompt) || /\bline\b/i.test(req.prompt.match(/What the author wants: (.*)/)?.[1] ?? "") ? "line" : "bar", x: x?.name ?? "", y: columns.filter((c) => c.kind === "number" && c !== x).slice(0, 2).map((c) => c.name), group: "", error: [], stacked: false, horizontal: false, xScale: "linear", yScale: "linear", values: false, highlight: "", colors: [], xTitle: "", yTitle: "", caption: "Demo mode: an example chart", note: "" };
+        break;
+      }
       case "figure_draft":
+        if (req.prompt.includes("in SVG")) {
+          data = { source: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 200">\n<rect x="60" y="60" width="180" height="80" rx="8" fill="#dbe7f6" stroke="#1e1d1b" stroke-width="2"/>\n<text x="150" y="106" font-family="Helvetica, Arial, sans-serif" font-size="16" text-anchor="middle" fill="#1e1d1b">Demo part</text>\n<circle cx="460" cy="100" r="50" fill="#fde3d3" stroke="#1e1d1b" stroke-width="2"/>\n<line x1="240" y1="100" x2="410" y2="100" stroke="#55524b" stroke-width="2"/>\n</svg>', caption: "Demo mode: an example illustration" };
+          break;
+        }
         data = { source: 'flowchart LR\n  draft["Draft"] --> review{"Good enough?"}\n  review -->|"no"| draft\n  review -->|"yes"| done["Done"]', caption: "Demo mode: an example diagram" };
         break;
       case "caption":
