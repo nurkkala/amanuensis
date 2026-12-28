@@ -2615,3 +2615,92 @@ button.al-cell {
 .modal:focus {
   outline: none;
 }
+
+.level-pick,
+.newdoc-level {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.newdoc-level {
+  display: grid;
+  justify-items: start;
+}
+.level-pick select {
+  width: auto;
+}
+.al-group th {
+  padding-top: 12px;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 12px;
+  text-align: left;
+  white-space: normal;
+  color: var(--ink-2);
+}
+.al-table td:not(:first-child) {
+  width: 40px;
+}
+.kind-chip {
+  position: relative;
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 10.5px;
+  font-weight: 650;
+  line-height: 1.5;
+  white-space: nowrap;
+  color: var(--ink-2);
+  background: var(--desk);
+}
+.kind-chip select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.kind-chip:focus-within {
+  outline: 2px solid var(--accent);
+}
+.kind-none {
+  color: var(--ink-3);
+  background: none;
+  opacity: 0;
+}
+.outline-row:hover .kind-none,
+.kind-none:focus-within {
+  opacity: 1;
+}
+.kind-formative,
+.kind-summative {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.kind-misplaced {
+  color: var(--c-correct);
+  background: color-mix(in srgb, var(--c-correct) 14%, transparent);
+}
+.plan-kind {
+  border: 0;
+  padding: 0;
+  background: none;
+  font: 600 11px/1.4 var(--sans);
+  color: var(--accent);
+}
+.assess-types {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.assess {
+  display: grid;
+  gap: 14px;
+}
+.assess > * {
+  margin: 0;
+}
+.assess-field {
+  display: grid;
+  gap: 5px;
+}

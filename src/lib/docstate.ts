@@ -84,6 +84,12 @@ const SavedAnnoSchema = z
     createdAt: z.number().catch(0),
   })
   .refine((a) => (a.type === "suggestion" ? a.suggestion : a.claim));
+/** Alignment checks saved when outcomes were called objectives. */
+const fromObjectives = (a: unknown) => {
+  const old = a as { objectives?: { objective?: string; assessed?: string }[] } | undefined;
+  if (!Array.isArray(old?.objectives)) return a;
+  return { ...old, outcomes: old.objectives.map((o) => ({ lesson: "", summative: "", ...o, outcome: o.objective, formative: o.assessed ?? "" })) };
+};
 const SavedResearchSchema = z.looseObject({
   id: z.string(),
   kind: z.string(),
@@ -94,7 +100,7 @@ const SavedResearchSchema = z.looseObject({
   error: z.string().optional().catch(undefined),
   research: ResearchSchema.loose().optional().catch(undefined),
   review: DocReviewSchema.loose().optional().catch(undefined),
-  alignment: AlignmentSchema.loose().optional().catch(undefined),
+  alignment: z.preprocess(fromObjectives, AlignmentSchema.loose().optional()).catch(undefined),
 });
 const ChatSchema = z.looseObject({
   id: z.string(),

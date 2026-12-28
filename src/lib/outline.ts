@@ -2,10 +2,12 @@
 // sync. A planned section is a heading with a hidden intent note and nothing else yet.
 import type { Editor, JSONContent } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
-import type { Outline, OutlineAction, OutlineGaps, OutlineOp, Restructure } from "../../shared/schemas";
+import { assessmentOf, DEFAULT_LEVEL, isLevel, LEVEL_NAME, levelOf, LEVELS, PURPOSES, type Level } from "../../shared/curriculum";
+import type { Outline, OutlineAction, OutlineGaps, OutlineOp, PlannedSection, Restructure } from "../../shared/schemas";
 import { propose } from "./amanuensis";
 import { api } from "./api";
 import { app, bumpActivity, docContext, editorRef, toast } from "./app";
+import { formatAttrs, parseAttrs } from "./pandoc";
 import { keepBefore } from "./saving";
 import { createStore, uid } from "./store";
 
@@ -18,6 +20,10 @@ export interface SectionInfo {
   bodyEnd: number;
   level: number;
   title: string;
+  /** Curriculum: a course, unit, lesson or topic, from its class or its title. */
+  kind: Level | null;
+  /** Curriculum: set when the section is an assessment. */
+  assessment: ReturnType<typeof assessmentOf>;
   intent: string;
   /** Position of the intent note, if there is one. */
   notePos: number | null;
@@ -26,6 +32,11 @@ export interface SectionInfo {
 }
 
 const countWords = (s: string) => (s.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) ?? []).length;
+
+const kindsOf = (heading: PMNode) => {
+  const { classes } = parseAttrs(heading.attrs.pandocAttrs);
+  return { kind: levelOf(heading.textContent, classes), assessment: assessmentOf(classes) };
+};
 
 /** Every section in the document, in order. */
 export function sections(doc: PMNode): SectionInfo[] {
@@ -58,6 +69,7 @@ export function sections(doc: PMNode): SectionInfo[] {
       bodyEnd,
       level,
       title: b.node.textContent,
+      ...kindsOf(b.node),
       intent: note?.text ?? "",
       notePos: note?.pos ?? null,
       words,
@@ -119,6 +131,72 @@ export function renameSection(headingPos: number, title: string) {
   editor.view.dispatch(tr);
 }
 
+/** Say what a section of curriculum material is. It's kept as a class on the heading: {.unit} */
+export function setKind(headingPos: number, kind: string) {
+  const editor = ed();
+  const node = editor.state.doc.nodeAt(headingPos);
+  if (node?.type.name !== "heading") return;
+  const attrs = parseAttrs(node.attrs.pandocAttrs);
+  const classes = [...attrs.classes.filter((c) => !KIND_CLASSES.includes(c)), ...classesFor(kind)];
+  editor.view.dispatch(editor.state.tr.setNodeAttribute(headingPos, "pandocAttrs", formatAttrs({ ...attrs, classes })));
+}
+const KIND_CLASSES: string[] = [...LEVELS, ...PURPOSES, "assessment"];
+const classesFor = (kind = ""): string[] => ((PURPOSES as readonly string[]).includes(kind) ? ["assessment", kind] : isLevel(kind) && kind !== "curriculum" ? [kind] : []);
+
+/** What each part is called, counted within the part above it: "Unit 2", "Lesson 3". */
+export function partNames(all: SectionInfo[]): Map<number, { name: string; misplaced: Level | null }> {
+  const out = new Map<number, { name: string; misplaced: Level | null }>();
+  const open: { level: number; kind: Level | null; counts: Map<Level, number> }[] = [{ level: 0, kind: null, counts: new Map() }];
+  for (const s of all) {
+    while (open.length > 1 && open[open.length - 1].level >= s.level) open.pop();
+    const above = [...open].reverse().find((o) => o.kind) ?? open[0];
+    if (s.kind) {
+      const n = (above.counts.get(s.kind) ?? 0) + 1;
+      above.counts.set(s.kind, n);
+      out.set(s.pos, { name: `${LEVEL_NAME[s.kind]} ${n}`, misplaced: above.kind && LEVELS.indexOf(above.kind) >= LEVELS.indexOf(s.kind) ? above.kind : null });
+    }
+    open.push({ level: s.level, kind: s.kind, counts: new Map() });
+  }
+  return out;
+}
+
+/** The part of the curriculum a position is in, or the document itself. */
+export function partAt(doc: PMNode, pos: number): { level: Level; section: SectionInfo | null } {
+  const s = [...sections(doc)].reverse().find((x) => x.kind && x.pos <= pos && x.end >= pos);
+  return { level: s?.kind ?? app.get().meta.level ?? DEFAULT_LEVEL, section: s ?? null };
+}
+
+const items = (list: PMNode) => list.children.map((li) => li.firstChild?.textContent.trim() ?? "").filter(Boolean);
+
+/** The lesson a position is in (or that holds its topic), if the document has lessons. */
+export function lessonAt(doc: PMNode, pos: number): SectionInfo | undefined {
+  return [...sections(doc)].reverse().find((s) => s.kind === "lesson" && s.pos <= pos && s.end >= pos);
+}
+
+/**
+ * The outcomes of a part of the document, or of all of it: every list under a heading that
+ * says so, or after "…will be able to:". Lessons own them, so a unit's are its lessons'.
+ */
+export function outcomesOf(doc: PMNode, part: SectionInfo | null): string[] {
+  const from = part?.pos ?? 0;
+  const to = part?.end ?? doc.content.size;
+  const found: string[] = [];
+  let under = false; // a heading such as "Learning outcomes" is open
+  let led = false; // the last paragraph introduced a list of outcomes
+  doc.forEach((node, pos) => {
+    if (pos < from || pos >= to) return;
+    if (node.type.name === "heading") {
+      under = /\b(outcomes|objectives)\b/i.test(node.textContent) && !kindsOf(node).assessment;
+      led = false;
+    } else if (node.type.name === "paragraph") led = /\b(able to|outcomes|objectives)\b[^.]*$/i.test(node.textContent);
+    else if (/^(bullet|ordered)List$/.test(node.type.name)) {
+      if (under || led) found.push(...items(node));
+      under = led = false;
+    }
+  });
+  return [...new Set(found)];
+}
+
 /** Move a section (with everything under it) to just before `targetPos`, or to the end. */
 export function moveSection(sectionPos: number, targetPos: number | "end") {
   const editor = ed();
@@ -142,15 +220,15 @@ export function deleteSection(sectionPos: number) {
   editor.view.dispatch(editor.state.tr.delete(s.pos, s.end));
 }
 
-function sectionNodes(items: { level: number; title: string; intent: string }[]): JSONContent[] {
+function sectionNodes(items: PlannedSection[]): JSONContent[] {
   return items.flatMap((it) => [
-    { type: "heading", attrs: { level: Math.min(6, Math.max(1, it.level)) }, content: [{ type: "text", text: it.title.replace(/^#+\s*/, "") }] },
+    { type: "heading", attrs: { level: Math.min(6, Math.max(1, it.level)), pandocAttrs: formatAttrs({ id: "", classes: classesFor(it.kind), kv: [] }) }, content: [{ type: "text", text: it.title.replace(/^#+\s*/, "") }] },
     ...(it.intent.trim() ? [{ type: "sectionNote", attrs: { text: it.intent.trim() } }] : []),
   ]);
 }
 
 /** Insert planned sections (headings with intent notes) at a position. */
-export function insertSections(at: number, items: { level: number; title: string; intent: string }[]) {
+export function insertSections(at: number, items: PlannedSection[]) {
   if (!items.length) return;
   ed().chain().focus().insertContentAt(at, sectionNodes(items)).run();
 }
@@ -228,14 +306,14 @@ export const findGaps = () => ask("missing");
 export const suggestOrder = () => ask("restructure");
 
 /** Ask Amanuensis to revise the proposal on the card, as the author has edited it. */
-export async function reviseProposal(instruction: string, items: { level: number; title: string; intent: string }[]) {
+export async function reviseProposal(instruction: string, items: PlannedSection[]) {
   const plan = outlineStore.get().plan;
   if (!plan || (plan.action !== "propose" && plan.action !== "expand") || !instruction.trim()) return;
   ctl?.abort();
   const c = (ctl = new AbortController());
   const requests = [...(plan.requests ?? []), instruction.trim()];
   outlineStore.set({ plan: { ...plan, revising: true, reviseError: undefined, requests } });
-  const proposal = items.map((i) => `${"#".repeat(Math.max(1, i.level))} ${i.title}${i.intent ? ` — ${i.intent}` : ""}`).join("\n");
+  const proposal = items.map((i) => `${"#".repeat(Math.max(1, i.level))} ${i.title}${i.kind && i.kind !== "none" ? ` [${i.kind}]` : ""}${i.intent ? ` — ${i.intent}` : ""}`).join("\n");
   bumpActivity("researching", 1);
   try {
     const data = await api.outline<Outline>(docContext(), "revise", ed().getMarkdown(), app.get().meta.purpose, plan.targetTitle ?? "", c.signal, { proposal, instruction });
@@ -295,7 +373,7 @@ export function applyOp(op: OutlineOp): string | null {
       const after = op.after ? need(op.after) : null;
       if (op.after && !after) return `Couldn't find “${op.after}”.`;
       const at = after ? after.end : ed().state.doc.content.size;
-      insertSections(at, [{ level: op.level ?? after?.level ?? 2, title: op.title, intent: op.intent ?? "" }]);
+      insertSections(at, [{ level: op.level ?? after?.level ?? 2, title: op.title, intent: op.intent ?? "", kind: op.kind }]);
       return null;
     }
     case "move": {
@@ -319,7 +397,7 @@ export function applyOp(op: OutlineOp): string | null {
     case "split": {
       const s = need(op.section);
       if (!s) return `Couldn't find “${op.section}”.`;
-      insertSections(s.end, op.into.map((x) => ({ level: s.level + 1, title: x.title, intent: x.intent ?? "" })));
+      insertSections(s.end, op.into.map((x) => ({ level: s.level + 1, title: x.title, intent: x.intent ?? "", kind: x.kind })));
       return null;
     }
     case "delete": {
@@ -351,7 +429,7 @@ export function existingTitles(): Set<string> {
  * that already has sections (Rethink), only the new sections go in, each placed after the
  * section that precedes it in the proposal. Subsections go at the end of their section.
  */
-export function acceptSections(items: { level: number; title: string; intent: string }[]) {
+export function acceptSections(items: PlannedSection[]) {
   const plan = outlineStore.get().plan;
   if (!plan || (plan.action !== "propose" && plan.action !== "expand")) return;
   const editor = ed();
@@ -397,7 +475,7 @@ export function acceptAddition(a: OutlineGaps["additions"][number]) {
   const after = a.after ? findSection(a.after) : undefined;
   const at = after ? after.end : editor.state.doc.content.size;
   const level = after ? after.level : a.level;
-  insertSections(at, [{ level, title: a.title, intent: a.intent }]);
+  insertSections(at, [{ level, title: a.title, intent: a.intent, kind: a.kind }]);
   dropFromPlan((p) => p.action === "missing" && p.data ? { ...p, data: { ...p.data, additions: p.data.additions.filter((x) => x !== a) } } : p);
 }
 

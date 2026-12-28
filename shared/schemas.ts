@@ -3,6 +3,7 @@
 // JSON Schema works for local OpenAI-compatible servers' strict mode,
 // Ollama's `format`, `claude --json-schema` and `codex --output-schema`.
 import { z } from "zod";
+import type { Level } from "./curriculum.js";
 
 export const SUGGESTION_KINDS = [
   "clarity",
@@ -84,29 +85,31 @@ const Location = z
   .string()
   .describe("Where in the document, as a short verbatim quote (at most 12 words, copied character for character) from that place; empty string if nowhere.");
 
-/** Curriculum: how learning objectives line up with teaching, practice and assessment. */
+/** Curriculum: how learning outcomes line up with teaching, practice and assessment. */
 export const AlignmentSchema = z.object({
   summary: z.string().describe("Two or three sentences on how well the material is aligned overall."),
-  objectives: z.array(
+  outcomes: z.array(
     z.object({
-      objective: z.string().describe("The objective as written in the document, verbatim; or, if the document states none, a concise objective inferred from the content."),
-      stated: z.boolean().describe("True if the document states this objective explicitly."),
+      outcome: z.string().describe("The learning outcome as written in the document, verbatim; or, if the document states none, a concise outcome inferred from the content."),
+      lesson: z.string().describe("The exact heading of the lesson it belongs to; empty string if the document is itself a single lesson, or has no lessons."),
+      stated: z.boolean().describe("True if the document states this outcome explicitly."),
       measurable: z.boolean().describe("True if it uses an observable, assessable verb (configure, explain, diagnose…), not 'understand', 'know' or 'learn about'."),
       rewrite: z.string().describe("A specific, measurable rewording if it is not measurable or is vague; otherwise an empty string."),
-      taught: Location.describe("Where the material teaches this objective: a short verbatim quote from there, or empty if it is never taught."),
+      taught: Location.describe("Where the material teaches this outcome: a short verbatim quote from there, or empty if it is never taught."),
       practised: Location.describe("Where the learner practises it (exercise, lab, activity): a short verbatim quote, or empty."),
-      assessed: Location.describe("Where it is assessed (quiz, knowledge check, assignment): a short verbatim quote, or empty."),
-      gap: z.string().describe("What is missing or weak for this objective, in one sentence; empty if it is fully covered."),
+      formative: Location.describe("Where a formative assessment checks it during learning, to give feedback: a short verbatim quote, or empty."),
+      summative: Location.describe("Where a summative assessment judges it, usually at the end of a unit or course: a short verbatim quote, or empty."),
+      gap: z.string().describe("What is missing or weak for this outcome, in one sentence; empty if it is fully covered."),
     }),
   ),
   orphans: z
     .array(
       z.object({
         quote: Location.describe("A short verbatim quote from the orphaned item."),
-        problem: z.string().describe("Why it is orphaned, e.g. a quiz question that tests something no objective covers, or a long section that serves no objective."),
+        problem: z.string().describe("Why it is orphaned, e.g. an assessment that tests something no outcome covers, or a long section that serves no outcome."),
       }),
     )
-    .describe("Practice, assessment or substantial content that does not map to any objective."),
+    .describe("Practice, assessment or substantial content that does not map to any outcome."),
   suggestions: z.array(
     z.object({
       priority: z.enum(["high", "medium", "low"]),
@@ -138,6 +141,16 @@ export const OutlineGapsSchema = z.object({
   ),
 });
 
+/** What a planned section of curriculum material is. */
+export const SECTION_KINDS = ["course", "unit", "lesson", "topic", "formative", "summative", "none"] as const;
+const CurriculumSection = OutlineSection.extend({
+  level: z.number().int().describe("Heading level, 1 to 6."),
+  kind: z.enum(SECTION_KINDS).describe("What this section is: a course, unit, lesson or topic; a formative or summative assessment; or none for anything else (outcomes, prerequisites, a lab, a summary…)."),
+});
+/** The same shapes for curriculum material, where every section says what it is. */
+export const CurriculumOutlineSchema = OutlineSchema.extend({ sections: z.array(CurriculumSection) });
+export const CurriculumGapsSchema = OutlineGapsSchema.extend({ additions: z.array(CurriculumSection.extend(OutlineGapsSchema.shape.additions.element.pick({ after: true, why: true }).shape)) });
+
 /** A better order for existing sections. */
 export const RestructureSchema = z.object({
   summary: z.string().describe("One or two sentences on why the new order reads better; say so if the current order is fine."),
@@ -161,18 +174,20 @@ export type Finding = z.infer<typeof FindingSchema>;
 export type Research = z.infer<typeof ResearchSchema>;
 export type DocReview = z.infer<typeof DocReviewSchema>;
 export type Alignment = z.infer<typeof AlignmentSchema>;
-export type Outline = z.infer<typeof OutlineSchema>;
-export type OutlineGaps = z.infer<typeof OutlineGapsSchema>;
+export type Outline = { note: string; sections: PlannedSection[] };
+/** `kind` is there for curriculum material only. */
+export type PlannedSection = z.infer<typeof OutlineSection> & { kind?: string };
+export type OutlineGaps = { summary: string; additions: (PlannedSection & { after: string; why: string })[] };
 export type Restructure = z.infer<typeof RestructureSchema>;
 export type OutlineAction = "propose" | "expand" | "missing" | "restructure" | "revise";
 
 /** A change to the document's outline that chat can propose, applied with one click. */
 export type OutlineOp =
-  | { op: "add"; title: string; level?: number; intent?: string; after?: string }
+  | { op: "add"; title: string; level?: number; intent?: string; after?: string; kind?: string }
   | { op: "move"; section: string; before?: string }
   | { op: "rename"; section: string; title: string }
   | { op: "note"; section: string; intent: string }
-  | { op: "split"; section: string; into: { title: string; intent?: string }[] }
+  | { op: "split"; section: string; into: { title: string; intent?: string; kind?: string }[] }
   | { op: "delete"; section: string };
 
 export const WRITING_MODES = ["technical", "scientific", "engineering", "curriculum", "creative", "general"] as const;
@@ -185,6 +200,8 @@ export interface DocContext {
   purpose: string;
   audience: string;
   styleNotes: string;
+  /** Curriculum only: whether the document is a whole curriculum, a course, a unit, a lesson or a topic. */
+  level?: Level;
   outline: string[]; // headings, in order
   /** Lets the server draw on the document's library and style guide. */
   docId?: string;

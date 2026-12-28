@@ -1,3 +1,4 @@
+import { isLevel } from "../shared/curriculum.js";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync } from "node:fs";
 import path from "node:path";
@@ -153,14 +154,14 @@ function freeId(base: string) {
   return id;
 }
 
-export function createDoc(title: string, mode: string, purpose = ""): string {
+export function createDoc(title: string, mode: string, purpose = "", level = ""): string {
   const slug = (title || "untitled")
     .toLowerCase()
     .replace(/[^\w]+/g, "-")
     .replace(/^-|-$/g, "")
     .slice(0, 60) || "untitled";
   const id = freeId(slug);
-  const fm = [`title: ${JSON.stringify(title || "Untitled")}`, `mode: ${/^[a-z]+$/.test(mode) ? mode : "general"}`, purpose.trim() ? `purpose: ${JSON.stringify(purpose.trim())}` : ""].filter(Boolean);
+  const fm = [`title: ${JSON.stringify(title || "Untitled")}`, `mode: ${/^[a-z]+$/.test(mode) ? mode : "general"}`, mode === "curriculum" && isLevel(level) ? `curriculum-level: ${level}` : "", purpose.trim() ? `purpose: ${JSON.stringify(purpose.trim())}` : ""].filter(Boolean);
   writeFileAtomic(fileFor(id), `---\n${fm.join("\n")}\n---\n\n`);
   return id;
 }

@@ -1,3 +1,5 @@
+import { assessmentOf, DEFAULT_LEVEL, levelOf } from "../../shared/curriculum";
+import { parseAttrs } from "./pandoc";
 import type { Editor } from "@tiptap/core";
 import type { Alignment, Author, BackendStatus, DocContext, DocReview, Research, Settings, Source } from "../../shared/schemas";
 import { isLibraryUrl } from "../../shared/library";
@@ -32,7 +34,9 @@ export interface Proposal {
   from: number;
   to: number;
   replace: boolean;
-  /** Insert here instead of after the range (e.g. objectives go under the section heading). */
+  /** Tidies the finished text before it can be accepted. */
+  finish?: (text: string) => string;
+  /** Insert here instead of after the range (e.g. outcomes go under the section heading). */
   insertAt?: number;
   /** How to make another, when it didn't come from a rewriting instruction. */
   again?: () => void;
@@ -99,9 +103,13 @@ export function docContext(): DocContext {
   const { meta, docId } = app.get();
   const outline: string[] = [];
   editorRef.current?.state.doc.forEach((n) => {
-    if (n.type.name === "heading") outline.push(`${"#".repeat(n.attrs.level)} ${n.textContent}`);
+    if (n.type.name === "heading") {
+      const { classes } = parseAttrs(n.attrs.pandocAttrs);
+      const kind = meta.mode === "curriculum" ? (assessmentOf(classes) ? `${assessmentOf(classes)} assessment` : levelOf(n.textContent, classes)) : null;
+      outline.push(`${"#".repeat(n.attrs.level)} ${n.textContent}${kind ? ` (${kind})` : ""}`);
+    };
   });
-  return { title: meta.title, mode: meta.mode, purpose: meta.purpose, audience: meta.audience, styleNotes: meta.styleNotes, outline, docId: docId ?? undefined };
+  return { title: meta.title, mode: meta.mode, purpose: meta.purpose, audience: meta.audience, styleNotes: meta.styleNotes, level: meta.mode === "curriculum" ? (meta.level ?? DEFAULT_LEVEL) : undefined, outline, docId: docId ?? undefined };
 }
 
 export function bumpActivity(key: "reviewing" | "checking" | "researching", delta: number) {

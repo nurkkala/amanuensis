@@ -292,11 +292,11 @@ At the top of the tab:
 
 ### Proposing an outline
 
-In an empty document, the Outline tab asks what you're making. Describe its goal, audience, scope and rough length, and paste in notes if you have them. Amanuensis proposes sections, each with a note on its purpose, shaped by the kind of writing: modules and lessons for curriculum, the usual structure of a paper for scientific writing, scope, requirements, design and verification for engineering, and so on.
+In an empty document, the Outline tab asks what you're making. Describe its goal, audience, scope and rough length, and paste in notes if you have them. Amanuensis proposes sections, each with a note on its purpose, shaped by the kind of writing: units, lessons and topics for curriculum, the usual structure of a paper for scientific writing, scope, requirements, design and verification for engineering, and so on.
 
 Before anything goes into the document you can edit the proposal: rename sections, rewrite their notes, change their levels with ‹ and ›, and untick ones you don't want.
 
-You can also **ask for changes**: type a request in the box under the proposal, such as "merge modules 2 and 3" or "add a lab after each concept section", and click **Revise** (or press Enter). Amanuensis revises the proposal, starting from your edits and leaving out anything you unticked. Repeat as often as you like. When you're happy with it, click **Add … sections**.
+You can also **ask for changes**: type a request in the box under the proposal, such as "merge units 2 and 3" or "add a lab after each concept section", and click **Revise** (or press Enter). Amanuensis revises the proposal, starting from your edits and leaving out anything you unticked. Repeat as often as you like. When you're happy with it, click **Add … sections**.
 
 The same happens automatically if you fill in "What are you making?" when you create a document. `/outline` in the editor breaks the section at the cursor into subsections, or opens the Outline tab if there are no headings yet.
 
@@ -374,7 +374,7 @@ The kind of writing changes what Amanuensis looks for. Switch it under the title
 | **Technical** | Documentation, guides, API references | Precision, one term per concept, defined acronyms, numbered steps, units on every quantity |
 | **Scientific** | Papers, reports | Claims calibrated to the evidence, statistics in context, reproducible methods, traceable facts |
 | **Engineering** | Specifications, design documents | Atomic, verifiable requirements; consistent SHALL/SHOULD; units and tolerances; explicit assumptions and failure modes; untestable words like "fast" |
-| **Curriculum** | Courses, lessons, labs, workshops | Measurable objectives; alignment of objectives, teaching, practice and assessment; prerequisites; cognitive load; labs that work as written; good quiz questions |
+| **Curriculum** | Curricula, courses, units, lessons, workshops | Measurable outcomes; alignment of outcomes, teaching, practice and assessment; prerequisites; cognitive load; labs that work as written; good quiz questions |
 | **Creative** | Fiction, essays | Your voice above all; imagery, rhythm, pacing, dialogue; only real-world facts get checked |
 | **General** | Anything else | Clarity, flow and concision |
 
@@ -382,16 +382,47 @@ The kind of writing changes what Amanuensis looks for. Switch it under the title
 
 ## Curriculum tools
 
-In a **Curriculum** document, four more tools appear in the slash menu, the toolbar's **More** menu, and (for the alignment check) the Margin tab. With nothing selected, the first three work on the section the cursor is in (from its heading to the next heading of the same level).
+### Levels
 
-- **Learning objectives** (`/objectives`) drafts 3–6 measurable objectives ("By the end of this lesson, you will be able to…") using observable verbs, and inserts them under the section heading.
-- **Knowledge check** (`/quiz`) writes quiz questions on the section: multiple choice with plausible wrong answers drawn from real misconceptions, plus a question that asks the learner to apply the idea, and an answer key with explanations.
-- **Make it a lab** (`/lab`) turns the section into a hands-on exercise: goal, time, prerequisites and setup with versions, numbered steps with expected output, how to check your work, and troubleshooting.
-- **Check alignment** (`/alignment`) maps every objective to where it is taught, practised and assessed, in a table in the Research tab:
-  - ✓ means it's covered there; click it to jump to the spot. ✕ means it's missing.
-  - Objectives that aren't measurable ("understand…", "know about…") come with a better wording and a **Use this** button that replaces them in the text.
-  - Practice or quiz items that serve no objective are listed separately, followed by prioritised suggestions.
-  - If the document states no objectives, it infers them from the content and says so.
+Curriculum material is a hierarchy: a **curriculum** has **courses**, a course has **units**, a unit has **lessons**, and a lesson has **topics**. You can skip levels you don't need.
+
+One document can hold any part of it. Say which with **This is a…** under the title, or when you create the document.
+
+In the **Outline** tab, a label beside each section says what it is, such as **Unit 2** or **Lesson 3**. Click the label to change it; for a section without one, point at the row and click **＋**. The numbers follow the order of the sections. A label in red marks a part in the wrong place, such as a unit inside a lesson.
+
+Amanuensis labels the sections it proposes. Titles you've written like “Unit 2: Networking” or “Module 2: Networking” are recognised without a label. Labels are saved as Pandoc classes on the heading (`## Networking {.unit}`), and readers don't see them in exports.
+
+### Learning outcomes
+
+Outcomes belong to lessons. A unit's or course's outcomes are those of its lessons, so you write each one once.
+
+**Learning outcomes** (`/outcomes`) drafts 2–5 measurable outcomes for the lesson the cursor is in (“By the end of this lesson, you will be able to…”) and puts them at its start.
+
+### Assessments
+
+An assessment has a purpose and a type:
+
+- **Formative** assessments happen during learning, to give feedback. They aren't graded.
+- **Summative** assessments come at the end of a lesson, unit or course, to judge whether the outcomes were met.
+
+Type `/assessment` and choose what it's for, its purpose and its type: **Quiz**, **Exam**, **Practical**, **Assignment**, **Project**, **Case study**, **Presentation**, **Portfolio**, **Discussion**, **Peer review**, **Self-assessment**, **Exit ticket**, or **Other…** to name your own. For a unit or course, it draws on the outcomes of all the lessons inside. Summative assessments come with a rubric or a pass mark, and quizzes with answers and explanations.
+
+The heading is marked with its purpose (`{.assessment .formative}`), which shows in the Outline tab. You can mark your own assessments there too.
+
+### Labs
+
+**Make it a lab** (`/lab`) turns the section into a hands-on exercise: goal, time, prerequisites and setup with versions, numbered steps with expected output, how to check your work, and troubleshooting.
+
+### Check alignment
+
+**Check alignment** (`/alignment`, or the button in the Margin tab) lists each lesson's outcomes in the Research tab, and shows where each is taught, practised, assessed formatively and assessed summatively.
+
+- ✓ means it's covered; click it to go there. ✕ means it's missing. The summative assessment may be in the lesson's unit or course.
+- An outcome that isn't measurable (“understand…”, “know about…”) comes with a better wording and a **Use this** button.
+- Exercises and assessments that serve no outcome are listed separately, followed by suggestions in order of priority.
+- If a lesson states no outcomes, Amanuensis infers them from its content and says so.
+
+These tools are also in the toolbar's **More** menu.
 
 ---
 

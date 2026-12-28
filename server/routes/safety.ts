@@ -29,7 +29,7 @@ function sidecar(id: string) {
 }
 
 safetyRoutes.get("/docs", answer(() => listDocs()));
-safetyRoutes.post("/docs", answer((req) => ({ id: createDoc(String(req.body?.title ?? "Untitled"), String(req.body?.mode ?? "technical"), String(req.body?.purpose ?? "")) })));
+safetyRoutes.post("/docs", answer((req) => ({ id: createDoc(String(req.body?.title ?? "Untitled"), String(req.body?.mode ?? "technical"), String(req.body?.purpose ?? ""), String(req.body?.level ?? "")) })));
 safetyRoutes.get("/docs/:id", answer((req) => loadDoc(req.params.id)));
 safetyRoutes.get(
   "/docs/:id/rev",

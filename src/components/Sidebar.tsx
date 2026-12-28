@@ -1,3 +1,4 @@
+import { DEFAULT_LEVEL, LEVEL_NAME, LEVELS, type Level } from "../../shared/curriculum";
 import { useEffect, useState } from "react";
 import { WRITING_MODES, type WritingMode } from "../../shared/schemas";
 import { api, type DocInfo } from "../lib/api";
@@ -31,9 +32,9 @@ export function Sidebar() {
   };
 
   const create = async () => {
-    const spec = await openDialog<{ title: string; mode: WritingMode; purpose: string }>({ title: "New document", body: (close) => <NewDoc close={close} /> });
+    const spec = await openDialog<{ title: string; mode: WritingMode; purpose: string; level: Level }>({ title: "New document", body: (close) => <NewDoc close={close} /> });
     if (!spec || !(await readyToLeave())) return;
-    const { id } = await api.createDoc(spec.title, spec.mode, spec.purpose);
+    const { id } = await api.createDoc(spec.title, spec.mode, spec.purpose, spec.mode === "curriculum" ? spec.level : undefined);
     if (spec.purpose.trim()) outlineWhenOpened(id);
     app.set({ docId: id });
     localStorage.setItem("am-doc", id);
@@ -89,17 +90,18 @@ function NewDoc({ close }: { close: (v: unknown) => void }) {
   const [title, setTitle] = useState("");
   const [mode, setMode] = useState<WritingMode>("technical");
   const [purpose, setPurpose] = useState("");
+  const [level, setLevel] = useState<Level>(DEFAULT_LEVEL);
   const blurbs: Record<WritingMode, string> = {
     technical: "Docs, guides, API references: precision and consistent terms",
     scientific: "Papers, reports: calibrated claims, evidence, citations",
     engineering: "Specs and design docs: verifiable requirements, units",
-    curriculum: "Training, courses, labs: objectives, exercises, assessment",
+    curriculum: "Curricula, courses, units, lessons: outcomes, practice, assessment",
     creative: "Fiction, essays: voice, imagery, rhythm",
     general: "Anything else",
   };
   return (
     <div className="modal-body">
-      <input className="input input-big" autoFocus placeholder="Title" value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === "Enter" && close({ title, mode, purpose })} />
+      <input className="input input-big" autoFocus placeholder="Title" value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === "Enter" && close({ title, mode, purpose, level })} />
       <div className="mode-grid">
         {WRITING_MODES.map((m) => (
           <button key={m} className={`mode-card ${mode === m ? "on" : ""}`} onClick={() => setMode(m)}>
@@ -108,6 +110,18 @@ function NewDoc({ close }: { close: (v: unknown) => void }) {
           </button>
         ))}
       </div>
+      {mode === "curriculum" && (
+        <div className="newdoc-level">
+          <span className="field-label">This document is a</span>
+          <div className="segmented" role="radiogroup" aria-label="Level">
+            {LEVELS.map((l) => (
+              <button key={l} role="radio" aria-checked={level === l} className={level === l ? "on" : ""} onClick={() => setLevel(l)}>
+                {LEVEL_NAME[l]}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <label className="newdoc-purpose">
         <span className="field-label">What are you making? (optional)</span>
         <textarea
@@ -122,7 +136,7 @@ function NewDoc({ close }: { close: (v: unknown) => void }) {
         <button className="btn" onClick={() => close(null)}>
           Cancel
         </button>
-        <button className="btn btn-primary" onClick={() => close({ title, mode, purpose })}>
+        <button className="btn btn-primary" onClick={() => close({ title, mode, purpose, level })}>
           Create
         </button>
       </div>

@@ -103,6 +103,19 @@ export class DemoBackend implements Backend {
       case "caption":
         data = { text: "Demo mode: a caption written from the surrounding text would appear here" };
         break;
+      case "outline_propose":
+      case "outline_revise":
+        data = req.prompt.includes('"kind"')
+          ? { note: "Demo mode: an example outline.", sections: [
+              { level: 2, kind: "unit", title: "First unit", intent: "Introduce the ideas the rest builds on." },
+              { level: 3, kind: "lesson", title: "First lesson", intent: "Get one idea working from start to finish." },
+              { level: 4, kind: "none", title: "Learning outcomes", intent: "Say what learners will be able to do." },
+              { level: 4, kind: "topic", title: "Key idea", intent: "Explain it with a worked example." },
+              { level: 4, kind: "formative", title: "Exit ticket", intent: "See whether the idea landed." },
+              { level: 3, kind: "summative", title: "Unit practical", intent: "Show the lesson's outcomes on a realistic task." },
+            ] }
+          : { note: "Demo mode: an example outline.", sections: [{ level: 2, title: "Introduction", intent: "Say what this is for." }] };
+        break;
       default:
         throw new Error(`Demo backend can't do ${req.name}`);
     }

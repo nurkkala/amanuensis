@@ -41,7 +41,7 @@ export const api = {
 
   docs: () => call<DocInfo[]>("GET", "/api/docs"),
   doc: (id: string) => call<{ markdown: string }>("GET", `/api/docs/${id}`),
-  createDoc: (title: string, mode: string, purpose = "") => call<{ id: string }>("POST", "/api/docs", { title, mode, purpose }),
+  createDoc: (title: string, mode: string, purpose = "", level?: string) => call<{ id: string }>("POST", "/api/docs", { title, mode, purpose, level }),
   deleteDoc: (id: string) => call<{ ok: boolean }>("DELETE", `/api/docs/${id}`),
 
   review: (context: DocContext, passage: string, before: string, dismissed: string[], signal?: AbortSignal) =>

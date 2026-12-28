@@ -1,4 +1,5 @@
 import type { CslItem } from "../../shared/csl";
+import { isLevel, type Level } from "../../shared/curriculum";
 import type { Source, WritingMode } from "../../shared/schemas";
 import { readFrontMatter, writeFrontMatter, type FrontMatterSource } from "./frontmatter";
 import { referenceFromCsl, referenceToCsl } from "./reference";
@@ -26,6 +27,8 @@ export interface DocMeta {
   purpose: string;
   audience: string;
   styleNotes: string;
+  /** Curriculum only: what the whole document is. Unset until the author says. */
+  level?: Level;
   references: Reference[];
   /** The front matter as read from the file, so saving can leave the rest of it alone. */
   source?: FrontMatterSource;
@@ -42,6 +45,7 @@ function metaFrom(raw: Record<string, unknown>): DocMeta {
   meta.purpose = text(raw.purpose);
   meta.audience = text(raw.audience);
   meta.styleNotes = text(raw["style-notes"]);
+  if (isLevel(raw["curriculum-level"])) meta.level = raw["curriculum-level"];
   if (Array.isArray(raw.references)) meta.references = raw.references.filter((r) => r && typeof r === "object").map((r) => referenceFromCsl(r as CslItem));
   return meta;
 }
@@ -65,6 +69,7 @@ export function joinFrontMatter(meta: DocMeta, body: string): string {
   set("purpose", meta.purpose, before.purpose);
   set("audience", meta.audience, before.audience);
   set("style-notes", meta.styleNotes, before.styleNotes);
+  set("curriculum-level", meta.level ?? "", before.level ?? "");
   const refs = meta.references.map(referenceToCsl);
   if (JSON.stringify(refs) !== JSON.stringify(before.references.map(referenceToCsl))) changed.set("references", refs.length ? refs : undefined);
   const text = body && !body.endsWith("\n") && !meta.source ? `${body}\n` : body;

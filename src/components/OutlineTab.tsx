@@ -1,5 +1,6 @@
 import { useEffect, useReducer, useState } from "react";
-import type { Author, OutlineGaps, Restructure } from "../../shared/schemas";
+import { DEFAULT_LEVEL, LEVEL_NAME, LEVELS, levelsBelow, type Level } from "../../shared/curriculum";
+import { SECTION_KINDS, type Author, type OutlineGaps, type PlannedSection, type Restructure } from "../../shared/schemas";
 import { app, editorRef } from "../lib/app";
 import {
   acceptAddition,
@@ -18,7 +19,9 @@ import {
   renameSection,
   reviseProposal,
   sections,
+  partNames,
   setIntent,
+  setKind,
   suggestOrder,
   type SectionInfo,
 } from "../lib/outline";
@@ -46,6 +49,7 @@ export function OutlineTab() {
   const editor = useEditorTick();
   const plan = useStore(outlineStore, (s) => s.plan);
   const purpose = useStore(app, (s) => s.meta.purpose);
+  const mode = useStore(app, (s) => s.meta.mode);
   const [dragPos, setDragPos] = useState<number | null>(null);
   const [dropPos, setDropPos] = useState<number | "end" | null>(null);
   if (!editor) return null;
@@ -53,6 +57,8 @@ export function OutlineTab() {
   const cursor = editor.state.selection.from;
   const current = [...all].reverse().find((s) => s.pos <= cursor);
   const minLevel = Math.min(...all.map((s) => s.level), 6);
+  const curriculum = mode === "curriculum";
+  const names = curriculum ? partNames(all) : null;
   const planned = all.filter((s) => s.words === 0).length;
 
   const drop = (target: number | "end") => {
@@ -93,6 +99,7 @@ export function OutlineTab() {
             <SectionRow
               key={s.pos}
               s={s}
+              part={names ? (names.get(s.pos) ?? null) : undefined}
               indent={s.level - minLevel}
               current={current?.pos === s.pos}
               dragging={dragPos === s.pos}
@@ -147,6 +154,8 @@ function StartOutline({ initial }: { initial: string }) {
 
 function SectionRow(props: {
   s: SectionInfo;
+  /** Its name in the curriculum ("Unit 2"); undefined for other kinds of writing. */
+  part?: { name: string; misplaced: Level | null } | null;
   indent: number;
   current: boolean;
   dragging: boolean;
@@ -176,6 +185,7 @@ function SectionRow(props: {
         <span className="outline-grip" aria-hidden>
           ⋮⋮
         </span>
+        {props.part !== undefined && <KindPick s={s} part={props.part} />}
         {renaming ? (
           <input
             className="input input-small grow"
@@ -233,6 +243,28 @@ function SectionRow(props: {
   );
 }
 
+const KIND_LABEL: Record<string, string> = { ...LEVEL_NAME, formative: "Formative assessment", summative: "Summative assessment", none: "Other section" };
+
+/** What a section of curriculum material is; choosing changes it. */
+function KindPick({ s, part }: { s: SectionInfo; part: { name: string; misplaced: Level | null } | null }) {
+  const docLevel = useStore(app, (x) => x.meta.level) ?? DEFAULT_LEVEL;
+  const value = s.kind ?? (s.assessment === "unspecified" ? "formative" : s.assessment) ?? "none";
+  const text = part?.name ?? (s.assessment ? { formative: "Formative", summative: "Summative", unspecified: "Assessment" }[s.assessment] : "");
+  const options = LEVELS.filter((l) => l !== "curriculum" && (levelsBelow(docLevel).includes(l) || l === s.kind));
+  return (
+    <span className={`kind-chip kind-${value} ${part?.misplaced ? "kind-misplaced" : ""}`} title={part?.misplaced ? `A ${s.kind} can't sit inside a ${part.misplaced}. Move it, or change what it is.` : "What this section is. Click to change it."}>
+      {text || "＋"}
+      <select aria-label={`What “${s.title}” is`} value={value} onChange={(e) => setKind(s.pos, e.target.value)}>
+        {[...options, "formative", "summative", "none"].map((k) => (
+          <option key={k} value={k}>
+            {KIND_LABEL[k]}
+          </option>
+        ))}
+      </select>
+    </span>
+  );
+}
+
 function PlanCard() {
   const plan = useStore(outlineStore, (s) => s.plan)!;
   const title =
@@ -271,7 +303,7 @@ function SectionsEditor({
   requests,
 }: {
   note: string;
-  initial: { level: number; title: string; intent: string }[];
+  initial: PlannedSection[];
   revising: boolean;
   reviseError?: string;
   requests: string[];
@@ -305,6 +337,15 @@ function SectionsEditor({
             <input type="checkbox" checked={it.keep} onChange={(e) => patch(i, { keep: e.target.checked })} title="Include this section" />
             <div className="grow">
               {existing.size > 0 && !isNew(it.title) && <span className="plan-exists">already in the document</span>}
+              {it.kind && (
+                <select className="plan-kind" aria-label="What this section is" value={it.kind} onChange={(e) => patch(i, { kind: e.target.value })}>
+                  {SECTION_KINDS.map((k) => (
+                    <option key={k} value={k}>
+                      {KIND_LABEL[k]}
+                    </option>
+                  ))}
+                </select>
+              )}
               <input className="plan-title" value={it.title} onChange={(e) => patch(i, { title: e.target.value })} />
               <textarea className="plan-intent" rows={1} value={it.intent} onChange={(e) => patch(i, { intent: e.target.value })} />
             </div>
@@ -312,7 +353,7 @@ function SectionsEditor({
               <button className="icon-btn subtle" title="Promote" disabled={it.level <= 1} onClick={() => patch(i, { level: it.level - 1 })}>
                 ‹
               </button>
-              <button className="icon-btn subtle" title="Demote" disabled={it.level >= 4} onClick={() => patch(i, { level: it.level + 1 })}>
+              <button className="icon-btn subtle" title="Demote" disabled={it.level >= 6} onClick={() => patch(i, { level: it.level + 1 })}>
                 ›
               </button>
             </span>
@@ -330,7 +371,7 @@ function SectionsEditor({
           rows={2}
           value={ask}
           disabled={revising}
-          placeholder="Ask for changes, e.g. “merge modules 2 and 3”, “add a lab after each concept section”, “keep it under 12 sections”"
+          placeholder="Ask for changes, e.g. “merge units 2 and 3”, “add a lab after each concept section”, “keep it under 12 sections”"
           onChange={(e) => setAsk(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) (e.preventDefault(), revise());
@@ -357,7 +398,9 @@ function Gaps({ data }: { data: OutlineGaps }) {
       {data.additions.length === 0 && <p className="muted small">Nothing important seems to be missing.</p>}
       {data.additions.map((a, i) => (
         <div key={i} className="issue">
-          <div className="issue-text">{a.title}</div>
+          <div className="issue-text">
+            {a.kind && a.kind !== "none" && <span className="tag">{KIND_LABEL[a.kind] ?? a.kind}</span>} {a.title}
+          </div>
           <div className="muted small">{a.why}</div>
           {a.intent && <div className="outline-intent static">{a.intent}</div>}
           <div className="card-actions">

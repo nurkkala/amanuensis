@@ -1,6 +1,9 @@
+import { DEFAULT_LEVEL, isLevel } from "../shared/curriculum.js";
 import type { z } from "zod";
 import {
   AlignmentSchema,
+  CurriculumGapsSchema,
+  CurriculumOutlineSchema,
   OutlineGapsSchema,
   OutlineSchema,
   RestructureSchema,
@@ -219,10 +222,11 @@ export async function alignment(backend: Backend, ctx: DocContext, markdown: str
 }
 
 export async function outline(backend: Backend, ctx: DocContext, action: OutlineAction, markdown: string, description: string, target: string, signal?: AbortSignal, proposal = "", instruction = "") {
-  const schema = action === "missing" ? OutlineGapsSchema : action === "restructure" ? RestructureSchema : OutlineSchema;
+  const curriculum = ctx.mode === "curriculum";
+  const schema = action === "restructure" ? RestructureSchema : action === "missing" ? (curriculum ? CurriculumGapsSchema : OutlineGapsSchema) : curriculum ? CurriculumOutlineSchema : OutlineSchema;
   const { data } = await backend.generateJson<unknown>({
     system: P.persona(ctx),
-    prompt: P.outlinePrompt(action, markdown, description, target, ctx.mode, proposal, instruction),
+    prompt: P.outlinePrompt(action, markdown, description, target, ctx.mode, proposal, instruction, isLevel(ctx.level) ? ctx.level : DEFAULT_LEVEL),
     schema: schema as z.ZodType<unknown>,
     name: `outline_${action}`,
     web: false,

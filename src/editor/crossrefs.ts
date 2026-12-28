@@ -1,4 +1,5 @@
 // Finds everything that can be numbered or referred to, keeps the numbers live, and changes labels.
+import { assessmentOf, isLevel, LEVEL_NAME } from "../../shared/curriculum";
 import { Extension, type Editor } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, type EditorState, type Transaction } from "@tiptap/pm/state";
@@ -175,6 +176,15 @@ export const labelHandlers = {
   edit: (_editor: Editor, _pos: number) => {},
 };
 
+/** A heading's attributes as the editor shows them: "Unit" for {.unit}, or the source if they say more. */
+export function attrsInWords(source: string): string {
+  const { id, classes, kv } = parseAttrs(source);
+  if (id || kv.length) return source;
+  const purpose = assessmentOf(classes);
+  if (purpose && classes.every((c) => c === "assessment" || c === purpose)) return purpose === "unspecified" ? "Assessment" : `${purpose[0].toUpperCase()}${purpose.slice(1)} assessment`;
+  return classes.length === 1 && isLevel(classes[0]) ? LEVEL_NAME[classes[0]] : source;
+}
+
 export const crossRefIndex = (state: EditorState): CrossRefIndex => key.getState(state)?.index ?? emptyIndex();
 
 /** Exports can number the sections; references in the text then say “Section 2”. */
@@ -212,7 +222,7 @@ function decorate(editor: Editor, state: EditorState, index: CrossRefIndex): Dec
       const attrs = node.attrs.pandocAttrs as string | null;
       if (!attrs) continue;
       const title = t.duplicate ? "Something else already has this label. Click to change it." : "Click to change this label";
-      const make = widget(`label-chip heading-label${t.duplicate ? " label-duplicate" : ""}`, attrs, title, (at) => labelHandlers.edit(editor, editor.state.doc.resolve(at).before()));
+      const make = widget(`label-chip heading-label${t.duplicate ? " label-duplicate" : ""}`, attrsInWords(attrs), title, (at) => labelHandlers.edit(editor, editor.state.doc.resolve(at).before()));
       out.push(Decoration.widget(end - 1, make, { side: 1, key: `label:${attrs}:${!!t.duplicate}`, ignoreSelection: true }));
     } else if (t.node === "table") {
       if ($from.pos > t.pos && $from.pos < end) out.push(Decoration.widget(end, widget("add-caption", "Add a caption", "Number this table and say what it shows", (at) => addTableCaption(editor, at)), { side: -1, key: "add-caption" }));

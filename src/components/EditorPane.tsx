@@ -1,3 +1,6 @@
+import "../lib/curriculum";
+import "./AssessmentDialog";
+import { DEFAULT_LEVEL, LEVEL_NAME, LEVELS, type Level } from "../../shared/curriculum";
 import type { Editor } from "@tiptap/core";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
@@ -166,6 +169,18 @@ function DocHeader({ editor }: { editor: Editor }) {
             </button>
           ))}
         </div>
+        {meta.mode === "curriculum" && (
+          <label className="level-pick" title="What this whole document is. Its parts are the levels below.">
+            <span className="muted small">This is a</span>
+            <select className="input input-small" aria-label="Level of this document" value={meta.level ?? DEFAULT_LEVEL} onChange={(e) => set({ level: e.target.value as Level })}>
+              {LEVELS.map((l) => (
+                <option key={l} value={l}>
+                  {LEVEL_NAME[l]}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <button className="btn btn-ghost btn-small" onClick={() => setMore(!more)}>
           {more ? "Hide" : "Purpose & audience"}
         </button>
@@ -312,7 +327,7 @@ export async function askAmanuensis(editor: Editor) {
     chips: curriculum
       ? hasSel
         ? ["Add a worked example before the practice", "Rewrite for a beginner, defining every term", "Turn this into a step-by-step demo", "Write a scenario-based question on this", "List common misconceptions and how to address them"]
-        : ["Outline a lesson: objectives, concepts, demo, practice, check", "Write a module overview with prerequisites and timing", "Draft a recap and key takeaways", "Write a facilitator note for this lesson", "Write a capstone exercise that combines the objectives"]
+        : ["Outline a lesson: outcomes, topics, demo, practice, formative assessment", "Write a unit overview with prerequisites and timing", "Draft a recap and key takeaways", "Write a facilitator note for this lesson", "Write a capstone exercise that combines the outcomes"]
       : hasSel
         ? ["Rewrite as a numbered procedure", "Explain this more intuitively", "Make the argument more rigorous", "Turn this into requirements (SHALL)", "Give it more vivid imagery"]
         : ["Draft an introduction for this document", "Write a summary of the document so far", "Outline the next section", "Write a short worked example", "Write a limitations section"],
@@ -435,7 +450,7 @@ function ProposalCard({ editor, pageRef }: { editor: Editor; pageRef: React.RefO
         <button className={`btn btn-small ${p.replace ? "" : "btn-primary"}`} disabled={p.status !== "done"} onClick={() => acceptProposal("insert")}>
           {p.replace ? "Insert below" : p.insertAt !== undefined ? "Insert under heading" : "Insert"}
         </button>
-        <button className="btn btn-small" disabled={p.status === "streaming"} onClick={() => p.again ? p.again() : propose(p.instruction, p.label, { replace: p.replace, range: { from: p.from, to: p.to }, insertAt: p.insertAt })}>
+        <button className="btn btn-small" disabled={p.status === "streaming"} onClick={() => p.again ? p.again() : propose(p.instruction, p.label, { replace: p.replace, range: { from: p.from, to: p.to }, insertAt: p.insertAt, finish: p.finish })}>
           Try again
         </button>
         <button className="btn btn-small btn-ghost" onClick={() => navigator.clipboard.writeText(p.text).then(() => toast("Copied"))}>

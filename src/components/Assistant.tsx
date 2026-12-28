@@ -1,7 +1,7 @@
 import type { Editor } from "@tiptap/core";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { annoState, dispatchAnno, type Annotation } from "../editor/annotations";
-import { appendToParagraph, checkAlignment, cite, insertAfter, jumpTo, researchSelection, reviewDocument, reviewParagraphAtCursor, rewriteObjective } from "../lib/amanuensis";
+import { appendToParagraph, checkAlignment, cite, insertAfter, jumpTo, researchSelection, reviewDocument, reviewParagraphAtCursor, rewriteOutcome } from "../lib/amanuensis";
 import { stream } from "../lib/api";
 import type { Alignment } from "../../shared/schemas";
 import { app, backendLabel, docContext, editorRef, rememberSources, type ChatMessage, type ResearchItem, type Tab } from "../lib/app";
@@ -105,7 +105,7 @@ function Margin({ annos }: { annos: Annotation[] }) {
             Review document
           </button>
           {docMode === "curriculum" && (
-            <button className="btn btn-small" onClick={() => void checkAlignment()} title="Map objectives to where they're taught, practised and assessed">
+            <button className="btn btn-small" onClick={() => void checkAlignment()} title="Map outcomes to where they're taught, practised and assessed">
               Check alignment
             </button>
           )}
@@ -278,64 +278,85 @@ function Where({ quote, label }: { quote: string; label: string }) {
 }
 
 function AlignmentView({ a }: { a: Alignment }) {
-  const covered = a.objectives.filter((o) => o.taught && o.practised && o.assessed).length;
+  const covered = a.outcomes.filter((o) => o.taught && o.practised && o.formative && o.summative).length;
+  const groups: { name: string; rows: Alignment["outcomes"] }[] = [];
+  for (const o of a.outcomes) {
+    let g = groups.find((x) => x.name === o.lesson);
+    if (!g) groups.push((g = { name: o.lesson, rows: [] }));
+    g.rows.push(o);
+  }
   return (
     <>
       <p className="card-text">{a.summary}</p>
       <div className="small-head">
-        Objectives · {covered} of {a.objectives.length} taught, practised and assessed
+        Outcomes · {covered} of {a.outcomes.length} fully covered
       </div>
       <table className="al-table">
         <thead>
           <tr>
-            <th>Objective</th>
+            <th>Outcome</th>
             <th title="Taught">Teach</th>
-            <th title="Practised">Practise</th>
-            <th title="Assessed">Assess</th>
+            <th title="Practised">Pract.</th>
+            <th title="Formative assessment: checked during learning">Form.</th>
+            <th title="Summative assessment: judged at the end">Summ.</th>
           </tr>
         </thead>
-        <tbody>
-          {a.objectives.map((o, i) => (
-            <tr key={i}>
-              <td>
-                <div className={`al-obj ${o.stated ? "" : "al-inferred"}`}>
-                  {o.stated ? (
-                    <button className="link-btn" onClick={() => jumpTo(o.objective)} title="Jump to this objective">
-                      {o.objective}
-                    </button>
-                  ) : (
-                    o.objective
-                  )}
-                </div>
-                {!o.stated && <div className="muted small">Inferred: the document doesn't state it</div>}
-                {!o.measurable && o.rewrite && (
-                  <div className="al-rewrite">
-                    <span className="muted small">Not measurable. Try:</span> {o.rewrite}
-                    {o.stated && (
-                      <button className="btn btn-small" onClick={() => rewriteObjective(o.objective, o.rewrite)}>
-                        Use this
+        {groups.map((g) => (
+          <tbody key={g.name}>
+            {g.name && (
+              <tr className="al-group">
+                <th colSpan={5}>
+                  <button className="link-btn" onClick={() => jumpTo(g.name)} title="Jump to this lesson">
+                    {g.name}
+                  </button>
+                </th>
+              </tr>
+            )}
+            {g.rows.map((o, i) => (
+              <tr key={i}>
+                <td>
+                  <div className={`al-obj ${o.stated ? "" : "al-inferred"}`}>
+                    {o.stated ? (
+                      <button className="link-btn" onClick={() => jumpTo(o.outcome)} title="Jump to this outcome">
+                        {o.outcome}
                       </button>
+                    ) : (
+                      o.outcome
                     )}
                   </div>
-                )}
-                {o.gap && <div className="al-gap">{o.gap}</div>}
-              </td>
-              <td>
-                <Where quote={o.taught} label="Taught" />
-              </td>
-              <td>
-                <Where quote={o.practised} label="Practised" />
-              </td>
-              <td>
-                <Where quote={o.assessed} label="Assessed" />
-              </td>
-            </tr>
-          ))}
-        </tbody>
+                  {!o.stated && <div className="muted small">Inferred: the document doesn't state it</div>}
+                  {!o.measurable && o.rewrite && (
+                    <div className="al-rewrite">
+                      <span className="muted small">Not measurable. Try:</span> {o.rewrite}
+                      {o.stated && (
+                        <button className="btn btn-small" onClick={() => rewriteOutcome(o.outcome, o.rewrite)}>
+                          Use this
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {o.gap && <div className="al-gap">{o.gap}</div>}
+                </td>
+                <td>
+                  <Where quote={o.taught} label="Taught" />
+                </td>
+                <td>
+                  <Where quote={o.practised} label="Practised" />
+                </td>
+                <td>
+                  <Where quote={o.formative} label="Assessed formatively" />
+                </td>
+                <td>
+                  <Where quote={o.summative} label="Assessed summatively" />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        ))}
       </table>
       {a.orphans.length > 0 && (
         <>
-          <div className="small-head">Not tied to any objective</div>
+          <div className="small-head">Not tied to any outcome</div>
           {a.orphans.map((o, i) => (
             <div key={i} className="issue pri-low">
               {o.quote && (

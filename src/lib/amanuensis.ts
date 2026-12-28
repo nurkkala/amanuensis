@@ -368,7 +368,7 @@ export function appendToParagraph(text: string, anchor: { from: number; to: numb
 
 let proposalCtl: AbortController | null = null;
 
-export async function propose(instruction: string, label: string, opts: { replace?: boolean; range?: { from: number; to: number }; insertAt?: number } = {}) {
+export async function propose(instruction: string, label: string, opts: { replace?: boolean; range?: { from: number; to: number }; insertAt?: number; finish?: (text: string) => string } = {}) {
   const editor = ed();
   if (opts.range) editor.chain().setTextSelection(opts.range).run();
   const { from, to, empty } = editor.state.selection;
@@ -389,6 +389,7 @@ export async function propose(instruction: string, label: string, opts: { replac
       to,
       replace,
       insertAt: opts.insertAt,
+      finish: opts.finish,
       top: coords.bottom + window.scrollY + 8,
       left: coords.left,
     },
@@ -418,7 +419,7 @@ export async function propose(instruction: string, label: string, opts: { replac
     const raw = (app.get().proposal?.text ?? "").trim();
     // Only an in-place edit of part of a paragraph can collide with the words around it.
     const text = replace && selection ? trimOverlap(raw, around.inBefore, around.inAfter) : raw;
-    update({ status: "done", text });
+    update({ status: "done", text: opts.finish && text ? opts.finish(text) : text });
   } catch (err) {
     if (!ctl.signal.aborted) update({ status: "error", error: (err as Error).message });
   }
@@ -481,26 +482,8 @@ export const PRESETS: Preset[] = [
   { id: "example", label: "Add example", instruction: "Write a short, concrete, accurate example that illustrates this point, to follow it.", needsSelection: true, place: "after" },
   { id: "math", label: "To LaTeX", instruction: "Express this as mathematical notation in LaTeX ($…$ inline or $$…$$ display), with a sentence of prose if needed.", needsSelection: true },
   { id: "table", label: "To table", instruction: "Restructure this information as a Markdown table, with a one-line lead-in sentence if needed.", needsSelection: true },
-  {
-    id: "objectives",
-    label: "Learning objectives",
-    modes: ["curriculum"],
-    needsSelection: false,
-    section: true,
-    place: "section-start",
-    instruction:
-      "Write the learning objectives for this material: 3 to 6 specific, measurable objectives, as a bulleted list introduced by \"By the end of this lesson, you will be able to:\". Start each with an observable verb (configure, explain, compare, diagnose…), never \"understand\", \"know\" or \"learn about\". Include only what the material actually teaches; don't invent scope.",
-  },
-  {
-    id: "quiz",
-    label: "Knowledge check",
-    modes: ["curriculum"],
-    needsSelection: false,
-    section: true,
-    place: "after",
-    instruction:
-      "Write a knowledge check for this material under a heading \"Knowledge check\" (one level below the section's heading). 3 to 5 questions that test the material's objectives, not trivia or wording: mostly multiple choice with four options (a–d) whose wrong answers are plausible and reflect real misconceptions, plus one short-answer or scenario question that asks the learner to apply the idea. End with an \"Answers\" list giving each correct answer and a one-sentence explanation of why it is right and the tempting distractor is wrong.",
-  },
+  { id: "outcomes", label: "Learning outcomes", modes: ["curriculum"], needsSelection: false, section: true, place: "section-start", instruction: "" }, // see curriculum.ts
+  { id: "assessment", label: "Assessment…", modes: ["curriculum"], needsSelection: false, section: true, place: "after", instruction: "" },
   {
     id: "lab",
     label: "Make it a lab",
@@ -544,10 +527,14 @@ export function sectionAt(editor: Editor, pos: number): { from: number; to: numb
   return { from: blocks[h].pos, to: blocks[j - 1].end, headingEnd: blocks[h].end };
 }
 
+/** Presets that need more than a fixed instruction. */
+export const presetHandlers: Record<string, () => unknown> = {};
+
 /** Run a preset on the selection, or (for section presets) on the section around the cursor. */
 export function runPreset(id: string) {
   const p = PRESETS.find((x) => x.id === id);
   if (!p) return;
+  if (presetHandlers[id]) return presetHandlers[id]();
   const editor = ed();
   const sel = editor.state.selection;
   if (!p.section) return propose(p.instruction, p.label, p.needsSelection && p.place !== "after" ? {} : { replace: false });
@@ -608,10 +595,10 @@ export function jumpTo(quote: string) {
   (dom.nodeType === 3 ? dom.parentElement : (dom as HTMLElement))?.scrollIntoView({ block: "center", behavior: "smooth" });
 }
 
-/** Replace an objective's wording in the document with a measurable rewrite. */
-export function rewriteObjective(objective: string, rewrite: string) {
-  const r = findQuote(objective);
-  if (!r || r.from === r.to) return toast("Couldn't find that objective in the text; copy the new wording instead.");
+/** Replace an outcome's wording in the document with a measurable rewrite. */
+export function rewriteOutcome(outcome: string, rewrite: string) {
+  const r = findQuote(outcome);
+  if (!r || r.from === r.to) return toast("Couldn't find that outcome in the text; copy the new wording instead.");
   ed().chain().focus().insertContentAt(r, rewrite).run();
-  toast("Objective reworded.");
+  toast("Outcome reworded.");
 }

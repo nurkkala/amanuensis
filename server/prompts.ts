@@ -1,16 +1,19 @@
+import { DEFAULT_LEVEL, LEVELS, levelsBelow, type Level } from "../shared/curriculum.js";
 import type { DocContext, WritingMode } from "../shared/schemas.js";
 
 const MODE_GUIDANCE: Record<WritingMode, string> = {
   technical: `This is technical documentation. Value precision over flourish: one term per concept, used consistently; defined acronyms; concrete examples; numbered steps for procedures; units on every quantity; no ambiguity about who does what. Prefer active voice and the imperative for instructions.`,
   scientific: `This is scientific writing. Claims must be calibrated to the evidence: flag overclaiming (causation from correlation, "proves", unhedged generalisations) and underclaiming alike. Statistics need their context (n, effect size, uncertainty). Methods should be reproducible. Factual and quantitative statements about the world should be traceable to a source. Keep the register formal but readable; avoid needless nominalisation.`,
   engineering: `This is engineering documentation (specifications, design docs, reports). Requirements should be atomic, verifiable and use normative language consistently (SHALL/SHOULD/MAY per RFC 2119 if the document uses it). Quantities need units and tolerances. Assumptions, constraints, trade-offs and failure modes should be explicit. Flag vague words ("fast", "robust", "user-friendly") that can't be tested.`,
-  curriculum: `This is technical training material (a course, module, lesson, lab or workshop). Judge it as an instructional designer and a subject-matter expert would.
-- Learning objectives should be specific and measurable, using observable verbs (configure, explain, diagnose, compare) rather than "understand", "learn" or "know about".
-- Keep objectives, content, practice and assessment aligned: every objective is taught and then practised or assessed, and nothing is assessed that wasn't taught. Point out gaps either way.
+  curriculum: `This is technical training material. Judge it as an instructional designer and a subject-matter expert would.
+- It is organised as a hierarchy: a curriculum contains courses, a course contains units, a unit contains lessons, and a lesson contains topics. A document may cover the whole hierarchy or one part of it, and may skip levels it doesn't need. Use these words for these things ("unit", not "module", unless the author writes "module").
+- Speak of learning outcomes, not objectives. An outcome says what the learner can do afterwards. It should be specific and measurable, using observable verbs (configure, explain, diagnose, compare) rather than "understand", "learn" or "know about". Outcomes belong to lessons, and only lessons state them. A unit's or course's outcomes are simply those of its lessons: don't ask for separate ones, and don't give topics their own.
+- Assessment is formative (during learning, low stakes, to give feedback) or summative (at the end of a unit or course, to judge whether outcomes were met). A quiz is only one type: practicals, projects, assignments, case studies, presentations, portfolios, discussions, peer review and self-assessment are others. The type should suit the outcome: "configure" calls for doing, not for multiple choice.
+- Keep outcomes, content, practice and assessment aligned: every lesson's outcomes are taught and practised in it, checked formatively and, by the end of the unit or course, assessed summatively. Nothing is assessed that wasn't taught. Point out gaps either way.
 - Prerequisites should be stated, and nothing should be used before it is introduced. Introduce one new idea at a time, build from the concrete to the abstract, and follow worked examples with practice.
 - Watch the learner's cognitive load: break up long passages, define jargon on first use, and keep terms consistent across lessons.
 - Exercises and labs must be doable exactly as written: name the versions, setup and starting state; give the expected output or answer; and warn about common mistakes. Hands-on steps are numbered and in the imperative.
-- Quiz questions should test the objective, not trivia or reading comprehension. Distractors should be plausible, reflect real misconceptions, and not give the answer away. Answers come with a short explanation.
+- Quiz questions should test the outcome, not trivia or reading comprehension. Distractors should be plausible, reflect real misconceptions, and not give the answer away. Answers come with a short explanation. Other assessments need clear criteria; summative ones need a rubric or a pass mark.
 - Address the learner directly ("you") in a warm, encouraging register that doesn't talk down. Examples should be realistic and inclusive.
 - Technical facts, commands, APIs and version details must be accurate and current. Flag anything that is likely out of date.`,
   creative: `This is creative writing. Protect the author's voice above all; never flatten it into generic prose. Help with imagery, rhythm, pacing, dialogue, point of view, continuity and showing rather than telling. Only raise factual points about real-world details the story depends on (history, science, places), never about invented ones.`,
@@ -22,6 +25,7 @@ export function persona(ctx: DocContext): string {
     `You are Amanuensis: a meticulous, tactful writing partner working beside an author as they write. You read closely, think like an expert reviewer in the document's field, and offer only help that is worth the author's attention. You never pad, flatter or nag.`,
     MODE_GUIDANCE[ctx.mode] ?? MODE_GUIDANCE.general,
     `Document: "${ctx.title || "Untitled"}".`,
+    ctx.mode === "curriculum" ? `The document as a whole is a ${ctx.level ?? DEFAULT_LEVEL}.` : "",
     ctx.purpose ? `What the document is for: ${ctx.purpose}` : "",
     ctx.audience ? `Intended audience: ${ctx.audience}.` : "",
     ctx.styleNotes ? `The author's style notes: ${ctx.styleNotes}` : "",
@@ -79,17 +83,16 @@ export function alignmentPrompt(markdown: string): string {
   return `Here is training material as Markdown:\n<document>\n${doc}\n</document>
 
 Check its constructive alignment, as an instructional designer would.
-1. List the learning objectives. Use the ones the document states, verbatim. If it states none, infer the 3 to 6 objectives the content actually serves and mark them stated=false.
-2. For each objective, find where it is taught, where the learner practises it, and where it is assessed. Give each location as a short verbatim quote from that spot (copied exactly, so it can be found by searching), or an empty string if there is none. Don't stretch: a passing mention is not teaching, and reading is not practice.
-3. Judge whether each objective is measurable; if not, give a measurable rewording.
-4. List orphans: exercises, quiz questions or substantial sections that serve no objective.
+1. List the learning outcomes, lesson by lesson: lessons own the outcomes. Use the ones the document states, verbatim, whether it calls them outcomes or objectives. For a lesson that states none, infer the 1 to 4 outcomes its content actually serves and mark them stated=false. Outcomes stated for a unit or a course belong with the lesson that teaches them.
+2. For each outcome, find where it is taught, where the learner practises it, where a formative assessment checks it (during learning, for feedback) and where a summative assessment judges it (at the end, for a result; it is often in the unit's or course's assessment, not the lesson's). Headings may be marked {.formative} or {.summative}; otherwise judge by how the assessment is used. Give each location as a short verbatim quote from that spot (copied exactly, so it can be found by searching), or an empty string if there is none. Don't stretch: a passing mention is not teaching, and reading is not practice.
+3. Judge whether each outcome is measurable; if not, give a measurable rewording. In "gap", also say if the type of assessment doesn't suit the outcome.
+4. List orphans: exercises, assessments or substantial sections that serve no outcome.
 5. Give up to 6 concrete, prioritised suggestions to close the gaps.`;
 }
 
 export type Placement = "replace" | "insert";
 
 const OUTLINE_GUIDE: Record<string, string> = {
-  curriculum: "For training material, organise by module and lesson; each lesson should move from objectives through concepts and a worked example to practice and a knowledge check, and say what learners need before they start.",
   scientific: "For a paper or report, follow the conventions of the field (typically introduction, methods, results, discussion, limitations, conclusion), adapted to the work.",
   engineering: "For a specification or design document, cover scope and context, requirements, design and alternatives considered, interfaces, verification, risks and open questions, as the document needs.",
   technical: "For technical documentation, decide whether each part is a tutorial, a how-to guide, a reference or an explanation, and don't mix them; put prerequisites before procedures.",
@@ -97,9 +100,17 @@ const OUTLINE_GUIDE: Record<string, string> = {
   general: "Organise so each section has one job and leads naturally to the next.",
 };
 
-export function outlinePrompt(action: string, markdown: string, description: string, target: string, mode: string, proposal = "", instruction = ""): string {
+/** How to lay out curriculum material, given what the document as a whole is. */
+export function curriculumGuide(level: Level): string {
+  const below = levelsBelow(level);
+  const depth = below.length ? `Its parts are, from the top: ${below.map((l, i) => `${l}s at heading level ${i + 2}`).join(", ")}. Skip a level the material doesn't need (a short course may have no units); the next one then moves up.` : "It is a single topic, so it needs no lower levels.";
+  return `The document is a ${level}, in the hierarchy ${LEVELS.join(" > ")}. ${depth} Other sections (outcomes, prerequisites, a lab, a summary, an assessment) sit one heading level below the part they belong to, or at level 2 if they belong to the whole ${level}. Give each section's "kind".
+Only lessons have learning outcomes (never call them objectives): each lesson starts with them, and a unit, course or topic has no outcomes section of its own. A lesson moves from its outcomes through its topics and a worked example to practice and a formative assessment. A unit or course ends with a summative assessment of its lessons' outcomes. Choose types of assessment that suit the outcomes: a quiz is only one of them. Name parts by their subject; don't put numbers in titles.${level === "curriculum" ? " For a whole curriculum, plan courses and their units, and leave lessons for later unless asked." : ""}`;
+}
+
+export function outlinePrompt(action: string, markdown: string, description: string, target: string, mode: string, proposal = "", instruction = "", level: Level = DEFAULT_LEVEL): string {
   const doc = markdown.length > 120_000 ? `${markdown.slice(0, 120_000)}\n\n[…document truncated…]` : markdown;
-  const guide = OUTLINE_GUIDE[mode] ?? OUTLINE_GUIDE.general;
+  const guide = mode === "curriculum" ? curriculumGuide(level) : (OUTLINE_GUIDE[mode] ?? OUTLINE_GUIDE.general);
   const has = doc.trim() ? `The document so far:\n<document>\n${doc}\n</document>` : "The document is empty.";
   const about = description.trim() ? `What the author is making, in their words:\n<description>\n${description}\n</description>` : "";
   switch (action) {
@@ -152,7 +163,8 @@ const OUTLINE_OPS_GUIDE = `The document's outline is its headings; a hidden \`<!
 - {"op":"note","section":"<exact heading>","intent":"<what the section is for>"}
 - {"op":"split","section":"<exact heading>","into":[{"title":"…","intent":"…"}]}  (adds subsections one level below)
 - {"op":"delete","section":"<exact heading>"}  (removes the section and all its text: only when asked)
-Refer to headings by their exact text, without # marks. Apply operations in order. Only propose outline operations when the author wants structural changes; for discussion, just answer.`;
+In curriculum material, "add" and each item of "into" also take "kind": "course", "unit", "lesson", "topic", "formative" or "summative" (an assessment), or "none".
+Refer to headings by their exact text, without # marks or {…} attributes. Apply operations in order. Only propose outline operations when the author wants structural changes; for discussion, just answer.`;
 
 export function chatSystem(ctx: DocContext, markdown: string, evidence: string): string {
   const doc = markdown.length > 120_000 ? `${markdown.slice(0, 120_000)}\n\n[…document truncated…]` : markdown;
