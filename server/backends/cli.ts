@@ -9,6 +9,7 @@ import type { BackendConfig, StreamEvent } from "../../shared/schemas.js";
 import { CLAUDE_MODELS, claudeDefault, codexDefault, codexModels } from "./cli-defaults.js";
 import { extractJson, strictJsonSchema, validate } from "../json.js";
 import { currentTrace } from "../trace.js";
+import { claudeWindows, codexWindows, noteLimits } from "../usage.js";
 import { lines } from "./http.js";
 import { transcript, type Backend, type JsonRequest, type JsonResult, type StreamRequest } from "./types.js";
 
@@ -135,7 +136,9 @@ export class ClaudeCliBackend implements Backend {
   async generateJson<T>(req: JsonRequest<T>): Promise<JsonResult<T>> {
     const args = [
       ...this.baseArgs(req.system, req.web, req.effort),
-      "--output-format", "json",
+      // Line by line, because only this format says how much of the subscription is used.
+      "--output-format", "stream-json",
+      "--verbose",
       "--json-schema", JSON.stringify(strictJsonSchema(req.schema)),
     ];
     const prompt = req.web ? `${req.prompt}\n\nSearch and read the web as needed before answering. Cite the pages you used.` : req.prompt;
@@ -145,7 +148,17 @@ export class ClaudeCliBackend implements Backend {
     } catch (err) {
       throw new Error(`claude ${(err as Error).message}`);
     }
-    const result = JSON.parse(out) as { is_error?: boolean; result?: string; structured_output?: unknown; modelUsage?: Record<string, { outputTokens?: number }> };
+    let result: { is_error?: boolean; result?: string; structured_output?: unknown; modelUsage?: Record<string, { outputTokens?: number }> } | undefined;
+    for (const line of out.split("\n")) {
+      try {
+        const msg = JSON.parse(line);
+        if (msg.type === "result") result = msg;
+        else if (msg.type === "rate_limit_event") noteLimits("claude-cli", claudeWindows(msg.rate_limit_info));
+      } catch {
+        /* not JSON */
+      }
+    }
+    if (!result) throw new Error("claude finished without an answer.");
     recordClaudeUsage(result);
     if (result.is_error) throw new Error(`claude: ${result.result ?? "unknown error"}`);
     const value = result.structured_output ?? extractJson(result.result ?? "");
@@ -181,8 +194,12 @@ export class ClaudeCliBackend implements Backend {
       } else if (msg.type === "assistant" && streamed) {
         // A new assistant turn after tool use: separate it from the previous text.
         yield { type: "text", text: "" };
+      } else if (msg.type === "rate_limit_event") {
+        noteLimits("claude-cli", claudeWindows(msg.rate_limit_info));
       } else if (msg.type === "result") {
         recordClaudeUsage(msg);
+        const model = mainModel(msg.modelUsage);
+        if (model) currentTrace()?.set({ model });
         if (msg.is_error) throw new Error(`claude: ${msg.result ?? "unknown error"}`);
         finalText = msg.result ?? "";
       }
@@ -253,6 +270,8 @@ export class CodexCliBackend implements Backend {
     const outFile = path.join(WORKDIR, `${randomUUID()}.out.txt`);
     const prompt = `${req.system}\n\n---\n\n${transcript(req.messages)}\n\nDo not run shell commands or edit files; just answer.`;
     const proc = run(this.cmd, this.args(req.web, outFile, ["--json"]), prompt, req.signal);
+    const model = this.config.model || codexDefault();
+    if (model) currentTrace()?.set({ model });
     let yielded = false;
     try {
       for await (const line of proc.stdout) {
@@ -297,5 +316,34 @@ export class CodexCliBackend implements Backend {
     } catch (err) {
       return { ok: false, detail: (err as Error).message, models: [] };
     }
+  }
+}
+
+/** Ask Codex how much of the subscription is used. This uses none of it. */
+export async function readCodexLimits(command: string): Promise<void> {
+  const child = spawn(command || "codex", ["app-server"], { cwd: WORKDIR, env: childEnv(), stdio: ["pipe", "pipe", "ignore"] });
+  const timer = setTimeout(() => child.kill("SIGTERM"), 15_000);
+  const failed = new Promise<never>((_, reject) => child.on("error", reject));
+  child.stdin.on("error", () => {}); // it may be gone already
+  const send = (m: object) => child.stdin.write(`${JSON.stringify(m)}\n`);
+  try {
+    send({ id: 1, method: "initialize", params: { clientInfo: { name: "amanuensis", version: "0.1.0" } } });
+    send({ method: "initialized" });
+    send({ id: 2, method: "account/rateLimits/read" });
+    const answer = async () => {
+      for await (const line of lines(child.stdout as unknown as ReadableStream<Uint8Array>)) {
+        let msg: any;
+        try {
+          msg = JSON.parse(line);
+        } catch {
+          continue;
+        }
+        if (msg.id === 2) return noteLimits("codex-cli", codexWindows(msg.result));
+      }
+    };
+    await Promise.race([answer(), failed]);
+  } finally {
+    clearTimeout(timer);
+    child.kill("SIGTERM");
   }
 }

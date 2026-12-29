@@ -1,3 +1,4 @@
+import { UsageDialog, UsageMeter } from "./components/Usage";
 import { ModelWarning } from "./components/ModelWarning";
 import { useEffect, useState } from "react";
 import { Assistant } from "./components/Assistant";
@@ -108,6 +109,7 @@ export function App() {
       </main>
       {showBackstage ? <Backstage /> : showPanel && <Assistant />}
       <SettingsDialog />
+      <UsageDialog />
       <StudioHost />
       <DialogHost />
       <Toast />
@@ -216,6 +218,7 @@ function StatusBar() {
           {activity.error.length > 90 ? "…" : ""} ✕
         </button>
       )}
+      <UsageMeter />
       <button className="watch-toggle" onClick={cycle} title="Click to change how actively Amanuensis watches">
         <span className={`pulse ${busy ? "busy" : ""} ${mode === "off" ? "off" : ""}`} />
         {mode === "off" ? "Watching off" : mode === "active" ? "Watching actively" : "Watching on pauses"}

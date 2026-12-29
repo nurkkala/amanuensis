@@ -181,13 +181,14 @@ export class OllamaBackend implements Backend {
     let thinking = false;
     for await (const line of lines(res.body)) {
       currentTrace()?.raw(line + "\n");
-      const chunk = JSON.parse(line) as { message?: { content?: string; thinking?: string }; error?: string };
+      const chunk = JSON.parse(line) as { message?: { content?: string; thinking?: string }; error?: string; done?: boolean; prompt_eval_count?: number; eval_count?: number };
       if (chunk.error) throw new Error(`Ollama: ${chunk.error}`);
       if (chunk.message?.thinking && !thinking) {
         thinking = true;
         yield { type: "status", text: "Thinking…" };
       }
       if (chunk.message?.content) yield { type: "text", text: chunk.message.content };
+      if (chunk.done && chunk.eval_count !== undefined) currentTrace()?.set({ usage: { input: chunk.prompt_eval_count ?? 0, output: chunk.eval_count, cached: 0 } });
     }
   }
 
@@ -210,6 +211,15 @@ export class OllamaBackend implements Backend {
 }
 
 // ---------------------------------------------------- OpenAI-compatible (oMLX, LM Studio, vLLM…)
+
+interface OpenAIUsage {
+  prompt_tokens?: number;
+  completion_tokens?: number;
+  prompt_tokens_details?: { cached_tokens?: number } | null;
+}
+function recordOpenAIUsage(u: OpenAIUsage | null | undefined) {
+  if (u && typeof u.prompt_tokens === "number") currentTrace()?.set({ usage: { input: u.prompt_tokens, output: u.completion_tokens ?? 0, cached: u.prompt_tokens_details?.cached_tokens ?? 0 } });
+}
 
 export class OpenAICompatBackend implements Backend {
   nativeWeb = false;
@@ -275,23 +285,29 @@ export class OpenAICompatBackend implements Backend {
       res = await this.complete(messages, req.signal);
     }
     if (!res.ok) throw await failure(res, this.config.label);
-    const body = (await res.json()) as { model?: string; choices?: { message?: { content?: string } }[] };
+    const body = (await res.json()) as { model?: string; usage?: OpenAIUsage; choices?: { message?: { content?: string } }[] };
+    recordOpenAIUsage(body.usage);
     const text = body.choices?.[0]?.message?.content ?? "";
     return { data: validate(req.schema, extractJson(stripThinking(text))), sources: [], model: body.model || this.config.model || undefined };
   }
 
   async *streamText(req: StreamRequest): AsyncIterable<StreamEvent> {
     await this.fits([req.system, ...req.messages.map((m) => m.content)]);
-    const res = await tracedFetch(`${this.base}/chat/completions`, {
-      method: "POST",
-      headers: this.headers(),
-      signal: req.signal,
-      body: JSON.stringify({
-        model: this.config.model,
-        stream: true,
-        messages: [{ role: "system", content: req.system }, ...req.messages],
-      }),
-    }, true);
+    const start = (extra: object) =>
+      tracedFetch(`${this.base}/chat/completions`, {
+        method: "POST",
+        headers: this.headers(),
+        signal: req.signal,
+        body: JSON.stringify({
+          model: this.config.model,
+          stream: true,
+          ...extra,
+          messages: [{ role: "system", content: req.system }, ...req.messages],
+        }),
+      }, true);
+    let res = await start({ stream_options: { include_usage: true } });
+    // Not every local server can count tokens while streaming.
+    if (res.status === 400 || res.status === 422) res = await start({});
     if (!res.ok || !res.body) throw await failure(res, this.config.label);
     const think = new ThinkFilter();
     for await (const line of lines(res.body)) {
@@ -299,7 +315,8 @@ export class OpenAICompatBackend implements Backend {
       if (!line.startsWith("data:")) continue;
       const data = line.slice(5).trim();
       if (data === "[DONE]") break;
-      const chunk = JSON.parse(data) as { choices?: { delta?: { content?: string } }[] };
+      const chunk = JSON.parse(data) as { usage?: OpenAIUsage | null; choices?: { delta?: { content?: string } }[] };
+      recordOpenAIUsage(chunk.usage);
       const text = think.push(chunk.choices?.[0]?.delta?.content ?? "");
       if (text) yield { type: "text", text };
     }

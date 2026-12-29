@@ -57,6 +57,10 @@ Ollama and local servers can't browse, so for them Amanuensis does the research 
 
 Settings are stored in `data/settings.json`, which is git-ignored and only readable by you. Keys (such as a local oMLX server's key, or a Brave or Tavily search key) are masked whenever they are sent to the browser.
 
+## Tokens, cost and limits
+
+The status bar shows how much of each subscription is used and today's tokens; clicking it opens a dashboard by day, model and kind of work. Claude Code sends its limits with each answer. Codex is asked through `codex app-server`, which uses no allowance. Subscription work also shows what it would have cost at API prices: Claude Code's own figure, or the list prices in `server/prices.ts` for Codex (update them there when OpenAI changes them). Counts are appended to `data/usage.jsonl`, with no prompts, answers or document names.
+
 ## Behind the scenes
 
 Click the eye in the top bar (⌘⌥B) to watch every exchange between Amanuensis and its models and tools as it happens. Exchanges are grouped by what you did (a paragraph review, a fact-check, a rewrite). Each one shows:

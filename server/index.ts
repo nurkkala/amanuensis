@@ -13,6 +13,8 @@ import { safetyRoutes } from "./routes/safety.js";
 import { scholarship } from "./routes/scholarship.js";
 import { registerCitationTextProvider } from "./scholar/evidence.js";
 import { checksRouter, styleContext } from "./routes/checks.js";
+import { readCodexLimits } from "./backends/cli.js";
+import { usageReport } from "./usage.js";
 import { backendById, backendFor, createBackend, getSettings, publicSettings, saveSettings } from "./settings.js";
 import { checkBackend } from "./settings-check.js";
 import { libraryRouter } from "./routes/sources.js";
@@ -140,6 +142,30 @@ registerCitationTextProvider(async (ref, { docId }) => {
   const found = docId ? libraryTextFor(docId, ref.id) : null;
   return found && { label: found.file.title, pages: found.pages };
 });
+
+// ---------------------------------------------------------------- usage
+
+const LIMITS_EVERY = 15 * 60_000;
+let limitsAsked = 0;
+let asking: Promise<void> | null = null;
+/** Codex can be asked for its limits at any time; Claude Code tells its own with each answer. */
+function askLimits(minAge: number) {
+  const codex = getSettings().backends.find((b) => b.kind === "codex-cli");
+  if (!codex || asking || Date.now() - limitsAsked < minAge) return asking;
+  limitsAsked = Date.now();
+  asking = readCodexLimits(codex.command)
+    .catch(() => {}) // not installed or not signed in: there's nothing to show
+    .finally(() => (asking = null));
+  return asking;
+}
+app.get(
+  "/api/usage",
+  json(async (req) => {
+    const asked = askLimits(req.query.fresh ? 5_000 : LIMITS_EVERY);
+    if (req.query.fresh) await asked;
+    return usageReport();
+  }),
+);
 
 // ---------------------------------------------------------------- behind the scenes
 

@@ -1,6 +1,7 @@
 import type { StreamEvent } from "../../shared/schemas.js";
 import { strictJsonSchema } from "../json.js";
 import { currentActivity, iterateWithTrace, runWithTrace, TraceHandle } from "../trace.js";
+import { countUsage } from "../usage.js";
 import type { Backend, JsonRequest, JsonResult, StreamRequest } from "./types.js";
 
 /** Wraps a backend so every call it makes is recorded behind the scenes. */
@@ -37,11 +38,13 @@ export class TracedBackend implements Backend {
       const res = await runWithTrace(t, () => this.inner.generateJson(req));
       const model = res.model || this.inner.config.model || undefined;
       t.finish({ result: res.data, ...(res.model ? { model: res.model } : {}) });
+      countUsage(t.entry);
       const activity = currentActivity();
       if (activity) activity.author = { backend: this.inner.config.label, kind: this.inner.config.kind, model };
       return res;
     } catch (err) {
       t.fail(err, req.signal?.aborted);
+      countUsage(t.entry);
       throw err;
     }
   }
@@ -56,8 +59,10 @@ export class TracedBackend implements Backend {
         yield e;
       }
       t.finish();
+      countUsage(t.entry);
     } catch (err) {
       t.fail(err, req.signal?.aborted);
+      countUsage(t.entry);
       throw err;
     }
   }

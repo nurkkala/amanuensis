@@ -25,10 +25,11 @@ Everything runs on your own machine. The AI comes from subscriptions you already
 17. [Chat](#chat)
 18. [Exporting](#exporting)
 19. [Behind the scenes](#behind-the-scenes)
-20. [Settings and AI backends](#settings-and-ai-backends)
-21. [Keyboard shortcuts](#keyboard-shortcuts)
-22. [Files and Pandoc](#files-and-pandoc)
-23. [Troubleshooting](#troubleshooting)
+20. [Tokens, cost and limits](#tokens-cost-and-limits)
+21. [Settings and AI backends](#settings-and-ai-backends)
+22. [Keyboard shortcuts](#keyboard-shortcuts)
+23. [Files and Pandoc](#files-and-pandoc)
+24. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -688,6 +689,19 @@ The **eye** icon in the top bar (⌘⌥B) opens a view of every exchange between
 - **Follow** jumps to each new exchange; **Expand** makes the view full-screen; **Clear** empties it.
 
 The last 400 exchanges are kept in memory only, never on disk.
+
+---
+
+## Tokens, cost and limits
+
+The status bar shows how much of each subscription is used and how many tokens Amanuensis has used today. A subscription's meter follows whichever of its limits is closest to running out. It turns amber with a ⚠ at 75%, and red at 90%. Click it for the **Usage** dashboard:
+
+- **Subscriptions**: each limit, how much is used, and when it resets. These cover everything on your account, including work outside Amanuensis. Claude reports its figures with each answer, so they're as of your last request here, and appear after the first one. Codex is asked every 15 minutes, which uses none of your allowance; **Refresh** asks at once.
+- **Tokens, requests and cost** for today, 7 days, 30 days, or everything, with a chart by provider and tables by model and by kind of work.
+- **Would have cost** is what the same work would cost at API prices. You don't pay it: your subscriptions cover it, and local models are free. Claude Code reports its own figure. For Codex, Amanuensis uses OpenAI's list prices, and says so when it doesn't know a model's price; a + after an amount means that some work isn't in it.
+- **Paid API spending** is always $0.00, because Amanuensis doesn't use paid APIs.
+
+Requests that were stopped early, such as a review of a paragraph you went on editing, are counted without their tokens, because the tools don't report them. The counts are kept in `data/usage.jsonl`, with none of your text. Delete that file and restart Amanuensis to start again.
 
 ---
 

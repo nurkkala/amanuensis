@@ -4,6 +4,8 @@ data/settings.json
 .DS_Store
 data/style.json
 data/learning.json
+data/usage.jsonl
+data/usage-limits.json
 documents/.amanuensis/
 documents/.trash/
 .resume.md
