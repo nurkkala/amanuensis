@@ -7,6 +7,7 @@ import { answerOffer, applyFix, checkDocument, checkStore, fixPlaces, highlight,
 import { useStore } from "../lib/store";
 import { AuthorLine } from "./cards";
 import { Icon, Spinner } from "./common";
+import { compareCopies } from "./RepeatDialog";
 import { openStyleGuide } from "./StyleGuide";
 
 const counted = (list: CheckFinding[]) => list.filter((f) => f.level !== "note");
@@ -104,7 +105,7 @@ function Group({ group, list }: { group: FindingGroup; list: CheckFinding[] }) {
 const FEW = 3;
 
 function Finding({ f }: { f: CheckFinding }) {
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useState(!!f.copies);
   const shown = all ? f.places : f.places.slice(0, FEW);
   const both = f.group === "contradiction";
   return (
@@ -140,6 +141,11 @@ function Finding({ f }: { f: CheckFinding }) {
         </div>
       )}
       <div className="card-actions">
+        {f.copies && (
+          <button className="btn btn-small btn-primary" onClick={() => compareCopies(f)}>
+            Compare
+          </button>
+        )}
         {f.fixes.map((x) => (
           <button key={x.label} className="btn btn-small" title="Point here to see in the text what would change" onMouseEnter={() => highlight(fixPlaces(x))} onMouseLeave={() => highlight(f.places)} onClick={() => applyFix(f.key, x.label)}>
             {x.label}

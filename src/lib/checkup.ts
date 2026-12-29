@@ -2,7 +2,7 @@
 // (kept as quotes and found again in the current text), the style guide, and what's
 // been learned from accepted and dismissed suggestions.
 import type { Editor } from "@tiptap/core";
-import { closeHistory } from "@tiptap/pm/history";
+import { closeHistory, redoDepth, undoDepth } from "@tiptap/pm/history";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
@@ -13,6 +13,7 @@ import { watcher } from "./amanuensis";
 import { stream } from "./api";
 import { app, docContext, editorRef, reportError, toast } from "./app";
 import { aiSections, arrange, buildModel, instantChecks, locateQuote, type DocModel } from "./checks";
+import { repeats } from "./checks/repeats";
 import { slashActions } from "../editor/slash";
 import { createStore, hash, uid } from "./store";
 
@@ -34,7 +35,9 @@ export const checkStore = createStore<{
   app: StyleGuide;
   doc: DocStyle;
   offer: RuleOffer | null;
-}>({ findings: [], changed: 0, running: "", error: "", last: null, active: false, app: emptyGuide(), doc: emptyDocStyle(), offer: null });
+  /** Passages that are in the document more than once. Looked for even when nothing else is. */
+  repeated: number;
+}>({ findings: [], changed: 0, running: "", error: "", last: null, active: false, app: emptyGuide(), doc: emptyDocStyle(), offer: null, repeated: 0 });
 
 let ai: StoredAi[] = [];
 let once = new Set<string>();
@@ -94,6 +97,24 @@ export function refresh() {
   const g = guide();
   const findings = arrange([...instantChecks(model, app.get().meta.mode, g), ...list]).filter((f) => !once.has(f.key) && !hidden.has(f.key));
   checkStore.set({ findings, changed });
+  countRepeats(findings);
+}
+
+/** How many there were at the last look, or null before the first. */
+let known: number | null = null;
+let styleFor: string | null = null;
+
+/** Keep count of repeated passages, and say so when one has just been added. */
+function countRepeats(findings?: CheckFinding[]) {
+  const state = editorRef.current?.state;
+  if (!state || styleFor !== app.get().docId) return;
+  const hidden = new Set(checkStore.get().doc.ignored.map((x) => x.key));
+  const list = (findings ?? repeats(state.doc)).filter((f) => f.group === "repeats" && !once.has(f.key) && !hidden.has(f.key));
+  const n = list.reduce((sum, f) => sum + f.places.length - 1, 0);
+  // Opening a document, or undoing a removal, adds nothing.
+  if (known !== null && n > known && undoDepth(state) > 0 && redoDepth(state) === 0) toast("That passage is in the document more than once now. The Checks tab shows the copies.");
+  known = n;
+  if (n !== checkStore.get().repeated) checkStore.set({ repeated: n });
 }
 
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -113,10 +134,15 @@ app.subscribe(() => {
     ai = [];
     once = new Set();
     clearTimeout(timer);
-    checkStore.set({ findings: [], changed: 0, running: "", error: "", last: null, active: false, doc: emptyDocStyle(), offer: null });
+    checkStore.set({ findings: [], changed: 0, running: "", error: "", last: null, active: false, doc: emptyDocStyle(), offer: null, repeated: 0 });
+    known = null;
     void loadStyle();
   }
-  if (now.tab !== "checks" && !checkStore.get().active) return;
+  if (now.tab !== "checks" && !checkStore.get().active) {
+    clearTimeout(timer);
+    timer = setTimeout(countRepeats, 800);
+    return;
+  }
   clearTimeout(timer);
   timer = setTimeout(refresh, now.tab !== was.tab ? 0 : 500);
 });
@@ -265,7 +291,9 @@ export async function loadStyle() {
     const [everywhere, doc] = await Promise.all([call<StyleGuide>("GET", "/api/style"), docId ? call<DocStyle>("GET", `/api/style/${docId}`) : emptyDocStyle()]);
     if (app.get().docId !== docId) return;
     checkStore.set({ app: everywhere, doc });
+    styleFor = docId;
     if (app.get().tab === "checks" || checkStore.get().active) refresh();
+    else countRepeats();
   } catch (err) {
     reportError(err);
   }

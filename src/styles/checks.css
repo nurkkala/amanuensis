@@ -151,3 +151,30 @@
 .assistant .tabs button > svg {
   display: none;
 }
+.status-repeats {
+  border: 0;
+  background: none;
+  color: var(--c-evidence);
+  font: inherit;
+  cursor: pointer;
+}
+.modal:has(.copies) {
+  width: min(1240px, 96vw);
+}
+.copies {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 14px;
+}
+.copy {
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.copy img {
+  max-width: 100%;
+}
+.copy > .row {
+  margin-bottom: 8px;
+}

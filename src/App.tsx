@@ -11,7 +11,7 @@ import { ExportButton } from "./components/ExportDialog";
 import { SettingsDialog } from "./components/Settings";
 import { Sidebar } from "./components/Sidebar";
 import { checkSelection, PRESETS, propose, researchSelection, reviewDocument, reviewParagraphAtCursor } from "./lib/amanuensis";
-import { checkDocument } from "./lib/checkup";
+import { checkDocument, checkStore } from "./lib/checkup";
 import { api } from "./lib/api";
 import { app, backendLabel, editorRef, reportError } from "./lib/app";
 import { joinFrontMatter } from "./lib/doc";
@@ -105,7 +105,7 @@ export function App() {
       <main className="main">
         <TopBar panel={panel} setPanel={setPanel} />
         <EditorPane />
-        <StatusBar />
+        <StatusBar showRepeats={() => (setBackstage(false), setPanel(true), app.set({ focus: false, tab: "checks" }))} />
       </main>
       {showBackstage ? <Backstage /> : showPanel && <Assistant />}
       <SettingsDialog />
@@ -191,13 +191,14 @@ function BackstageButton() {
   );
 }
 
-function StatusBar() {
+function StatusBar({ showRepeats }: { showRepeats: () => void }) {
   const words = useStore(app, (s) => s.words);
   const save = useStore(app, (s) => s.saveState);
   const activity = useStore(app, (s) => s.activity);
   const mode = useStore(app, (s) => s.settings?.watch.mode);
   const settings = useStore(app, (s) => s.settings);
   const docId = useStore(app, (s) => s.docId);
+  const repeated = useStore(checkStore, (s) => s.repeated);
   if (!docId) return null;
   const busy = activity.reviewing + activity.checking + activity.researching;
   const cycle = () => {
@@ -216,6 +217,11 @@ function StatusBar() {
         <button className="status-error" onClick={() => app.set((s) => ({ activity: { ...s.activity, error: "" } }))} title={activity.error}>
           ⚠ {activity.error.slice(0, 90)}
           {activity.error.length > 90 ? "…" : ""} ✕
+        </button>
+      )}
+      {repeated > 0 && (
+        <button className="status-repeats" title="Passages or figures are in this document more than once. Click to compare the copies." onClick={showRepeats}>
+          {repeated} repeated passage{repeated === 1 ? "" : "s"}
         </button>
       )}
       <UsageMeter />

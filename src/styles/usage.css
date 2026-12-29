@@ -248,3 +248,14 @@
     display: none;
   }
 }
+.statusbar > * {
+  flex-shrink: 0;
+}
+.statusbar > .watch-toggle {
+  flex-shrink: 1;
+  min-width: 0;
+}
+.watch-toggle .muted {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

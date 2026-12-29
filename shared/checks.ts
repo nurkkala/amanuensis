@@ -5,9 +5,10 @@ import type { Author, WritingMode } from "./schemas.js";
 
 // ------------------------------------------------------------------ findings
 
-export type FindingGroup = "contradiction" | "argument" | "terms" | "style" | "acronyms" | "spelling" | "references" | "structure" | "units" | "requirements" | "leftovers" | "readability";
+export type FindingGroup = "repeats" | "contradiction" | "argument" | "terms" | "style" | "acronyms" | "spelling" | "references" | "structure" | "units" | "requirements" | "leftovers" | "readability";
 
 export const GROUP_LABEL: Record<FindingGroup, string> = {
+  repeats: "Repeated passages",
   contradiction: "Contradictions",
   argument: "Promises and conclusions",
   terms: "One thing, several names",
@@ -57,6 +58,8 @@ export interface CheckFinding {
   fixes: Fix[];
   /** Terms an AI thinks mean the same, offered to the style guide. */
   names?: string[];
+  /** The places are copies of one passage. Fix n keeps copy n. */
+  copies?: boolean;
   author?: Author;
 }
 

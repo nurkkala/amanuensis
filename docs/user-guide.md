@@ -389,6 +389,8 @@ A section note sits under its heading as a faint line marked **Purpose**. Click 
 
 Some problems only show when you compare one part of a document with another. The **Checks** tab lists them.
 
+**Repeated passages** come first: a section, paragraph or figure that is in the document more than once, as happens when you insert several versions of an answer from the chat. Copies are recognized even when one has been edited or its figure redrawn. **Compare** shows them side by side with their figures; **Keep this one** removes the others, and ⌘Z brings them back. Nothing is removed unless you choose. Amanuensis looks for these all the time, without any AI: the status bar shows how many there are, and a message appears when one has just been added.
+
 **Slips** are found on your machine without any AI, and the list stays current as you write:
 
 - acronyms used before they're explained, explained twice or never used again;

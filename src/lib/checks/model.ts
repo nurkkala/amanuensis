@@ -43,6 +43,7 @@ export interface Section {
 }
 
 export interface DocModel {
+  doc: PMNode;
   blocks: Block[];
   sections: Section[];
   counts: { images: number; tables: number; equations: number };
@@ -189,7 +190,7 @@ export function buildModel(doc: PMNode): DocModel {
   // Whatever the editor can find, such as a section by the id its heading gets by itself, isn't missing.
   const index = buildIndex(doc, false);
   for (const { key } of citations) if (lookup(index, key)) labels.add(key);
-  return { blocks, sections, counts, labels, citations };
+  return { doc, blocks, sections, counts, labels, citations };
 }
 
 /** The author's own prose: no quotations. */
