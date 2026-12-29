@@ -133,7 +133,7 @@ function EmptyState() {
     <div className="empty">
       <Icon name="quill" size={40} />
       <h1>Amanuensis</h1>
-      <p>A writing desk with a scholar at your elbow. Open a document on the left, or start a new one.</p>
+      <p>A writing desk with a scholar at your elbow.</p>
     </div>
   );
 }
