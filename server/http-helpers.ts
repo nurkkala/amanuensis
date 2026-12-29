@@ -44,6 +44,8 @@ export async function sse(res: Response, events: AsyncIterable<StreamEvent>) {
       if (res.destroyed) return;
       send(e);
     }
+    const author = currentActivity()?.author;
+    if (author) send({ type: "author", author });
     send({ type: "done" });
   } catch (err) {
     if ((err as Error)?.name !== "AbortError") send({ type: "error", message: describeError(err) });

@@ -52,7 +52,7 @@ export const api = {
     call<Research>("POST", "/api/research", { context, passage, question }, signal),
   docReview: (context: DocContext, markdown: string, signal?: AbortSignal) =>
     call<DocReview>("POST", "/api/docreview", { context, markdown }, signal),
-  elsewhere: (context: DocContext, document: string, before: string, after: string, signal?: AbortSignal) => call<{ edits: ElsewhereEdit[] }>("POST", "/api/rewrite/elsewhere", { context, document, before, after }, signal),
+  elsewhere: (context: DocContext, document: string, before: string, after: string, signal?: AbortSignal, backend?: string) => call<{ edits: ElsewhereEdit[] }>("POST", "/api/rewrite/elsewhere", { context, document, before, after, backend }, signal),
   noteReply: (b: { context: DocContext; passage: string; quote: string; replacement: string; explanation: string; thread: NoteTurn[] }) => call<NoteReply>("POST", "/api/note/reply", b),
   outline: <T,>(context: DocContext, action: OutlineAction, markdown: string, description: string, target: string, signal?: AbortSignal, extra: { proposal?: string; instruction?: string } = {}) =>
     call<T>("POST", "/api/outline", { context, action, markdown, description, target, ...extra }, signal),

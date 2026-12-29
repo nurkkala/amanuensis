@@ -60,6 +60,9 @@ export class TracedBackend implements Backend {
       }
       t.finish();
       countUsage(t.entry);
+      const activity = currentActivity();
+      const { model } = t.entry;
+      if (activity) activity.author = { backend: this.inner.config.label, kind: this.inner.config.kind, model: model === "default" ? undefined : model };
     } catch (err) {
       t.fail(err, req.signal?.aborted);
       countUsage(t.entry);

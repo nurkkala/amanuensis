@@ -1,3 +1,5 @@
+import { authorText } from "../lib/models";
+import { ModelPicker } from "./ModelPicker";
 import type { Editor } from "@tiptap/core";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { annoState, dispatchAnno, type Annotation } from "../editor/annotations";
@@ -391,6 +393,7 @@ function ChatTab() {
   const messages = useStore(app, (s) => s.chat);
   const [input, setInput] = useState("");
   const [web, setWeb] = useState(true);
+  const backend = useStore(app, (s) => (s.settings?.backends.some((b) => b.id === s.chatBackend) ? s.chatBackend : ""));
   const endRef = useRef<HTMLDivElement>(null);
   const busy = messages.some((m) => m.streaming);
   useEffect(() => {
@@ -417,11 +420,13 @@ function ChatTab() {
           markdown: editor.getMarkdown(),
           messages: history.map((m) => ({ role: m.role, content: m.content })),
           web,
+          backend,
           ...chatLibrary(),
         },
         (e) => {
           if (e.type === "text") patch({ content: current().content + e.text, status: undefined });
           else if (e.type === "status") patch({ status: e.text });
+          else if (e.type === "author") patch({ by: authorText(e.author) });
           else if (e.type === "source") {
             patch({ sources: [...(current().sources ?? []), e.source] });
             rememberSources([e.source]);
@@ -458,6 +463,7 @@ function ChatTab() {
       </div>
       <div className="chat-input">
         <ChatSourceChip />
+        <ModelPicker role="writer" value={backend} onChange={(chatBackend) => app.set({ chatBackend })} until="you start a new chat or open another document" sends="this conversation, the whole document and passages from its library" compact />
         <textarea
           className="input"
           rows={2}
@@ -476,9 +482,9 @@ function ChatTab() {
             <input type="checkbox" checked={web} onChange={(e) => setWeb(e.target.checked)} />
             <Icon name="globe" size={14} /> Web
           </label>
-          <span className="muted small grow">{backendLabel("writer")}</span>
+          <span className="grow" />
           {messages.length > 0 && !busy && (
-            <button className="btn btn-ghost btn-small" onClick={() => app.set({ chat: [] })}>
+            <button className="btn btn-ghost btn-small" onClick={() => app.set({ chat: [], chatBackend: "" })}>
               New chat
             </button>
           )}
@@ -532,6 +538,7 @@ function ChatBubble({ m }: { m: ChatMessage }) {
       )}
       {m.streaming && !m.content && !m.status && <Spinner />}
       {m.error && <div className="error-box">{m.error}</div>}
+      {m.by && <div className="muted small chat-by">{m.by}</div>}
       {!m.streaming && m.sources && m.sources.length > 0 && (
         <details className="chat-sources">
           <summary>{m.sources.length} sources</summary>

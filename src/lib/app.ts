@@ -40,7 +40,9 @@ export interface Proposal {
   /** For a rewrite: the text it replaces, as Markdown. */
   original?: string;
   /** Every version so far, with what was asked for to get it. `text` is the one at `at`. */
-  versions?: { text: string; ask: string }[];
+  versions?: { text: string; ask: string; by?: string }[];
+  /** The backend picked for this card's next requests, when it isn't the usual one. */
+  backend?: string;
   at?: number;
   /** Asks for another version. */
   refine?: (ask: string) => void;
@@ -65,6 +67,8 @@ export interface ChatMessage {
   sources?: Source[];
   error?: string;
   streaming?: boolean;
+  /** The model that wrote it. */
+  by?: string;
 }
 
 export interface AppState {
@@ -78,6 +82,8 @@ export interface AppState {
   proposal: Proposal | null;
   tab: Tab;
   chat: ChatMessage[];
+  /** The backend picked for this chat. Empty for the usual one. */
+  chatBackend: string;
   seen: Source[];
   dismissed: string[];
   /** Suggested changes the author has made. */
@@ -101,6 +107,7 @@ export const app = createStore<AppState>({
   proposal: null,
   tab: "margin",
   chat: [],
+  chatBackend: "",
   seen: [],
   dismissed: [],
   accepted: [],

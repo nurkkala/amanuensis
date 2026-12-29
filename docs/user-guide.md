@@ -340,6 +340,7 @@ Every request produces a **proposal** next to the text. Nothing changes until yo
 - **Changes** marks up what's different from your text: removals struck through, additions highlighted. **Result** shows how the new text will look, and **Edit** lets you change it yourself before accepting. When the text is changed out of recognition (a sentence made into a table, say), only Result and Edit are offered.
 - **Ask for a change to this version** by typing ("keep the second sentence", "mention the timeout") or choosing **Shorter**, **Simpler** or **Closer to the original**. Edits you've made by hand are kept. Each request makes a new version; ‹ and › step between them.
 - **Missing from this version** appears if the rewrite lost a citation, link, cross-reference, label, footnote, picture or equation. **Put them back** asks for a version that has them. A citation that isn't in your references is pointed out too, since an AI can make one up.
+- **Next request** picks another model for this card: for **Try again**, for changes you ask for, and for matching changes. The card says which model wrote the version you see. The choice ends when you close the card.
 - **Find matching changes elsewhere** reads the rest of the document for places that no longer agree with the rewrite, such as a renamed term or a changed number. Untick any you don't want; the rest are made along with the rewrite when you choose **Replace selection**, and one ⌘Z undoes them all.
 
 **Review document** (the sparkle in the top bar, or the Margin tab) reads the whole document as an expert reviewer would and lists its strengths and prioritized issues in the Research tab.
@@ -627,7 +628,9 @@ Claude Code and Codex search the web themselves. For local models, Amanuensis al
 
 The **Chat** tab is a conversation with Amanuensis about the whole document: ask for feedback, explanations, alternatives or new material. With **Web** on, it can search the web while answering. When it proposes text for the document, the passage appears with **Insert at cursor** and **Copy** buttons. Diagrams and code blocks in the passage go in with it.
 
-The Writer draws the diagrams in a reply. For a better one, click **Redraw in figure studio** under it. The studio opens with the chat's diagram as version 1 and has the model chosen for [Figures](#jobs) redraw it. If the diagram is part of a passage, **Use in passage** puts the new one back in the reply, ready for **Insert at cursor**. Otherwise **Insert** puts it in the document at the cursor.
+The menu above the message box picks the model that answers. It starts as the [Writer](#jobs). Another choice lasts until you start a new chat or open another document, and Settings stay as they are. If you pick Claude or Codex, the menu says what is sent with each message. Every reply names the model that wrote it.
+
+The same model draws the diagrams in a reply. For a better one, click **Redraw in figure studio** under it. The studio opens with the chat's diagram as version 1 and has the model chosen for [Figures](#jobs) redraw it. If the diagram is part of a passage, **Use in passage** puts the new one back in the reply, ready for **Insert at cursor**. Otherwise **Insert** puts it in the document at the cursor.
 
 Chat can also **change the outline**. Ask for something like "move the quick reference before the capstone and add a glossary at the end", and the reply includes an **Outline changes** card listing each change: add, move, rename, split, delete, or a new purpose note. Click **Apply** on the ones you want, or **Apply all**. Nothing changes until you do, deleting a section that has text asks first, and ⌘Z undoes.
 

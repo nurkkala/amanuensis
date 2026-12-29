@@ -1,4 +1,4 @@
-import { ProposalElsewhere, ProposalFollowUp, ProposalText, ProposalWarnings } from "./ProposalParts";
+import { ProposalElsewhere, ProposalFollowUp, ProposalModel, ProposalText, ProposalWarnings } from "./ProposalParts";
 import "../lib/curriculum";
 import "./AssessmentDialog";
 import { DEFAULT_LEVEL, LEVEL_NAME, LEVELS, type Level } from "../../shared/curriculum";
@@ -448,6 +448,7 @@ function ProposalCard({ editor, pageRef }: { editor: Editor; pageRef: React.RefO
       <ProposalWarnings p={p} />
       <ProposalFollowUp key={p.id} p={p} />
       <ProposalElsewhere p={p} />
+      <ProposalModel p={p} />
       <div className="proposal-actions">
         {p.replace && (
           <button className="btn btn-small btn-primary" disabled={p.status !== "done"} onClick={() => acceptProposal("replace")}>
@@ -457,7 +458,7 @@ function ProposalCard({ editor, pageRef }: { editor: Editor; pageRef: React.RefO
         <button className={`btn btn-small ${p.replace ? "" : "btn-primary"}`} disabled={p.status !== "done"} onClick={() => acceptProposal("insert")}>
           {p.replace ? "Insert below" : p.insertAt !== undefined ? "Insert under heading" : "Insert"}
         </button>
-        <button className="btn btn-small" disabled={p.status === "streaming"} onClick={() => p.again ? p.again() : propose(p.instruction, p.label, { replace: p.replace, range: { from: p.from, to: p.to }, insertAt: p.insertAt, finish: p.finish })}>
+        <button className="btn btn-small" disabled={p.status === "streaming"} onClick={() => p.again ? p.again() : propose(p.instruction, p.label, { replace: p.replace, range: { from: p.from, to: p.to }, insertAt: p.insertAt, finish: p.finish, backend: p.backend })}>
           Try again
         </button>
         <button className="btn btn-small btn-ghost" onClick={() => navigator.clipboard.writeText(p.text).then(() => toast("Copied"))}>

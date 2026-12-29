@@ -11,6 +11,7 @@ import { keepBefore } from "./saving";
 import { citeLibrarySource, wantsLibrary, withLibraryCitations } from "./library";
 import { citeSource } from "./references";
 import { allowed, noteChoice } from "./checkup";
+import { authorText } from "./models";
 import { acceptedChange, changedSentences, dismissal, sentences, touches, unsettled } from "./settled";
 import { hash, uid } from "./store";
 
@@ -450,7 +451,7 @@ export function appendToParagraph(text: string, anchor: { from: number; to: numb
 
 let proposalCtl: AbortController | null = null;
 
-export async function propose(instruction: string, label: string, opts: { replace?: boolean; range?: { from: number; to: number }; insertAt?: number; finish?: (text: string) => string } = {}) {
+export async function propose(instruction: string, label: string, opts: { replace?: boolean; range?: { from: number; to: number }; insertAt?: number; finish?: (text: string) => string; backend?: string } = {}) {
   const editor = ed();
   if (opts.range) editor.chain().setTextSelection(opts.range).run();
   const { from, to, empty } = editor.state.selection;
@@ -472,6 +473,7 @@ export async function propose(instruction: string, label: string, opts: { replac
       replace,
       insertAt: opts.insertAt,
       finish: opts.finish,
+      backend: opts.backend,
       top: coords.bottom + window.scrollY + 8,
       left: coords.left,
     },
@@ -485,10 +487,12 @@ export async function propose(instruction: string, label: string, opts: { replac
   const context = docContext();
   const run = async (signal: AbortSignal, previous?: { text: string; asks: string[] }) => {
     let raw = "";
+    let by: string | undefined;
     await stream(
       "/api/transform",
-      { context, instruction, selection: source, before: around.before, after: around.after, placement: replace ? "replace" : "insert", library: wantsLibrary(label), previous },
+      { context, instruction, selection: source, before: around.before, after: around.after, placement: replace ? "replace" : "insert", library: wantsLibrary(label), previous, backend: app.get().proposal?.backend },
       (e) => {
+        if (e.type === "author") by = authorText(e.author);
         if (e.type !== "text" || signal.aborted) return;
         raw += e.text;
         update({ text: raw });
@@ -498,7 +502,7 @@ export async function propose(instruction: string, label: string, opts: { replac
     raw = raw.trim();
     // Only an in-place edit of part of a paragraph can collide with the words around it.
     const text = replace && selection ? trimOverlap(raw, around.inBefore, around.inAfter) : raw;
-    return opts.finish && text ? opts.finish(text) : text;
+    return { text: opts.finish && text ? opts.finish(text) : text, by };
   };
   const refine = async (ask: string) => {
     const p = app.get().proposal;
@@ -508,16 +512,16 @@ export async function propose(instruction: string, label: string, opts: { replac
     const next = (proposalCtl = new AbortController());
     update({ status: "streaming", text: "", refineError: undefined, elsewhere: undefined });
     try {
-      const text = await run(next.signal, { text: kept.text, asks: [...versions.slice(1).map((v) => v.ask), ask.trim()] });
+      const { text, by } = await run(next.signal, { text: kept.text, asks: [...versions.slice(1).map((v) => v.ask), ask.trim()] });
       if (!text.trim()) throw new Error("Nothing came back. Try asking another way.");
-      update({ status: "done", text, versions: [...versions, { text, ask: ask.trim() }], at: versions.length });
+      update({ status: "done", text, versions: [...versions, { text, ask: ask.trim(), by }], at: versions.length });
     } catch (err) {
       if (!next.signal.aborted) update({ ...kept, status: "done", refineError: (err as Error).message });
     }
   };
   try {
-    const text = await run(ctl.signal);
-    update({ status: "done", text, original: replace && source ? source : undefined, versions: [{ text, ask: "" }], at: 0, refine: (ask) => void refine(ask) });
+    const { text, by } = await run(ctl.signal);
+    update({ status: "done", text, original: replace && source ? source : undefined, versions: [{ text, ask: "", by }], at: 0, refine: (ask) => void refine(ask) });
   } catch (err) {
     if (!ctl.signal.aborted) update({ status: "error", error: (err as Error).message });
   }
@@ -527,6 +531,12 @@ const patchProposal = (id: string, patch: Partial<NonNullable<ReturnType<typeof 
   const p = app.get().proposal;
   if (p?.id === id) app.set({ proposal: { ...p, ...patch } });
 };
+
+/** Use another model for this card's next requests. */
+export function pickForProposal(backend: string) {
+  const p = app.get().proposal;
+  if (p) patchProposal(p.id, { backend });
+}
 
 /** The author's own change to the proposed text. */
 export function editProposal(text: string) {
@@ -566,7 +576,7 @@ export async function findElsewhere() {
         return head.length + tail.length === b.text.length ? b.text : `${head}[…]${tail}`;
       })
       .join("\n\n");
-    const { edits } = await api.elsewhere(docContext(), document, p.original, text, proposalCtl?.signal);
+    const { edits } = await api.elsewhere(docContext(), document, p.original, text, proposalCtl?.signal, p.backend);
     // The model's quotes are only trusted where the document really has them, once.
     const now = app.get().proposal;
     if (now && mine()) patchProposal(id, { elsewhere: { status: "done", edits: edits.filter((e) => e.old.trim() && e.old !== e.new && placeElsewhere(e.old, now)).map((e) => ({ ...e, keep: true })) } });

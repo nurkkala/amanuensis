@@ -84,7 +84,7 @@ function place(work: () => void) {
 function showFresh(editor: Editor, markdown: string) {
   const { meta, body } = splitFrontMatter(markdown);
   place(() => {
-    app.set({ meta, research: [], chat: [], seen: [], dismissed: [], accepted: [], proposal: null });
+    app.set({ meta, research: [], chat: [], chatBackend: "", seen: [], dismissed: [], accepted: [], proposal: null });
     editor.commands.setContent(body, { contentType: "markdown", emitUpdate: false });
     const { schema, doc, plugins } = editor.state;
     editor.view.updateState(EditorState.create({ schema, doc, plugins }));

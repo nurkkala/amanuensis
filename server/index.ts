@@ -2,7 +2,8 @@ import { rewriteRoutes } from "./routes/rewrite.js";
 import express from "express";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import type { Role, Settled } from "../shared/schemas.js";
+import type { Backend } from "./backends/types.js";
+import type { Role, Settled, StreamEvent } from "../shared/schemas.js";
 import type { ChatTurn } from "./backends/types.js";
 import { describeError } from "./errors.js";
 import { abortOnClose, ctxOf, json, sse } from "./http-helpers.js";
@@ -121,16 +122,21 @@ function previousOf(v: unknown): { text: string; asks: string[] } | undefined {
   return p && asks.length ? { text: String(p.text ?? ""), asks } : undefined;
 }
 
+/** Text from the writer, or from the backend picked for this request. A bad pick is reported like any other failure. */
+async function* written(picked: unknown, work: (writer: Backend) => AsyncIterable<StreamEvent>) {
+  yield* work(backendFor("writer", picked));
+}
+
 app.post("/api/transform", (req, res) => {
   const signal = abortOnClose(res);
   const b = req.body;
-  void withActivity(`Rewrite: ${String(b.instruction).slice(0, 60)}`, () => sse(res, tasks.transform(role("writer"), ctxOf(req), String(b.instruction), String(b.selection ?? ""), String(b.before ?? ""), String(b.after ?? ""), b.placement === "insert" ? "insert" : "replace", signal, Boolean(b.library), previousOf(b.previous))));
+  void withActivity(`Rewrite: ${String(b.instruction).slice(0, 60)}`, () => sse(res, written(b.backend, (writer) => tasks.transform(writer, ctxOf(req), String(b.instruction), String(b.selection ?? ""), String(b.before ?? ""), String(b.after ?? ""), b.placement === "insert" ? "insert" : "replace", signal, Boolean(b.library), previousOf(b.previous)))));
 });
 
 app.post("/api/chat", (req, res) => {
   const signal = abortOnClose(res);
   const b = req.body;
-  void withActivity("Chat", () => sse(res, tasks.chat(role("writer"), getSettings(), ctxOf(req), String(b.markdown ?? ""), (b.messages ?? []) as ChatTurn[], Boolean(b.web), signal, String(b.librarySource ?? ""))));
+  void withActivity("Chat", () => sse(res, written(b.backend, (writer) => tasks.chat(writer, getSettings(), ctxOf(req), String(b.markdown ?? ""), (b.messages ?? []) as ChatTurn[], Boolean(b.web), signal, String(b.librarySource ?? "")))));
 });
 
 app.use("/api/export", exportRouter);

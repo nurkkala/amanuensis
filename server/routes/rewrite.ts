@@ -13,7 +13,7 @@ rewriteRoutes.post(
   "/rewrite/elsewhere",
   json(async (req, _res, signal) => {
     const b = req.body ?? {};
-    const { data } = await backendFor("writer").generateJson({
+    const { data } = await backendFor("writer", b.backend).generateJson({
       system: persona({ ...ctxOf(req), outline: [] }),
       prompt: elsewherePrompt(words(b.document, 400_000), words(b.before, 40_000), words(b.after, 40_000)),
       schema: ElsewhereSchema,

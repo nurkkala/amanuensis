@@ -1,9 +1,10 @@
 // What a rewrite's card shows: the changes marked up, warnings, versions, and matching changes elsewhere.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { editProposal, findElsewhere, keepElsewhere, showVersion } from "../lib/amanuensis";
+import { editProposal, findElsewhere, keepElsewhere, pickForProposal, showVersion } from "../lib/amanuensis";
 import { app, type Proposal } from "../lib/app";
 import { DETAIL_NAME, comparable, dropped, unknownCitations } from "../lib/rewrite";
 import { useStore } from "../lib/store";
+import { ModelPicker } from "./ModelPicker";
 import { DiffView } from "./DiffView";
 import { Icon, Markdown, Spinner } from "./common";
 
@@ -40,7 +41,7 @@ export function ProposalText({ p }: { p: Proposal }) {
             <button className="icon-btn subtle" aria-label="Earlier version" disabled={!p.at} onClick={() => showVersion(p.at! - 1)}>
               ‹
             </button>
-            <span className="muted small" title={p.versions[p.at!].ask || "The first version"}>
+            <span className="muted small" title={[p.versions[p.at!].ask || "The first version", p.versions[p.at!].by].filter(Boolean).join(" · ")}>
               Version {p.at! + 1} of {p.versions.length}
             </span>
             <button className="icon-btn subtle" aria-label="Later version" disabled={p.at === p.versions.length - 1} onClick={() => showVersion(p.at! + 1)}>
@@ -121,6 +122,18 @@ export function ProposalFollowUp({ p }: { p: Proposal }) {
           </button>
         ))
       )}
+    </div>
+  );
+}
+
+/** Who wrote this version, and who will write the next. */
+export function ProposalModel({ p }: { p: Proposal }) {
+  if (p.status === "streaming" || p.again) return null;
+  const by = p.versions?.[p.at ?? 0]?.by;
+  return (
+    <div className="proposal-model">
+      <span className="muted small">{by ? `Written by ${by}. Next request:` : "Next request:"}</span>
+      <ModelPicker role="writer" value={p.backend ?? ""} onChange={pickForProposal} until="you close this card" sends="the passage, the text around it, and the document's description and outline; matching changes send the whole document" compact />
     </div>
   );
 }

@@ -266,6 +266,8 @@ export type StreamEvent =
   | { type: "status"; text: string }
   | { type: "source"; source: Source }
   | { type: "error"; message: string }
+  /** Who wrote it, once it's finished. */
+  | { type: "author"; author: Author }
   | { type: "done" };
 
 /** Which AI produced a result, shown on its card. */
