@@ -1,4 +1,5 @@
 import type { ChartRequest, DocBlock } from "../../shared/studio.js";
+import { earlierRequests } from "./authoring.js";
 
 const enclose = (s: string) => s.replace(/<(\/?)\s*(document|nearby|current|attempt|columns)\b/gi, "‹$1$2");
 const block = (tag: string, text: string) => (text.trim() ? `<${tag}>\n${enclose(text.trim())}\n</${tag}>` : "");
@@ -29,8 +30,9 @@ export function chartPrompt(r: ChartRequest): string {
     "You choose the design only. The app fills in every value from the author's table, so there is nowhere to put data.",
     `The table has ${r.rows} rows and these columns:\n${block("columns", columns)}`,
     r.current ? `The design now:\n${block("current", JSON.stringify(r.current))}\nKeep everything the author didn't ask to change.` : "",
-    r.description.trim() ? `What the author wants: ${r.description.trim()}` : "",
-    r.approach ? `Make this design different from the others: ${r.approach}` : "",
+    earlierRequests(r.earlier, !!r.current),
+    r.description.trim() ? `What the author wants${r.earlier?.length ? " now" : ""}: ${r.description.trim()}` : "",
+    r.approach ? `Make this design different from the others${r.earlier?.length ? ", as far as those requests allow" : ""}: ${r.approach}` : "",
     r.nearby.trim() ? `The text around it, for terms:\n${block("nearby", r.nearby)}` : "",
     `Choosing a type:
 - bar: amounts for separate things. Use "horizontal" when their names are long

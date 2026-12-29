@@ -1,9 +1,10 @@
 import { useEffect } from "react";
+import { backendIdFor } from "../../shared/schemas";
 import { api } from "../lib/api";
 import { app } from "../lib/app";
 import { useStore } from "../lib/store";
 
-const JOB = { watcher: "watching", researcher: "research", writer: "writing" } as const;
+const JOB = { watcher: "watching", researcher: "research", writer: "writing", figures: "figures" } as const;
 
 /** Says so when a chosen AI can't be reached or its model isn't installed, before it's needed. */
 export function ModelWarning() {
@@ -23,9 +24,9 @@ export function ModelWarning() {
   }, [settings]);
   if (!settings) return null;
   const jobs = (Object.keys(JOB) as (keyof typeof JOB)[]).filter((r) => !(r === "watcher" && settings.watch.mode === "off"));
-  const bad = statuses.find((s) => !s.ok && jobs.some((r) => settings.roles[r] === s.id));
+  const bad = statuses.find((s) => !s.ok && jobs.some((r) => backendIdFor(settings.roles, r) === s.id));
   if (!bad) return null;
-  const affected = jobs.filter((r) => settings.roles[r] === bad.id).map((r) => JOB[r]);
+  const affected = jobs.filter((r) => backendIdFor(settings.roles, r) === bad.id).map((r) => JOB[r]);
   return (
     <button className="status-error" title={`${bad.detail}\nAffects: ${affected.join(", ")}. Click to open Settings.`} onClick={() => app.set({ settingsOpen: true })}>
       ⚠ {bad.detail}

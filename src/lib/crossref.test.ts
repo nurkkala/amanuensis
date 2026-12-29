@@ -79,6 +79,7 @@ describe("figures from an AI", () => {
   it("lose the wrapping models add", () => {
     expect(tidySource("Here:\n```mermaid\nflowchart LR\n A --> B\n```\nDone", "mermaid")).toBe(good);
     expect(tidySource("flowchart LR\\n A --> B", "mermaid")).toBe(good);
+    expect(tidySource("flowchart LR\n a[“A (one)”] -->|“b”| c[\"the “big” one\"]", "mermaid")).toBe('flowchart LR\n a["A (one)"] -->|"b"| c["the “big” one"]');
     expect(tidyCaption('"Figure 3: Delay against length"')).toBe("Delay against length");
     expect(tidyCaption("Table of results")).toBe("Table of results");
   });

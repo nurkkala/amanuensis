@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import type { BackendConfig, StreamEvent } from "../../shared/schemas.js";
+import { CLAUDE_MODELS, claudeDefault, codexDefault, codexModels } from "./cli-defaults.js";
 import { extractJson, strictJsonSchema, validate } from "../json.js";
 import { currentTrace } from "../trace.js";
 import { lines } from "./http.js";
@@ -194,7 +195,7 @@ export class ClaudeCliBackend implements Backend {
   async health() {
     try {
       const v = await version(this.cmd);
-      return { ok: true, detail: `${v} (uses your Claude subscription or Claude Code login)`, models: ["opus", "sonnet", "haiku"] };
+      return { ok: true, detail: `${v} (uses your Claude subscription or Claude Code login)`, models: Object.keys(CLAUDE_MODELS), about: CLAUDE_MODELS, defaultModel: claudeDefault() };
     } catch (err) {
       return { ok: false, detail: (err as Error).message, models: [] };
     }
@@ -239,7 +240,7 @@ export class CodexCliBackend implements Backend {
       }
       const text = readFileSync(outFile, "utf8");
       currentTrace()?.note(`Final message (from ${path.basename(outFile)}):\n${text}`);
-      return { data: validate(req.schema, extractJson(text)), sources: [] };
+      return { data: validate(req.schema, extractJson(text)), sources: [], model: this.config.model || codexDefault() };
     } catch (err) {
       throw new Error(`codex ${(err as Error).message}`);
     } finally {
@@ -292,7 +293,7 @@ export class CodexCliBackend implements Backend {
   async health() {
     try {
       const v = await version(this.cmd);
-      return { ok: true, detail: `${v} (uses your ChatGPT subscription or Codex login)`, models: [] };
+      return { ok: true, detail: `${v} (uses your ChatGPT subscription or Codex login)`, ...codexModels(), defaultModel: codexDefault() };
     } catch (err) {
       return { ok: false, detail: (err as Error).message, models: [] };
     }

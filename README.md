@@ -41,6 +41,7 @@ Open **Settings** (⌘,) and give each job to any backend:
 | Watcher | Reviews each paragraph as you pause. It runs often, so a fast or local model works well. |
 | Researcher | Fact-checks claims and finds evidence on the web. |
 | Writer | Rewrites, drafts, chats and reviews the whole document. |
+| Figures | Draws and changes diagrams and illustrations, and designs charts. Uses the Writer's backend unless you choose another. |
 
 | Backend | Notes |
 | --- | --- |

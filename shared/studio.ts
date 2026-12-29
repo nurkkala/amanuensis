@@ -39,13 +39,25 @@ export interface ChartRequest {
   /** The design now, when it's being changed. */
   current?: Partial<ChartDesign>;
   approach?: string;
+  /** What the author asked for before, oldest first. */
+  earlier?: string[];
   failed?: { design: string; error: string };
 }
 
 // ------------------------------------------------------------------ remembered beside the document
 
+const MAX_REQUEST = 500;
+const MAX_REQUESTS = 12;
+/** The requests that led to a figure, with one more. The first says what it's for, so it's kept longest. */
+export function withRequest(asked: readonly string[] | undefined, words: string): string[] {
+  const all = [...(asked ?? []), words.replace(/\s+/g, " ").trim().slice(0, MAX_REQUEST)].filter(Boolean);
+  return all.length > MAX_REQUESTS ? [all[0], ...all.slice(1 - MAX_REQUESTS)] : all;
+}
+/** A list of requests from the browser, cut to size. */
+export const cleanRequests = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x) => typeof x === "string") : []).slice(-MAX_REQUESTS).map((x) => x.slice(0, MAX_REQUEST));
+
 const Text = z.string().max(200_000);
-export const VersionSchema = z.object({ language: z.enum(FIGURE_LANGUAGES), source: Text, caption: z.string().max(2000), note: z.string().max(400) });
+export const VersionSchema = z.object({ language: z.enum(FIGURE_LANGUAGES), source: Text, caption: z.string().max(2000), note: z.string().max(400), /** The AI that made it. */ by: z.string().max(200).optional(), /** What the author asked for on the way to it, oldest first. */ asked: z.array(z.string().max(MAX_REQUEST)).max(MAX_REQUESTS).optional() });
 export type FigureVersion = z.infer<typeof VersionSchema>;
 
 export const BasisSchema = z.discriminatedUnion("kind", [

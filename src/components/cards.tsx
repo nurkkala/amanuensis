@@ -2,6 +2,7 @@ import { NoteReply } from "./NoteReply";
 import type { Author, Source } from "../../shared/schemas";
 import type { Annotation } from "../editor/annotations";
 import { applyCorrection, applySuggestion, citeAfterAnno, dismiss, focusAnno, watcher } from "../lib/amanuensis";
+import { authorText } from "../lib/models";
 import { isLibraryUrl } from "../../shared/library";
 import { LibrarySourceRow } from "./Library";
 import { hostOf, Icon, Spinner } from "./common";
@@ -26,13 +27,6 @@ export const VERDICT_LABEL: Record<string, string> = {
   refuted: "Refuted",
   unverifiable: "Unverifiable",
 };
-
-const KIND_SHORT: Record<string, string> = { "claude-cli": "Claude Code", "codex-cli": "Codex", ollama: "Ollama", openai: "Local server", demo: "Demo" };
-
-function authorText(a: Author) {
-  const name = (a.backend || KIND_SHORT[a.kind] || a.kind).replace(/\s*\([^)]*\)\s*$/, "");
-  return a.model && a.model !== name ? `${name} · ${a.model}` : name;
-}
 
 /** "Suggested by Claude Code CLI · claude-opus-5-6": which AI produced a card. */
 export function AuthorLine({ parts }: { parts: { verb: string; author?: Author }[] }) {

@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
 import path from "node:path";
-import type { BackendConfig, Role, Settings } from "../shared/schemas.js";
+import { backendIdFor, type BackendConfig, type Role, type Roles, type Settings } from "../shared/schemas.js";
 import { ClaudeCliBackend, CodexCliBackend } from "./backends/cli.js";
 import { DemoBackend } from "./backends/demo.js";
 import { OllamaBackend, OpenAICompatBackend } from "./backends/http.js";
@@ -31,6 +31,13 @@ function defaults(): Settings {
 
 let current: Settings | null = null;
 
+/** Jobs given to a backend that is gone get another one. Figures go back to the writer's. */
+export function repairRoles({ roles, backends }: Pick<Settings, "roles" | "backends">, fallback: (role: Exclude<keyof Roles, "figures">) => string) {
+  const known = (id: string | undefined) => backends.some((b) => b.id === id);
+  for (const role of ["watcher", "researcher", "writer"] as const) if (!known(roles[role])) roles[role] = fallback(role);
+  if (!known(roles.figures)) delete roles.figures;
+}
+
 export function getSettings(): Settings {
   if (current) return current;
   const base = defaults();
@@ -44,9 +51,7 @@ export function getSettings(): Settings {
         watch: { ...base.watch, ...saved.watch },
         search: { ...base.search, ...saved.search, provider: (saved.search?.provider as string) === "duckduckgo" ? "wikipedia" : (saved.search?.provider ?? base.search.provider) },
       };
-      for (const role of Object.keys(current.roles) as Role[]) {
-        if (!current.backends.some((b) => b.id === current!.roles[role])) current.roles[role] = base.roles[role];
-      }
+      repairRoles(current, (role) => base.roles[role]);
       return current;
     } catch {
       // Unreadable: start over, but keep the file, which may hold keys worth recovering.
@@ -84,9 +89,7 @@ export function saveSettings(input: unknown): Settings {
     backends: next.backends.map((b) => ({ ...b, apiKey: keep(b.apiKey ?? "", prev.backends.find((p) => p.id === b.id)?.apiKey ?? "") })),
     search: { ...next.search, apiKey: keep(next.search.apiKey ?? "", prev.search.apiKey) },
   };
-  for (const role of Object.keys(merged.roles) as Role[]) {
-    if (!merged.backends.some((b) => b.id === merged.roles[role])) merged.roles[role] = merged.backends[0]?.id ?? "demo";
-  }
+  repairRoles(merged, () => merged.backends[0]?.id ?? "demo");
   mkdirSync(DATA_DIR, { recursive: true });
   writeFileAtomic(FILE, JSON.stringify(merged, null, 2), 0o600);
   current = merged;
@@ -122,6 +125,11 @@ export function backendById(id: string): Backend {
   return b;
 }
 
-export function backendFor(role: Role): Backend {
-  return backendById(getSettings().roles[role]);
+/** The backend for a job, or the one the author picked for this request. */
+export function backendFor(role: Role, picked?: unknown): Backend {
+  if (typeof picked === "string" && picked) {
+    if (!getSettings().backends.some((b) => b.id === picked)) throw new Error("The AI you picked is no longer in Settings. Choose another.");
+    return backendById(picked);
+  }
+  return backendById(backendIdFor(getSettings().roles, role));
 }

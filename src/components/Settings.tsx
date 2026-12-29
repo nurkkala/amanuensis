@@ -2,8 +2,10 @@ import { useEffect, useState } from "react";
 import type { BackendConfig, BackendKind, BackendStatus, Role, Settings } from "../../shared/schemas";
 import { api } from "../lib/api";
 import { app, reportError, toast } from "../lib/app";
+import { backendName } from "../lib/models";
 import { uid, useStore } from "../lib/store";
 import { DialogBox, Icon, Spinner } from "./common";
+import { ModelField } from "./ModelField";
 import { openStyleGuide } from "./StyleGuide";
 
 const KIND_INFO: Record<BackendKind, { name: string; blurb: string; fields: ("model" | "baseUrl" | "apiKey" | "command")[] }> = {
@@ -18,6 +20,7 @@ const ROLE_INFO: Record<Role, { name: string; blurb: string }> = {
   watcher: { name: "Watcher", blurb: "Reads each paragraph as you pause. Runs often, so a fast or local model works well." },
   researcher: { name: "Researcher", blurb: "Fact-checks claims and finds evidence on the web." },
   writer: { name: "Writer", blurb: "Rewrites, drafts, chats and reviews the whole document." },
+  figures: { name: "Figures", blurb: "Draws and changes diagrams and illustrations, and designs charts." },
 };
 
 export function SettingsDialog() {
@@ -90,16 +93,19 @@ export function SettingsDialog() {
                   <div>
                     <div className="role-name">{ROLE_INFO[role].name}</div>
                     <div className="muted small">{ROLE_INFO[role].blurb}</div>
+                    {role === "figures" && /^(claude|codex)-cli$/.test(draft.backends.find((b) => b.id === draft.roles.figures)?.kind ?? "") && (
+                      <div className="muted small">Each request goes to this service, with the passage it draws from, the text around it, and the document's title, description, style notes and outline.</div>
+                    )}
                   </div>
-                  <select className="input" value={draft.roles[role]} onChange={(e) => setDraft({ ...draft, roles: { ...draft.roles, [role]: e.target.value } })}>
+                  <select className="input" value={draft.roles[role] ?? ""} onChange={(e) => setDraft({ ...draft, roles: { ...draft.roles, [role]: e.target.value } })}>
+                    {role === "figures" && <option value="">Same as Writer</option>}
                     {draft.backends.map((b) => {
                       const st = statuses[b.id];
                       const mark = st && st !== "testing" ? (st.ok ? "● " : "○ ") : "";
                       return (
                         <option key={b.id} value={b.id}>
                           {mark}
-                          {b.label}
-                          {b.model ? ` · ${b.model}` : ""}
+                          {backendName(b, Object.values(statuses).filter((x) => x !== "testing"))}
                         </option>
                       );
                     })}
@@ -161,17 +167,7 @@ export function SettingsDialog() {
                     {st && st !== "testing" && <div className={`small status-line ${st.ok ? "ok" : "bad"}`}>{st.detail}</div>}
                     <div className="backend-fields">
                       {info.fields.includes("model") && (
-                        <label>
-                          <span className="field-label">Model</span>
-                          <input
-                            className="input"
-                            list={`models-${b.id}`}
-                            value={b.model}
-                            placeholder={b.kind === "claude-cli" ? "default (e.g. opus, sonnet)" : b.kind === "codex-cli" ? "default" : "model name"}
-                            onChange={(e) => setBackend(b.id, { model: e.target.value })}
-                          />
-                          <datalist id={`models-${b.id}`}>{st && st !== "testing" && st.models.map((m) => <option key={m} value={m} />)}</datalist>
-                        </label>
+                        <ModelField backend={b} status={st === "testing" ? undefined : st} onChange={(model) => setBackend(b.id, { model })} />
                       )}
                       {info.fields.includes("baseUrl") && (
                         <label>

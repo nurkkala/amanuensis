@@ -2704,3 +2704,6 @@ button.al-cell {
   display: grid;
   gap: 5px;
 }
+.model-other {
+  margin-top: 6px;
+}

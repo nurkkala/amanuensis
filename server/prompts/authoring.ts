@@ -5,6 +5,15 @@ import type { FigureLanguage } from "../../shared/figures";
 const enclose = (s: string) => s.replace(/<(\/?)\s*(passage|nearby|content|attempt|existing)\b/gi, "‹$1$2");
 const block = (tag: string, text: string) => (text.trim() ? `<${tag}>\n${enclose(text.trim())}\n</${tag}>` : "");
 
+/** What the author asked for before, so that a change keeps to it. `changing`: the figure being changed already shows it. */
+export function earlierRequests(earlier: string[] | undefined, changing: boolean): string {
+  if (!earlier?.length) return "";
+  const list = earlier.map((e) => `- ${enclose(e.replace(/\s+/g, " ").trim())}`).join("\n");
+  return changing
+    ? `What the author asked for earlier, oldest first. The figure already has these changes, so don't make them again, but whatever you add or change must keep to them. Where two disagree, the later one counts, and the new request counts over all of them:\n${list}`
+    : `What the author has asked for in this figure, oldest first. Keep to all of it. Where two disagree, the later one counts:\n${list}`;
+}
+
 /** How to write each kind of figure source. */
 const GUIDE: Record<Exclude<FigureLanguage, "chart">, { name: string; how: string }> = {
   mermaid: {
@@ -20,7 +29,7 @@ Rules:
 - Show only what the text or the author says. Don't invent steps, components or numbers.
 - Keep it readable on a page: usually 4 to 12 nodes, labels of a few words, the document's own terms.
 - Start with the diagram type on the first line. One statement per line.
-- In a flowchart, give nodes short plain ids and put the label in double quotes: api["API gateway"]. Inside a label use no double quotes. Never use "end" as an id.
+- In a flowchart, give nodes short plain ids and put the label in curly quotes: api[“API gateway”]. Use curly quotes wherever Mermaid needs double quotes, and none inside a label. Never use "end" as an id.
 - One idea per diagram. Label an arrow with a short verb wherever what it means isn't obvious.
 - Give every step a way in and a way out. Label each branch of a decision, and each loop, with its condition.
 - Never use pie, xychart, quadrantChart, radar, sankey or treemap: numbers belong in a chart.
@@ -53,8 +62,9 @@ export function figurePrompt(r: FigureRequest): string {
   return [
     r.existing ? `Change a figure in the document. It's written in ${guide.name}.` : `Draw a figure for the document, in ${guide.name}.`,
     r.existing ? `The figure now${r.existing.caption ? `, captioned “${enclose(r.existing.caption)}”` : ""}:\n${block("existing", r.existing.source)}\nKeep everything the author didn't ask to change.` : "",
-    r.description.trim() ? `What the author wants: ${r.description.trim()}` : "",
-    r.approach ? `Make this design different from others drawn for the same request: ${r.approach}` : "",
+    earlierRequests(r.earlier, !!r.existing),
+    r.description.trim() ? `What the author wants${r.earlier?.length ? " now" : ""}: ${r.description.trim()}` : "",
+    r.approach ? `Make this design different from others drawn for the same request${r.earlier?.length ? ", as far as those requests allow" : ""}: ${r.approach}` : "",
     r.selection.trim() ? `The passage to draw:\n${block("passage", r.selection)}` : "",
     r.nearby.trim() ? `The text around it, for context and terms:\n${block("nearby", r.nearby)}` : "",
     guide.how,

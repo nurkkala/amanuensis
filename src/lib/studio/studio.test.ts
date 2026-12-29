@@ -5,8 +5,9 @@ import path from "node:path";
 import type { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { diagramKey, ExportOptionsSchema } from "../../../shared/export";
-import type { FigureRecord, FigureVersion, SuggestedFigure } from "../../../shared/studio";
+import { type FigureRecord, type FigureVersion, type SuggestedFigure, VersionSchema, withRequest } from "../../../shared/studio";
 import { exportDocument } from "../../../server/export/pipeline";
+import { figurePrompt } from "../../../server/prompts/authoring";
 import { tidySource } from "../../../server/routes/authoring";
 import { readFigures, writeFigures } from "../../../server/routes/studio";
 import { crossRefIndex } from "../../editor/crossrefs";
@@ -15,7 +16,7 @@ import { drawFigure, FigureError, softenBands } from "../figures";
 import { app } from "../app";
 import { track } from "../authoring";
 import { basisFromRange, checkBasis, docBlocks, findTables, sectionRange, tableBasis } from "./basis";
-import { designChart, make, NUMBERS_DRAWN, refillChart, toIllustration, strayNumbers, usableSuggestions } from "./make";
+import { designChart, make, NUMBERS_DRAWN, refillChart, toIllustration, strayNumbers, usableSuggestions, lostLabels, redrawWords } from "./make";
 import { fingerprint, placeRecords } from "./memory";
 import { saveFigure, type StudioSession } from "./open";
 import { findLabels, refusePlots, replaceColor, setFlowDirection, setLabel, setMermaidColor, svgColors } from "./source";
@@ -256,6 +257,27 @@ describe("what a model sends back", () => {
     expect(made.version.source).toContain("---\nSize,Time\n1,5\n2,9");
   });
 
+  it("is sent what the author asked for before", async () => {
+    const data = { columns: ["Size", "Time"], rows: [["1", "5"], ["2", "9"]] };
+    const design = { type: "bar", x: "Size", y: ["Time"], group: "", error: [], stacked: false, horizontal: false, xScale: "linear", yScale: "linear", values: false, highlight: "", colors: [], xTitle: "", yTitle: "", caption: "Time by size", note: "" } as const;
+    const ask = vi.fn().mockResolvedValue(design);
+    await designChart({ language: "chart", description: "wider", basis: { kind: "table", label: "", data }, nearby: "", earlier: ["No titles"] }, undefined, ask);
+    expect(ask.mock.calls[0][0].earlier).toEqual(["No titles"]);
+    const asked = { language: "mermaid" as const, selection: "", nearby: "", description: "Add a step", earlier: ["One-word labels", "Top to bottom"] };
+    const change = figurePrompt({ ...asked, existing: { source: "flowchart LR\n a --> b", caption: "" } });
+    expect(change).toMatch(/already has these changes[\s\S]*- One-word labels\n- Top to bottom[\s\S]*wants now: Add a step/);
+    expect(figurePrompt({ ...asked, approach: "sideways" })).toMatch(/Keep to all of it[\s\S]*as far as those requests allow: sideways/);
+    expect(figurePrompt({ ...asked, earlier: [] })).not.toContain("oldest first");
+  });
+  it("keeps the first request and the latest", () => {
+    let asked: string[] = [];
+    for (let i = 1; i <= 15; i++) asked = withRequest(asked, `Request  ${i}`);
+    expect(asked).toHaveLength(12);
+    expect(asked.slice(0, 2)).toEqual(["Request 1", "Request 5"]);
+    expect(withRequest(asked, " ")).toEqual(asked);
+    expect(VersionSchema.safeParse({ ...v("mermaid", "flowchart LR\n a --> b"), asked }).success).toBe(true);
+  });
+
   it("brings a chart up to date without a model", () => {
     const source = "type: bar\nx: Size\ny: Time\n---\nSize,Time\n1,5\n2,9";
     expect(refillChart(source, { columns: ["Size", "Time (s)"], rows: [["1", "6"]] })).toBe("type: bar\nx: Size\ny: Time (s)\n---\nSize,Time (s)\n1,6");
@@ -313,3 +335,15 @@ describe("exporting", () => {
   });
 });
 
+
+describe("redrawing a figure from chat", () => {
+  const before = "graph LR\n  X[Start] --> Y[Middle]\n  Y --> Z[End]";
+  it("names the labels to keep", () => {
+    expect(redrawWords({ language: "mermaid", source: before, caption: "", note: "" })).toContain("“Start”, “Middle”, “End”");
+  });
+  it("notices a figure of something else, and allows some rewording", () => {
+    expect(lostLabels("mermaid", before, 'flowchart LR\n a["Start"] --> b["Halfway"] --> c["End"]')).toEqual([]);
+    expect(lostLabels("mermaid", before, 'flowchart LR\n a["Loose one"] --> b["Choose"]')).toEqual(["Start", "Middle", "End"]);
+    expect(lostLabels("mermaid", "graph LR\n A --> B", "graph LR\n C --> D")).toEqual([]);
+  });
+});

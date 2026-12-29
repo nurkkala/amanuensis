@@ -29,6 +29,13 @@ export interface StudioSession {
   width: string;
   /** The figure's basis has changed to this: bring it up to date on opening. */
   update: Basis | null;
+  /** A diagram from chat, to be redrawn on opening. */
+  chat?: {
+    /** The prose of the reply around it. */
+    context: string;
+    /** Puts the figure back in the passage it came from, instead of in the document. False when that's gone. */
+    putBack?: (version: FigureVersion, width: string) => boolean;
+  };
   /** For a new figure: what the opening screen starts with. */
   start: { language: FigureLanguage | null; description: string; from: "selection" | "section" | "table" | "given" | "none"; selection: Basis | null; auto: boolean };
 }
@@ -63,7 +70,7 @@ export function editFigure(editor: Editor, pos: number, update = false) {
     editor,
     place: track(editor, pos),
     existing: true,
-    versions: same ? past : [...past, { ...now, note: past.length ? "Changed in the document" : "" }],
+    versions: same ? past : [...past, { ...now, note: past.length ? "Changed in the document" : "", asked: last?.asked }],
     basis: known?.record.basis ?? null,
     original: known?.record.original ?? null,
     width: getKv(info, "width"),
@@ -98,6 +105,22 @@ export function newFigure(editor: Editor, wanted: { language?: FigureLanguage; d
   });
 }
 
+/** Redraw a diagram the chat wrote. Without `putBack`, the result goes in at the cursor. */
+export function redrawFromChat(editor: Editor, figure: { language: FigureLanguage; source: string; caption: string }, chat: NonNullable<StudioSession["chat"]>) {
+  open({
+    editor,
+    place: track(editor, editor.state.selection.to),
+    existing: false,
+    versions: [{ ...figure, note: "From chat" }],
+    basis: null,
+    original: null,
+    width: "",
+    update: null,
+    chat,
+    start: { language: null, description: "", from: "none", selection: null, auto: false },
+  });
+}
+
 export function sectionBasis(editor: Editor, at: number): { basis: Basis; title: string } | null {
   const { doc } = editor.state;
   const { from, to, title } = sectionRange(doc, at);
@@ -107,7 +130,9 @@ export function sectionBasis(editor: Editor, at: number): { basis: Basis; title:
 }
 
 /** The text round the figure's place, for a model to take its terms from. */
-export function nearbyText({ editor, place }: StudioSession): string {
+export function nearbyText({ editor, place, chat }: StudioSession): string {
+  // The cursor may be anywhere, and a small model will redraw another figure that it finds there.
+  if (chat) return chat.context.slice(0, 2800);
   const at = Math.min(place.at(), editor.state.doc.content.size);
   const around = surroundings(editor.state.doc, at, at, 2000, 800);
   return [around.before, around.after].filter(Boolean).join("\n\n");
@@ -133,6 +158,7 @@ export function saveFigure(s: StudioSession, version: FigureVersion, width: stri
   const { editor } = s;
   const { tr, schema, doc } = editor.state;
   if (editor.isDestroyed || app.get().docId !== s.docId) return false;
+  if (s.chat?.putBack) return s.chat.putBack(version, width);
   const source = version.source.trim();
   const old = s.existing ? doc.nodeAt(s.place.at()) : null;
   if (s.existing && (old?.type.name !== "codeBlock" || !figureLanguage([old.attrs.language]))) return false;

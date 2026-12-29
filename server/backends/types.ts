@@ -44,7 +44,7 @@ export interface Backend {
   nativeWeb: boolean;
   generateJson<T>(req: JsonRequest<T>): Promise<JsonResult<T>>;
   streamText(req: StreamRequest): AsyncIterable<StreamEvent>;
-  health(): Promise<{ ok: boolean; detail: string; models: string[] }>;
+  health(): Promise<{ ok: boolean; detail: string; models: string[]; defaultModel?: string; about?: Record<string, string> }>;
 }
 
 /** Fold a multi-turn chat into one prompt, for backends that take a single prompt. */

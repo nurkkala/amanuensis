@@ -1,21 +1,22 @@
 // The figure studio: a large dialog for making and changing figures.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { isChartable, readData } from "../../shared/chart/table";
 import { defaultSpec } from "../../shared/chart/design";
 import { formatChart } from "../../shared/chart/spec";
 import { compileChart } from "../../shared/chart/draw";
 import { FIGURE_NAME, type FigureLanguage } from "../../shared/figures";
-import { FIGURE_KINDS, LANGUAGE_OF, type Basis, type FigureVersion } from "../../shared/studio";
+import { FIGURE_KINDS, LANGUAGE_OF, withRequest, type Basis, type FigureVersion } from "../../shared/studio";
 import { MAX_REVISED } from "../../shared/authoring";
 import { app, toast } from "../lib/app";
 import { drawFigure, FigureError, svgUrl, type DrawnFigure, type FigureTheme } from "../lib/figures";
 import { basisName, findTables, tableBasis, tableName } from "../lib/studio/basis";
-import { APPROACHES, downloadSvg, make, NUMBERS_DRAWN, refillChart, toIllustration, type Made, type MakeRequest } from "../lib/studio/make";
+import { APPROACHES, downloadSvg, make, NUMBERS_DRAWN, redrawWords, refillChart, toIllustration, type Made, type MakeRequest } from "../lib/studio/make";
 import { fromChart } from "../lib/studio/source";
 import { chartOf, closeStudio, nearbyText, saveFigure, sectionBasis, starterOf, studio, type StudioSession } from "../lib/studio/open";
 import { useStore } from "../lib/store";
 import { confirmDialog, DialogBox, Icon, Spinner } from "./common";
 import { EditPanel } from "./FigureEdit";
+import { ModelPicker } from "./ModelPicker";
 import { SuggestFigures } from "./SuggestFigures";
 
 const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
@@ -53,6 +54,9 @@ function Studio({ s }: { s: StudioSession }) {
   const [busy, setBusy] = useState("");
   const [tab, setTab] = useState<"ask" | "edit" | "designs">("ask");
   const [touched, setTouched] = useState(false);
+  /** Only for this visit to the studio. */
+  const [backend, setBackend] = useState("");
+  const picker = <ModelPicker role="figures" value={backend} onChange={setBackend} />;
   const work = useRef<AbortController | null>(null);
   useEffect(() => () => work.current?.abort(), []);
   const version = history.versions[history.at] as FigureVersion | undefined;
@@ -68,7 +72,7 @@ function Studio({ s }: { s: StudioSession }) {
     setTouched(true);
     setHistory((h) => {
       const now = h.versions[h.at];
-      const next = { ...now, ...change, note: "Edited by hand" };
+      const next = { ...now, ...change, note: "Edited by hand", by: undefined };
       const more = now.note === "Edited by hand" && h.at === h.versions.length - 1 && h.versions.length > s.versions.length;
       return more ? { ...h, versions: [...h.versions.slice(0, -1), next] } : { versions: [...h.versions, next], at: h.versions.length };
     });
@@ -97,14 +101,15 @@ function Studio({ s }: { s: StudioSession }) {
     setBusy("");
   };
 
-  const draw = (request: Omit<MakeRequest, "nearby">, note: string, then?: () => void) =>
+  /** `words`: the author's own, to be kept to in later requests. */
+  const draw = (request: Omit<MakeRequest, "nearby">, note: string, then?: () => void, words = "") =>
     run("Drawing…", async (signal) => {
-      const made = await make({ ...request, nearby: nearbyText(s) }, signal);
+      const made = await make({ ...request, nearby: nearbyText(s), backend, earlier: request.existing?.asked }, signal);
       if (signal.aborted) return;
       then?.();
-      add({ ...made.version, note }, made.notes);
+      add({ ...made.version, note, asked: withRequest(request.existing?.asked, words) }, made.notes);
     });
-  const ask = (words: string) => version && draw({ language: version.language, description: words, basis, existing: version }, words.slice(0, 300));
+  const ask = (words: string) => version && draw({ language: version.language, description: words, basis, existing: version }, words.slice(0, 300), undefined, words);
 
   const bringUpToDate = (now: Basis) => {
     if (!version) return;
@@ -113,15 +118,18 @@ function Studio({ s }: { s: StudioSession }) {
       return void run("Updating…", async () => {
         const source = refillChart(version.source, now.data);
         adopt();
-        add({ ...version, source, note: "Updated from the table" }, ["The chart now shows the table as it is. Its design is the same."]);
+        add({ ...version, source, note: "Updated from the table", by: undefined }, ["The chart now shows the table as it is. Its design is the same."]);
       });
     if (version.language === "illustration" && original) return setError(`This was converted to SVG, so it can't be updated by itself. Go back to the ${FIGURE_NAME[original.language]} first, or change it by hand.`);
     void draw({ language: version.language, description: CHANGED, basis: now, existing: version }, "Updated to match the text", adopt);
   };
   useEffect(() => {
-    const { update } = s;
-    if (!update) return;
-    const soon = setTimeout(() => bringUpToDate(update));
+    const { update, chat, versions } = s;
+    if (!update && !chat) return;
+    const soon = setTimeout(() => {
+      if (update) bringUpToDate(update);
+      else void draw({ language: versions[0].language, description: redrawWords(versions[0]), basis: null, existing: versions[0], keepLabels: true }, "Redrawn");
+    });
     return () => clearTimeout(soon);
     // Once, on opening.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -148,7 +156,7 @@ function Studio({ s }: { s: StudioSession }) {
     // The version that goes in the document is the last one, so reopening starts from it.
     const versions = history.at === history.versions.length - 1 ? history.versions : [...history.versions, { ...version }];
     if (saveFigure(s, version, width, versions, basis, version.language === "illustration" ? original : null)) closeStudio();
-    else toast("That figure is no longer in the document. Copy its source if you want to keep it.");
+    else toast(s.chat?.putBack ? "That passage is no longer in the chat. Copy the figure's source if you want to keep it." : "That figure is no longer in the document. Copy its source if you want to keep it.");
   };
 
   return (
@@ -190,10 +198,10 @@ function Studio({ s }: { s: StudioSession }) {
                 ))}
               </div>
               <div className="studio-panel">
-                {tab === "ask" && <AskPanel version={version} busy={!!busy} ask={ask} basis={basis} />}
+                {tab === "ask" && <AskPanel version={version} busy={!!busy} ask={ask} basis={basis} picker={picker} />}
                 {tab === "edit" && <EditPanel version={version} edit={edit} width={width} setWidth={(w) => (setWidth(w), setTouched(true))} />}
                 <div hidden={tab !== "designs"}>
-                  <Designs s={s} version={version} basis={basis} pick={(m) => (add(m.version, m.notes), setTab("ask"))} />
+                  <Designs s={s} version={version} basis={basis} backend={backend} picker={picker} pick={(m) => (add(m.version, m.notes), setTab("ask"))} />
                 </div>
               </div>
             </div>
@@ -204,7 +212,8 @@ function Studio({ s }: { s: StudioSession }) {
             busy={busy}
             error={error}
             stop={stop}
-            draw={(r) => void draw(r, r.description.slice(0, 300) || "First version", () => setBasis(r.basis))}
+            picker={picker}
+            draw={(r) => void draw(r, r.description.slice(0, 300) || "First version", () => setBasis(r.basis), r.description)}
             blank={(v, b) => (setBasis(b), add(v), setTab("edit"))}
           />
         )}
@@ -233,7 +242,7 @@ function Studio({ s }: { s: StudioSession }) {
           </button>
           {version && (
             <button className="btn btn-primary" disabled={!!busy} onClick={save} title="⌘↵">
-              {s.existing ? "Save" : "Insert"}
+              {s.existing ? "Save" : s.chat?.putBack ? "Use in passage" : "Insert"}
             </button>
           )}
         </div>
@@ -307,6 +316,8 @@ function Preview({ version, width, busy, stop }: { version: FigureVersion; width
   );
 }
 
+const noteOf = (v: FigureVersion) => [v.note, v.by].filter(Boolean).join(" · ");
+
 function Versions({ history, go }: { history: History; go: (at: number) => void }) {
   const { versions, at } = history;
   if (versions.length < 2) return null;
@@ -318,7 +329,7 @@ function Versions({ history, go }: { history: History; go: (at: number) => void 
       <ol>
         {versions.map((v, i) => (
           <li key={i}>
-            <button className={i === at ? "on" : ""} aria-current={i === at} title={v.note || "As it was"} onClick={() => go(i)}>
+            <button className={i === at ? "on" : ""} aria-current={i === at} title={noteOf(v) || "As it was"} onClick={() => go(i)}>
               {i + 1}
             </button>
           </li>
@@ -327,7 +338,7 @@ function Versions({ history, go }: { history: History; go: (at: number) => void 
       <button className="btn btn-small" disabled={at === versions.length - 1} onClick={() => go(at + 1)}>
         Forward →
       </button>
-      <span className="muted small studio-version-note">{versions[at].note}</span>
+      <span className="muted small studio-version-note">{noteOf(versions[at])}</span>
     </div>
   );
 }
@@ -340,7 +351,7 @@ const IDEAS: Record<FigureLanguage, string[]> = {
   illustration: ["Make the labels larger", "Use fewer colors", "Add an arrow for the direction of flow", "Simplify it"],
 };
 
-function AskPanel({ version, busy, ask, basis }: { version: FigureVersion; busy: boolean; ask: (words: string) => void; basis: Basis | null }) {
+function AskPanel({ version, busy, ask, basis, picker }: { picker: ReactNode; version: FigureVersion; busy: boolean; ask: (words: string) => void; basis: Basis | null }) {
   const [words, setWords] = useState("");
   const drawnNumbers = version.language === "illustration" && fromChart(version.source);
   const long = drawnNumbers || (version.language !== "chart" && version.source.length > MAX_REVISED);
@@ -382,13 +393,14 @@ function AskPanel({ version, busy, ask, basis }: { version: FigureVersion; busy:
           ))}
         </div>
       )}
+      {!long && picker}
       <div className="modal-actions">
         <button className="btn btn-primary" disabled={busy || !words.trim() || long} onClick={send}>
           Change it
         </button>
       </div>
       <p className="muted small">
-        Each request makes a new version, and you can step back.
+        Each request makes a new version, and you can step back. Requests that led to this version still count.
         {version.language === "chart" && " Amanuensis changes only the design: the numbers are always the ones in your data."}
         {basis && ` You'll be told if the ${basisName(basis)} it was drawn from changes.`}
       </p>
@@ -398,7 +410,7 @@ function AskPanel({ version, busy, ask, basis }: { version: FigureVersion; busy:
 
 // ------------------------------------------------------------------ comparing designs
 
-function Designs({ s, version, basis, pick }: { s: StudioSession; version: FigureVersion; basis: Basis | null; pick: (m: Made) => void }) {
+function Designs({ s, version, basis, backend, picker, pick }: { backend: string; picker: ReactNode; s: StudioSession; version: FigureVersion; basis: Basis | null; pick: (m: Made) => void }) {
   const [designs, setDesigns] = useState<((Made & { svg: string }) | string | null)[]>([]);
   const ctl = useRef<AbortController | null>(null);
   useEffect(() => () => ctl.current?.abort(), []);
@@ -415,9 +427,9 @@ function Designs({ s, version, basis, pick }: { s: StudioSession; version: Figur
     await Promise.all(
       approaches.map(async (approach, i) => {
         // From the text it was drawn from when that's known, and otherwise from the figure itself.
-        const request: MakeRequest = { language: version.language, description: version.caption ? `A figure that shows: ${version.caption}` : "The same content, designed afresh", basis, nearby, approach, ...(chart ? { data: chart.data } : basis ? {} : { existing: version }) };
+        const request: MakeRequest = { language: version.language, description: version.caption ? `A figure that shows: ${version.caption}` : "The same content, designed afresh", basis, nearby, approach, backend, earlier: version.asked, ...(chart ? { data: chart.data } : basis ? {} : { existing: version }) };
         const made = await make(request, mine.signal).then(
-          async (m) => ({ ...m, svg: (await drawFigure(m.version.language, m.version.source, "light").catch(() => ({ svg: "" }))).svg, version: { ...m.version, caption: version.caption || m.version.caption, note: `Design ${i + 1}` } }),
+          async (m) => ({ ...m, svg: (await drawFigure(m.version.language, m.version.source, "light").catch(() => ({ svg: "" }))).svg, version: { ...m.version, caption: version.caption || m.version.caption, note: `Design ${i + 1}`, asked: version.asked } }),
           (err: Error) => err.message,
         );
         if (!mine.signal.aborted) setDesigns((d) => d.map((x, k) => (k === i ? made : x)));
@@ -431,9 +443,12 @@ function Designs({ s, version, basis, pick }: { s: StudioSession; version: Figur
       {long ? (
         <p className="muted small">{drawnNumbers ? NUMBERS_DRAWN : "This drawing is too long to redesign."}</p>
       ) : (
-        <button className="btn btn-primary" disabled={waiting} onClick={() => void start()}>
-          {designs.length ? "Show three more" : "Show three designs"}
-        </button>
+        <>
+          {picker}
+          <button className="btn btn-primary studio-show" disabled={waiting} onClick={() => void start()}>
+            {designs.length ? "Show three more" : "Show three designs"}
+          </button>
+        </>
       )}
       <div className="studio-designs">
         {designs.map((d, i) => (
@@ -456,7 +471,8 @@ function Design({ n, made, theme, pick, repeat }: { n: number; made: Made | stri
     <div className="studio-design">
       <Thumb version={made.version} theme={theme} />
       <div className="row">
-        <span className="muted small grow">{repeat ? "The same as another one here" : `Design ${n}`}</span>
+        <span className="muted small grow">{repeat ? "The same as another one here" : `Design ${n}`}
+          {made.version.by && ` · ${made.version.by}`}</span>
         <button className="btn btn-small" onClick={() => pick(made)}>
           Use this one
         </button>
@@ -471,7 +487,7 @@ function Thumb({ version, theme }: { version: FigureVersion; theme: FigureTheme 
 
 // ------------------------------------------------------------------ starting
 
-function Start({ s, busy, error, stop, draw, blank }: { s: StudioSession; busy: string; error: string; stop: () => void; draw: (r: Omit<MakeRequest, "nearby">) => void; blank: (v: FigureVersion, basis: Basis | null) => void }) {
+function Start({ s, busy, error, stop, picker, draw, blank }: { picker: ReactNode; s: StudioSession; busy: string; error: string; stop: () => void; draw: (r: Omit<MakeRequest, "nearby">) => void; blank: (v: FigureVersion, basis: Basis | null) => void }) {
   const tables = useMemo(() => findTables(s.editor.state.doc), [s]);
   const section = useMemo(() => sectionBasis(s.editor, s.place.at()), [s]);
   const at = s.start.selection?.kind === "table" ? tables.findIndex((t) => JSON.stringify(t.data) === JSON.stringify((s.start.selection as Extract<Basis, { kind: "table" }>).data)) : tables.findIndex((t) => isChartable(t.data));
@@ -583,6 +599,7 @@ function Start({ s, busy, error, stop, draw, blank }: { s: StudioSession; busy: 
         onChange={(e) => setDescription(e.target.value)}
         onKeyDown={(e) => e.key === "Enter" && (e.metaKey || e.ctrlKey) && go()}
       />
+      {picker}
       {(mistake || error) && <p className="error-box">{mistake || error}</p>}
       <div className="modal-actions">
         <button className="btn" disabled={!!busy} onClick={empty} title="Without Amanuensis">

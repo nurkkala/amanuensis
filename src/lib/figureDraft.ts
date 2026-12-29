@@ -1,6 +1,7 @@
 // Figures written by an AI: ask, check by drawing it, and ask once more with the mistake if need be.
 import type { FigureDraft, FigureRequest } from "../../shared/authoring";
 import type { FigureLanguage } from "../../shared/figures";
+import type { Author } from "../../shared/schemas";
 import { docContext } from "./app";
 import { drawFigure, FigureError, type DrawnFigure } from "./figures";
 
@@ -14,11 +15,17 @@ export interface DraftRequest {
   existing?: { source: string; caption: string };
   /** How to differ from other designs for the same request. */
   approach?: string;
+  /** What the author asked for before, oldest first. */
+  earlier?: string[];
+  /** The backend to use, when it isn't the usual one. */
+  backend?: string;
   /** Looks over the source before it's drawn; throws a FigureError to send it back. */
   check?: (source: string) => void;
 }
 
-export interface DraftedFigure extends FigureDraft {
+type Answer = FigureDraft & { author?: Author };
+
+export interface DraftedFigure extends Answer {
   language: FigureLanguage;
   drawn: DrawnFigure;
 }
@@ -33,17 +40,17 @@ export class FigureDraftError extends Error {
   }
 }
 
-async function ask(request: FigureRequest, signal?: AbortSignal): Promise<FigureDraft> {
+async function ask(request: FigureRequest & { backend?: string }, signal?: AbortSignal): Promise<Answer> {
   const res = await fetch("/api/authoring/figure", { method: "POST", signal, headers: { "content-type": "application/json" }, body: JSON.stringify({ context: docContext(), ...request }) });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error((data as { error?: string }).error ?? `${res.status} ${res.statusText}`);
-  return data as FigureDraft;
+  return data as Answer;
 }
 
-/** Write a figure's source with the writer model. What comes back has been drawn, so it's known to work. */
+/** Write a figure's source with the model chosen for figures. What comes back has been drawn, so it's known to work. */
 export async function draftFigure(r: DraftRequest, signal?: AbortSignal, asker = ask): Promise<DraftedFigure> {
   const language = r.language ?? "mermaid";
-  const request: FigureRequest = { language, description: r.description ?? "", selection: r.selection ?? "", nearby: r.nearby ?? "", existing: r.existing, approach: r.approach };
+  const request: FigureRequest & { backend?: string } = { language, description: r.description ?? "", selection: r.selection ?? "", nearby: r.nearby ?? "", existing: r.existing, approach: r.approach, earlier: r.earlier, backend: r.backend };
   for (let attempt = 1; ; attempt++) {
     const draft = await asker(request, signal);
     try {

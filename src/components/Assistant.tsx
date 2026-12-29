@@ -3,9 +3,11 @@ import { useEffect, useReducer, useRef, useState } from "react";
 import { annoState, dispatchAnno, type Annotation } from "../editor/annotations";
 import { appendToParagraph, checkAlignment, cite, insertAfter, jumpTo, researchSelection, reviewDocument, reviewParagraphAtCursor, rewriteOutcome } from "../lib/amanuensis";
 import { stream } from "../lib/api";
+import { chatFigures, chatParts, proseOf, replaceFigure } from "../lib/chatParts";
 import type { Alignment } from "../../shared/schemas";
 import { app, backendLabel, docContext, editorRef, rememberSources, type ChatMessage, type ResearchItem, type Tab } from "../lib/app";
 import { uid, useStore } from "../lib/store";
+import { redrawFromChat } from "../lib/studio/open";
 import { AuthorLine, ClaimCard, SourceRow, SuggestionCard } from "./cards";
 import { confirmDialog, Icon, Markdown, Spinner } from "./common";
 import { CitationCheckCard } from "./CitationCheck";
@@ -497,9 +499,7 @@ function ChatTab() {
 
 function ChatBubble({ m }: { m: ChatMessage }) {
   if (m.role === "user") return <div className="bubble-user">{m.content}</div>;
-  // Split out ```insert blocks (text to drop into the document) and ```outline blocks
-  // (structural changes to apply). split() with two groups yields [text, kind, body, text…].
-  const parts = m.content.split(/```(insert|outline)[^\n]*\n([\s\S]*?)(?:```|$)/);
+  const parts = chatParts(m.content, m.streaming);
   return (
     <div className="bubble-ai">
       {m.status && (
@@ -507,23 +507,27 @@ function ChatBubble({ m }: { m: ChatMessage }) {
           <Spinner /> {m.status}
         </div>
       )}
-      {parts.map((part, i) =>
-        i % 3 === 1 ? null : i % 3 === 2 && parts[i - 1] === "outline" ? (
-          <OutlineOpsBlock key={i} text={part} streaming={!!m.streaming} />
-        ) : i % 3 === 2 ? (
+      {parts.map(({ kind, text }, i) =>
+        kind === "outline" ? (
+          <OutlineOpsBlock key={i} text={text} streaming={!!m.streaming} />
+        ) : kind === "insert" ? (
           <div key={i} className="insert-block">
-            <Markdown text={part} />
+            <Markdown text={text} />
             <div className="card-actions">
-              <button className="btn btn-small btn-primary" onClick={() => insertAfter(part.trim(), null)}>
+              <button className="btn btn-small btn-primary" onClick={() => insertAfter(text.trim(), null)}>
                 Insert at cursor
               </button>
-              <button className="btn btn-small btn-ghost" onClick={() => navigator.clipboard.writeText(part.trim())}>
+              <button className="btn btn-small btn-ghost" onClick={() => navigator.clipboard.writeText(text.trim())}>
                 Copy
               </button>
+              <RedrawButtons m={m} text={text} passage />
             </div>
           </div>
         ) : (
-          part.trim() && <Markdown key={i} text={linkLibraryCitations(part)} />
+          <div key={i}>
+            <Markdown text={linkLibraryCitations(text)} />
+            <RedrawButtons m={m} text={text} />
+          </div>
         ),
       )}
       {m.streaming && !m.content && !m.status && <Spinner />}
@@ -538,6 +542,28 @@ function ChatBubble({ m }: { m: ChatMessage }) {
       )}
     </div>
   );
+}
+
+/** For each diagram in part of a reply: have it redrawn by the model chosen for figures. */
+function RedrawButtons({ m, text, passage }: { m: ChatMessage; text: string; passage?: boolean }) {
+  const figures = m.streaming ? [] : chatFigures(text);
+  const redraw = (f: (typeof figures)[number]) => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    // A passage keeps its diagram, so that they still go into the document together.
+    const putBack = (now: { language: string; source: string; caption: string }, width: string) => {
+      const content = replaceFigure(app.get().chat.find((x) => x.id === m.id)?.content ?? "", f.raw, now, width);
+      if (content === null) return false;
+      app.set((s) => ({ chat: s.chat.map((x) => (x.id === m.id ? { ...x, content } : x)) }));
+      return true;
+    };
+    redrawFromChat(editor, { language: f.language, source: f.source, caption: f.caption }, { context: proseOf(text), putBack: passage ? putBack : undefined });
+  };
+  return figures.map((f, i) => (
+    <button key={i} className="btn btn-small btn-ghost" title={`Drawn by ${backendLabel("figures")}`} onClick={() => redraw(f)}>
+      {figures.length > 1 ? `Redraw figure ${i + 1} in figure studio` : "Redraw in figure studio"}
+    </button>
+  ));
 }
 
 /** Outline changes proposed in chat, each applied with one click. */

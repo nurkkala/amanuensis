@@ -2,11 +2,12 @@ import type { ElsewhereEdit } from "../../shared/rewrite";
 import { assessmentOf, DEFAULT_LEVEL, levelOf } from "../../shared/curriculum";
 import { parseAttrs } from "./pandoc";
 import type { Editor } from "@tiptap/core";
-import type { Alignment, Author, BackendStatus, DocContext, DocReview, Research, Settings, Source } from "../../shared/schemas";
+import { backendIdFor, type Alignment, type Author, type BackendStatus, type DocContext, type DocReview, type Research, type Role, type Settings, type Source } from "../../shared/schemas";
 import { isLibraryUrl } from "../../shared/library";
 import type { CitationRun } from "./citationCheck";
 import { emptyMeta, type DocMeta } from "./doc";
 import type { Accepted } from "./settled";
+import { backendName } from "./models";
 import { createStore } from "./store";
 
 export type Tab = "margin" | "outline" | "checks" | "research" | "chat" | "sources";
@@ -152,9 +153,9 @@ export function rememberSources(sources: Source[]) {
   });
 }
 
-export function backendLabel(role: "watcher" | "researcher" | "writer") {
+export function backendLabel(role: Role) {
   const s = app.get().settings;
-  const b = s?.backends.find((x) => x.id === s.roles[role]);
+  const b = s?.backends.find((x) => x.id === backendIdFor(s.roles, role));
   if (!b) return "—";
-  return b.model ? `${b.label} · ${b.model}` : b.label;
+  return backendName(b, app.get().statuses);
 }

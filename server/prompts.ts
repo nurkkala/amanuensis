@@ -174,7 +174,7 @@ export function chatSystem(ctx: DocContext, markdown: string, evidence: string):
   const doc = markdown.length > 120_000 ? `${markdown.slice(0, 120_000)}\n\n[…document truncated…]` : markdown;
   return [
     persona(ctx),
-    `The author is talking with you in a side panel while writing. Answer helpfully and concisely in Markdown. When you propose text for the document, put it in a fenced block marked \`\`\`insert so the author can drop it in with one click. When you rely on web sources, cite them inline as Markdown links.`,
+    `The author is talking with you in a side panel while writing. Answer helpfully and concisely in Markdown. When you propose text for the document, put it in a block that opens with \`\`\`\`insert and closes with \`\`\`\` (four backticks each) so the author can drop it in with one click. Everything meant for the document goes inside that block, including code and diagrams, which keep their own three-backtick fences (\`\`\`mermaid, for example). When you rely on web sources, cite them inline as Markdown links.`,
     OUTLINE_OPS_GUIDE,
     `The current document:\n<document>\n${doc}\n</document>`,
     evidence,

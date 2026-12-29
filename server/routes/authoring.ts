@@ -7,6 +7,7 @@ import { MAX_IMAGE } from "../export/images.js";
 import { ctxOf, json } from "../http-helpers.js";
 import { persona } from "../prompts.js";
 import { captionPrompt, figurePrompt } from "../prompts/authoring.js";
+import { cleanRequests } from "../../shared/studio.js";
 import { backendFor } from "../settings.js";
 
 export const authoring = Router();
@@ -70,8 +71,15 @@ export function tidySource(source: string, language: string): string {
   const fenced = /```[^\n]*\n([\s\S]*?)\n?```/.exec(source);
   let s = (fenced ? fenced[1] : source).replace(/\r\n?/g, "\n").trim();
   if (!s.includes("\n") && s.includes("\\n")) s = s.replace(/\\n/g, "\n");
-  return (s.startsWith(`${language}\n`) ? s.slice(language.length) : s).trim();
+  s = (s.startsWith(`${language}\n`) ? s.slice(language.length) : s).trim();
+  return language === "mermaid" ? straightQuotes(s) : s;
 }
+
+/**
+ * The prompt asks for curly quotes round labels: small models forget to escape straight ones in their
+ * JSON answer, which cuts the source short. Those inside a label that is already quoted stay as they are.
+ */
+const straightQuotes = (s: string) => s.replace(/"[^"\n]*"|“([^“”"\n]*)”/g, (all, label?: string) => (label === undefined ? all : `"${label}"`));
 
 /** A line for each element, so that it can be read and edited. Text is left as it is. */
 const tidySvg = (svg: string) => (svg.split("\n").length > 3 ? svg : svg.replace(/>\s*<(?!\/?t(?:ext|span))/g, ">\n<")).trim();
@@ -95,6 +103,7 @@ authoring.post(
     const request: FigureRequest = {
       language: b.language as FigureLanguage,
       approach: words(b.approach, 400),
+      earlier: cleanRequests(b.earlier),
       description: words(b.description, 2000),
       selection: words(b.selection, 12_000),
       nearby: words(b.nearby, 3000),
@@ -102,7 +111,7 @@ authoring.post(
       failed: b.failed ? { source: words(b.failed.source, 12_000), error: words(b.failed.error, 800) } : undefined,
     };
     if (!request.description.trim() && !request.selection.trim()) throw new Error("Say what to draw, or select a passage.");
-    const { data } = await backendFor("writer").generateJson({ system: persona(ctxOf(req)), prompt: figurePrompt(request), schema: FigureSchema, name: "figure_draft", web: false, effort: "medium", signal });
+    const { data } = await backendFor("figures", b.backend).generateJson({ system: persona(ctxOf(req)), prompt: figurePrompt(request), schema: FigureSchema, name: "figure_draft", web: false, effort: "medium", signal });
     return { source: tidySource(data.source, request.language), caption: tidyCaption(data.caption) };
   }, "Draw a figure"),
 );

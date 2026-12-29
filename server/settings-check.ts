@@ -26,7 +26,7 @@ const Backend = z.looseObject({
 
 const SettingsShape = z.looseObject({
   backends: z.array(Backend).min(1).max(50).refine((b) => new Set(b.map((x) => x.id)).size === b.length, "two backends share an id"),
-  roles: z.looseObject({ watcher: z.string(), researcher: z.string(), writer: z.string() }),
+  roles: z.looseObject({ watcher: z.string(), researcher: z.string(), writer: z.string(), figures: z.string().optional() }),
   watch: z.looseObject({ mode: z.enum(["off", "pauses", "active"]), delayMs: z.number().min(200).max(120_000), autoFactCheck: z.boolean() }),
   search: z.looseObject({ provider: z.enum(["wikipedia", "searxng", "brave", "tavily", "none"]), baseUrl: webAddress.default(""), apiKey: line(2000).default("") }),
 });

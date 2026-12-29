@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { Router } from "express";
 import { ChartDesignSchema } from "../../shared/chart/design.js";
-import { FigureRecordSchema, FiguresFileSchema, SuggestionsSchema, type ChartRequest, type DocBlock, type FigureRecord } from "../../shared/studio.js";
+import { cleanRequests, FigureRecordSchema, FiguresFileSchema, SuggestionsSchema, type ChartRequest, type DocBlock, type FigureRecord } from "../../shared/studio.js";
 import { docExists, sidecarDir } from "../docs.js";
 import { writeFileAtomic } from "../fs-safe.js";
 import { ctxOf, json } from "../http-helpers.js";
@@ -44,11 +44,12 @@ studio.post(
       description: words(b.description, 2000),
       nearby: words(b.nearby, 3000),
       approach: words(b.approach, 400),
+      earlier: cleanRequests(b.earlier),
       current: b.current && typeof b.current === "object" ? b.current : undefined,
       failed: b.failed ? { design: words(b.failed.design, 3000), error: words(b.failed.error, 800) } : undefined,
     };
     if (!request.columns.length) throw new Error("A chart needs a table to draw.");
-    const { data } = await backendFor("writer").generateJson({ system: persona(ctxOf(req)), prompt: chartPrompt(request), schema: ChartDesignSchema, name: "chart_design", web: false, effort: "medium", signal });
+    const { data } = await backendFor("figures", b.backend).generateJson({ system: persona(ctxOf(req)), prompt: chartPrompt(request), schema: ChartDesignSchema, name: "chart_design", web: false, effort: "medium", signal });
     return { ...data, caption: tidyCaption(data.caption) };
   }, "Design a chart"),
 );

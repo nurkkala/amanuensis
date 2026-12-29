@@ -4,6 +4,9 @@ import { gzipSync } from "node:zlib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { refusal } from "./local-only.js";
 import { guardedFetch, isPrivateAddress } from "./net-guard.js";
+import type { BackendConfig, Roles } from "../shared/schemas.js";
+import { backendIdFor } from "../shared/schemas.js";
+import { repairRoles } from "./settings.js";
 import { checkSettings } from "./settings-check.js";
 
 describe("which requests the server answers", () => {
@@ -96,6 +99,15 @@ describe("settings", () => {
   });
   it("accepts good settings and keeps fields it doesn't know", () => {
     expect(checkSettings({ ...good(), extra: { on: true } })).toMatchObject({ extra: { on: true } });
+  });
+  it("has the writer draw figures until another backend is chosen", () => {
+    const roles = { watcher: "a", researcher: "a", writer: "b" };
+    expect(backendIdFor(roles, "figures")).toBe("b");
+    expect(backendIdFor({ ...roles, figures: "" }, "figures")).toBe("b");
+    expect(backendIdFor({ ...roles, figures: "a" }, "figures")).toBe("a");
+    const s = { backends: good().backends as BackendConfig[], roles: { watcher: "demo", researcher: "demo", writer: "gone", figures: "gone" } as Roles };
+    repairRoles(s, () => "demo");
+    expect(s.roles).toEqual({ watcher: "demo", researcher: "demo", writer: "demo" });
   });
   it("refuses nonsense", () => {
     const bad = (f: (s: any) => void) => {

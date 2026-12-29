@@ -6,7 +6,9 @@ import { ChartError, type DataTable } from "../../../shared/chart/table";
 import { MAX_REVISED } from "../../../shared/authoring";
 import { FIGURE_NAME, type FigureLanguage } from "../../../shared/figures";
 import type { Basis, ChartRequest, DocBlock, FigureVersion, SuggestedFigure } from "../../../shared/studio";
+import type { Author } from "../../../shared/schemas";
 import { docContext } from "../app";
+import { authorText } from "../models";
 import { draftFigure } from "../figureDraft";
 import { drawPlain, FigureError } from "../figures";
 import { basisText } from "./basis";
@@ -21,12 +23,20 @@ export interface MakeRequest {
   nearby: string;
   existing?: FigureVersion;
   approach?: string;
+  /** What the author asked for before, oldest first. */
+  earlier?: string[];
+  /** Refuse a result that has lost most of the existing figure's labels. */
+  keepLabels?: boolean;
+  /** The backend to use, when it isn't the usual one. */
+  backend?: string;
 }
 export interface Made {
   version: FigureVersion;
   /** Things the author should know: what couldn't be done, numbers to check. */
   notes: string[];
 }
+
+const madeBy = ({ author }: { author?: Author }) => author && authorText(author).slice(0, 200);
 
 async function post<T>(url: string, body: object, signal?: AbortSignal): Promise<T> {
   const res = await fetch(url, { method: "POST", signal, headers: { "content-type": "application/json" }, body: JSON.stringify({ context: docContext(), ...body }) });
@@ -59,7 +69,7 @@ const designNow = ({ spec }: Chart, caption: string): Partial<ChartDesign> => {
 };
 
 /** Have a chart designed. The model sees the columns; the values go from the author's table to the chart without it. */
-export async function designChart(r: MakeRequest, signal?: AbortSignal, ask = (q: ChartRequest) => post<ChartDesign>("/api/studio/chart", q, signal)): Promise<Made> {
+export async function designChart(r: MakeRequest, signal?: AbortSignal, ask = (q: ChartRequest) => post<ChartDesign & { author?: Author }>("/api/studio/chart", { ...q, backend: r.backend }, signal)): Promise<Made> {
   let before: Chart | null = null;
   if (r.existing) {
     try {
@@ -70,13 +80,13 @@ export async function designChart(r: MakeRequest, signal?: AbortSignal, ask = (q
   }
   const data = before?.data ?? r.data ?? (r.basis?.kind === "table" ? r.basis.data : null);
   if (!data) throw new Error("A chart needs numbers of yours to draw. Choose a table, or paste some data.");
-  const question: ChartRequest = { columns: describeData(data), rows: data.rows.length, description: r.description, nearby: r.nearby, approach: r.approach, current: before ? designNow(before, r.existing!.caption) : undefined };
+  const question: ChartRequest = { columns: describeData(data), rows: data.rows.length, description: r.description, nearby: r.nearby, approach: r.approach, earlier: r.earlier, current: before ? designNow(before, r.existing!.caption) : undefined };
   for (let attempt = 1; ; attempt++) {
     const design = await ask(question);
     try {
-      const made = applyDesign(data, design, [r.description, r.nearby, r.existing?.caption ?? ""], before?.spec);
+      const made = applyDesign(data, design, [r.description, r.nearby, r.existing?.caption ?? "", ...(r.earlier ?? [])], before?.spec);
       compileChart(made.chart);
-      return { version: { language: "chart", source: formatChart(made.chart), caption: made.caption || r.existing?.caption || "", note: "" }, notes: made.notes };
+      return { version: { language: "chart", source: formatChart(made.chart), caption: made.caption || r.existing?.caption || "", note: "", by: madeBy(design) }, notes: made.notes };
     } catch (err) {
       if (!(err instanceof ChartError)) throw err;
       // The author's data can hold a cell no design will get round. Show the chart, with its message, to be put right.
@@ -85,15 +95,15 @@ export async function designChart(r: MakeRequest, signal?: AbortSignal, ask = (q
         if (made) return made;
         throw new Error(`The chart couldn't be drawn. ${err.message}`);
       }
-      question.failed = { design: JSON.stringify(design), error: err.message };
+      question.failed = { design: JSON.stringify({ ...design, author: undefined }), error: err.message };
     }
   }
 }
 
-function tryDesign(data: DataTable, design: ChartDesign, r: MakeRequest): Made | null {
+function tryDesign(data: DataTable, design: ChartDesign & { author?: Author }, r: MakeRequest): Made | null {
   try {
-    const made = applyDesign(data, design, [r.description, r.nearby]);
-    return { version: { language: "chart", source: formatChart(made.chart), caption: made.caption, note: "" }, notes: made.notes };
+    const made = applyDesign(data, design, [r.description, r.nearby, ...(r.earlier ?? [])]);
+    return { version: { language: "chart", source: formatChart(made.chart), caption: made.caption, note: "", by: madeBy(design) }, notes: made.notes };
   } catch {
     return null;
   }
@@ -106,13 +116,30 @@ export function strayNumbers(version: FigureVersion, backing: string[]): string[
   return unbackedNumbers(labels.join("\n"), backing).filter((n) => !(Number.isInteger(Number(n)) && Number(n) <= 12));
 }
 
+const labelsOf = (language: FigureLanguage, source: string) => [...new Set(findLabels(language, source).map((l) => l.text))];
+
+/** What to ask for when a figure from chat is redrawn. Its labels are spelled out, or a small model may draw something else. */
+export function redrawWords({ language, source }: FigureVersion): string {
+  const labels = labelsOf(language, source).slice(0, 40);
+  return `Redraw the existing figure so that it is correct, clear and well laid out. Keep what it says, and put right any mistakes in how it is written.${labels.length ? ` It must still show: ${labels.map((l) => `“${l}”`).join(", ")}.` : ""}`.slice(0, 2000);
+}
+
+/** Some rewording is fine; a figure of something else isn't. */
+export function lostLabels(language: FigureLanguage, before: string, after: string): string[] {
+  const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const now = plain(after);
+  const labels = labelsOf(language, before).filter((l) => plain(l));
+  const lost = labels.filter((l) => !now.includes(plain(l)));
+  return lost.length > labels.length / 2 ? lost : [];
+}
+
 export const NUMBERS_DRAWN = "This drawing was made from a chart, so Amanuensis won't redraw it: that could change your numbers. Change it by hand, or go back to the chart.";
 
 export async function make(r: MakeRequest, signal?: AbortSignal): Promise<Made> {
   if (r.language === "chart") return designChart(r, signal);
   if (r.existing && fromChart(r.existing.source)) throw new Error(NUMBERS_DRAWN);
   if (r.existing && r.existing.source.length > MAX_REVISED) throw new Error(`This ${FIGURE_NAME[r.language]} is too long to change by asking. Edit it directly, or go back to what it was made from.`);
-  const backing = [r.description, r.nearby, basisText(r.basis), r.existing?.source ?? ""];
+  const backing = [r.description, r.nearby, basisText(r.basis), r.existing?.source ?? "", ...(r.earlier ?? [])];
   const made = await draftFigure(
     {
       language: r.language,
@@ -120,8 +147,12 @@ export async function make(r: MakeRequest, signal?: AbortSignal): Promise<Made> 
       selection: basisText(r.basis),
       nearby: r.nearby,
       approach: r.approach,
+      earlier: r.earlier,
+      backend: r.backend,
       existing: r.existing && { source: r.existing.source, caption: r.existing.caption },
       check: (source) => {
+        const lost = r.keepLabels && r.existing ? lostLabels(r.language, r.existing.source, source) : [];
+        if (lost.length) throw new FigureError(`This isn't the figure that was to be redrawn. It has lost ${lost.slice(0, 8).map((l) => `“${l}”`).join(", ")}.`);
         if (r.language !== "mermaid") return;
         refusePlots(source, r.existing?.source);
         if (!plotsNumbers(source)) return;
@@ -131,7 +162,7 @@ export async function make(r: MakeRequest, signal?: AbortSignal): Promise<Made> 
     },
     signal,
   );
-  const version: FigureVersion = { language: r.language, source: made.source, caption: made.caption || r.existing?.caption || "", note: "" };
+  const version: FigureVersion = { language: r.language, source: made.source, caption: made.caption || r.existing?.caption || "", note: "", by: madeBy(made) };
   const stray = strayNumbers(version, backing);
   return { version, notes: stray.length ? [`Check ${stray.map((n) => `“${n}”`).join(", ")} in the labels: your text doesn't say that.`] : [] };
 }

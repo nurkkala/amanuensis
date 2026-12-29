@@ -194,7 +194,11 @@ The studio opens for each new figure, and when you click **Edit** on one in the 
 - **Edit**: change the caption, size, colors, labels, and source yourself. A chart also has its type, columns, scales, titles, and data here.
 - **Compare designs**: see three designs of the same figure, and pick one.
 
-Each request and each design you pick makes a new version. Click a number under the picture, or **Back** and **Forward**, to move between them. The document changes only when you click **Insert** or **Save** (⌘↵), and ⌘Z undoes it. Amanuensis remembers the last 20 versions of a figure, so you can go back another day.
+**Requests add up.** Each one is sent with the figure as it stands and the earlier requests that led to it, so a rule such as “keep labels under three words” still holds later. A newer request wins where two disagree. If you go back to an earlier version and ask from there, the requests made after it no longer count. **Compare designs** follows your requests too. Changes you make by hand are part of the figure, and aren't in the list of requests. Amanuensis keeps the first request and the latest 11.
+
+**To use another model for one figure**, choose it from the menu above **Change it**, **Draw it**, or **Show three designs**. It lists the backends in your Settings, and says which ones run on your computer and which send text to a service. Your choice lasts until you close the studio, and doesn't change Settings. A model other than the usual one is highlighted.
+
+Each request and each design you pick makes a new version, and names the model that made it. Click a number under the picture, or **Back** and **Forward**, to move between them. The document changes only when you click **Insert** or **Save** (⌘↵), and ⌘Z undoes it. Amanuensis remembers the last 20 versions of a figure, so you can go back another day.
 
 **Download SVG** saves the picture as a file. **Convert to SVG** turns a diagram or chart into a drawing whose lines and labels you can fine-tune by hand. **Go back to the diagram** (or **chart**) brings the original back.
 
@@ -620,7 +624,9 @@ Claude Code and Codex search the web themselves. For local models, Amanuensis al
 
 ## Chat
 
-The **Chat** tab is a conversation with Amanuensis about the whole document: ask for feedback, explanations, alternatives or new material. With **Web** on, it can search the web while answering. When it proposes text for the document, the passage appears with **Insert at cursor** and **Copy** buttons.
+The **Chat** tab is a conversation with Amanuensis about the whole document: ask for feedback, explanations, alternatives or new material. With **Web** on, it can search the web while answering. When it proposes text for the document, the passage appears with **Insert at cursor** and **Copy** buttons. Diagrams and code blocks in the passage go in with it.
+
+The Writer draws the diagrams in a reply. For a better one, click **Redraw in figure studio** under it. The studio opens with the chat's diagram as version 1 and has the model chosen for [Figures](#jobs) redraw it. If the diagram is part of a passage, **Use in passage** puts the new one back in the reply, ready for **Insert at cursor**. Otherwise **Insert** puts it in the document at the cursor.
 
 Chat can also **change the outline**. Ask for something like "move the quick reference before the capstone and add a glossary at the end", and the reply includes an **Outline changes** card listing each change: add, move, rename, split, delete, or a new purpose note. Click **Apply** on the ones you want, or **Apply all**. Nothing changes until you do, deleting a section that has text asks first, and ⌘Z undoes.
 
@@ -691,13 +697,18 @@ Open **Settings** with the gear icon or ⌘,.
 
 ### Jobs
 
-Amanuensis does three kinds of work, and each can use a different backend:
+Amanuensis does four kinds of work, and each can use a different backend:
 
 | Job | What it does | Advice |
 | --- | --- | --- |
 | **Watcher** | Reviews paragraphs as you pause | Runs often: a fast or local model is a good fit |
 | **Researcher** | Fact-checks and finds evidence | Benefits most from a strong model with web search |
 | **Writer** | Rewrites, drafts, outlines, chats, reviews the document | Benefits from a strong model |
+| **Figures** | Draws and changes diagrams and illustrations, and designs charts | A stronger model makes fewer mistakes |
+
+**Figures** starts as **Same as Writer**, and follows the Writer until you choose something else. The Writer still suggests figures, writes captions when you click **Suggest**, and draws the diagrams in chat replies.
+
+With Claude Code or Codex doing the figures, each request goes to that service with the passage it draws from, the text around it, and the document's title, description, style notes, and outline. For a chart, it includes the column names and a few example values. The rest of the document isn't sent.
 
 ### Backends
 
@@ -709,7 +720,7 @@ Amanuensis does three kinds of work, and each can use a different backend:
 | **Local server** | oMLX, LM Studio, vLLM or llama.cpp on this machine or your network | Done for it by Amanuensis |
 | **Demo** | Canned responses, for trying the interface | None |
 
-Each backend has a **Test** button and a model field. For Ollama and local servers, the model list comes from the server.
+Each backend has a **Test** button and a model menu. If you choose **Its own default** for Claude Code or Codex, Amanuensis uses the model set in that tool's own configuration, and shows its name. The model menu lists what each one has: for Ollama and local servers, the models on the server; for Codex, those in its own menu; for Claude Code, the latest of each family (`fable`, `opus`, `sonnet`, `haiku`), since it can't list its models. Choose **Another, by name…** to type any other.
 
 Amanuensis never uses pay-per-token APIs. If your shell has `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` set, they're removed before `claude` or `codex` runs, so those tools always use your subscription. The local-server backend refuses any address that isn't on this machine or your local network.
 

@@ -221,7 +221,10 @@ export interface Settled {
 
 /** "openai" means a local server that speaks the OpenAI-compatible protocol (oMLX, LM Studio…), never a cloud API. */
 export type BackendKind = "ollama" | "openai" | "claude-cli" | "codex-cli" | "demo";
-export type Role = "watcher" | "researcher" | "writer";
+export type Role = "watcher" | "researcher" | "writer" | "figures";
+/** Role -> backend id. Figures are drawn by the writer unless another backend is chosen for them. */
+export type Roles = Record<Exclude<Role, "figures">, string> & { figures?: string };
+export const backendIdFor = (roles: Roles, role: Role): string => (role === "figures" ? roles.figures || roles.writer : roles[role]);
 export type WatchMode = "off" | "pauses" | "active";
 export type SearchProviderKind = "wikipedia" | "searxng" | "brave" | "tavily" | "none";
 
@@ -239,7 +242,7 @@ export interface BackendConfig {
 
 export interface Settings {
   backends: BackendConfig[];
-  roles: Record<Role, string>; // role -> backend id
+  roles: Roles;
   watch: { mode: WatchMode; delayMs: number; autoFactCheck: boolean };
   /** `scholarly`: search Crossref, OpenAlex, PubMed and arXiv too. "auto" (the default) does so when the topic calls for it. */
   search: { provider: SearchProviderKind; baseUrl: string; apiKey: string; scholarly?: "auto" | "always" | "off" };
@@ -250,6 +253,10 @@ export interface BackendStatus {
   ok: boolean;
   detail: string;
   models: string[];
+  /** What it uses when Settings names no model, when that can be told. */
+  defaultModel?: string;
+  /** A line about some of the models. */
+  about?: Record<string, string>;
   nativeWeb: boolean;
 }
 

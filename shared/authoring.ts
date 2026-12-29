@@ -29,6 +29,8 @@ export interface FigureRequest {
   existing?: { source: string; caption: string };
   /** How this design should differ from others drawn for the same request. */
   approach?: string;
+  /** What the author asked for before, oldest first. */
+  earlier?: string[];
   /** A first attempt that couldn't be drawn, and what was wrong. */
   failed?: { source: string; error: string };
 }

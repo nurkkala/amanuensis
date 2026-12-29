@@ -318,3 +318,22 @@
     display: none;
   }
 }
+.model-picker {
+  margin-top: 10px;
+}
+.model-picker select {
+  width: 100%;
+  margin: 0;
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+}
+.model-picker .other {
+  border-color: var(--accent);
+  background-color: var(--accent-soft);
+}
+.model-picker p {
+  margin: 4px 0 0;
+}
+.studio-show {
+  margin-top: 10px;
+}
