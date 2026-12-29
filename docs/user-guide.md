@@ -297,12 +297,14 @@ Fields Amanuensis doesn't use, such as `author`, `bibliography` or `tags`, stay 
 
 When you pause after finishing a paragraph, Amanuensis reads it and may leave:
 
-- **Suggestions**, underlined in the text and listed in the **Margin** tab: clarity, correctness, concision, terminology, structure, evidence and more. Each card explains why. **Accept** applies the change; **Dismiss** removes it, and Amanuensis won't suggest the same thing again. Hover over a card to see the passage it refers to; click underlined text to see its card. **Reply** lets you disagree, ask why, or ask for other wording: Amanuensis answers on the card, and may change its suggestion or agree to withdraw it. The conversation is kept with the document's other notes.
+- **Suggestions**, underlined in the text and listed in the **Margin** tab: clarity, correctness, concision, terminology, structure, evidence and more. Each card explains why. **Make this change** applies the change; **Dismiss** removes it, and Amanuensis won't suggest the same thing again. Hover over a card to see the passage it refers to; click underlined text to see its card. **Reply** lets you disagree, ask why, or ask for other wording: Amanuensis answers on the card, and may change its suggestion or agree to withdraw it. The conversation is kept with the document's other notes.
 - **Factual claims**, checked against the web automatically. Each gets a verdict (Supported, Partly supported, Disputed, Refuted or Unverifiable), sources with short quotes, and suggested wording where needed. **Use this wording** replaces the claim; **Cite** next to a source adds it to your references and inserts a citation.
 
 The bottom of every card says which AI produced it, for example "Suggested by Claude Code CLI · claude-opus-5-6". A claim found by one AI and checked by another names both. Research, document reviews, alignment checks and outline proposals are labeled the same way.
 
 It only reviews a paragraph once it reads as finished (it ends with punctuation, or you've moved on), and only paragraphs you've changed: opening a document doesn't trigger reviews of everything in it. If you edit a paragraph while it's being reviewed, that review is canceled and redone.
+
+**What you decide stays decided.** Changes you accept from a card don't set off another review. When you edit a paragraph that has already been reviewed, the next review comments only on the sentences you changed, plus outright errors in the rest. No review will undo a change you accepted, rework its wording as a matter of taste, or repeat a suggestion you dismissed. To have a whole paragraph read afresh, use **Review paragraph**; your decisions still hold there. They're kept with the document's other notes.
 
 The watching mode is in the status bar; click it to cycle through:
 

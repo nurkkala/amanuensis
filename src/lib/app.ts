@@ -6,6 +6,7 @@ import type { Alignment, Author, BackendStatus, DocContext, DocReview, Research,
 import { isLibraryUrl } from "../../shared/library";
 import type { CitationRun } from "./citationCheck";
 import { emptyMeta, type DocMeta } from "./doc";
+import type { Accepted } from "./settled";
 import { createStore } from "./store";
 
 export type Tab = "margin" | "outline" | "checks" | "research" | "chat" | "sources";
@@ -78,6 +79,8 @@ export interface AppState {
   chat: ChatMessage[];
   seen: Source[];
   dismissed: string[];
+  /** Suggested changes the author has made. */
+  accepted: Accepted[];
   settingsOpen: boolean;
   focus: boolean;
   theme: "light" | "dark";
@@ -99,6 +102,7 @@ export const app = createStore<AppState>({
   chat: [],
   seen: [],
   dismissed: [],
+  accepted: [],
   settingsOpen: false,
   focus: false,
   theme: (localStorage.getItem("am-theme") as "light" | "dark") ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"),

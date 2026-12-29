@@ -99,7 +99,7 @@ describe("replying to a margin note", () => {
     await replyToNote(get(), "Use its real name");
     expect(get().suggestion!.replacement).toBe("kube-scheduler");
     expect(get().thread!.map((t) => t.content)).toEqual(["Use its real name", "Fair."]);
-    const saved = JSON.parse(JSON.stringify(capture(editor.state.doc, { annos: annoState(editor).annos, research: [], chat: [], seen: [], dismissed: [] })));
+    const saved = JSON.parse(JSON.stringify(capture(editor.state.doc, { annos: annoState(editor).annos, research: [], chat: [], seen: [], dismissed: [], accepted: [] })));
     expect(restore(saved, editor.state.doc)!.annos[0].thread).toHaveLength(2);
     vi.spyOn(api, "noteReply").mockRejectedValue(new Error("offline"));
     await replyToNote(get(), "And now?");

@@ -18,6 +18,7 @@ import {
   type Settings,
   type Source,
   type StreamEvent,
+  type Settled,
 } from "../shared/schemas.js";
 import type { Backend, ChatTurn } from "./backends/types.js";
 import * as P from "./prompts.js";
@@ -116,10 +117,10 @@ function groundSources(sources: Source[], hits: SearchHit[]): Source[] {
 
 // ------------------------------------------------------------ tasks
 
-export async function review(backend: Backend, ctx: DocContext, passage: string, before: string, dismissed: string[], signal?: AbortSignal) {
+export async function review(backend: Backend, ctx: DocContext, passage: string, before: string, settled: Settled, signal?: AbortSignal) {
   const { data } = await backend.generateJson({
     system: P.persona(ctx),
-    prompt: P.reviewPrompt(passage, before, dismissed),
+    prompt: P.reviewPrompt(passage, before, settled),
     schema: ReviewSchema,
     name: "review",
     web: false,

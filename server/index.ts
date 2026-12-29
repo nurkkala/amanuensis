@@ -2,7 +2,7 @@ import { rewriteRoutes } from "./routes/rewrite.js";
 import express from "express";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import type { Role } from "../shared/schemas.js";
+import type { Role, Settled } from "../shared/schemas.js";
 import type { ChatTurn } from "./backends/types.js";
 import { describeError } from "./errors.js";
 import { abortOnClose, ctxOf, json, sse } from "./http-helpers.js";
@@ -71,9 +71,16 @@ app.post(
 
 const role = (r: Role) => backendFor(r);
 
+const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x) => typeof x === "string") : []);
+const settledOf = (b: Record<string, unknown>): Settled => ({
+  dismissed: strings(b.dismissed),
+  accepted: (Array.isArray(b.accepted) ? b.accepted : []).filter((a) => typeof a?.was === "string" && typeof a?.now === "string"),
+  changed: Array.isArray(b.changed) ? strings(b.changed) : undefined,
+});
+
 app.post(
   "/api/review",
-  json((req, _res, signal) => tasks.review(role("watcher"), ctxOf(req), String(req.body.passage ?? ""), String(req.body.before ?? ""), req.body.dismissed ?? [], signal), "Paragraph review"),
+  json((req, _res, signal) => tasks.review(role("watcher"), ctxOf(req), String(req.body.passage ?? ""), String(req.body.before ?? ""), settledOf(req.body), signal), "Paragraph review"),
 );
 
 app.post(

@@ -3,7 +3,7 @@
 import type { Editor } from "@tiptap/core";
 import type { FactCheck, Source, WritingMode } from "../../shared/schemas";
 import { annoState, dispatchAnno, textAt, type Annotation } from "../editor/annotations";
-import { allBlocks, locate, reviewableBlocks, surroundings, textBefore, trimOverlap, type BlockText } from "../editor/textmap";
+import { allBlocks, blockText, locate, reviewableBlocks, surroundings, textBefore, trimOverlap, type BlockText } from "../editor/textmap";
 import { api, stream } from "./api";
 import { app, bumpActivity, docContext, editorRef, rememberSources, reportError, toast, type ResearchItem } from "./app";
 import { isLibraryUrl } from "../../shared/library";
@@ -11,6 +11,7 @@ import { keepBefore } from "./saving";
 import { citeLibrarySource, wantsLibrary, withLibraryCitations } from "./library";
 import { citeSource } from "./references";
 import { allowed, noteChoice } from "./checkup";
+import { acceptedChange, changedSentences, dismissal, sentences, touches, unsettled } from "./settled";
 import { hash, uid } from "./store";
 
 const MIN_CHARS = 40;
@@ -19,6 +20,8 @@ const SETTLED = /[.!?:;)\]"'”’]\s*$/;
 class Watcher {
   private editor: Editor | null = null;
   private reviewed = new Set<string>();
+  /** Sentences that a review has read, so that a second look keeps to what has changed. */
+  private read = new Set<string>();
   private inflight = new Map<string, AbortController>();
   private timer: ReturnType<typeof setTimeout> | undefined;
   private lastEdit = 0;
@@ -31,6 +34,7 @@ class Watcher {
     this.editor = editor;
     this.abortAll();
     this.reviewed.clear();
+    this.read.clear();
     for (const b of reviewableBlocks(editor.state.doc)) this.reviewed.add(hash(b.text));
   }
 
@@ -39,13 +43,22 @@ class Watcher {
     this.editor = null;
   }
 
-  /** Run a mechanical edit (a spelling made consistent) without having the changed paragraphs reviewed again. */
+  /** Run an edit of Amanuensis's own (a suggestion accepted, a spelling made consistent) without having the changed paragraphs reviewed again. */
   keepReviewed(edit: () => void) {
-    const blocks = () => (this.editor ? reviewableBlocks(this.editor.state.doc).map((b) => hash(b.text)) : []);
+    const blocks = () => (this.editor ? reviewableBlocks(this.editor.state.doc).map((b) => b.text) : []);
     const before = blocks();
     edit();
     const after = blocks();
-    if (after.length === before.length) after.forEach((h, i) => this.reviewed.has(before[i]) && this.reviewed.add(h));
+    if (after.length !== before.length) return;
+    after.forEach((text, i) => {
+      if (text === before[i] || !this.reviewed.has(hash(before[i]))) return;
+      this.reviewed.add(hash(text));
+      if (sentences(before[i]).some((s) => this.read.has(s.text))) this.markRead(text);
+    });
+  }
+
+  private markRead(text: string) {
+    for (const s of sentences(text)) this.read.add(s.text);
   }
 
   private abortAll() {
@@ -108,21 +121,29 @@ class Watcher {
     bumpActivity("reviewing", 1);
     try {
       const before = textBefore(editor.state.doc, b.pos);
-      const result = await api.review(docContext(), b.text, before, app.get().dismissed.slice(-30), ctl.signal);
+      // Asked for by the author, it's a full review; otherwise a second look keeps to what has changed.
+      const changed = force ? null : changedSentences(b.text, this.read);
+      const { accepted, dismissed } = app.get();
+      const settled = { dismissed: dismissed.slice(-30), accepted: accepted.slice(-30).map(({ was, now }) => ({ was, now })), changed: changed?.map((s) => s.text) };
+      const result = await api.review(docContext(), b.text, before, settled, ctl.signal);
       if (ctl.signal.aborted || this.editor !== editor) return;
       // Find the block again: it may have moved, or changed (then it'll be reviewed again).
       const current = reviewableBlocks(editor.state.doc).find((x) => hash(x.text) === h);
       this.reviewed.add(h);
+      this.markRead(b.text);
       if (!current) return;
       const now = Date.now();
       const annos: Annotation[] = [];
-      for (const s of allowed(result.suggestions)) {
+      const fresh = (quote: string) => !changed || touches(current.text, quote, changed);
+      // Read again: the author may have decided something while the review was under way.
+      for (const s of unsettled(allowed(result.suggestions), current.text, app.get().accepted, app.get().dismissed)) {
+        if (s.severity !== "important" && !fresh(s.quote)) continue;
         const r = locate(current, s.quote);
         if (r) annos.push({ id: uid(), ...r, text: textAt(editor, r.from, r.to), type: "suggestion", suggestion: s, author: result.author, createdAt: now });
       }
       const { mode, autoFactCheck } = this.settings;
       for (const c of result.claims) {
-        const r = locate(current, c.quote);
+        const r = fresh(c.quote) && locate(current, c.quote);
         if (!r) continue;
         const cached = this.facts.get(c.claim);
         const anno: Annotation = {
@@ -139,7 +160,15 @@ class Watcher {
         const worth = c.checkworthiness === "high" || (mode === "active" && c.checkworthiness === "medium");
         if (!cached && autoFactCheck && worth) this.queueFact(anno.id);
       }
-      dispatchAnno(editor, { type: "add", annos, replaceRange: { from: current.pos, to: current.end } });
+      if (changed) {
+        // Notes on the sentences that haven't changed still stand.
+        const spans = changed.map((s) => ({ from: current.map[s.from], to: current.map[s.to - 1] + 1 }));
+        const old = annoState(editor).annos.filter((a) => a.type === "suggestion" && a.from >= current.pos && a.to <= current.end);
+        const gone = old.filter((a) => spans.some((s) => a.from < s.to && a.to > s.from));
+        const standing = old.filter((a) => !gone.includes(a));
+        dispatchAnno(editor, { type: "remove", ids: gone.map((a) => a.id) });
+        dispatchAnno(editor, { type: "add", annos: annos.filter((n) => n.type !== "suggestion" || !standing.some((a) => a.from < n.to && a.to > n.from)) });
+      } else dispatchAnno(editor, { type: "add", annos, replaceRange: { from: current.pos, to: current.end } });
       this.pumpFacts();
     } catch (err) {
       if (!ctl.signal.aborted) reportError(err);
@@ -234,21 +263,53 @@ export function checkSelection() {
   app.set({ tab: "margin" });
 }
 
+/**
+ * Make a change that Amanuensis suggested. It counts as settled: the paragraph isn't reviewed again for it,
+ * and later reviews may not undo it.
+ */
+function settle(editor: Editor, a: Annotation, edit: () => void) {
+  const around = () => {
+    const $at = editor.state.doc.resolve(a.from);
+    return $at.depth ? blockText($at.node(1), $at.before(1)) : null;
+  };
+  const old = around();
+  const size = editor.state.doc.content.size;
+  // A claim goes when its text changes. One that only has its wording changed inside it still stands.
+  const claims = annoState(editor).annos.filter((c) => c.type === "claim" && c.id !== a.id && c.from <= a.from && c.to >= a.to);
+  watcher.keepReviewed(edit);
+  const now = around();
+  const at = old ? old.map.indexOf(a.from) : -1;
+  const change = old && now && acceptedChange(old.text, now.text, at, old.text.slice(at, old.map.findLastIndex((p) => p < a.to) + 1));
+  if (!change) return;
+  app.set((s) => ({ accepted: [...s.accepted, change] }));
+  const grown = editor.state.doc.content.size - size;
+  const digits = (s: string) => s.match(/\d/g)?.join("") ?? "";
+  const kept = claims.flatMap((c): Annotation[] => {
+    const to = c.to + grown;
+    const text = to > c.from ? textAt(editor, c.from, to) : "";
+    // With other numbers in it, what was found about the claim no longer holds.
+    return text.trim() && digits(text) === digits(c.text) ? [{ ...c, to, text }] : [];
+  });
+  if (kept.length) dispatchAnno(editor, { type: "add", annos: kept });
+}
+
 export function applySuggestion(a: Annotation) {
   const editor = ed();
   const s = a.suggestion;
   if (!s) return;
   if (textAt(editor, a.from, a.to) !== a.text) return toast("That text has changed since the suggestion was made.");
   const markup = /[$*`_[\]]/.test(s.replacement);
-  if (markup) {
-    editor.chain().focus().insertContentAt({ from: a.from, to: a.to }, s.replacement, { contentType: "markdown" }).run();
-  } else {
-    editor.chain().focus().command(({ tr }) => {
-      if (s.replacement) tr.insertText(s.replacement, a.from, a.to);
-      else tr.delete(a.from, a.to);
-      return true;
-    }).run();
-  }
+  settle(editor, a, () => {
+    if (markup) {
+      editor.chain().focus().insertContentAt({ from: a.from, to: a.to }, s.replacement, { contentType: "markdown" }).run();
+    } else {
+      editor.chain().focus().command(({ tr }) => {
+        if (s.replacement) tr.insertText(s.replacement, a.from, a.to);
+        else tr.delete(a.from, a.to);
+        return true;
+      }).run();
+    }
+  });
   dispatchAnno(editor, { type: "remove", ids: [a.id] });
   noteChoice(s, "accepted");
 }
@@ -275,7 +336,7 @@ export async function replyToNote(a: Annotation, message: string) {
 }
 
 export function dismiss(a: Annotation) {
-  if (a.suggestion) app.set((s) => ({ dismissed: [...s.dismissed, `${a.suggestion!.quote} → ${a.suggestion!.replacement || a.suggestion!.explanation}`] }));
+  if (a.suggestion) app.set((s) => ({ dismissed: [...s.dismissed, dismissal(a.suggestion!)] }));
   dispatchAnno(ed(), { type: "remove", ids: [a.id] });
   if (a.suggestion) noteChoice(a.suggestion, "dismissed");
 }
@@ -293,7 +354,7 @@ export function applyCorrection(a: Annotation) {
   if (!correction) return;
   const editor = ed();
   // The correction rewrites the claim's sentence; replace the claim's span.
-  editor.chain().focus().insertContentAt({ from: a.from, to: a.to }, withLibraryCitations(correction), { contentType: "markdown" }).run();
+  settle(editor, a, () => editor.chain().focus().insertContentAt({ from: a.from, to: a.to }, withLibraryCitations(correction), { contentType: "markdown" }).run());
 }
 
 /** Add a source to the bibliography and cite it at `pos` (default: cursor). */

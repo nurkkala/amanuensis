@@ -23,7 +23,7 @@ function find(d: ReturnType<typeof doc>, text: string, n = 0) {
   for (let k = 0; k <= n; k++) i = flat.text.indexOf(text, i + 1);
   return { from: flat.pos[i], to: flat.pos[i + text.length - 1] + 1 };
 }
-const live = (patch: Partial<LiveState> = {}): LiveState => ({ annos: [], research: [], chat: [], seen: [], dismissed: [], ...patch });
+const live = (patch: Partial<LiveState> = {}): LiveState => ({ annos: [], research: [], chat: [], seen: [], dismissed: [], accepted: [], ...patch });
 const claim = (d: ReturnType<typeof doc>, text: string, n = 0, more: Partial<Annotation> = {}): Annotation => ({
   id: `${text}${n}`,
   ...find(d, text, n),

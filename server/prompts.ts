@@ -1,5 +1,5 @@
 import { DEFAULT_LEVEL, LEVELS, levelsBelow, type Level } from "../shared/curriculum.js";
-import type { DocContext, WritingMode } from "../shared/schemas.js";
+import type { DocContext, Settled, WritingMode } from "../shared/schemas.js";
 
 const MODE_GUIDANCE: Record<WritingMode, string> = {
   technical: `This is technical documentation. Value precision over flourish: one term per concept, used consistently; defined acronyms; concrete examples; numbered steps for procedures; units on every quantity; no ambiguity about who does what. Prefer active voice and the imperative for instructions.`,
@@ -37,14 +37,18 @@ export function persona(ctx: DocContext): string {
     .join("\n\n");
 }
 
-export function reviewPrompt(passage: string, before: string, dismissed: string[]): string {
+export function reviewPrompt(passage: string, before: string, { dismissed, accepted, changed }: Settled): string {
   return [
     before ? `Text just before the passage (for context only, do not review it):\n<context>\n${before}\n</context>` : "",
     `Passage the author has just written:\n<passage>\n${passage}\n</passage>`,
     `Review the passage. Return:
 - "suggestions": at most 5, only ones a skilled editor in this field would actually make. Each "quote" must be copied verbatim from the passage, character for character, and be as short as possible while still unique. Give a "replacement" whenever a concrete rewrite is possible; it replaces exactly the quoted text, so it must fit grammatically. Use severity "important" only for errors (wrong facts, broken logic, incorrect units, grammar mistakes), "suggest" for clear improvements, "info" for optional ideas. Use kind "evidence" when a claim needs support or a citation, and "enhancement" for substantive additions (an example, a figure, a missing step, a counter-argument).
 - "claims": up to 3 factual claims about the real world in the passage that are worth verifying (numbers, dates, attributions, scientific or technical statements). Skip common knowledge, opinions and statements already carrying a citation unless they look wrong.
-Empty arrays are a perfectly good answer for a passage that is fine.`,
+Empty arrays are a perfectly good answer for a passage that is fine. Don't suggest a change only because another wording is possible.`,
+    changed
+      ? `You have reviewed this passage before. ${changed.length ? `Only these sentences are new or changed since then:\n<changed>\n${changed.join("\n")}\n</changed>\nKeep to them. In the rest of the passage` : "No sentence in it is new. In it"}, report only outright errors, with severity "important".`
+      : "",
+    accepted.length ? `The author has already made these changes at your suggestion. That wording is settled: don't change it back or rework it.\n${accepted.map((a) => `- "${a.was}" became "${a.now}"`).join("\n")}` : "",
     dismissed.length ? `The author has already dismissed these suggestions; don't repeat them:\n${dismissed.map((d) => `- ${d}`).join("\n")}` : "",
   ]
     .filter(Boolean)

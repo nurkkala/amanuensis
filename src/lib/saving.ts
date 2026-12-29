@@ -84,7 +84,7 @@ function place(work: () => void) {
 function showFresh(editor: Editor, markdown: string) {
   const { meta, body } = splitFrontMatter(markdown);
   place(() => {
-    app.set({ meta, research: [], chat: [], seen: [], dismissed: [], proposal: null });
+    app.set({ meta, research: [], chat: [], seen: [], dismissed: [], accepted: [], proposal: null });
     editor.commands.setContent(body, { contentType: "markdown", emitUpdate: false });
     const { schema, doc, plugins } = editor.state;
     editor.view.updateState(EditorState.create({ schema, doc, plugins }));
@@ -309,8 +309,8 @@ let lastNotes = "";
 let notesTimer: ReturnType<typeof setTimeout> | undefined;
 
 function notesText(editor: Editor) {
-  const { research, chat, seen, dismissed } = app.get();
-  return JSON.stringify(capture(editor.state.doc, { annos: annoState(editor).annos, research, chat, seen, dismissed }));
+  const { research, chat, seen, dismissed, accepted } = app.get();
+  return JSON.stringify(capture(editor.state.doc, { annos: annoState(editor).annos, research, chat, seen, dismissed, accepted }));
 }
 
 function scheduleNotes() {
@@ -374,7 +374,7 @@ export function watchWindow() {
   let prev = app.get();
   const unsubscribe = app.subscribe(() => {
     const now = app.get();
-    if (now.research !== prev.research || now.chat !== prev.chat || now.seen !== prev.seen || now.dismissed !== prev.dismissed) scheduleNotes();
+    if (now.research !== prev.research || now.chat !== prev.chat || now.seen !== prev.seen || now.dismissed !== prev.dismissed || now.accepted !== prev.accepted) scheduleNotes();
     prev = now;
   });
   const timer = setInterval(look, LOOK_EVERY);

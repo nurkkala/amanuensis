@@ -11,8 +11,7 @@ import type {
   Research,
   Review,
   Settings,
-  StreamEvent,
-} from "../../shared/schemas";
+  StreamEvent, Settled } from "../../shared/schemas";
 
 export interface DocInfo {
   id: string;
@@ -45,8 +44,8 @@ export const api = {
   createDoc: (title: string, mode: string, purpose = "", level?: string) => call<{ id: string }>("POST", "/api/docs", { title, mode, purpose, level }),
   deleteDoc: (id: string) => call<{ ok: boolean }>("DELETE", `/api/docs/${id}`),
 
-  review: (context: DocContext, passage: string, before: string, dismissed: string[], signal?: AbortSignal) =>
-    call<Review & { author?: Author }>("POST", "/api/review", { context, passage, before, dismissed }, signal),
+  review: (context: DocContext, passage: string, before: string, settled: Settled, signal?: AbortSignal) =>
+    call<Review & { author?: Author }>("POST", "/api/review", { context, passage, before, ...settled }, signal),
   factCheck: (context: DocContext, claim: string, sentence: string, signal?: AbortSignal) =>
     call<FactCheck & { author?: Author }>("POST", "/api/factcheck", { context, claim, sentence }, signal),
   research: (context: DocContext, passage: string, question: string, signal?: AbortSignal) =>

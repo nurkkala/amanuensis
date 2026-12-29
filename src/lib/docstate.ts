@@ -1,11 +1,12 @@
 // What Amanuensis remembers about a document besides its text: margin notes, research,
-// chat, sources seen and suggestions dismissed. Kept beside the document as state.json.
+// chat, sources seen, and suggestions accepted and dismissed. Kept beside the document as state.json.
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { z } from "zod";
 import { AlignmentSchema, ClaimSchema, DocReviewSchema, FactCheckSchema, ResearchSchema, SourceSchema, SuggestionSchema, type Source } from "../../shared/schemas";
 import type { Annotation } from "../editor/annotations";
 import type { ChatMessage, ResearchItem } from "./app";
 import { anchorFor, flatten, reanchor, type Anchor, type FlatText } from "./reanchor";
+import type { Accepted } from "./settled";
 import { hash } from "./store";
 
 type SavedAnno = Omit<Annotation, "from" | "to" | "text"> & { anchor: Anchor };
@@ -20,6 +21,7 @@ export interface SavedState {
   chat: ChatMessage[];
   seen: Source[];
   dismissed: string[];
+  accepted: Accepted[];
 }
 
 export interface LiveState {
@@ -28,6 +30,7 @@ export interface LiveState {
   chat: ChatMessage[];
   seen: Source[];
   dismissed: string[];
+  accepted: Accepted[];
 }
 
 export const INTERRUPTED = "This was interrupted when the document was closed.";
@@ -50,16 +53,17 @@ export function capture(doc: PMNode, live: LiveState): SavedState {
     chat: live.chat,
     seen: live.seen,
     dismissed: live.dismissed,
+    accepted: live.accepted,
   });
 }
 
 /** Keep the newest of everything, then drop the oldest of the largest until it fits. */
 export function bound(s: SavedState, limit = LIMIT): SavedState {
   // Research is kept newest first; the other lists newest last.
-  const out = { ...s, annos: s.annos.slice(-400), research: s.research.slice(0, 40), chat: s.chat.slice(-200), seen: s.seen.slice(-300), dismissed: s.dismissed.slice(-300) };
+  const out = { ...s, annos: s.annos.slice(-400), research: s.research.slice(0, 40), chat: s.chat.slice(-200), seen: s.seen.slice(-300), dismissed: s.dismissed.slice(-300), accepted: s.accepted.slice(-300) };
   const size = (v: unknown) => JSON.stringify(v).length;
   for (let guard = 0; guard < 60 && size(out) > limit; guard++) {
-    const largest = (["annos", "research", "chat", "seen", "dismissed"] as const).reduce((a, b) => (size(out[b]) > size(out[a]) ? b : a));
+    const largest = (["annos", "research", "chat", "seen", "dismissed", "accepted"] as const).reduce((a, b) => (size(out[b]) > size(out[a]) ? b : a));
     const list = out[largest] as unknown[];
     const keep = Math.floor(list.length / 2);
     Object.assign(out, { [largest]: keep === 0 ? [] : largest === "research" ? list.slice(0, keep) : list.slice(-keep) });
@@ -113,6 +117,8 @@ const ChatSchema = z.looseObject({
   streaming: z.boolean().optional().catch(undefined),
 });
 
+const AcceptedSchema = z.object({ was: z.string(), now: z.string(), before: z.string(), after: z.string() });
+
 /** The items of a list that make sense; damaged ones are left out. */
 function good<T>(shape: z.ZodType, list: unknown): T[] {
   return Array.isArray(list) ? list.flatMap((x) => (([r]) => (r.success ? [r.data as T] : []))([shape.safeParse(x)])) : [];
@@ -130,7 +136,7 @@ export function placeAnnos(saved: SavedAnno[], doc: PMNode, unchanged = false): 
 
 /** Turn a stored state into a live one. Never throws: what can't be used is dropped. */
 export function restore(raw: unknown, doc: PMNode): LiveState {
-  const empty: LiveState = { annos: [], research: [], chat: [], seen: [], dismissed: [] };
+  const empty: LiveState = { annos: [], research: [], chat: [], seen: [], dismissed: [], accepted: [] };
   try {
     if (!raw || typeof raw !== "object") return empty;
     const s = raw as Record<string, unknown>;
@@ -154,6 +160,7 @@ export function restore(raw: unknown, doc: PMNode): LiveState {
       chat: good<ChatMessage>(ChatSchema, s.chat).map((m) => (m.streaming ? { ...m, streaming: false, status: undefined, error: INTERRUPTED } : m)),
       seen: good<Source>(SourceSchema.loose(), s.seen),
       dismissed: good<string>(z.string(), s.dismissed),
+      accepted: good<Accepted>(AcceptedSchema, s.accepted),
     };
   } catch {
     return empty;

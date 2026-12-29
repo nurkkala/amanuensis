@@ -74,7 +74,7 @@ export function SuggestionCard({ anno, onDone }: { anno: Annotation; onDone?: ()
       <div className="card-actions">
         {s.replacement ? (
           <button className="btn btn-small btn-primary" onClick={() => (applySuggestion(anno), onDone?.())}>
-            <Icon name="check" size={14} /> Accept
+            Make this change
           </button>
         ) : null}
         <button className="btn btn-small" onClick={() => (dismiss(anno), onDone?.())}>

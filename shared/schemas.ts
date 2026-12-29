@@ -209,6 +209,16 @@ export interface DocContext {
   style?: string;
 }
 
+/** What a paragraph review should leave alone. */
+export interface Settled {
+  /** Suggestions turned down, as “quote → replacement”. */
+  dismissed: string[];
+  /** Suggested changes the author has made. */
+  accepted: { was: string; now: string }[];
+  /** For a second look: the sentences that are new since the last one. */
+  changed?: string[];
+}
+
 /** "openai" means a local server that speaks the OpenAI-compatible protocol (oMLX, LM Studio…), never a cloud API. */
 export type BackendKind = "ollama" | "openai" | "claude-cli" | "codex-cli" | "demo";
 export type Role = "watcher" | "researcher" | "writer";
