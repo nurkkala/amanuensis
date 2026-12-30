@@ -1,3 +1,4 @@
+import { CiteButton, useCiting } from "./CiteButton";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { parseLibraryUrl, type LibraryFile, type LibraryPage, type LibraryPassage } from "../../shared/library";
 import type { Source } from "../../shared/schemas";
@@ -425,33 +426,32 @@ document.addEventListener("click", (e) => {
 // ------------------------------------------------------------------ in cards and chat
 
 /** A source on a card that is a page of the author's own library. */
-export function LibrarySourceRow({ source, onCite }: { source: Source; onCite?: () => void }) {
+export function LibrarySourceRow({ source, onCite, at }: { source: Source; onCite?: () => unknown; at?: number }) {
   const place = parseLibraryUrl(source.url);
+  const c = useCiting(source, at, onCite);
   if (!place) return null;
   return (
-    <div className={`source stance-${source.stance}`}>
+    <div className={`source stance-${source.stance} ${c.cited ? "cited" : ""}`}>
       <div className="source-main">
         <button className="lib-title source-title" onClick={() => openLibrary(place.fileId, { n: place.n, highlight: source.quote })}>
           {source.title}, {place.where}
         </button>
-        <div className="source-host">
-          <span className={`stance-dot stance-${source.stance}`} title={source.stance} />
-          Your library
-          {source.stance !== "context" && <span className="muted"> · {source.stance}</span>}
-        </div>
-        {source.quote && <blockquote className="source-quote">{source.quote}</blockquote>}
+        {!c.shut && (
+          <div className="source-host">
+            <span className={`stance-dot stance-${source.stance}`} title={source.stance} />
+            Your library
+            {source.stance !== "context" && <span className="muted"> · {source.stance}</span>}
+          </div>
+        )}
+        {!c.shut && source.quote && <blockquote className="source-quote">{source.quote}</blockquote>}
       </div>
       <div className="lib-source-actions">
-        {source.quote && (
+        {!c.shut && source.quote && (
           <button className="btn btn-small btn-ghost" title="Insert these words with a citation at the cursor" onClick={() => citeLibrary(place, { quote: source.quote })}>
             Quote
           </button>
         )}
-        {onCite && (
-          <button className="btn btn-small btn-ghost" title="Add to references and cite here" onClick={onCite}>
-            Cite
-          </button>
-        )}
+        {onCite && <CiteButton c={c} again={at === undefined} />}
       </div>
     </div>
   );

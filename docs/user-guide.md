@@ -133,7 +133,7 @@ The editor works like a good word processor, and it saves Markdown underneath.
 - **The slash menu**: type `/` at the start of a line or after a space to insert headings, lists, code, tables, equations, citations, images, dividers and section notes, or to call Amanuensis. Keep typing to filter; Enter to choose.
 - **Math**: write inline math between dollar signs, like `$E = mc^2$`, or insert a display equation with `/equation`. Click any formula to edit it with a live preview.
 - **Code blocks** are syntax-highlighted.
-- **Citations**: `/citation` inserts a reference from the document's reference list; it shows as a number like [1]. See [References and citations](#references-and-citations).
+- **Citations**: `/citation` inserts a reference from the document's reference list; it shows as a number like [1]. Citations next to each other join into one, like [1, 2]. See [References and citations](#references-and-citations).
 - **Focus mode** (⌘.) hides everything but the page. **Dark mode** is the moon icon in the top bar.
 
 ---
@@ -304,7 +304,7 @@ Fields Amanuensis doesn't use, such as `author`, `bibliography` or `tags`, stay 
 When you pause after finishing a paragraph, Amanuensis reads it and may leave:
 
 - **Suggestions**, underlined in the text and listed in the **Margin** tab: clarity, correctness, concision, terminology, structure, evidence and more. Each card explains why. **Make this change** applies the change; **Dismiss** removes it, and Amanuensis won't suggest the same thing again. Hover over a card to see the passage it refers to; click underlined text to see its card. **Reply** lets you disagree, ask why, or ask for other wording: Amanuensis answers on the card, and may change its suggestion or agree to withdraw it. The conversation is kept with the document's other notes.
-- **Factual claims**, checked against the web automatically. Each gets a verdict (Supported, Partly supported, Disputed, Refuted or Unverifiable), sources with short quotes, and suggested wording where needed. **Use this wording** replaces the claim; **Cite** next to a source adds it to your references and inserts a citation.
+- **Factual claims**, checked against the web automatically. Each gets a verdict (Supported, Partly supported, Disputed, Refuted or Unverifiable), sources with short quotes, and suggested wording where needed. **Use this wording** replaces the claim; **Cite** next to a source adds it to your references and inserts a citation. A page is listed once, with every passage quoted from it, so the number of entries is the number of separate pages. Once a source is cited, its entry shrinks to one line marked **✓ Cited**; click that to see the passages again. ⌘Z, or deleting the citation, brings the whole entry back. Citing a source again in the same spot adds nothing; elsewhere in the document, it gets the same number.
 
 The bottom of every card says which AI produced it, for example "Suggested by Claude Code CLI · claude-opus-5-6". A claim found by one AI and checked by another names both. Research, document reviews, alignment checks and outline proposals are labeled the same way.
 

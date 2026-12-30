@@ -1,6 +1,8 @@
 import { Node, mergeAttributes } from "@tiptap/core";
 import { emptyIndex, lookup, renderRefs, targetName, type CrossRefIndex } from "../lib/crossref";
-import { parseCitation } from "../lib/pandoc";
+import { formatCitation, isCrossRef, parseCitation, type CiteItem } from "../lib/pandoc";
+import type { Node as PMNode } from "@tiptap/pm/model";
+import { Plugin } from "@tiptap/pm/state";
 import { isLabel } from "./crossrefs";
 
 declare module "@tiptap/core" {
@@ -95,9 +97,55 @@ export const Citation = Node.create({
     };
   },
 
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        // Citations that end up side by side become one, `[@a; @b]`: added, pasted, or left so by a deletion.
+        appendTransaction: (trs, old, state) => {
+          if (!trs.some((t) => t.docChanged) || trs.some((t) => t.getMeta("history$") || t.getMeta("addToHistory") === false)) return null;
+          const start = state.doc.content.findDiffStart(old.doc.content);
+          const end = state.doc.content.findDiffEnd(old.doc.content)?.a;
+          if (start === null || end === undefined) return null;
+          const runs = neighbors(state.doc, Math.min(start, end) - 1, Math.max(start, end) + 1);
+          if (!runs.length) return null;
+          const { tr } = state;
+          for (const r of runs.reverse()) tr.replaceWith(r.from, r.to, state.schema.nodeFromJSON(citationNode(formatCitation({ items: r.items, textual: false }))));
+          return tr;
+        },
+      }),
+    ];
+  },
+
   // Parsing is in markdown/lexer.ts, with the rest of Pandoc's inline syntax.
   renderMarkdown: (node) => citationSource(node.attrs),
 });
+
+/** Runs of two or more bracketed citations with nothing but spaces between them, in the blocks a range touches. */
+function neighbors(doc: PMNode, from: number, to: number) {
+  const out: { from: number; to: number; items: CiteItem[] }[] = [];
+  doc.nodesBetween(Math.max(0, from), Math.min(doc.content.size, to), (block, pos) => {
+    if (!block.isTextblock) return true;
+    let run: { from: number; to: number; items: CiteItem[]; n: number } | null = null;
+    const finish = () => {
+      if (run && run.n > 1) out.push(run);
+      run = null;
+    };
+    block.forEach((node, offset) => {
+      if (node.isText && !node.text!.trim()) return;
+      const parts = node.type.name === "citation" ? parseCitation(citationSource(node.attrs)) : null;
+      // A name in the sentence (`@key`) and "Figure 1" are words of the text, so they stay on their own.
+      if (!parts || parts.textual || parts.items.some((i) => isCrossRef(i.key))) return finish();
+      const at = pos + 1 + offset;
+      run ??= { from: at, to: at, items: [], n: 0 };
+      run.to = at + node.nodeSize;
+      run.n++;
+      for (const i of parts.items) if (!run.items.some((x) => x.key === i.key && x.prefix === i.prefix && x.suffix === i.suffix)) run.items.push(i);
+    });
+    finish();
+    return false;
+  });
+  return out;
+}
 
 /** Give every citation chip its number and tooltip. Call after each document change. */
 export function numberCitations(root: HTMLElement, references: { id: string; title: string; URL: string }[], index: CrossRefIndex = emptyIndex()) {
@@ -134,6 +182,8 @@ export function numberCitations(root: HTMLElement, references: { id: string; tit
       const { label, item } = labels[0];
       const detail = [label, item.suffix].filter(Boolean).join(", ");
       el.textContent = `@${item.key}${detail ? ` [${detail}]` : ""}`;
+    } else if (cited.every((i) => !i.prefix && !i.suffix)) {
+      el.textContent = `${xref && `${xref} `}[${labels.map((l) => l.label).sort((a, b) => Number(a) - Number(b)).join(", ")}]`;
     } else el.textContent = `${xref && `${xref} `}[${labels.map(({ label, item }) => `${item.prefix ? `${item.prefix} ` : ""}${label}${item.suffix}`).join("; ")}]`;
     el.title = tips.join("\n\n");
     el.classList.toggle("cite-textual", parts.textual);

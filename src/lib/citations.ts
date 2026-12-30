@@ -1,7 +1,9 @@
 // Where the document cites what, worked out from the document itself.
 import type { Editor } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
+import { citationNode, citationSource } from "../editor/citation";
 import { allBlocks } from "../editor/textmap";
+import { formatCitation, parseCitation } from "./pandoc";
 
 /** Figures, tables and equations use the same `@` syntax but aren't references. */
 const CROSSREF = /^(?:fig|tbl|tab|eq|sec|lst|thm|lem|def|exr|exm):/i;
@@ -132,23 +134,24 @@ export function renameCitations(editor: Editor, from: string, to: string): numbe
   return n;
 }
 
-/** Remove citations of one reference. Those that also cite others are left alone and counted. */
+/** Remove citations of one reference. Where others are cited with it, they stay. Any that can't be taken apart are counted as shared. */
 export function removeCitations(editor: Editor, key: string): { removed: number; shared: number } {
   const { tr } = editor.state;
   let removed = 0;
   let shared = 0;
-  const spots: { pos: number; size: number }[] = [];
+  const spots: { pos: number; size: number; rest: PMNode | null }[] = [];
   editor.state.doc.descendants((node, pos) => {
-    if (node.type.name !== "citation") return;
-    const keys = nodeKeys(node.attrs);
-    if (!keys.includes(key)) return;
-    if (keys.length > 1) shared++;
-    else spots.push({ pos, size: node.nodeSize });
+    if (node.type.name !== "citation" || !nodeKeys(node.attrs).includes(key)) return;
+    const parts = parseCitation(citationSource(node.attrs));
+    const items = parts?.items.filter((i) => i.key !== key) ?? [];
+    if (nodeKeys(node.attrs).length > 1 && !items.length) shared++;
+    else spots.push({ pos, size: node.nodeSize, rest: items.length ? editor.schema.nodeFromJSON(citationNode(formatCitation({ items, textual: false }))) : null });
   });
-  for (const { pos, size } of spots.reverse()) {
+  for (const { pos, size, rest } of spots.reverse()) {
     const before = editor.state.doc.textBetween(Math.max(0, pos - 1), pos, "\n", "\uFFFC");
+    if (rest) tr.replaceWith(pos, pos + size, rest);
     // Take the space in front too, so "recall [@a]." becomes "recall."
-    tr.delete(before === " " ? pos - 1 : pos, pos + size);
+    else tr.delete(before === " " ? pos - 1 : pos, pos + size);
     removed++;
   }
   if (removed) editor.view.dispatch(tr);

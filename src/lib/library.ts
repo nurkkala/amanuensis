@@ -5,6 +5,7 @@ import { locatorOf, parseLibraryUrl, type LibraryFile, type LibraryPage, type Li
 import type { Source } from "../../shared/schemas";
 import { app, editorRef, reportError, toast } from "./app";
 import { referenceFromSource } from "./doc";
+import { isCitedAt } from "./cited";
 import { createStore } from "./store";
 
 export const library = createStore<{ docId: string | null; files: LibraryFile[]; /** The file chat is about, if any. */ asking: string | null }>({ docId: null, files: [], asking: null });
@@ -153,6 +154,7 @@ export function citeLibrary(place: Pick<LibraryPlace, "fileId" | "where">, opts:
   const key = referenceFor(file);
   const cite = citationNodes(editor, citationMarkdown(editor, key, locatorOf(place.where))) ?? [];
   const quote = opts.quote?.replace(/\s+/g, " ").trim();
+  if (!quote && isCitedAt(editor.state.doc, opts.pos ?? editor.state.selection.to, { key, locator: locatorOf(place.where) })) return toast("That page is already cited here.");
   // A text node, not Markdown: characters like * and $ in a source must stay as they are.
   const content: JSONContent[] = quote ? [{ type: "text", text: quote.length > 300 ? `${quote} ` : `“${quote}” ` }, ...cite] : cite;
   const at = opts.pos ?? editor.state.selection.to;

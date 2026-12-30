@@ -360,12 +360,11 @@ export function applyCorrection(a: Annotation) {
 
 /** Add a source to the bibliography and cite it at `pos` (default: cursor). */
 export function cite(src: Source, pos?: number) {
-  if (isLibraryUrl(src.url)) return citeLibrarySource(src, pos);
-  void citeSource(src, pos);
+  return isLibraryUrl(src.url) ? citeLibrarySource(src, pos) : citeSource(src, pos);
 }
 
 export function citeAfterAnno(src: Source, a: Annotation) {
-  cite(src, a.to);
+  return cite(src, a.to);
 }
 
 // ------------------------------------------------------------------ research

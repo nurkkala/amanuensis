@@ -3,6 +3,8 @@ import { escapeMarkdown, escapeUrl, identify, plainText, sameWork, sanitizeKey, 
 import { parseBibliography, toBibtex } from "../../shared/bibtex";
 import type { Source } from "../../shared/schemas";
 import { app, editorRef, toast } from "./app";
+import { closeHistory } from "@tiptap/pm/history";
+import { afterCitations, isCitedAt } from "./cited";
 import { renameCitations } from "./citations";
 import type { Reference } from "./doc";
 import { mergeReference, referenceFromCsl, referenceToCsl, type Added } from "./reference";
@@ -46,15 +48,23 @@ export function importBibliography(text: string): Added[] {
   return out;
 }
 
-export function insertCitation(key: string, pos?: number) {
+/** Cite a reference at a position (default: the cursor). Returns false if it's cited there already. */
+export function insertCitation(key: string, pos?: number): boolean {
   const editor = editorRef.current;
-  if (!editor) return;
-  const at = pos ?? editor.state.selection.to;
+  if (!editor) return false;
+  const at = afterCitations(editor.state.doc, pos ?? editor.state.selection.to);
+  if (isCitedAt(editor.state.doc, at, { key })) {
+    toast("That source is already cited here.");
+    return false;
+  }
+  // Each citation is undone on its own, however quickly they were added.
+  editor.view.dispatch(closeHistory(editor.state.tr));
   const before = editor.state.doc.resolve(at).nodeBefore;
   // Pandoc needs a space between a word and the citation after it.
   const chain = editor.chain().focus();
   if (before?.isText && /[^\s([{“‘"'—–-]$/.test(before.text!)) chain.insertContentAt(at, " ").insertCitation(key, at + 1).run();
   else chain.insertCitation(key, at).run();
+  return true;
 }
 
 /** Told when a reference's key changes, for anything else that remembers keys (such as the library). */
@@ -87,7 +97,14 @@ export const bibtexFor = (refs: Reference[]) => refs.map((r) => toBibtex(referen
 
 const fromSource = (src: Source): CslItem => {
   const now = new Date();
-  return { type: "webpage", title: escapeMarkdown(src.title || src.url), URL: escapeUrl(src.url), accessed: { "date-parts": [[now.getFullYear(), now.getMonth() + 1, now.getDate()]] } };
+  const id = identify(src.url);
+  return { ...(id?.kind === "doi" ? { DOI: id.value } : id?.kind === "pmid" ? { PMID: id.value } : {}), type: "webpage", title: escapeMarkdown(src.title || src.url), URL: escapeUrl(src.url), accessed: { "date-parts": [[now.getFullYear(), now.getMonth() + 1, now.getDate()]] } };
+};
+
+/** The reference for something found by research, if the document has it. */
+export const referenceOf = (src: Source, refs: Reference[]) => {
+  const item = fromSource(src);
+  return refs.find((r) => sameWork(referenceToCsl(r), item));
 };
 
 /** Cite a source at a position (default: the cursor), looking up its full details first. */
@@ -99,8 +116,7 @@ export async function citeSource(src: Source, pos?: number) {
   let at = pos ?? editor.state.selection.to;
   const simple = fromSource(src);
   const id = identify(src.url);
-  if (id?.kind === "doi") simple.DOI = id.value;
-  const known = meta.references.find((r) => sameWork(referenceToCsl(r), simple));
+  const known = referenceOf(src, meta.references);
   let item = simple;
   let notice: WorkNotice | undefined;
   if (!known && id) {
@@ -125,6 +141,6 @@ export async function citeSource(src: Source, pos?: number) {
     if (editorRef.current !== editor || app.get().docId !== docId) return;
   }
   const ref = known ?? addReference(item, notice).ref;
-  insertCitation(ref.id, Math.min(at, editor.state.doc.content.size));
+  if (!insertCitation(ref.id, Math.min(at, editor.state.doc.content.size))) return;
   toast(notice?.kind === "retracted" ? `Cited, but note: this paper has been retracted.` : `Cited “${plainText(ref.title).slice(0, 60)}”`);
 }

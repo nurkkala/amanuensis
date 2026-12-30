@@ -1470,6 +1470,25 @@ select.input {
   color: var(--ink-2);
 }
 
+.source.cited .source-title {
+  font-weight: 450;
+  color: var(--ink-2);
+}
+.cite-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex: none;
+}
+.cite-done {
+  color: var(--v-supported);
+}
+.source-quote .stance-dot {
+  display: inline-block;
+  margin-right: 6px;
+  vertical-align: 2px;
+}
+
 .ask-row {
   display: flex;
   gap: 6px;

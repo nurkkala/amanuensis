@@ -14,6 +14,7 @@ import { AuthorLine, ClaimCard, SourceRow, SuggestionCard } from "./cards";
 import { confirmDialog, Icon, Markdown, Spinner } from "./common";
 import { CitationCheckCard } from "./CitationCheck";
 import { PassageButtons } from "./PassageChange";
+import { onePerPage } from "../lib/sources";
 import { ChatSourceChip } from "./Library";
 import { CheckCount, ChecksTab, LearnCard } from "./ChecksTab";
 import { OutlineTab } from "./OutlineTab";
@@ -234,7 +235,7 @@ function ResearchCard({ item }: { item: ResearchItem }) {
                 </div>
               )}
               <div className="sources">
-                {f.sources.map((s, j) => (
+                {onePerPage(f.sources).map((s, j) => (
                   <SourceRow key={j} source={s} onCite={() => cite(s)} />
                 ))}
               </div>
@@ -540,8 +541,8 @@ function ChatBubble({ m }: { m: ChatMessage }) {
       {m.by && <div className="muted small chat-by">{m.by}</div>}
       {!m.streaming && m.sources && m.sources.length > 0 && (
         <details className="chat-sources">
-          <summary>{m.sources.length} sources</summary>
-          {m.sources.map((s, i) => (
+          <summary>{onePerPage(m.sources).length === 1 ? "1 source" : `${onePerPage(m.sources).length} sources`}</summary>
+          {onePerPage(m.sources).map((s, i) => (
             <SourceRow key={i} source={s} onCite={() => cite(s)} />
           ))}
         </details>

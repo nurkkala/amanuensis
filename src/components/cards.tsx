@@ -4,6 +4,8 @@ import type { Annotation } from "../editor/annotations";
 import { applyCorrection, applySuggestion, citeAfterAnno, dismiss, focusAnno, watcher } from "../lib/amanuensis";
 import { authorText } from "../lib/models";
 import { isLibraryUrl } from "../../shared/library";
+import { onePerPage, type SourcePage } from "../lib/sources";
+import { CiteButton, useCiting } from "./CiteButton";
 import { LibrarySourceRow } from "./Library";
 import { hostOf, Icon, Spinner } from "./common";
 
@@ -134,8 +136,8 @@ export function ClaimCard({ anno }: { anno: Annotation }) {
           )}
           {r.sources.length > 0 && (
             <div className="sources">
-              {r.sources.map((s, i) => (
-                <SourceRow key={i} source={s} onCite={() => citeAfterAnno(s, anno)} />
+              {onePerPage(r.sources).map((s, i) => (
+                <SourceRow key={i} source={s} at={anno.to} onCite={() => citeAfterAnno(s, anno)} />
               ))}
             </div>
           )}
@@ -151,26 +153,37 @@ export function ClaimCard({ anno }: { anno: Annotation }) {
   );
 }
 
-export function SourceRow({ source, onCite }: { source: Source; onCite?: () => void }) {
-  if (isLibraryUrl(source.url)) return <LibrarySourceRow source={source} onCite={onCite} />;
+interface SourceRowProps {
+  source: Source & Partial<SourcePage>;
+  onCite?: () => unknown;
+  /** Where Cite puts it, when that isn't the cursor. It then counts as cited only if it's cited there. */
+  at?: number;
+}
+
+export const SourceRow = (p: SourceRowProps) => (isLibraryUrl(p.source.url) ? <LibrarySourceRow {...p} /> : <WebSourceRow {...p} />);
+
+function WebSourceRow({ source, onCite, at }: SourceRowProps) {
+  const c = useCiting(source, at, onCite);
+  const quotes = source.quotes ?? (source.quote ? [{ text: source.quote, stance: source.stance }] : []);
   return (
-    <div className={`source stance-${source.stance}`}>
+    <div className={`source stance-${source.stance} ${c.cited ? "cited" : ""}`}>
       <div className="source-main">
         <a href={source.url} target="_blank" rel="noopener noreferrer" className="source-title">
           {source.title || source.url}
         </a>
-        <div className="source-host">
+        {!c.shut && <div className="source-host">
           <span className={`stance-dot stance-${source.stance}`} title={source.stance} />
           {hostOf(source.url)}
-          {source.stance !== "context" && <span className="muted"> · {source.stance}</span>}
-        </div>
-        {source.quote && <blockquote className="source-quote">{source.quote}</blockquote>}
+          {source.mixed ? <span className="muted"> · supports and contradicts</span> : source.stance !== "context" && <span className="muted"> · {source.stance}</span>}
+        </div>}
+        {!c.shut && quotes.map((q, i) => (
+          <blockquote key={i} className="source-quote">
+            {source.mixed && q.stance !== "context" && <span className={`stance-dot stance-${q.stance}`} title={q.stance} />}
+            {q.text}
+          </blockquote>
+        ))}
       </div>
-      {onCite && (
-        <button className="btn btn-small btn-ghost" title="Add to references and cite here" onClick={onCite}>
-          Cite
-        </button>
-      )}
+      {onCite && <CiteButton c={c} again={at === undefined} />}
     </div>
   );
 }
