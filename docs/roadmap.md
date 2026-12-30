@@ -79,3 +79,23 @@ Future graph views, in priority order
 1. **Outcomes** — Show how one assessment supports multiple learning outcomes and which outcomes have no evidence.
 2. **Changes** — Follow a revision through dependent lessons, examples and assessments. Show converging paths to avoid counting a passage twice.
 3. **Reading** — Show the prerequisite sequence across the ordered documents in a project. Let authors inspect each step without leaving the sidebar.
+
+## Writing desk migration · December 30, 2026
+
+The [writing desk](user-guide.md#the-writing-desk) is the default. The conversation stays beside the manuscript. The author can ask a question, work directly on a passage, or inspect a connection without choosing a reviewer or opening a dashboard first. Each assistant proposal should show the change before approval. Keep the local and cloud controls conspicuous.
+
+### Checkpoints
+
+| Git reference | What it preserves |
+|---|---|
+| [baseline/codex-handoff](https://github.com/nurkkala/amanuensis/tree/baseline/codex-handoff) | The code at handoff on December 29, before the original review and implementation |
+| [baseline/writing-desk-redesign](https://github.com/nurkkala/amanuensis/tree/baseline/writing-desk-redesign) | The final classic workspace immediately before the interface migration |
+| [8cb6728](https://github.com/nurkkala/amanuensis/commit/8cb6728) | The working hybrid prototype using the live editor and model services |
+
+### What to evaluate while writing
+
+- Does the single contextual observation help at the right moment? Underlines, selected-passage notes and important concerns in the conversation use existing review records. Background model activity still respects the author's watcher and privacy settings.
+- Can an author predict what a request will do from the target and preview? Common English requests use local rules. Other wording falls back to conversation. Check requests that could mean either adding or replacing text.
+- Can a writer follow a term, evidence or learning outcome through a directed graph and return to the same conversation? Preserve React Flow for dependencies and relationships where arrows help.
+- Can an author trust the assistant with private material? Verify the actual model exchange in Behind the scenes and exercise cancellation before approving any external request.
+- Which specialist tools still require too much navigation? Keep Classic available during evaluation. In particular, review the older publishing, coordinated revision and teaching material workflows before removing them.

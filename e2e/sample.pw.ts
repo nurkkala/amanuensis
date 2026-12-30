@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { strFromU8, unzipSync } from "fflate";
 
 test("fresh sample courses have independent coverage and a student-only SQLite kit", async ({ page, request }) => {
-  await page.goto("/");
+  await page.goto("/?classic=1");
   const created = page.waitForResponse("**/api/samples/gallery");
   await page.getByRole("button", { name: "New sample course" }).click();
   const { id } = await (await created).json();
@@ -87,7 +87,7 @@ test("Preview and its printable document use dotted activity numbers", async ({ 
     "---\ntitle: Activity numbers\nmode: curriculum\ncurriculum-level: course\n---\n\n# Unit content {.unit}\n\n## Keys {.lesson}\n\n### Identify {.exercise}\n\n### Build {.lab}\n\n### Check {.assessment .formative}\n\n### Submit {.assessment .summative}";
   await request.put("/api/docs/" + id, { data: { markdown } });
   await page.addInitScript((id) => localStorage.setItem("am-doc", id), id);
-  await page.goto("/");
+  await page.goto("/?classic=1");
   await expect(page.locator(".section-pill").last()).toHaveText("U1 L1 Sum 1");
   await page.getByRole("tab", { name: "Preview" }).click();
   const body = page.frameLocator('iframe[title="The finished document"]').locator("body");

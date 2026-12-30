@@ -6,6 +6,10 @@ The editor and document store run on your machine. **Claude and Codex send promp
 
 [Private curriculum planning and cloud approval](#private-curriculum-planning-and-cloud-approval)
 
+**[Start with the writing desk](#the-writing-desk)** · [Inspect model activity](#activity)
+
+The writing desk opens by default. **Classic** in the toolbar opens the older interface for the same manuscript. Instructions that mention the Write, Explore, Review or Publish sidebar tabs, Trace, or Evidence map describe Classic. In the writing desk, use **Find a task** (⌘⇧P) to reach individual tools by name.
+
 **Contents**
 
 1. [Getting started](#getting-started)
@@ -49,11 +53,30 @@ Then open **http://localhost:5173**. Stop it with Ctrl-C.
 
 By default every AI job runs on the `claude` command-line tool, using your Claude subscription, so make sure you're logged in to it (`claude` in a terminal, then `/login` if asked). To use something else, see [Settings and AI backends](#settings-and-ai-backends).
 
-The screen has three parts:
+## The writing desk
 
-- **Documents** on the left (show or hide with ⌘\\).
-- **The editor** in the middle, with the document's title, its kind of writing and its purpose and audience at the top.
-- **Amanuensis panel** on the right. Switch between **Write**, **Explore**, **Review** and **Publish** while keeping the same editor and selection. **More tools** opens Annotations, Outline, Checks, Research, Chat and Sources. [Activity](#activity) records model requests. See [The writing workspace](#the-writing-workspace).
+**Contents** on the left follows the heading at the cursor. Open **Documents** to create or switch manuscripts. Search for a title or words from a passage, then choose a matching section. Drag a heading above or below another heading at the same depth to move it together with its subsections. Undo with ⌘Z.
+
+**Write** in the center. Select a phrase for **Ask**, **Revise** or **Evidence**. Select a whole section by clicking its numbered badge. **Document details** below the title opens the writing mode, purpose, audience and style notes.
+
+**Amanuensis** stays beside the manuscript. Press ⌘K and write a request. The label below the box shows how the desk interpreted it. Check the passage selector before sending. Use Shift-Enter for another line.
+
+| Try this | What happens |
+|---|---|
+| “Where do I introduce primary keys?” | A local graph connects the term to passages that define or use it. Follow a node to its section or choose **Expand**. |
+| “What supports this claim?” | Inspect saved sources and existing checks for the passage. |
+| “Rewrite this paragraph for a novice.” | Read the proposed changes. Refine the wording in conversation, edit the proposal yourself, discard it or choose **Apply revision**. |
+| “Combine these paragraphs.” | Select the passages first. Review the combined version before replacing them at the first location. |
+| “Draft an exercise for this lesson.” | Inspect a proposed addition. **Insert draft** places it at the cursor. |
+| “Would a learner know how to start this lab?” | Get an editorial answer. Ask follow-up questions in the same conversation. |
+
+**Review manuscript** prepares a request for three improvements. Edit the question before sending. **New conversation** starts fresh. The clock button opens saved conversations for this manuscript. Expand one and choose **Continue conversation**. Older messages from Classic remain available for reading.
+
+**What’s included?** explains what the model receives. Questions can include relevant library excerpts and up to three previous exchanges in the current conversation. Rewrites and drafts include nearby text and can include the latest reply. Document descriptions and outlines also travel with model requests. The web research checkbox applies to one question. Keep proprietary outcomes outside the manuscript in **Find a task → Plan a private unit**. See [private planning](#private-curriculum-planning-and-cloud-approval).
+
+**Course overview** at the foot of Contents opens lessons and learning outcomes. **Show linked passages** draws confirmed links in this document. Select a node to read it. **Check alignment** opens the complete matrix, including links that need another look.
+
+**Find a task** is the magnifying glass beside Amanuensis. Search by words like “sources”, “changes”, “materials”, “project” or “preflight”. The pulse button beside it opens **Behind the scenes** (⌘⌥B). Open it while a model is working to follow the response. Return to the conversation with **Back** or the same shortcut.
 
 **To change the width of a column**, drag the line between it and the editor. Double-click the line to go back to the usual width. The widths are remembered in this browser.
 
@@ -65,7 +88,7 @@ The status bar at the bottom shows the word count, whether the document is saved
 
 ## Documents
 
-**New document** (top left) asks for:
+**Documents → New document** asks for:
 
 - a **title**;
 - the **kind of writing**: Technical, Scientific, Engineering, Curriculum, Creative or General (see [Kinds of writing](#kinds-of-writing)); you can change it later;
@@ -73,7 +96,7 @@ The status bar at the bottom shows the word count, whether the document is saved
 
 Click a document in the list to open it. Documents save automatically, keep a history, and go to a trash you can restore from when you delete them: see [Saving, history and trash](#saving-history-and-trash).
 
-Under the title, **Purpose & audience** opens three fields Amanuensis takes into account in everything it does:
+Under the title, **Document details** opens three fields Amanuensis takes into account in everything it does:
 
 - **Purpose**: what the document is for.
 - **Audience**: who will read it.
@@ -86,9 +109,9 @@ Under the title, **Purpose & audience** opens three fields Amanuensis takes into
 Choose **New sample course** at the bottom of the document sidebar. Amanuensis opens an editable copy of [Relational Database Design](../examples/relational-design/README.md). The original stays in the repository. Choose the button again for a clean copy with a new name. Existing edits stay in the earlier copy.
 
 1. In **Unit 1**, find **U1 L1 Lab 1** and decide which *Low Tide* to ship. **Form** marks a formative check and **Sum** marks a graded assessment.
-2. Open **Trace → Outcomes**. Each of the eight learning outcomes has links to two topics, an exercise, a lab and both assessments. Follow a link to the passage it supports.
+2. Open **Course overview → Check alignment**. Each of the eight learning outcomes has links to two topics, an exercise, a lab and both assessments. Follow a link to the passage it supports.
 3. In **Unit 2**, compare the conceptual diagram with the physical one. The gallery can now store a separate wall label for each appearance of a print.
-4. Edit a lab, save and open **Trace → Changes**. The copy starts with a checkpoint so you can compare your revision immediately.
+4. Edit a lab, save and find “checkpoint” with ⌘⇧P. The copy starts with a checkpoint so you can compare your revision immediately.
 5. Choose **SQLite kit** in the sidebar for the original student course and practice files. The ZIP omits instructor notes and solutions. To distribute your own revisions, use the Student edition of your edited document.
 
 ## Saving, history and trash
@@ -369,6 +392,8 @@ You can always ask directly: **Review paragraph** in Annotations (⌘⇧↵), or
 ---
 
 ## The writing workspace
+
+This section covers Classic. See [the writing desk](#the-writing-desk) for the default interface.
 
 Click a paragraph or select text. The margin follows the current heading and shows its purpose, nearby evidence, open findings, calculated quantities and related learning outcomes when available. In a curriculum, a confirmed link means the author has accepted the relationship. It says nothing about a student's performance.
 
@@ -1058,12 +1083,12 @@ Only images in the document's own images folder can go into an export. Scripts a
 
 ## Activity
 
-The **Activity** tab of the panel (⌘⌥B) shows every exchange between Amanuensis and its AI models and tools, as it happens. It's useful for understanding what Amanuensis is doing, why something is slow, or what exactly it asked.
+The **Behind the scenes** pulse button beside Amanuensis (⌘⌥B) opens **Activity**. It shows every exchange between Amanuensis and its AI models and tools, as it happens. It's useful for understanding what Amanuensis is doing, why something is slow, or what exactly it asked.
 
 - Exchanges are grouped by what you did: a paragraph review, a fact-check, a rewrite, an outline proposal.
 - For each you can see the exact command that was run, the instructions and prompt sent to the model, the format its answer had to follow, its raw output (streaming in while it works), the final result, how long it took and how many tokens it used.
 - For local models it also shows the web searches and page reads that Amanuensis did on the model's behalf.
-- A number on the tab shows how many requests are in progress.
+- The pulse button lights up during requests. Classic shows a count on the Activity tab.
 - **Follow** jumps to each new exchange; the corners icon makes the view fill the window; drag the line between the list and the details to resize them (double-click it for the usual size); the bin deletes every entry.
 - **Delete one entry** with the × that appears when you point at it, or with the Delete key while it's selected. An entry still in progress can't be deleted. Deleting entries doesn't change your token and cost figures.
 
@@ -1073,7 +1098,7 @@ Activity keeps up to 400 exchanges in memory. Older finished exchanges expire wh
 
 ## Tokens, cost and limits
 
-The status bar shows how much of each subscription is used and how many tokens Amanuensis has used today. A subscription's meter follows whichever of its limits is closest to running out. It turns amber with a ⚠ at 75%, and red at 90%. Click it for the **Usage** dashboard:
+In the writing desk, open **Behind the scenes → Usage** for token counts, costs and limits. In Classic, the status bar shows how much of each subscription is used and how many tokens Amanuensis has used today. A subscription's meter follows whichever of its limits is closest to running out. It turns amber with a ⚠ at 75%, and red at 90%. Click it for the **Usage** dashboard:
 
 - **Subscriptions**: each limit, how much is used, and when it resets. These cover everything on your account, including work outside Amanuensis. Claude reports its figures with each answer, so they're as of your last request here, and appear after the first one. Codex is asked every 15 minutes, which uses none of your allowance; **Refresh** asks at once.
 - **Tokens, requests and cost** for today, 7 days, 30 days, or everything, with a chart by provider and tables by model and by kind of work.
@@ -1151,7 +1176,8 @@ Settings are saved in `data/settings.json`, readable only by you. Keys are maske
 | ⌘/ | Markdown view, and back to writing |
 | ⌘⌥P | Preview, and back to writing |
 | ⌘\\ | Show or hide documents |
-| ⌘⌥B | Activity, and back to the tab before it |
+| ⌘⌥B | Behind the scenes, and back to the previous view |
+| ⌘⇧P | Find a task in the writing desk |
 | ⌘, | Settings |
 
 On Windows and Linux, use Ctrl in place of ⌘.

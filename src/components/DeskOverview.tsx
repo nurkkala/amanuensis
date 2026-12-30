@@ -1,3 +1,4 @@
+import { trace } from "./openTrace";
 import type { Editor } from "@tiptap/core";
 import { useEffect, useMemo, useState } from "react";
 import type { Desk } from "../../shared/workshop";
@@ -25,11 +26,20 @@ export default function DeskOverview({
   const { doc } = editor.state;
   const [data, set] = useState<Desk>();
   const [failed, fail] = useState(false);
+  const [revision, refresh] = useState(0);
+  useEffect(() => {
+    const reload = () => refresh((n) => n + 1);
+    window.addEventListener("am-trace-update", reload);
+    return () => window.removeEventListener("am-trace-update", reload);
+  }, []);
   useEffect(() => {
     let live = true;
     deskFor(id, true)
       .then((d) => {
-        if (live) set(d);
+        if (live) {
+          set(d);
+          fail(false);
+        }
       })
       .catch(() => {
         if (live) fail(true);
@@ -37,7 +47,7 @@ export default function DeskOverview({
     return () => {
       live = false;
     };
-  }, [id]);
+  }, [id, revision]);
   const markdown = useMemo(() => (doc && sync.id === id ? currentMarkdown() : ""), [id, doc]);
   const model = useMemo(
     () => data && course([{ id, markdown, order: data.order, links: data.links }]),
@@ -46,6 +56,9 @@ export default function DeskOverview({
   return (
     <>
       <h2>Course overview</h2>
+      <button className="btn btn-small" onClick={() => trace("Outcomes", lesson ? headings.indexOf(lesson) : undefined)}>
+        Check alignment
+      </button>
       {!lessons.length && <p>Mark lesson headings to see their learning outcomes here.</p>}
       {failed && <p>I couldn't load the saved links for this course.</p>}
       {lessons.map((l) => {

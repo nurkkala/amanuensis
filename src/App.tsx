@@ -47,7 +47,7 @@ export function App() {
   },[]);
   const proposalId = useStore(app,s=>s.proposal?.id);
   useEffect(()=>{
-    if (deskMode && proposalId) { setPanel(true); app.set({focus:false}); }
+    if (deskMode && proposalId) { setPanel(true); app.set({focus:false,tab:"write"}); }
   },[proposalId]);
   const widths = useStore(columns, (s) => s);
 
@@ -67,6 +67,7 @@ export function App() {
         const last = new URLSearchParams(location.search).get("doc") ?? localStorage.getItem("am-doc");
         const pick = docs.find((d) => d.id === last) ?? docs[0];
         if (pick) app.set({ docId: pick.id });
+        else app.set({sidebar:true});
       })
       .catch(reportError);
     connectTrace(); // keeps the count of calls in progress current
@@ -76,6 +77,13 @@ export function App() {
     const onKey = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
       if (!mod) return;
+      if (deskMode && e.shiftKey && e.code==="KeyP" && app.get().docId && !app.get().preview && raw.get().text===null && !document.querySelector('[role="dialog"],dialog[open]')) {
+        e.preventDefault();
+        setPanel(true);
+        app.set({focus:false});
+        void import("./components/DeskCommands").then(m=>m.commands());
+        return;
+      }
       if (e.altKey && e.code === "KeyB") {
         e.preventDefault();
         toScenes.current();
@@ -133,6 +141,12 @@ export function App() {
   useEffect(() => {
     if (tab !== "scenes") before.current = tab;
   }, [tab]);
+  useEffect(() => {
+    if (deskMode && tab !== "write") {
+      setPanel(true);
+      app.set({focus:false});
+    }
+  },[tab]);
   const showPanel = panel && !focus && writing && !!docId;
   const toScenes = useRef(() => {});
   toScenes.current = () => {
@@ -240,11 +254,12 @@ function TopBar({ panel, setPanel }: { panel: boolean; setPanel: (v: boolean) =>
       <button className="btn btn-small btn-ghost desk-switch" onClick={async () => {
         if (!(await readyToLeave())) return;
         const url = new URL(location.href);
-        if (deskMode) url.searchParams.delete("desk");
-        else url.searchParams.set("desk", "1");
+        url.searchParams.delete("desk");
+        if (deskMode) url.searchParams.set("classic","1");
+        else url.searchParams.delete("classic");
         if (docId) url.searchParams.set("doc", docId);
         location.assign(url.href);
-      }}>{deskMode ? "Classic" : "Try new desk"}</button>
+      }}>{deskMode ? "Classic" : "Writing desk"}</button>
       <button className={`icon-btn ${focus ? "on" : ""}`} onClick={() => app.set({ focus: !focus })} title="Focus mode (⌘.)">
         <Icon name="focus" />
       </button>

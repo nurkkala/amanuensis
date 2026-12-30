@@ -10,7 +10,7 @@ async function open(page: Page) {
     "---\ntitle: Desk test\nmode: curriculum\n---\n\n## Foundations {.unit}\n\n### First {.lesson}\n\nFirst idea.\n\nKeep this passage.\n\nThird idea.\n\n### Second {.lesson}\n\nNever move this.\n\n### Third {.lesson}\n\nLast idea.";
   expect((await page.request.put("/api/docs/" + id, { data: { markdown } })).ok()).toBeTruthy();
   await page.addInitScript((id) => localStorage.setItem("am-doc", id), id);
-  await page.goto("/");
+  await page.goto("/?classic=1");
   const editor = page.locator(".ProseMirror").first();
   await expect(editor).toContainText("First idea.");
   await editor.getByText("First idea.").click();

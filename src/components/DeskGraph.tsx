@@ -1,3 +1,4 @@
+import { GraphDetails } from "./FocusGraph";
 import { useState } from "react";
 import type { AtlasIndex } from "../lib/atlas";
 import type { Step } from "../lib/course";
@@ -24,6 +25,7 @@ export default function DeskGraph({ index, initial, visit, close }: Props) {
       visit(h.step);
     },
   }));
+  const related = index.relations.filter((r) => r.label !== "Shares term" && (r.to === term || r.from === term));
   const family = index.relations.filter((r) => r.to === term && r.label === "Shares term");
   if (family.length)
     arcs.unshift(
@@ -77,6 +79,20 @@ export default function DeskGraph({ index, initial, visit, close }: Props) {
         <>
           <ConceptMap key={term} compact={!close} term={term} arcs={arcs} />
           <small>Follow a section to read it. Arrows point from the section to the term it defines or uses.</small>
+          {related.length > 0 && (
+            <GraphDetails label="Related concepts">
+              <ConceptMap
+                key={"related" + term}
+                term={term}
+                compact={!close}
+                arcs={related.map((r) => {
+                  const incoming = r.to === term;
+                  const other = incoming ? r.from : r.to;
+                  return { incoming, title: other, label: r.label, detail: r.evidence.title, open: () => set(other) };
+                })}
+              />
+            </GraphDetails>
+          )}
           {hits.length > 0 && (
             <details>
               <summary>Read matching passages</summary>

@@ -10,7 +10,7 @@ import { documentSignal } from "../lib/session";
 import { call } from "../lib/api";
 import { identity, localCandidate } from "../../shared/privacy";
 const blank: Unit = { outcomes: "", lessons: [], briefs: [] };
-export function PrivateUnit({ id }: { id: string }) {
+export function PrivateUnit({ id,expanded }: { id: string;expanded?:boolean }) {
   const settings = useStore(app, (s) => s.settings);
   const { trust, ask } = useStore(access, (s) => s);
   const local = settings?.backends.find((b) => localCandidate(b) && identity(b) === trust);
@@ -23,6 +23,14 @@ export function PrivateUnit({ id }: { id: string }) {
   const [busy, wait] = useState("");
   const [message, say] = useState("");
   const url = "/api/private/units/" + id;
+  useEffect(()=>{
+    if(!expanded) return;
+    let live=true;
+    void call<Records>("GET",url,undefined,documentSignal()).then(data=>{
+      if(live)load(data);
+    }).catch(error=>{if(live)say(String(error))});
+    return ()=>{live=false};
+  },[expanded,url]);
   const dirty = (item?.body ?? JSON.stringify(blank)) !== JSON.stringify(unit) || name !== (item?.name ?? "");
   useEffect(() => {
     if (!dirty) return;
@@ -79,9 +87,9 @@ export function PrivateUnit({ id }: { id: string }) {
   }
   return (
     <details
-      className="private-unit"
+      className="private-unit" open={expanded}
       onToggle={(e) => {
-        if (e.currentTarget.open && !records && !busy)
+        if (!expanded && e.currentTarget.open && !records && !busy)
           void run("Loading…", async () => load(await call("GET", url, undefined, documentSignal())));
       }}
     >

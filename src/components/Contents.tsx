@@ -5,7 +5,7 @@ import { app } from "../lib/app";
 import { useStore } from "../lib/store";
 import { raw } from "../lib/saving";
 import { numberHeadings } from "../lib/numbering";
-import { jumpToSection, sections } from "../lib/outline";
+import { jumpToSection, moveSection, sections } from "../lib/outline";
 import { useEditorTick } from "./Assistant";
 import { Sidebar } from "./Sidebar";
 import { Icon } from "./common";
@@ -41,6 +41,8 @@ function Tree({ editor }: { editor: Editor }) {
   useEffect(() => {
     here.current?.scrollIntoView({ block: "nearest" });
   }, [current?.title]);
+  const drag = useRef<{ index: number; source: typeof doc } | null>(null);
+  const [target, mark] = useState("");
   const top = Math.min(...heads.map((h) => h.level));
   const rows = [];
   let skipUntil = -1;
@@ -53,7 +55,43 @@ function Tree({ editor }: { editor: Editor }) {
     const open = expanded[i] ?? (h.pos <= selection.from && h.end > selection.from);
     if (branch && !open) skipUntil = h.end;
     rows.push(
-      <div key={i} className={active ? "leaf current" : "leaf"} style={{ paddingLeft: q ? 0 : (h.level - top) * 12 }}>
+      <div
+        key={i}
+        className={`leaf ${active ? "current" : ""} ${target === i + "b" ? "drag-before" : target === i + "a" ? "drag-after" : ""}`}
+        draggable={!q && !preview}
+        onDragStart={(e) => {
+          drag.current = { index: i, source: doc };
+          e.dataTransfer.effectAllowed = "move";
+          e.dataTransfer.setData("application/x-amanuensis-heading", String(i));
+        }}
+        onDragEnd={() => {
+          drag.current = null;
+          mark("");
+        }}
+        onDragOver={(e) => {
+          const start = drag.current;
+          if (!start || start.source !== doc || start.index === i || heads[start.index].level !== h.level) return;
+          e.preventDefault();
+          const rect = e.currentTarget.getBoundingClientRect();
+          mark(i + (e.clientY < rect.top + rect.height / 2 ? "b" : "a"));
+        }}
+        onDrop={(e) => {
+          const start = drag.current;
+          if (!start || start.source !== doc || heads[start.index].level !== h.level) return;
+          e.preventDefault();
+          drag.current = null;
+          mark("");
+          const item = heads[start.index];
+          const rect = e.currentTarget.getBoundingClientRect();
+          const destination = e.clientY < rect.top + rect.height / 2 ? h.pos : h.end;
+          if (destination >= item.pos && destination <= item.end) return;
+          moveSection(item.pos, destination);
+          set({});
+          jumpToSection(destination > item.pos ? destination - (item.end - item.pos) : destination);
+          editor.view.focus();
+        }}
+        style={{ paddingLeft: q ? 0 : (h.level - top) * 12 }}
+      >
         {branch && !q ? (
           <button
             className="fold"

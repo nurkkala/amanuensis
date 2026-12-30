@@ -1,3 +1,4 @@
+import { loadUsage, usageStore } from "../lib/usage";
 import { ResearchTab } from "./ResearchTab";
 import { capital, counted, everyOne, tally } from "../../shared/counts";
 import { authorText } from "../lib/models";
@@ -69,13 +70,36 @@ export function Assistant({hidden=false}:{hidden?:boolean}) {
   const annos = editor ? annoState(editor).annos : [];
   const researchCount = useStore(app, (s) => s.research.filter((r) => r.status === "running").length);
   const calls = useStore(traceStore, (s) => s.entries.filter((e) => e.status === "running").length);
-  if (deskMode) return (
-    <aside hidden={hidden} className="assistant companion" aria-label="Amanuensis">
-      <Suspense fallback={<Spinner />}>
-        {editor && id && <Companion key={id} editor={editor} id={id} send={sendChat} stop={() => chatCtl?.abort()} />}
-      </Suspense>
-    </aside>
-  );
+  if (deskMode) {
+    const title = TABS.find(t=>t.id===tab && t.id!=="chat")?.label;
+    return (
+      <aside hidden={hidden} className="assistant companion" aria-label="Amanuensis">
+        <Suspense fallback={<Spinner/>}>
+          <div className="companion-body" hidden={!!title}>
+            {editor && id && <Companion key={id} editor={editor} id={id} send={sendChat} stop={() => chatCtl?.abort()} />}
+          </div>
+        </Suspense>
+        {title && <>
+          <header className="companion-head">
+            <button className="desk-back" onClick={()=>app.set({tab:"write"})}>‹ Back</button>
+            {tab==="scenes" ? <>
+              <span className="grow">Behind the scenes</span>
+              <button className="btn btn-small" onClick={()=>{usageStore.set({open:true});void loadUsage()}}>Usage</button>
+            </> : title}
+          </header>
+          <Suspense fallback={<Spinner/>}>
+            {tab==="scenes" ? <Backstage/> : <div className="tab-body">
+              {tab==="margin" && <Margin annos={annos}/>}
+              {tab==="outline" && <OutlineTab/>}
+              {tab==="checks" && <ChecksTab/>}
+              {tab==="research" && <ResearchTab/>}
+              {tab==="sources" && <SourcesTab/>}
+            </div>}
+          </Suspense>
+        </>}
+      </aside>
+    );
+  }
   return (
     <aside className="assistant">
       <nav className="tabs" role="tablist" aria-label="Writing tools">
@@ -194,9 +218,9 @@ function Margin({ annos }: { annos: Annotation[] }) {
 
 let chatCtl: AbortController | null = null;
 
-export async function sendChat(text:string,markdown:string,web:boolean,backend:string,scoped:boolean,prior:ChatMessage[] = []){
-    const user: ChatMessage = { id: uid(), role: "user", content: text };
-    const reply: ChatMessage = { id: uid(), role: "assistant", content: "", streaming: true, sources: [] };
+export async function sendChat(text:string,markdown:string,web:boolean,backend:string,scoped:boolean,prior:ChatMessage[] = [], thread?:string){
+    const user: ChatMessage = { thread, id: uid(), role: "user", content: text };
+    const reply: ChatMessage = { thread, id: uid(), role: "assistant", content: "", streaming: true, sources: [] };
     const history = [...app.get().chat, user];
     app.set({ chat: [...history, reply] });
     const patch = (p: Partial<ChatMessage>) => app.set((s) => ({ chat: s.chat.map((m) => (m.id === reply.id ? { ...m, ...p } : m)) }));
@@ -209,11 +233,12 @@ export async function sendChat(text:string,markdown:string,web:boolean,backend:s
         "/api/chat",
         {
           context: docContext(),
+          desk:deskMode,
           markdown,
           messages: (scoped ? [...prior, user] : history).map((m) => ({ role: m.role, content: m.content })),
           web,
           backend,
-          ...(scoped ? {} : chatLibrary()),
+          ...(scoped && !deskMode ? {} : chatLibrary()),
         },
         (e) => {
           if (signal.aborted || !current()) return;

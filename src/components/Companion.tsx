@@ -1,7 +1,15 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type { Editor } from "@tiptap/core";
 import { annoState } from "../editor/annotations";
-import { acceptProposal, closeProposal, propose, selectionMarkdown } from "../lib/amanuensis";
+import {
+  acceptProposal,
+  closeProposal,
+  propose,
+  selectionMarkdown,
+  dismiss as dismissNote,
+  editProposal,
+  showVersion,
+} from "../lib/amanuensis";
 import { app, backendLabel, toast, type ChatMessage, type Proposal } from "../lib/app";
 import { buildAtlas } from "../lib/atlas";
 import { chatParts } from "../lib/chatParts";
@@ -9,20 +17,25 @@ import { course, type Step } from "../lib/course";
 import { deskIntent, findTerm, namedScope } from "../lib/deskIntent";
 import { jumpToSection, outcomesOf, sections } from "../lib/outline";
 import { currentMarkdown, sync } from "../lib/saving";
-import { useStore } from "../lib/store";
+import { traceStore } from "../lib/trace";
+import { uid, useStore } from "../lib/store";
 import { manuscript, contextAt } from "../lib/workspace";
 import type { sendChat } from "./Assistant";
 import { Icon, Markdown, Spinner } from "./common";
+import { ChatSourceChip } from "./Library";
+import { commands } from "./DeskCommands";
+
 import { DiffView } from "./DiffView";
 import { PassageButtons } from "./PassageChange";
 import { ProposalWarnings } from "./ProposalParts";
 import "../styles/desk.css";
 
+const Private = lazy(() => import("./PrivateUnit").then((m) => ({ default: m.PrivateUnit })));
 const Overview = lazy(() => import("./DeskOverview"));
 const Evidence = lazy(() => import("./DeskEvidence"));
 const Graph = lazy(() => import("./DeskGraph"));
 type Props = { editor: Editor; id: string; send: typeof sendChat; stop: () => void };
-type View = { kind: "conversation" | "overview" | "history" | "evidence" } | { kind: "graph"; term: string };
+type View = { kind: "conversation" | "overview" | "history" | "evidence" | "private" } | { kind: "graph"; term: string };
 const conversation = { kind: "conversation" } as const;
 
 function Revision({ p }: { p: Proposal }) {
@@ -34,11 +47,37 @@ function Revision({ p }: { p: Proposal }) {
       {done ? (
         <>
           <DiffView before={p.original ?? ""} after={p.text} empty="No wording changed." />
+          {p.versions && p.versions.length > 1 && (
+            <div className="row">
+              <button className="btn btn-small" disabled={!p.at} onClick={() => showVersion(p.at! - 1)}>
+                Earlier
+              </button>
+              {(p.at ?? 0) + 1} of {p.versions.length}
+              <button
+                className="btn btn-small"
+                disabled={p.at === p.versions.length - 1}
+                onClick={() => showVersion(p.at! + 1)}
+              >
+                Later
+              </button>
+            </div>
+          )}
           <ProposalWarnings p={p} />
           <details>
             <summary>Read the result</summary>
             <Markdown text={p.text} />
           </details>
+          <details>
+            <summary>Edit the proposal</summary>
+            <textarea
+              className="input"
+              rows={8}
+              aria-label="Edit proposed text"
+              value={p.text}
+              onChange={(e) => editProposal(e.target.value)}
+            />
+          </details>
+          <small>{p.versions?.[p.at ?? 0]?.by}</small>
         </>
       ) : p.error ? (
         <p role="alert">{p.error}</p>
@@ -108,6 +147,7 @@ function Turn({ m }: { m: ChatMessage }) {
 export default function Companion({ editor, id, send, stop }: Props) {
   const meta = useStore(app, (s) => s.meta);
   const messages = useStore(app, (s) => s.chat);
+  const running = useStore(traceStore, (s) => s.entries.some((entry) => entry.status === "running"));
   const p = useStore(app, (s) => s.proposal);
   const { doc } = editor.state;
   const model = useMemo(() => manuscript(doc), [doc]);
@@ -116,7 +156,8 @@ export default function Companion({ editor, id, send, stop }: Props) {
   const [input, type] = useState("");
   const [web, includeWeb] = useState(false);
   const [choice, choose] = useState("");
-  const [first, begin] = useState("");
+  const [threadId, begin] = useState("");
+  const [privateOpened, openPrivate] = useState(false);
   const [dismissed, dismiss] = useState<string[]>([]);
   const [snapshot, update] = useState("");
   const log = useRef<HTMLDivElement>(null);
@@ -124,16 +165,30 @@ export default function Companion({ editor, id, send, stop }: Props) {
   const curriculum = meta.mode === "curriculum";
   const busy = messages.some((m) => m.streaming);
   const options = Object.keys(ranges);
-  const scope = choice || namedScope(input) || options[0];
+  const [held, hold] = useState("");
+  // Keep a selection or paragraph from turning into the whole manuscript
+  // if the cursor moves while the author is composing a request.
+  const preferred = options[0];
+  const scope = choice || namedScope(input) || (input && held) || preferred;
   const blocks = ranges[scope];
-  const start = first ? messages.findIndex((m) => m.id === first) : -1;
-  const thread = start >= 0 ? messages.slice(start) : [];
+  const thread = threadId ? messages.filter((m) => m.thread === threadId) : [];
+  const tab = useStore(app, (s) => s.tab);
+  useEffect(() => {
+    if (tab === "chat") {
+      show(conversation);
+      begin("");
+      app.set({ tab: "write" });
+      area.current?.focus();
+    }
+  }, [tab]);
   const thinking = p?.status === "streaming" || busy;
   const lesson = model.headings.find((h) => h.pos === ranges.Lesson?.[0].from);
   const outcomes = useMemo(() => (curriculum && lesson ? outcomesOf(doc, lesson) : []), [doc, lesson, curriculum]);
-  const note = annoState(editor).annos.find(
+  const notes = annoState(editor).annos.filter(
     (a) => !a.withdrawn && a.suggestion && a.from >= (current?.pos ?? 0) && a.from < (current?.bodyEnd ?? doc.content.size),
   );
+  const note =
+    notes.find((a) => a.suggestion?.severity === "important") ?? notes.find((a) => a.from <= to && a.to >= from) ?? notes[0];
   const selected = doc.textBetween(from, to, " ");
   useEffect(() => {
     const t = setTimeout(() => {
@@ -171,17 +226,24 @@ export default function Companion({ editor, id, send, stop }: Props) {
         "”."
       : outcomes[0] || current?.intent);
   useEffect(() => {
+    const plan = () => {
+      openPrivate(true);
+      show({ kind: "private" });
+    };
+    window.addEventListener("am-private", plan);
     const overview = () => show({ kind: "overview" });
     const evidence = () => show({ kind: "evidence" });
     window.addEventListener("am-evidence", evidence);
     const ask = () => {
       show(conversation);
       choose("");
+      hold("");
       area.current?.focus();
     };
     window.addEventListener("am-overview", overview);
     window.addEventListener("am-ask", ask);
     return () => {
+      window.removeEventListener("am-private", plan);
       window.removeEventListener("am-evidence", evidence);
       window.removeEventListener("am-overview", overview);
       window.removeEventListener("am-ask", ask);
@@ -201,6 +263,7 @@ export default function Companion({ editor, id, send, stop }: Props) {
   function prepare(text: string, scope = "") {
     show(conversation);
     choose(scope);
+    hold(preferred);
     type(text);
     area.current?.focus();
   }
@@ -249,19 +312,33 @@ export default function Companion({ editor, id, send, stop }: Props) {
       const replace = intent === "revise";
       if (replace && !markdown.trim()) return toast("Select some text to revise.");
       const range = scope === "Selection" && blocks.length === 1 && blocks[0].from === from && blocks[0].to === to;
-      void propose(text, scope + " · " + (current?.title || meta.title), {
-        replace,
-        ...(range ? { range: blocks[0] } : { blocks }),
-        ...(!replace ? { insertAt: to } : {}),
-      });
+      const latest = thread.at(-1);
+      const instruction =
+        latest?.role === "assistant" && latest.content && !latest.error
+          ? text +
+            "\n\nPrevious editorial reply for context only, use it if relevant to this request:\n" +
+            latest.content.slice(0, 6000)
+          : text;
+      void propose(
+        instruction,
+        scope +
+          " · " +
+          (scope === "Document"
+            ? meta.title
+            : model.headings.find((h) => h.pos === blocks[0].from)?.title || current?.title || meta.title),
+        {
+          replace,
+          ...(range ? { range: blocks[0] } : { blocks }),
+          ...(!replace ? { insertAt: to } : {}),
+        },
+      );
     } else {
       const prior = thread
         .filter((m, i) => !m.error && !m.streaming && !(m.role === "user" && thread[i + 1]?.error))
         .slice(-6);
-      const pending = send(text, markdown, web, "", true, prior);
-      includeWeb(false);
-      if (!thread.length) begin(app.get().chat.at(-2)?.id ?? "");
-      void pending;
+      const next = threadId || uid();
+      begin(next);
+      void send(text, markdown, web, "", true, prior, next);
     }
     type("");
     choose("");
@@ -273,6 +350,19 @@ export default function Companion({ editor, id, send, stop }: Props) {
       <header className="companion-head">
         <Icon name="nib" size={19} /> Amanuensis
         <span className="grow" />
+        <button
+          className={"icon-btn desk-activity" + (running ? " running" : "")}
+          aria-label="Behind the scenes"
+          title="Behind the scenes · model activity (⌘⌥B)"
+          onClick={() => app.set({ tab: "scenes" })}
+        >
+          <Icon name="pulse" size={18} />
+        </button>
+        {!p && (
+          <button className="icon-btn" title="Find a task (⌘⇧P)" aria-label="Find a task" onClick={() => void commands()}>
+            <Icon name="search" size={16} />
+          </button>
+        )}
         {messages.length > 0 && !p && (
           <button className="icon-btn" title="Conversation history" onClick={() => show({ kind: "history" })}>
             <Icon name="history" size={16} />
@@ -280,9 +370,19 @@ export default function Companion({ editor, id, send, stop }: Props) {
         )}
       </header>
       <div className="desk-log" ref={log}>
+        {privateOpened && (
+          <div hidden={!!p || view.kind !== "private"}>
+            <button className="desk-back" onClick={() => show(conversation)}>
+              ‹ Back to conversation
+            </button>
+            <Suspense fallback={<Spinner />}>
+              <Private id={id} expanded />
+            </Suspense>
+          </div>
+        )}
         {p ? (
           <Revision p={p} />
-        ) : view.kind !== "conversation" ? (
+        ) : view.kind === "private" ? null : view.kind !== "conversation" ? (
           <>
             <button className="desk-back" onClick={() => show(conversation)}>
               ‹ Back to conversation
@@ -290,9 +390,13 @@ export default function Companion({ editor, id, send, stop }: Props) {
             {view.kind === "history" ? (
               <>
                 <h2>Conversation history</h2>
-                {messages.map((m) => (
-                  <Turn key={m.id} m={m} />
-                ))}
+                <History
+                  messages={messages}
+                  resume={(id) => {
+                    begin(id);
+                    show(conversation);
+                  }}
+                />
               </>
             ) : view.kind === "overview" ? (
               <Suspense fallback={<Spinner />}>
@@ -318,6 +422,18 @@ export default function Companion({ editor, id, send, stop }: Props) {
             {thread.map((m) => (
               <Turn m={m} key={m.id} />
             ))}
+            {!busy && note?.suggestion?.severity === "important" && (
+              <details>
+                <summary>One concern in this section</summary>
+                <p>{note.suggestion.explanation}</p>
+                <button
+                  className="btn btn-small"
+                  onClick={() => prepare("Consider this observation in context. " + note.suggestion!.explanation, "Section")}
+                >
+                  Discuss
+                </button>
+              </details>
+            )}
             {!busy && (
               <button
                 className="desk-back"
@@ -371,7 +487,16 @@ export default function Companion({ editor, id, send, stop }: Props) {
                       </button>
                     )
                   )}
-                  <button onClick={() => dismiss([...dismissed, thought])}>Dismiss</button>
+                  {note && (
+                    <button
+                      onClick={() =>
+                        prepare("What would you change here, and why? " + note.suggestion?.explanation, "Section")
+                      }
+                    >
+                      Discuss
+                    </button>
+                  )}
+                  <button onClick={() => (note ? dismissNote(note) : dismiss([...dismissed, thought]))}>Dismiss</button>
                 </div>
               </section>
             ) : (
@@ -396,7 +521,19 @@ export default function Companion({ editor, id, send, stop }: Props) {
           </>
         )}
       </div>
-      <div className="desk-input">
+      <div className="desk-input" hidden={(view.kind === "private" && !p) || (!!p && p.status !== "streaming" && !p.refine)}>
+        {!p && (!blocks || input.trim()) && (
+          <small className="scope-title">
+            {!blocks
+              ? "Select the intended passage to continue."
+              : scope === "Document"
+                ? meta.title
+                : scope === "Selection"
+                  ? selected.slice(0, 72)
+                  : model.headings.find((h) => h.pos === blocks[0].from)?.title || title}
+          </small>
+        )}
+        {!p && <ChatSourceChip />}
         <div className="desk-compose">
           <textarea
             id="workspace-ask"
@@ -406,6 +543,7 @@ export default function Companion({ editor, id, send, stop }: Props) {
             value={input}
             rows={3}
             onChange={(e) => {
+              if (!input) hold(preferred);
               type(e.target.value);
               if (!e.target.value) {
                 choose("");
@@ -444,7 +582,7 @@ export default function Companion({ editor, id, send, stop }: Props) {
                 className="desk-send"
                 aria-label="Send request"
                 onClick={submit}
-                disabled={!input.trim() || !blocks || p?.status === "error"}
+                disabled={!input.trim() || (p ? !p.refine || p.status === "error" : !blocks)}
               >
                 ↑
               </button>
@@ -469,8 +607,8 @@ export default function Companion({ editor, id, send, stop }: Props) {
           <summary>What’s included?</summary>
           <p>
             Questions include the chosen passage, relevant library excerpts and up to three previous exchanges in this
-            conversation. Revisions and drafts include nearby text. Both include the document description and outline. Graphs
-            and course navigation run locally.
+            conversation. Revisions and drafts include nearby text and up to 6,000 characters from the last reply. Both
+            include the document description and outline. Graphs and course navigation run locally.
           </p>
           {!p && intent === "ask" && (
             <label>
@@ -483,4 +621,27 @@ export default function Companion({ editor, id, send, stop }: Props) {
       </div>
     </>
   );
+}
+
+function History({ messages, resume }: { messages: ChatMessage[]; resume: (id: string) => void }) {
+  const groups = new Map<string, ChatMessage[]>();
+  for (const message of messages) {
+    const key = message.thread ?? "";
+    const list = groups.get(key) ?? [];
+    list.push(message);
+    groups.set(key, list);
+  }
+  return [...groups].reverse().map(([id, turns]) => (
+    <details key={id}>
+      <summary>{id ? turns[0].content.slice(0, 100) : "Earlier messages"}</summary>
+      {id && (
+        <button className="btn btn-small" onClick={() => resume(id)}>
+          Continue conversation
+        </button>
+      )}
+      {turns.map((m) => (
+        <Turn key={m.id} m={m} />
+      ))}
+    </details>
+  ));
 }

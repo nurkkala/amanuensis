@@ -1,3 +1,4 @@
+import { deskMode } from "../lib/deskMode";
 import { lazy, Suspense } from "react";
 import { openDialog } from "./common";
 import { app } from "../lib/app";
@@ -7,7 +8,7 @@ const EvidenceMap = lazy(() => import("./EvidenceMap"));
 export function trace(initial?: TraceTab, heading?: number, variable?: string, outcome?: string, concept?: string) {
   const guard = { dirty: false };
   void openDialog({
-    title: "Trace",
+    title: deskMode ? initial ?? "Manuscript" : "Trace",
     wide: true,
     canDismiss: () => !guard.dirty || window.confirm("Discard unsaved Trace edits?"),
     body: (close) => (
@@ -19,7 +20,7 @@ export function trace(initial?: TraceTab, heading?: number, variable?: string, o
 }
 export function evidence(initial = "All", pos?: number) {
   void openDialog({
-    title: "Evidence map",
+    title: deskMode ? initial==="All" ? "Evidence" : initial : "Evidence map",
     wide: true,
     body: (close) => (
       <Suspense fallback="Opening…">

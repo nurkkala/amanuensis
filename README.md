@@ -23,7 +23,7 @@ It also:
 
 **The [user guide](docs/user-guide.md) explains every feature in detail.**
 
-Start in the [writing workspace](docs/user-guide.md#the-writing-workspace) to ask questions, merge passages, review a manuscript or explore its connections. Open [Trace](docs/user-guide.md#trace) for alternative drafts, calculations, reviewer panels, project libraries, reading graphs and note recovery. Use `npm run offline` for [offline writing](docs/user-guide.md#offline-writing).
+Start in the [writing desk](docs/user-guide.md#the-writing-desk). Ask a question with ⌘K, find a task with ⌘⇧P or follow live model calls with ⌘⌥B. The **Classic** button opens the original sidebar and Trace tools on the same document. Use `npm run offline` for [offline writing](docs/user-guide.md#offline-writing).
 
 Explore the [Evidence map](docs/user-guide.md#evidence-map) from the Write toolbar. See the [original code review](docs/code-review.md) and [implementation notes](docs/implementation.md) for the engineering roadmap.
 

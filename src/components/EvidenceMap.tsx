@@ -1,3 +1,4 @@
+import { deskMode } from "../lib/deskMode";
 import { useEffect, useMemo, useState } from "react";
 import { Background, Controls, Position, ReactFlow, type Node } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
@@ -181,7 +182,7 @@ export default function EvidenceMap({ close,initial="All",pos }: { close: () => 
   return (
     <div className="evidence">
       <div className="evidence-tools">
-        {["All", "Review", "Sources", "Structure", "Argument", "Preflight"].map((label, i) => (
+        {!deskMode && ["All", "Review", "Sources", "Structure", "Argument", "Preflight"].map((label, i) => (
           <button key={label} className="btn btn-small" aria-pressed={mode === label} onClick={() => setMode(label)}>
             {label} · {[items, needs, sources, structure, args, problems][i].length}
           </button>

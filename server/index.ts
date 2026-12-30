@@ -168,7 +168,7 @@ app.post("/api/transform", (req, res) => {
 app.post("/api/chat", (req, res) => {
   const signal = abortOnClose(res);
   const b = req.body;
-  void withActivity("Chat", () => sse(res, written(b.backend, (writer) => tasks.chat(writer, getSettings(), ctxOf(req), String(b.markdown ?? ""), (b.messages ?? []) as ChatTurn[], Boolean(b.web), signal, String(b.librarySource ?? "")))));
+  void withActivity("Chat", () => sse(res, written(b.backend, (writer) => tasks.chat(writer, getSettings(), ctxOf(req), String(b.markdown ?? ""), (b.messages ?? []) as ChatTurn[], Boolean(b.web), signal, String(b.librarySource ?? ""), b.desk===true))));
 });
 
 app.use("/api/export", exportRouter);

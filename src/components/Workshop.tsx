@@ -1,3 +1,4 @@
+import { deskMode } from "../lib/deskMode";
 import { FocusGraph, type Connection } from "./FocusGraph";
 import { useEffect, useMemo, useState } from "react";
 import { parse, stringify } from "yaml";
@@ -114,7 +115,7 @@ export default function TracePanel({
   const Body = standard[tab as keyof typeof standard];
   return (
     <div className="workshop">
-      <nav aria-label="Trace tools">
+      {!deskMode && <nav aria-label="Trace tools">
         {Object.entries(groups).map(([group, links]) => (
           <section key={group}>
             <strong>{group}</strong>
@@ -138,7 +139,7 @@ export default function TracePanel({
             ))}
           </section>
         ))}
-      </nav>
+      </nav>}
       {error && <p role="alert">{error}</p>}
       {busy && <small role="status">Working…</small>}
       <fieldset key={tab} disabled={busy}>

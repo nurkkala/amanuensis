@@ -275,7 +275,7 @@ export async function* transform(backend: Backend, ctx: DocContext, instruction:
   });
 }
 
-export async function* chat(backend: Backend, settings: Settings, ctx: DocContext, markdown: string, messages: ChatTurn[], web: boolean, signal?: AbortSignal, librarySource = ""): AsyncIterable<StreamEvent> {
+export async function* chat(backend: Backend, settings: Settings, ctx: DocContext, markdown: string, messages: ChatTurn[], web: boolean, signal?: AbortSignal, librarySource = "", desk=false): AsyncIterable<StreamEvent> {
   const lib = await libraryEvidence(ctx.docId, chatQuery(messages), librarySource ? 14_000 : 8000, librarySource);
   let evidence = "";
   if (web && !backend.nativeWeb) {
@@ -289,7 +289,7 @@ export async function* chat(backend: Backend, settings: Settings, ctx: DocContex
   }
   const reply = backend.streamText({
     step: "chat",
-    system: P.chatSystem(ctx, markdown, libraryPrompt(lib, "chat", evidence)),
+    system: P.chatSystem(ctx, markdown, libraryPrompt(lib, "chat", evidence),desk),
     messages,
     web: web && backend.nativeWeb,
     effort: "medium",

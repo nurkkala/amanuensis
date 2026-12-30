@@ -65,6 +65,7 @@ export interface Proposal {
 }
 
 export interface ChatMessage {
+  thread?:string;
   id: string;
   role: "user" | "assistant";
   content: string;

@@ -4,7 +4,7 @@ async function openEvidenceTrial(page: Page) {
   const docs: { id: string; title: string }[] = await (await page.request.get("/api/docs")).json();
   const id = docs.find((d) => d.title === "Evidence trial")!.id;
   await page.addInitScript((id) => localStorage.setItem("am-doc", id), id);
-  await page.goto("/");
+  await page.goto("/?classic=1");
   return id;
 }
 
@@ -132,7 +132,7 @@ test("reject malformed review requests before invoking a backend", async ({ requ
 
 test("offline guard blocks external services and keeps local editing", async ({ page }) => {
   test.skip(!process.env.AMANUENSIS_OFFLINE);
-  const response = await page.goto("/");
+  const response = await page.goto("/?classic=1");
   expect(response?.headers()["content-security-policy"]).toContain("default-src 'self'");
   await expect(page.getByText("Offline", { exact: true }).first()).toBeVisible();
   expect((await page.request.post("/api/backends/test", { data: {} })).status()).toBe(403);
@@ -146,7 +146,7 @@ test("confirm a learning outcome and flag a revised quiz for review", async ({ p
   const url = "/api/docs/" + id;
   expect((await request.put(url, { data: { markdown } })).ok()).toBeTruthy();
   await page.addInitScript((id) => localStorage.setItem("am-doc", id), id);
-  await page.goto("/");
+  await page.goto("/?classic=1");
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await expect(page.locator(".ProseMirror").first()).toContainText("Diagnose");
   await button("Trace").click();
@@ -177,7 +177,7 @@ test("follow learner progress and compare a course checkpoint", async ({ page, r
   const put = async (markdown: string) => expect((await request.put("/api/docs/" + id, { data: { markdown } })).ok()).toBeTruthy();
   await put(body);
   await page.addInitScript((id) => localStorage.setItem("am-doc", id), id);
-  await page.goto("/");
+  await page.goto("/?classic=1");
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   for (const label of ["U1 L1 Lab 1", "U1 L1 Form 1", "U1 L1 Sum 1"])
     await expect(page.locator(".section-pill span", { hasText: label })).toBeVisible();

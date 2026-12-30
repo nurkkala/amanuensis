@@ -5,7 +5,7 @@ test("follow a concept from Explore into Atlas and back to the definition", asyn
   const { id } = await (await request.post("/api/docs", { data: { title: "Concept graph", mode: "curriculum" } })).json();
   await request.put("/api/docs/" + id, { data: { markdown: readFileSync("examples/relational-design/course.md", "utf8") } });
   await page.addInitScript((id) => localStorage.setItem("am-doc", id), id);
-  await page.goto("/");
+  await page.goto("/?classic=1");
   const editor = page.locator(".ProseMirror").first();
   await expect(editor).toContainText("The courier");
   await expect(editor.locator("h1").first().locator(".heading-label")).toHaveCount(0);
@@ -50,7 +50,7 @@ test("follow a definition across local documents", async ({ page, request }) => 
     docs.push(id);
   }
   await page.addInitScript((id) => localStorage.setItem("am-doc", id), docs[0]);
-  await page.goto("/");
+  await page.goto("/?classic=1");
   await expect(page.locator(".ProseMirror").first()).toContainText("Use a quasiparticle");
   await page.getByRole("button", { name: "Trace", exact: true }).click();
   await page.locator(".workshop").getByRole("button", { name: "Atlas", exact: true }).click();

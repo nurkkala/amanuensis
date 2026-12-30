@@ -10,7 +10,7 @@ test("save, reload and inspect authoring tools", async ({ page, request }) => {
     "---\ntitle: Production trial\nmode: curriculum\n---\n\n## Foundations {.unit}\n\n### First {.lesson}\n\nThread: A sequence.\n\n#### Try {.lab}\n\nRequires: Thread\n\n#### Answer key {.instructor}\n\nSecret content.\n\n## Further {.unit}\n\n### Second {.lesson}\n\nFuture material.";
   await request.put("/api/docs/" + id, { data: { markdown } });
   await page.addInitScript((id) => localStorage.setItem("am-doc", id), id);
-  await page.goto("/");
+  await page.goto("/?classic=1");
   const button = (name: string) => page.locator(".workshop").getByRole("button", { name, exact: true });
   const click = async (name: string) => button(name).click();
   const open = async () => {
