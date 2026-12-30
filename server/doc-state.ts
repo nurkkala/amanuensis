@@ -23,10 +23,10 @@ export function readState(sidecar: string): Record<string, unknown> | null {
   return null;
 }
 
-export function writeState(sidecar: string, state: unknown) {
+export function writeState(sidecar: string, state: unknown, name = "state.json") {
   if (!state || typeof state !== "object" || Array.isArray(state)) throw new Error("Invalid document state");
   const text = JSON.stringify(state);
   if (text.length > MAX_STATE) throw new Error("The document's notes and chat are too large to store.");
   mkdirSync(sidecar, { recursive: true });
-  writeFileAtomic(path.join(sidecar, "state.json"), text);
+  writeFileAtomic(path.join(sidecar, name), text);
 }

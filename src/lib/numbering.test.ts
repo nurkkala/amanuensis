@@ -23,9 +23,9 @@ describe("section numbers", () => {
     expect(numbers(md)).toEqual(["1", "1·1", "1·2", "1·2·1", "§", "2", "2·0·1"]);
     expect(buildIndex(open(md).state.doc, true).targets.map((t) => t.number?.replaceAll(".", "·") ?? "§")).toEqual(numbers(md));
   });
-  it("name the level in curriculum material, by depth alone", () => {
+  it("name the level in curriculum material, with separate activity counters", () => {
     const md = "## Overview\n\n## Unit 1: A\n\n### Goals\n\n### L {.lesson}\n\n#### T\n\n##### Deeper\n\n#### Quiz {.assessment .formative}\n\n### M {.unit}\n\n## Unlisted {-}\n\n#### Under it\n";
-    expect(numbers(md, true)).toEqual(["Unit 1", "Unit 2", "U2·Lesson 1", "U2·Lesson 2", "U2·L2·Topic 1", "U2·L2·T1·1", "U2·L2·Topic 2", "U2·Lesson 3", "§", "Unit 3"]);
+    expect(numbers(md, true)).toEqual(["Unit 1", "Unit 2", "U2·Lesson 1", "U2·Lesson 2", "U2·L2·Topic 1", "U2·L2·T1·1", "U2 L2 Form 1", "U2·Lesson 3", "§", "Unit 3"]);
     expect(numbers("## A\n\n### B\n\n#### C\n", true, "unit")).toEqual(["Lesson 1", "L1·Topic 1", "L1·T1·1"]);
     expect(numbers("# A\n\n## B\n\n### C\n", true, "curriculum")).toEqual(["Course 1", "C1·Unit 1", "C1·U1·Lesson 1"]);
   });
@@ -127,4 +127,9 @@ describe("prefixes such as “Unit 2:”", () => {
     e.commands.undo();
     expect(e.getMarkdown()).toBe(md);
   });
+});
+
+it("scopes independent activity counters to the parent without consuming topic numbers",()=>{
+ const md="## U {.unit}\n\n### A {.lesson}\n\n#### Alpha {.lab}\n\n#### Beta {.exercise}\n\n#### Q {.assessment .formative}\n\n#### S {.summative}\n\n#### Gamma {.lab}\n\n#### Topic {.topic}\n\n##### Nested {.lab}\n\n### B {.lesson}\n\n#### Delta {.lab}";
+ expect(numbers(md,true)).toEqual(["Unit 1","U1·Lesson 1","U1 L1 Lab 1","U1 L1 Exercise 1","U1 L1 Form 1","U1 L1 Sum 1","U1 L1 Lab 2","U1·L1·Topic 1","U1 L1 T1 Lab 1","U1·Lesson 2","U1 L2 Lab 1"]);
 });

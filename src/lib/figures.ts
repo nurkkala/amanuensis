@@ -10,7 +10,7 @@ import { createStore } from "./store";
 export type FigureTheme = "light" | "dark";
 
 /** What figures in the editor are drawn for. The app keeps it in step with its own theme. */
-export const figureTheme = createStore<{ theme: FigureTheme }>({ theme: "light" });
+export const figureTheme = createStore<{ theme: FigureTheme; expand?:(source:string)=>string }>({ theme: "light" });
 
 export interface DrawnFigure {
   /** Safe to show: it has been through sanitiseSvg. */

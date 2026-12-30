@@ -3,7 +3,7 @@ import { Extension, type Editor } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
-import type { Level } from "../../shared/curriculum";
+import { describePart,type Level } from "../../shared/curriculum";
 import { numberHeadings } from "../lib/numbering";
 import { pickSection } from "./picks";
 
@@ -24,7 +24,7 @@ function pill(editor: Editor, label: string) {
     b.className = "section-pill";
     b.appendChild(document.createElement("span")).textContent = label;
     b.title = "Click to select this whole section\n⇧-click to select up to here\n⌘-click to add or remove it";
-    b.setAttribute("aria-label", `Select section ${label}`);
+    b.setAttribute("aria-label", `Select section ${describePart(label)}`);
     b.contentEditable = "false";
     b.addEventListener("mousedown", (e) => e.preventDefault());
     b.addEventListener("click", (e) => {

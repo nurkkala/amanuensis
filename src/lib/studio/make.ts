@@ -38,12 +38,8 @@ export interface Made {
 
 const madeBy = ({ author }: { author?: Author }) => (author ? { by: authorText(author).slice(0, 200), at: author.at } : {});
 
-async function post<T>(url: string, body: object, signal?: AbortSignal): Promise<T> {
-  const res = await fetch(url, { method: "POST", signal, headers: { "content-type": "application/json" }, body: JSON.stringify({ context: docContext(), ...body }) });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((data as { error?: string }).error ?? `${res.status} ${res.statusText}`);
-  return data as T;
-}
+import {call} from "../api";
+const post=<T>(url:string,body:object,signal?:AbortSignal)=>call<T>("POST",url,{context:docContext(),...body},signal);
 
 export const suggestFigures = (blocks: DocBlock[], signal?: AbortSignal) => post<{ figures: SuggestedFigure[] }>("/api/studio/suggest", { blocks }, signal).then((r) => r.figures);
 

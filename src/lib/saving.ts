@@ -11,12 +11,13 @@ import type { PandocManager } from "../editor/markdown/manager";
 import { joinFrontMatter, splitFrontMatter } from "./doc";
 import { capture, placeAnnos, restore, saveAnnos } from "./docstate";
 import { DocSync, type Theirs } from "./docsync";
+import {renewSession} from "./session";
 import { draftsFor, dropDraft, landed, putDraft, type Draft } from "./drafts";
 import { flatten, relocate } from "./reanchor";
 import { safetyApi } from "./safety-api";
 import { createStore, uid } from "./store";
 
-const session = uid() + uid();
+let session = uid() + uid();
 /** How often to look for outside changes while the window is in view. */
 const LOOK_EVERY = 2500;
 /** Browsers let a closing page send at most 64 KB in all. */
@@ -48,7 +49,7 @@ const editorText = () => {
 };
 
 export const sync = new DocSync({
-  session,
+  get session() { return session; },
   content: currentMarkdown,
   put: (id, req) => safetyApi.save(id, req),
   rev: safetyApi.rev,
@@ -223,18 +224,21 @@ let parting: Promise<unknown> = Promise.resolve();
  * read: a new editor starts empty, and must never be taken for the document and saved over it.
  */
 export function releaseDocument() {
+  renewSession();
+  opening++;
   if (!sync.id) return;
-  void flushNotes();
+  watcher.detach();
+  const notes = flushNotes();
   const send = sync.leaving();
   if (send) {
     const kept = { docId: send.id, session };
     parting = safetyApi.save(send.id, send.req).then(
-      () => dropDraft(kept),
+      result => { if (result.ok) dropDraft(kept); },
       () => {}, // the draft stays, and is offered when the page is next loaded
     );
   }
+  parting = Promise.all([parting, notes]);
   notesFor = null;
-  opening++;
   sync.stop();
   raw.set({ text: null });
 }
@@ -247,9 +251,9 @@ export async function openDocument(editor: Editor, id: string): Promise<boolean>
   await closeDocument();
   if (turn !== opening) return false;
   // Notes are a bonus: failing to read them must not stop the document from opening.
-  const [first, notes] = await Promise.all([safetyApi.load(id), safetyApi.state(id).then((raw) => ({ raw }), () => null)]);
+  const [first, notes] = await Promise.all([safetyApi.load(id), safetyApi.state(id).catch(() => null)]);
   let doc = first;
-  let drafts = draftsFor(id).filter((d) => d.session !== session);
+  let drafts = draftsFor(id);
   // Just reloaded: the last save, sent as the page closed, may still be on its way.
   for (let i = 0; i < 12 && drafts.some((d) => d.sent && Date.now() - d.at < 10_000 && !landed(d, doc)); i++) {
     await new Promise((r) => setTimeout(r, 120));
@@ -259,16 +263,20 @@ export async function openDocument(editor: Editor, id: string): Promise<boolean>
   for (const d of drafts) if (landed(d, doc)) dropDraft(d);
   drafts = drafts.filter((d) => !landed(d, doc));
 
+  // Unresolved drafts from a previous visit must survive clean flushes in this one.
+  session = uid() + uid();
+  draftKept = true;
   showFresh(editor, doc.markdown);
   sync.begin(id, doc.rev);
   notesFor = null;
   if (notes) {
     place(() => {
-      const { annos, ...rest } = restore(notes.raw, editor.state.doc);
+      const { annos, ...rest } = restore(notes.state, editor.state.doc);
       app.set(rest);
       if (annos.length) dispatchAnno(editor, { type: "add", annos });
     });
     notesFor = id;
+    notesVersion = { session, rev: notes.rev, pending: Promise.resolve() };
     lastNotes = notesText(editor);
   }
   safety.set({ recovery: drafts[0] ?? null });
@@ -286,6 +294,7 @@ export async function closeDocument() {
     toast("That document has unsaved changes. They'll be offered when you open it again.");
   }
   await flushNotes();
+  watcher.detach();
   notesFor = null;
   sync.stop();
   raw.set({ text: null });
@@ -303,11 +312,12 @@ export async function readyToLeave(): Promise<boolean> {
 export async function deleteDocument(id: string, trash: (id: string) => Promise<unknown>) {
   // Unsaved text left in the browser goes along, rather than turning up in a new document of the same name.
   for (const d of draftsFor(id)) {
-    if (d.session !== session && !(await safetyApi.keep(id, "draft", d.markdown).then(() => true, () => false))) continue;
+    if (id === sync.id && d.session === session) continue;
+    await safetyApi.keep(id, "draft", d.markdown);
     dropDraft(d);
   }
   if (id !== sync.id) return void (await trash(id));
-  if (!(await sync.flush())) await safetyApi.keep(id, "mine", currentMarkdown()).catch(() => {});
+  if (!(await sync.flush())) await safetyApi.keep(id, "mine", currentMarkdown());
   await flushNotes();
   sync.pause(true);
   try {
@@ -316,6 +326,7 @@ export async function deleteDocument(id: string, trash: (id: string) => Promise<
     sync.pause(false);
     throw err;
   }
+  watcher.detach();
   notesFor = null;
   opening++;
   sync.stop();
@@ -405,6 +416,7 @@ export async function discardDraft(d: Draft) {
 
 let notesFor: string | null = null;
 let lastNotes = "";
+let notesVersion = { session, rev: "", pending: Promise.resolve() };
 let notesTimer: ReturnType<typeof setTimeout> | undefined;
 
 function notesText(editor: Editor) {
@@ -424,14 +436,22 @@ async function flushNotes(init?: RequestInit, room = Infinity): Promise<void> {
   if (!notesFor || !editor || editor.isDestroyed) return;
   const id = notesFor;
   const text = notesText(editor);
-  if (text === lastNotes || new Blob([text]).size > room) return;
-  const before = lastNotes;
+  const version = notesVersion;
+  if (text === lastNotes) return version.pending;
+  if (new Blob([text]).size > room) return;
   lastNotes = text;
-  try {
-    await safetyApi.saveState(id, JSON.parse(text), init);
-  } catch {
-    if (notesFor === id && lastNotes === text) lastNotes = before; // tried again with the next change
-  }
+  version.pending = version.pending.then(async () => {
+    try {
+      const result = await safetyApi.saveState(id, JSON.parse(text), version.rev, version.session, init);
+      if (result.conflict) {
+        toast("Another tab changed the notes. Your copy is in " + result.copy + ". Reopen the document and use Trace → Notes to merge.");
+      } else version.rev = result.rev;
+    } catch (error) {
+      if (version === notesVersion && lastNotes === text) lastNotes = "";
+      reportError(error);
+    }
+  });
+  return version.pending;
 }
 
 // ------------------------------------------------------------------ watching the window and the file
@@ -492,4 +512,36 @@ export function watchWindow() {
     window.removeEventListener("online", back);
     document.removeEventListener("visibilitychange", visibility);
   };
+}
+
+export async function applyManuscript(id:string,expected:string,next:string){
+ const unchanged=()=>sync.id===id&&currentMarkdown()===expected;
+ if(!unchanged()||!await sync.flush())throw Error("Save and reopen Trace to use the latest text.");
+ await safetyApi.keep(id,"restore");
+ if(!unchanged())throw Error("The document changed. Reopen Trace.");
+ showInPlace(next,true);
+ sync.edited();
+ if(!await sync.flush())throw Error("Check the editor for a save conflict.");
+}
+
+export async function combineNotes(id:string,incoming:unknown){
+ const editor=editorRef.current;
+ if(!editor||id!==notesFor)throw Error("Reopen the document to load its notes.");
+ const version=notesVersion;
+ await flushNotes();
+ const latest=await safetyApi.state(id);
+ if(version!==notesVersion||notesFor!==id||latest.rev!==version.rev)throw Error("Another tab changed the notes. Reopen the document first.");
+ const other=restore(incoming,editor.state.doc);
+ function union<T>(a:T[],b:T[],key:(item:T)=>string){
+  const known=new Set(a.map(key));
+  return [...a,...b.filter(item=>{const k=key(item);if(known.has(k))return false;known.add(k);return true;})];
+ }
+ const existing=annoState(editor).annos;
+ const byId=(x:{id:string})=>x.id;
+ const annos=union(existing,other.annos,byId).slice(existing.length);
+ if(annos.length)dispatchAnno(editor,{type:"add",annos});
+ app.set(s=>({research:union(s.research,other.research,byId),chat:union(s.chat,other.chat,byId),seen:union(s.seen,other.seen,x=>x.url),dismissed:union(s.dismissed,other.dismissed,x=>x),accepted:union(s.accepted,other.accepted,x=>JSON.stringify(x))}));
+ await flushNotes();
+ const saved=await safetyApi.state(id);
+ if(version!==notesVersion||notesFor!==id||JSON.stringify(saved.state)!==notesText(editor))throw Error("Could not confirm merged notes. The copy is still available.");
 }

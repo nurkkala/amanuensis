@@ -21,16 +21,8 @@ export function putDraft(d: Draft, store: Storage = localStorage): boolean {
     store.setItem(key(d.docId, d.session), text);
     return true;
   } catch {
-    // Make room: drop the oldest drafts of other documents, but never this document's.
-    try {
-      const others = allDrafts(store).filter((x) => x.docId !== d.docId && Date.now() - x.at > 14 * 86_400_000);
-      if (!others.length) return false;
-      for (const x of others) dropDraft(x, store);
-      store.setItem(key(d.docId, d.session), text);
-      return true;
-    } catch {
-      return false;
-    }
+    // Another document's draft may be its only copy, however old.
+    return false;
   }
 }
 

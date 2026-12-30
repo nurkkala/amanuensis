@@ -67,6 +67,7 @@ const resolveAll = (host: string) =>
  * lookup the connection uses, and again for every redirect.
  */
 export async function guardedFetch(url: string, opts: GuardOptions = {}): Promise<Response> {
+  if(process.env.AMANUENSIS_OFFLINE==="1")throw Error("Network access is disabled offline.");
   let at = new URL(url);
   let headers = { ...opts.headers };
   for (let hop = 0; ; hop++) {

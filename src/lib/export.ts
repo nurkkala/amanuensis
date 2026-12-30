@@ -1,19 +1,15 @@
 import { figureLanguage } from "../../shared/figures";
 import { diagramKey, type ExportInfo, type ExportOptions, type ExportResult, type LibraryItem } from "../../shared/export";
-import { saveNow, settleRaw } from "./saving";
+import { quantities, variablesOf } from "../../shared/quantities";
+import { currentMarkdown, saveNow, settleRaw } from "./saving";
 import { app, editorRef } from "./app";
 import { setNumberSections } from "../editor/crossrefs";
 
-async function call<T>(method: string, url: string, body?: BodyInit, type = "application/json"): Promise<T> {
-  const res = await fetch(url, { method, headers: body === undefined ? undefined : { "content-type": type }, body });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((data as { error?: string }).error ?? `${res.status} ${res.statusText}`);
-  return data as T;
-}
+import {call} from "./api";
 
 export const exportApi = {
   info: (docId: string) => call<ExportInfo>("GET", `/api/export/${docId}`),
-  add: (kind: "styles" | "templates", file: File) => call<LibraryItem>("POST", `/api/export/library/${kind}?name=${encodeURIComponent(file.name)}`, file, "application/octet-stream"),
+  add: (kind: "styles" | "templates", file: File) => call<LibraryItem>("POST", `/api/export/library/${kind}?name=${encodeURIComponent(file.name)}`, file),
   remove: (kind: "styles" | "templates", id: string) => call<{ ok: boolean }>("DELETE", `/api/export/library/${kind}/${id}`),
 };
 
@@ -24,10 +20,12 @@ async function drawDiagrams(): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
   const draw = diagramRenderer.current;
   if (!draw) return out;
+  const variables = variablesOf(currentMarkdown());
+  const vars = variables === undefined ? null : quantities(variables);
   const sources: [source: string, language: string][] = [];
   editorRef.current?.state.doc.descendants((n) => {
     const language = n.type.name === "codeBlock" ? figureLanguage([String(n.attrs.language ?? "")]) : null;
-    if (language) sources.push([n.textContent, language]);
+    if (language) sources.push([vars ? vars.expand(n.textContent) : n.textContent, language]);
   });
   for (const [source, language] of sources) {
     try {
@@ -43,14 +41,13 @@ async function drawDiagrams(): Promise<Record<string, string>> {
 export async function saveBeforeExport() {
   settleRaw(); // figures are drawn from the editor
   if (app.get().saveState === "saved") return;
-  await saveNow();
-  if (app.get().saveState === "error") throw new Error("Your latest edits couldn't be saved, so nothing was exported.");
+  if (!(await saveNow())) throw new Error("Your latest edits couldn't be saved, so nothing was exported.");
 }
 
 async function make(docId: string, options: ExportOptions, remember: boolean | "look"): Promise<ExportResult> {
   await saveBeforeExport();
   const diagrams = options.format === "markdown" || options.format === "text" ? {} : await drawDiagrams();
-  return call<ExportResult>("POST", `/api/export/${docId}`, JSON.stringify({ options, remember, diagrams }));
+  return call<ExportResult>("POST", `/api/export/${docId}`, { options, remember, diagrams });
 }
 
 /** The document as the web page an export would make, to look at rather than to keep. */

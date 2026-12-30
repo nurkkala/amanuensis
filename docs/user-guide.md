@@ -19,7 +19,7 @@ Everything runs on your own machine. The AI comes from subscriptions you already
 11. [Your style guide](#your-style-guide)
 12. [Kinds of writing](#kinds-of-writing)
 13. [Curriculum tools](#curriculum-tools)
-14. [Research](#research)
+14. [Research](#research), [Evidence map](#evidence-map), [Trace](#trace) and [Offline writing](#offline-writing)
 15. [Your library](#your-library)
 16. [References and citations](#references-and-citations)
 17. [Chat](#chat)
@@ -51,7 +51,7 @@ The screen has three parts:
 
 - **Documents** on the left (show or hide with ⌘\\).
 - **The editor** in the middle, with the document's title, its kind of writing and its purpose and audience at the top.
-- **Amanuensis panel** on the right, with tabs: **Review** (suggestions and fact-checks), **Outline**, **Checks** (problems across the whole document), **Research**, **Chat**, **Sources** (your library and references), and [**Activity**](#activity) (every exchange with the models).
+- **Amanuensis panel** on the right. Switch between **Write**, **Explore**, **Review** and **Publish** while keeping the same editor and selection. **More tools** opens Annotations, Outline, Checks, Research, Chat and Sources. [Activity](#activity) records model requests. See [The writing workspace](#the-writing-workspace).
 
 **To change the width of a column**, drag the line between it and the editor. Double-click the line to go back to the usual width. The widths are remembered in this browser.
 
@@ -113,6 +113,8 @@ Amanuensis keeps a version about every ten minutes while you write, and before a
 ### Notes, chat and research
 
 Margin notes, fact-checks, research, chat, the sources Amanuensis found and the suggestions you dismissed are remembered with each document, so they're there when you come back. A note disappears if the text it was about is gone. Anything still running when you closed the document is marked as interrupted, so you can start it again.
+
+When another tab saves notes or chat first, Amanuensis keeps that version and writes your conflicting copy to `.amanuensis/<document ID>/state-conflict-<session>.json` in your documents folder. The notice gives the exact path. Reopen the document to read the first tab’s notes. The copies remain separate.
 
 ### Trash
 
@@ -331,7 +333,7 @@ Fields Amanuensis doesn't use, such as `author`, `bibliography` or `tags`, stay 
 
 When you pause after finishing a paragraph, Amanuensis reads it and may leave:
 
-- **Suggestions**, underlined in the text and listed in the **Review** tab: clarity, correctness, concision, terminology, structure, evidence and more. Each card explains why. **Make this change** applies the change; **Dismiss** removes it, and Amanuensis won't suggest the same thing again. Hover over a card to see the passage it refers to; click underlined text to see its card. **Reply** lets you disagree, ask why, or ask for other wording: Amanuensis answers on the card, and may change its suggestion or agree to withdraw it. The conversation is kept with the document's other notes.
+- **Suggestions**, underlined in the text and listed under **Annotations**: clarity, correctness, concision, terminology, structure, evidence and more. Each card explains why. **Make this change** applies the change; **Dismiss** removes it, and Amanuensis won't suggest the same thing again. Hover over a card to see the passage it refers to; click underlined text to see its card. **Reply** lets you disagree, ask why, or ask for other wording: Amanuensis answers on the card, and may change its suggestion or agree to withdraw it. The conversation is kept with the document's other notes.
 - **Factual claims**, checked against the web automatically. Each gets a verdict (Supported, Partly supported, Disputed, Refuted or Unverifiable), sources with short quotes, and suggested wording where needed. **Use this wording** replaces the claim; **Cite** next to a source adds it to your references and inserts a citation. A page is listed once, with every passage quoted from it, so the number of entries is the number of separate pages. Once a source is cited, its entry shrinks to one line marked **✓ Cited**; click that to see the passages again. ⌘Z, or deleting the citation, brings the whole entry back. Citing a source again in the same spot adds nothing; elsewhere in the document, it gets the same number.
 
 The bottom of every card says which AI produced it, for example "Suggested by Claude Code CLI · claude-opus-5-6". A claim found by one AI and checked by another names both. Research, document reviews, alignment checks and outline proposals are labeled the same way.
@@ -348,9 +350,41 @@ The watching mode is in the status bar; click it to cycle through:
 - **Watching actively**: reviews every changed paragraph after each pause, even mid-sentence, and checks more claims. Uses the most AI time.
 - **Watching off**: nothing runs unless you ask.
 
-You can always ask directly: **Review paragraph** in the Review tab (⌘⇧↵), or select text and choose **Check** to fact-check it (⌘⇧F).
+You can always ask directly: **Review paragraph** in Annotations (⌘⇧↵), or select text and choose **Check** to fact-check it (⌘⇧F).
 
 ---
+
+## The writing workspace
+
+Click a paragraph or select text. The margin follows the current heading and shows its purpose, nearby evidence, open findings, calculated quantities and related learning outcomes when available. In a curriculum, a confirmed link means the author has accepted the relationship. It says nothing about a student's performance.
+
+| Perspective | What to do |
+|---|---|
+| Write | Start a question, combine text, draft at the cursor or review the manuscript. Click an outcome to inspect its links. |
+| Explore | Follow **Trace this** from a passage. Inspect concept connections, evidence, formulas and structure. Use Changes to save a checkpoint for later comparisons. |
+| Review | Filter findings by source and status. Inspect a finding, ask for an explanation or prepare a revision. Reports includes the complete reviews. |
+| Publish | Revisit open and deferred items, run Preflight, compare prior versions or export. |
+
+**Review** brings together checks, annotations, evidence warnings, reading dependencies, alignment gaps and model reports. Findings with a known location appear in manuscript order. Reports without a unique heading may have no jump target. A model report is a snapshot. Rerun it after substantial edits. Resolve, defer or dismiss an item to change its status in this browser. Use the status filter to reopen it. These decisions leave the manuscript and the underlying checks alone. Moving or changing a passage can make a finding appear again.
+
+### Ask, draft or revise
+
+Press ⌘K to focus the composer. Choose the action and check the scope before sending. The default scope follows your selection or cursor. A section includes its subheadings. Lesson and Unit appear inside recognized curriculum headings. For a question or review, Project includes the current manuscript and the saved bodies of its companion chapters in reading order. It becomes available when you have at least one companion.
+
+- **Ask** sends a standalone question. The answer appears in the margin and in Chat. Open **More tools → Chat** for a continuing conversation with the whole document. For more than 120,000 characters, use Review or narrow the question.
+- **Draft** proposes an insertion at the cursor. **Revise** previews replacement text. Use **Try again** or refine the proposal before accepting.
+- **Review** produces suggestions. Choose **Manuscript suggestions**, select a reviewer such as Educator or Skeptic, edit the request and choose **Get suggestions**. Find the overall assessment and individual findings in Review.
+- **Combine** makes one proposal from several passages. See the example below.
+
+The model selector controls requests from this composer. Requests include the document description and outline. Questions can include relevant library excerpts. Drafts and revisions include surrounding text. For curriculum passages, the optional checkbox includes learning outcomes and their confirmed stages. The margin updates locally. The existing automatic watcher follows its own Settings.
+
+### Combine paragraphs or lessons
+
+1. Choose **Write → Combine paragraphs** or **Combine lessons** in the side panel. Lessons appear when the manuscript contains at least two recognized lesson headings. The paragraph picker lists top-level prose paragraphs.
+2. Check the passages to include. They can be separated by material you want to keep. Lesson selections include their nested activities.
+3. Optionally specify what matters, for example “Keep both examples, remove the duplicate introduction and retain the formative assessment.”
+4. Choose **Preview merge**. Check the wording, citations, headings, formulas and learning outcomes. **Replace selection** puts the result at the first selected location and removes the other selected passages. Material between them stays in place. Undo reverses the merge in one step.
+5. Recheck affected learning outcome links after merging lessons. A renamed or moved heading may need a new link.
 
 ## Asking for help
 
@@ -359,12 +393,12 @@ Select text and use the toolbar:
 - **Improve**: clearer, tighter and more precise, in your voice.
 - **Check**: fact-check the selection.
 - **Research**: find evidence and sources for it (results go to the Research tab).
-- **Ask…** (⌘K): tell it what you want in your own words, such as "rewrite as a numbered procedure". Suggested requests are offered to click.
+- **Ask…** (⌘K) opens the composer. Choose Revise for a request such as “rewrite as a numbered procedure”.
 - **More**: Simplify, Formalize, Shorten, Expand, Add example, To LaTeX, To table, [Draw a figure…](#drawing-a-figure), and the curriculum tools in curriculum documents.
 
-With nothing selected, ⌘K asks it to write something new at the cursor, and ⌘J continues writing from the cursor.
+Use ⌘K and choose **Draft** for new material at the cursor. ⌘J continues writing from the cursor.
 
-Every request produces a **proposal** next to the text. Nothing changes until you choose: **Replace selection** or **Insert** (⌘↵), **Try again**, **Copy**, or close it (Esc). It opens at the end of what you selected, and the page moves there if that is out of sight. If you scroll away, a button at the bottom of the page says when the new text is ready and takes you back to it. To combine sections, tick them in the [Outline tab](#the-outline-tab). Rewrites of part of a sentence are joined seamlessly to the words around them.
+A rewrite produces a **proposal** next to the text. Nothing changes until you choose: **Replace selection** or **Insert** (⌘↵), **Try again**, **Copy**, or close it (Esc). It opens at the end of what you selected, and the page moves there if that is out of sight. If you scroll away, a button at the bottom of the page says when the new text is ready and takes you back to it. To combine sections, tick them in the [Outline tab](#the-outline-tab). Rewrites of part of a sentence are joined seamlessly to the words around them.
 
 ### Working on a rewrite
 
@@ -384,7 +418,7 @@ Point at any paragraph, list, table or figure and a bar appears in the left marg
 
 Neighboring paragraphs become an ordinary selection, with the usual toolbar. Paragraphs that aren't neighbors are shaded and get a toolbar of their own: **Improve**, **Ask…** (⌘K) and, under **More**, the other rewrites. Amanuensis reads them together and shows a new version of each, with **Replace** and **Ignore** beside it. The text between them isn't touched. **Copy** and **Delete** work on all of them too, and Esc lets them go.
 
-**Review document** (in the Review tab) reads the whole document as an expert reviewer would and lists its strengths and prioritized issues in the Research tab.
+**Review document** (in Annotations) reads the whole document as an expert reviewer would and lists its strengths and prioritized issues in the Research tab.
 
 ---
 
@@ -503,7 +537,7 @@ Most conventions and all preferred terms are checked in the Checks tab as you wr
 
 ### Learning from your choices
 
-When you dismiss the same kind of suggestion three times, Amanuensis offers a rule in the Review tab: “You keep dismissing suggestions about the passive voice. Stop making them?” Choose **Add rule**, **Only in this document** or **No**. It does the same when you accept the same change of wording three times. Nothing is added unless you say so.
+When you dismiss the same kind of suggestion three times, Amanuensis offers a rule in Annotations: “You keep dismissing suggestions about the passive voice. Stop making them?” Choose **Add rule**, **Only in this document** or **No**. It does the same when you accept the same change of wording three times. Nothing is added unless you say so.
 
 To do this it keeps a count for each kind of suggestion and each short word swap, on your machine only. See and delete them under **What Amanuensis has noticed** in the style guide for every document.
 
@@ -569,7 +603,7 @@ The heading is marked with its purpose (`{.assessment .formative}`), which shows
 
 ### Check alignment
 
-**Check alignment** (`/alignment`, or the button in the Review tab) lists each lesson's outcomes in the Research tab, and shows where each is taught, practiced, assessed formatively and assessed summatively.
+**Check alignment** (`/alignment`, or the button in Annotations) lists each lesson's outcomes in the Research tab, and shows where each is taught, practiced, assessed formatively and assessed summatively.
 
 - ✓ means it's covered; click it to go there. ✕ means it's missing. The summative assessment may be in the lesson's unit or course.
 - An outcome that isn't measurable (“understand…”, “know about…”) comes with a better wording and a **Use this** button.
@@ -579,6 +613,123 @@ The heading is marked with its purpose (`{.assessment .formative}`), which shows
 These tools are also in the toolbar's **More** menu.
 
 ---
+
+## Trace
+
+Open **Write → Trace** with a manuscript open. Everything here works on the local files. **Run selected reviews** sends your current manuscript to each chosen model, including any unsaved text. Check the model choices before running a panel.
+
+### Choose a review tool
+
+Use **Review** to work through findings across the manuscript. Open **Annotations** for passage-level suggestions. **Evidence map** lets you follow a claim back to its sources. Use **Trace** to compare versions, coordinate work across chapters and connect a review to a revision. A research paper might use Variables for repeated measurements, Reviewers for a statistical critique, then Branches to try a revised discussion. A technical manual might use Project to share terminology and Reading to find terms introduced too late.
+
+Trace opens on **Branches** for general writing and **Outcomes** for curriculum documents. **Reviewers** and **Run AI alignment review** save their reports in **Research**. Opening Trace or confirming a link does not call a model.
+
+### Map learning outcomes
+
+Open **Write → Trace → Outcomes**. Each row represents a stated learning outcome. Each column shows one stage of learning. Select a cell to read its passages.
+
+- **Gap** means no current link has been confirmed. **Review** means there is a candidate with shared vocabulary. A check mark counts confirmed links.
+- Expand a section to inspect the actual text. Search across chapters to find other evidence. **Confirm** associates the section with the selected stage. **Unlink** removes the association and leaves the text intact. Edit each link in the manuscript that states the outcome.
+- **Run AI alignment review** sends the current manuscript to the configured reviewer. The latest report can suggest a passage when a stated outcome and its quote still match. A quote with multiple matches needs manual review. **Draft with AI** opens an editable proposal for the selected stage.
+- Filter by missing stage or design warning. For example, a task that asks learners to recall a definition may fall short of an outcome that asks them to diagnose a problem. The warnings use wording and section order. Check them against the task.
+- Reopen Trace after revising material. Affected links move to **Recheck** and stop counting toward coverage. Inspect the passage and reconfirm it, or remove the old link and connect the new material. A changed outcome may need fresh links. The map also lists parts without stated outcomes and unlinked activities.
+
+Use a bulleted or numbered list under **Learning outcomes**, or lead into it with “By the end of this lesson, you will be able to:”. Give sections distinctive names. Use `{.practice}` on a practice heading or start its title with “Lab” or “Exercise”. Mark assessments in **Outline**. The map uses the configured outcome level and the reading order from **Project**. Confirmations are stored in `coverage.json` beside the document’s other records. Back up the hidden folder with your Markdown.
+
+**Worked example.** In *Parallel Computing*, open *Concurrency and Parallelism*. Follow the speedup outcome from the eight-photo calculation to the lab, exit ticket and deployment task. The four-core batch takes 0.4 seconds before dispatch. With 40 ms of dispatch it takes 0.44 seconds. The concurrent one-core baseline is 1 second, for a speedup of 2.27×. In a test copy, changing `dispatch` to `100 ms` changes those results to 0.5 seconds and 2×. Only the exit ticket uses dispatch, so its three links need another look. The other eleven lessons are still outline entries.
+
+### Explore connections
+
+Open **Write → Trace**. Each graph starts with the selected item on the left. Follow a labeled line to a related item on the right. Use **More links** to browse groups of four.
+
+- **Reading** opens on the first section with a concept link. Choose a term to see the section that defines it and other places that use it. Dashed lines flag terms used before their definition. **Show connected section** takes you back from an isolated heading.
+- **Outcomes** shows **Show outcome graph** below the matrix. Select a stage in the graph to inspect its passage or look for evidence. Dashed lines mark gaps and links awaiting review.
+- **Learner** shows prerequisites for the selected section when terms are detected. Add prior concepts to distinguish familiar terms from missing or later definitions. Selecting a definition moves the stopping point.
+- **Changes** offers **Show impact graph** under edits with related sections. Select a section to preview its text and see how it connects to the edit. Indirect connections pass through another section.
+- **Variables** offers **Trace variable**. Select an input, then follow **Feeds** to a calculation or **Appears in** to a line of manuscript text. In Parallel Computing, follow dispatch to adjusted and then adjustedGain.
+
+### Number labs and assessments
+
+In Outline, mark the activity type and assessment purpose. In Markdown, use a title such as `#### Reconstruct a schedule {.lab}`. The editor, outline and published output supply the number. Leave the number out of the title.
+
+| Heading attributes | First label in Unit 1, Lesson 1 |
+|---|---|
+| `{.lab}` | U1 L1 Lab 1 |
+| `{.exercise}` | U1 L1 Exercise 1 |
+| `{.assessment .formative}` | U1 L1 Form 1 |
+| `{.assessment .summative}` | U1 L1 Sum 1 |
+
+Each kind starts at 1 within its parent. Nest a lab under the first topic to get **U1 L1 T1 Lab 1**. Activities leave the topic sequence intact. Use `{.unnumbered}` for a manually numbered heading.
+
+### Walk through a course
+
+In **Trace → Learner**, choose where to stop. Check which terms the text has introduced and which confirmed learning activities the reader has reached. Enter prior concepts separated by commas to see which questions remain. Try writing separate paragraphs such as `Requires: Queue, Thread`, `Queue: an ordered collection.` and `Misconception: Each thread needs its own core.` The walkthrough uses wording and section order. It cannot measure mastery.
+
+The optional **Ask AI as this reader** sends the profile, prior knowledge and project text through the selected section to your configured writer. The response appears in Research.
+
+### Trace changes across chapters
+
+Open **Trace → Changes → Save checkpoint** before revising. This stores the saved chapters and outcome links alongside the current document. Return from the same document after editing. Inspect each direct change and follow suggested connections to other passages, including those in later chapters. Check inferred relationships against the text. **Update checkpoint → Replace checkpoint** sets the new baseline for future comparisons.
+
+### Compare two drafts
+
+In **Branches**, give the draft a name and edit its Markdown. Choose **Save branch**. You can now close Trace, edit the main manuscript as usual and reopen the branch from the dropdown.
+
+The comparison uses the manuscript at the time you started the branch, the current manuscript and the branch. Select individual changes or the non-overlapping changes under one heading. Check **Exact lines** for changes to formatting, spacing and front matter. An overlap needs an explicit choice. Selecting it replaces the displayed current passage with the branch version. Save the branch before choosing **Merge selected changes**. History keeps the previous manuscript. The branch remains available.
+
+Branches share the manuscript’s images and library. They store Markdown and their starting text in the document’s hidden folder. Include that folder in backups. Unsaved branch edits live only in the open dialog.
+
+### Use measurements in prose and figures
+
+In **Variables**, choose **Try example**, or enter these lines without a surrounding YAML header.
+
+```yaml
+serial: 120 ms
+time: 35 ms
+speedup: serial / time
+```
+
+Choose **Save variables** and write `The speedup was {{speedup}}×.` The editor shows the computed value alongside the expression. Preview and formatted exports show “The speedup was 3.43×.” Markdown retains the formulas and stores the definitions under `variables` in the front matter.
+
+- Use `{{speedup:5}}` for five significant digits. The default is three. Trailing zeroes are omitted.
+- Use `{{time|number}}` for a bare value in a data column. Here it is 0.035 because times are converted to seconds.
+- Use parentheses and the four arithmetic operators. Add and subtract compatible quantities. Division cancels matching units. The [unit list](../shared/quantities.ts) includes time, length, mass, voltage, current, power, frequency and storage. Compound dimensions retain their unit symbols.
+- Formulas also work in tables, equations and chart, illustration and Mermaid fences. Inline code and ordinary fenced code stay literal. A backslash before the opening braces prevents expansion. Unknown variables, cycles and incompatible sums need correction before formatted export.
+
+### Compare reviewers
+
+Select the roles in **Reviewers** and choose a backend for each one. The writer is the default. Use **Novice** for reader questions and **Reverse outline** to compare the work each paragraph does with the intended structure. Include your intended outline or section notes in the manuscript for that comparison. Reports run one at a time and are saved in **Research**. The panel groups matching section and issue wording and lists differing suggestions together. Reviewers can be wrong. Demo produces example reports.
+
+### Read across chapters
+
+In **Project**, enter the same project name in each manuscript and give each a chapter number. Save each membership. Return to any member and search the indexed sources in all the chapters. Inspect a passage, copy a file to **Sources**, import references with new IDs, or merge another chapter’s style guide. Local terms take priority. Imports are independent, so a later change to another chapter cannot silently rewrite this one. Clear the project name to leave.
+
+In **Reading**, select a shaded section to see its words per sentence, source text and concept links. The graph uses definitions written on their own lines, such as `Threads: independent sequences of execution.` Add `Requires: Threads, Processes` to declare dependencies. Click a connected node to visit the defining section. The analysis suggests refreshers for early uses and identifies inconsistent definitions, missing declared prerequisites, long sections and abrupt sentence-length changes. Chapter numbers determine reading order. Run a curriculum alignment review to include the latest teaching and assessment gaps for the current document.
+
+### Recover another tab’s notes
+
+If two tabs edit notes concurrently, reopen the document to load the latest saved state. Go to **Notes** and expand the other copy. **Merge and archive** adds missing entries and keeps the current version of matching IDs. Annotations must still match the text. **Archive only** leaves current notes alone. Both actions retain the original copy with an `.archived` suffix under the document’s hidden folder.
+
+## Offline writing
+
+After installing dependencies, run `npm run offline` and open [the offline editor](http://127.0.0.1:8788). Check for **Offline** in the toolbar. Close other instances that use the same documents before starting. This command builds the app and launches a separate server. It leaves your saved settings unchanged.
+
+Offline mode disables automatic watching, subscription CLIs, external searches, scholarship integrations, remote image downloads, backend tests and settings writes. It permits Demo and configured loopback HTTP models. PDF generation is disabled because engines may download packages. Use HTML and print locally instead. The mode controls Amanuensis requests. A separately running model server, browser extension or external application has its own network permissions.
+
+## Evidence map
+
+Open a document in **Write** mode and choose **Evidence map** in the top bar. Select an entry on the left. Click a connected card to see its source, quote or explanation. Use the arrows to move between links, and **Go to text** or **Go to target** to return to the manuscript. Pan by dragging the background and zoom with the controls.
+
+- **All** connects passages to citations, claims to fact-check sources, research to findings, and tracked figures to the text or table behind them.
+- **Review** filters for missing references, unchecked citations, changed wording and other evidence that needs attention.
+- **Sources** shows the passages that use each reference or source. Search for a citation key or a phrase from a quote.
+- **Structure** shows each heading’s immediate children and the evidence in that section.
+- **Argument** connects paragraphs beginning with “Claim”, “Conclusion”, “Therefore” or “Thus” to preceding cited passages and markers such as “Premise”, “Because”, “However” and “Objection” under the same heading. These links are reading prompts.
+- **Preflight** groups findings, evidence needing review, missing image descriptions, missing figure captions and formula errors. It also checks the installed export tools. Choose a publication profile and adjust its criteria. Preferences are saved per manuscript in this browser. Select a located finding to visit its first occurrence. Run **Checks** for a more detailed review.
+
+The map reads existing records locally. **Check claim** and **Check @key** start new checks using your configured services. A link to a table or figure establishes a cross-reference, not agreement with a number. When you edit a checked claim, the previous sources may remain available for comparison. Check the new wording before relying on the result.
+
+To start an empty map, select a sentence and press ⌘⇧F, add a citation, or create some headings.
 
 ## Research
 
@@ -719,7 +870,7 @@ When a passage in a reply is a new version of text in the document, its first bu
 
 A passage that has been reworded beyond recognition is only offered for insertion.
 
-**Chat, or select first?** For one passage, select it and choose **Improve** or **Ask…** (⌘K): Amanuensis then works on exactly that text and replaces it. Use the chat for changes that touch several places, or when you want to talk it over first.
+**Chat, or select first?** For one passage, select it and choose **Improve** or use ⌘K and choose **Revise** to preview a replacement. Use the chat for changes that touch several places, or when you want to talk it over first.
 
 ### Changing the outline
 
@@ -797,7 +948,7 @@ The **Activity** tab of the panel (⌘⌥B) shows every exchange between Amanuen
 - **Follow** jumps to each new exchange; the corners icon makes the view fill the window; drag the line between the list and the details to resize them (double-click it for the usual size); the bin deletes every entry.
 - **Delete one entry** with the × that appears when you point at it, or with the Delete key while it's selected. An entry still in progress can't be deleted. Deleting entries doesn't change your token and cost figures.
 
-The last 400 exchanges are kept in memory only, never on disk.
+Activity keeps up to 400 exchanges in memory. Older finished exchanges expire when the history reaches 32 MiB.
 
 ---
 
@@ -868,7 +1019,7 @@ Settings are saved in `data/settings.json`, readable only by you. Keys are maske
 | Shortcut | Action |
 | --- | --- |
 | `/` | Slash menu: blocks, equations, figures, citations, outline, and Amanuensis |
-| ⌘K | Ask Amanuensis (about the selection, or to write at the cursor) |
+| ⌘K | Focus the writing composer |
 | Click, ⇧-click or ⌘-click the bar left of a paragraph | Select one paragraph, a run, or several apart |
 | ⌘J | Continue writing |
 | ⌘⇧↵ | Review the paragraph at the cursor |

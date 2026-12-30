@@ -4,7 +4,7 @@
 import { parse as parseYaml } from "yaml";
 import type { Inline, MetaValue } from "./ast.js";
 
-const FRONT = /^\uFEFF?---[ \t]*\r?\n(?:([\s\S]*?)\r?\n)?(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/;
+import { frontMatterFence } from "../../shared/frontmatter.js";
 
 export interface FrontMatter {
   title: string;
@@ -29,11 +29,11 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "obj
 
 export function splitDocument(markdown: string): { front: FrontMatter; body: string } {
   const front: FrontMatter = { title: "", subtitle: "", authors: [], date: "", abstract: "", keywords: [], lang: "", nocite: [], mode: "", level: "", references: [], broken: false };
-  const m = markdown.match(FRONT);
+  const m = frontMatterFence(markdown);
   if (!m) return { front, body: markdown };
   let raw: Record<string, unknown> = {};
   try {
-    const parsed: unknown = parseYaml(m[1] ?? "");
+    const parsed: unknown = parseYaml(m[2] ?? "");
     if (isObject(parsed)) raw = parsed;
   } catch {
     front.broken = true;

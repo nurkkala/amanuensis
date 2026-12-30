@@ -29,7 +29,6 @@ export function cleanText(s: string): string {
     .replace(/\u00b5/g, "μ")
     .replace(/[\u00ad\u200b\u200c\u2060\ufeff]/g, "")
     .replace(/[\u00a0\u2007\u2009\u200a\u202f]/g, " ")
-    // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u0008\u000b\u000e-\u001f\ufffe\uffff]/g, "");
 }
 

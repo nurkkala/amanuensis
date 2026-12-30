@@ -83,6 +83,7 @@ const SavedAnnoSchema = z
     anchor: Range,
     suggestion: SuggestionSchema.loose().optional(),
     claim: ClaimSchema.loose().optional(),
+    previousFact: FactCheckSchema.optional().catch(undefined),
     fact: z.looseObject({ status: z.string(), error: z.string().optional(), result: FactCheckSchema.loose().optional() }).optional().catch(undefined),
     thread: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string() })).optional().catch(undefined),
     replying: z.unknown().transform(() => undefined).optional(),

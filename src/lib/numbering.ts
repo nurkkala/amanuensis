@@ -16,6 +16,7 @@ export function numberHeadings(doc: PMNode, parts: Level[] | null): Map<number, 
   const letters = levelLetters();
   const label = (n: PartNumber | null) => {
     if (!n) return PLAIN;
+    if(n.activity)return n.activity;
     const above = n.path.slice(0, -1).map((x, i) => `${letters.get(parts[i] ?? "") ?? ""}${x}`).join(DOT);
     const own = n.path[n.path.length - 1];
     if (!n.level) return above ? above + DOT + own : String(own);
@@ -27,18 +28,18 @@ export function numberHeadings(doc: PMNode, parts: Level[] | null): Map<number, 
 /** The numbers alone, such as 1.2. */
 function plainNumbers(doc: PMNode, parts: Level[] | null): Map<number, string> {
   const heads = headings(doc);
-  return parts ? new Map(numberParts(heads, parts).map((n, i) => [heads[i].pos, n?.path.join(".") ?? ""])) : byLevel(heads);
+  return parts ? new Map(numberParts(heads, parts).map((n, i) => [heads[i].pos, n?.activity?"":n?.path.join(".") ?? ""])) : byLevel(heads);
 }
 
 function headings(doc: PMNode): Head[] {
   const heads: Head[] = [];
   doc.forEach((node, pos) => {
-    if (node.type.name === "heading") heads.push({ pos, level: node.attrs.level as number, unnumbered: parseAttrs(node.attrs.pandocAttrs).classes.includes("unnumbered") });
+    if (node.type.name === "heading") heads.push({ pos, classes:parseAttrs(node.attrs.pandocAttrs).classes,title:node.textContent,level: node.attrs.level as number, unnumbered: parseAttrs(node.attrs.pandocAttrs).classes.includes("unnumbered") });
   });
   return heads;
 }
 
-type Head = { pos: number; level: number; unnumbered: boolean };
+type Head = { classes:string[];title:string;pos: number; level: number; unnumbered: boolean };
 
 /** As an export numbers its sections (see buildIndex in editor/crossrefs.ts). */
 function byLevel(heads: Head[]) {

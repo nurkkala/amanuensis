@@ -21,6 +21,7 @@ import { FootnoteDef, FootnoteRef, InlineImage, PandocAttributes, PandocInput, R
 import { Picks } from "./picks";
 import { Pills } from "./pills";
 import { SectionNote } from "./sectionNote";
+import {Variables} from "./variables";
 import { SlashCommands } from "./slash";
 
 export const mathHandlers = {
@@ -85,6 +86,7 @@ export function buildExtensions(): Extensions {
       showOnlyCurrent: true,
     }),
     CharacterCount,
+    Variables,
     Annotations,
     SlashCommands,
     Picks,

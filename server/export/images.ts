@@ -96,6 +96,7 @@ export function isPrivateAddress(ip: string): boolean {
 
 /** Fetch an image, refusing addresses on this machine or network, with limits on time, size and redirects. */
 export async function fetchImage(src: string, signal?: AbortSignal, redirects = 3): Promise<Picture> {
+  if(process.env.AMANUENSIS_OFFLINE==="1")throw Error("Network access is disabled offline.");
   const url = new URL(src);
   if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error("only web addresses can be downloaded");
   const host = url.hostname.replace(/^\[|\]$/g, "");

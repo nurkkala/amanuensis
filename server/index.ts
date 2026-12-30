@@ -16,19 +16,43 @@ import { registerCitationTextProvider } from "./scholar/evidence.js";
 import { checksRouter, styleContext } from "./routes/checks.js";
 import { readCodexLimits } from "./backends/cli.js";
 import { usageReport } from "./usage.js";
-import { backendById, backendFor, createBackend, getSettings, publicSettings, saveSettings } from "./settings.js";
+import { backendById, backendFor, createBackend, getSettings, publicSettings, resolveBackendKey, saveSettings } from "./settings.js";
 import { checkBackend } from "./settings-check.js";
 import { libraryRouter } from "./routes/sources.js";
 import { studio } from "./routes/studio.js";
 import { exportRouter } from "./routes/export.js";
 import * as tasks from "./tasks.js";
-import { clearTraces, recentTraces, removeTrace, traceEvents, withActivity } from "./trace.js";
+import { clearTraces, recentTraces, traceSummary, removeTrace, traceEvents, withActivity } from "./trace.js";
 
+import {workshop} from "./routes/workshop.js";
+import {reviewers} from "../shared/workshop.js";
 const app = express();
+import {offline,isolate} from "./offline.js";
 app.use(localOnly);
+if(offline){
+ isolate();
+ app.use((_req,res,next)=>{
+ res.set("Content-Security-Policy","default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; form-action 'none'; base-uri 'none'");
+ next();
+ });
+ const blocked=(_req:express.Request,res:express.Response)=>res.status(403).json({error:"Unavailable in offline mode."});
+ app.use(["/api/backends/test","/api/scholarship"],blocked);
+ app.put("/api/settings",blocked);
+}
 app.use(express.json({ limit: "20mb" }));
+import {contract} from "../shared/contracts.js";
+app.use((req,res,next)=>{
+ const schema=contract(req.method,req.path);
+ if(schema){
+ const result=schema[0].safeParse(req.body);
+ if(!result.success){const issue=result.error.issues[0];res.status(400).json({error:issue.path.join(".")+" "+issue.message});return;}
+ req.body=result.data;
+ }
+ next();
+});
 app.use(styleContext); // adds the style guide to the document context sent with AI requests
 app.use("/api", safetyRoutes);
+app.post("/api/workshop/:id",json(async req=>workshop(String(req.params.id),req.body)));
 app.use("/api", authoring);
 app.use("/api/library", libraryRouter);
 app.use(checksRouter);
@@ -66,7 +90,7 @@ app.get(
 app.post(
   "/api/backends/test",
   json(async (req) => {
-    const backend = createBackend(checkBackend(req.body));
+    const backend = createBackend(resolveBackendKey(checkBackend(req.body)));
     return { ...(await backend.health()), nativeWeb: backend.nativeWeb };
   }),
 );
@@ -99,7 +123,7 @@ app.post(
 
 app.post(
   "/api/docreview",
-  json((req, _res, signal) => tasks.docReview(role("writer"), ctxOf(req), String(req.body.markdown ?? ""), signal), "Document review"),
+  json((req, _res, signal) => tasks.docReview(backendFor("writer",req.body.backend), ctxOf(req), String(req.body.markdown ?? ""), signal, [Object.hasOwn(reviewers,req.body.reviewer)?reviewers[req.body.reviewer as keyof typeof reviewers]:"",req.body.focus].filter(Boolean).join("\n")), "Document review"),
 );
 
 app.post(
@@ -188,7 +212,9 @@ app.delete("/api/trace/:id", (req, res) => {
 app.get("/api/trace/stream", (req, res) => {
   res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
   const send = (data: unknown) => res.write(`data: ${JSON.stringify(data)}\n\n`);
-  const onUpsert = (entry: unknown) => send({ type: "upsert", entry });
+  const summary = req.query.view === "summary";
+  if (summary) send({ type: "snapshot", entries: recentTraces().map(traceSummary) });
+  const onUpsert = (entry: ReturnType<typeof traceSummary>) => send({ type: "upsert", entry: summary ? traceSummary(entry) : entry });
   const onClear = () => send({ type: "clear" });
   const onRemove = (id: string) => send({ type: "remove", id });
   traceEvents.on("upsert", onUpsert);
@@ -201,6 +227,32 @@ app.get("/api/trace/stream", (req, res) => {
     traceEvents.off("clear", onClear);
     traceEvents.off("remove", onRemove);
   });
+});
+
+// Only the selected exchange needs its prompts and streaming output.
+app.get("/api/trace/:id/detail", (req, res) => {
+  const entry = recentTraces().find(e => e.id === req.params.id);
+  if (!entry) return res.sendStatus(404);
+  res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
+  const send = (data: unknown) => res.write("data: " + JSON.stringify(data) + "\n\n");
+  send({ entry });
+  if (entry.status !== "running") return res.end();
+  let { raw, output } = entry;
+  const changed = (next: typeof entry) => {
+    if (next !== entry) return;
+    if (next.status !== "running" || !next.raw.startsWith(raw) || !next.output.startsWith(output)) send({ entry: next });
+    else send({ raw: next.raw.slice(raw.length), output: next.output.slice(output.length) });
+    ({ raw, output } = next);
+    if (next.status !== "running") res.end();
+  };
+  const clear = () => res.end();
+  traceEvents.on("upsert", changed);
+  traceEvents.on("clear", clear);
+  res.on("close", () => {
+    traceEvents.off("upsert", changed);
+    traceEvents.off("clear", clear);
+  });
+  return;
 });
 
 // ---------------------------------------------------------------- the built app (production)

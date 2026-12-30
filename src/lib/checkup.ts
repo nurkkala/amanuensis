@@ -11,7 +11,7 @@ import { effectiveGuide, emptyDocStyle, emptyGuide, type AiCheckEvent, type AiCh
 import { isQuiet, type Learning, type Outcome, type RuleOffer } from "../../shared/learning";
 import type { Suggestion } from "../../shared/schemas";
 import { watcher } from "./amanuensis";
-import { stream } from "./api";
+import { stream,call } from "./api";
 import { app, docContext, editorRef, reportError, toast } from "./app";
 import { aiSections, arrange, buildModel, instantChecks, locateQuote, type DocModel } from "./checks";
 import { repeats } from "./checks/repeats";
@@ -45,13 +45,6 @@ let once = new Set<string>();
 let model: DocModel | null = null;
 let modelDoc: PMNode | null = null;
 let ctl: AbortController | null = null;
-
-async function call<T>(method: string, url: string, body?: unknown, signal?: AbortSignal): Promise<T> {
-  const res = await fetch(url, { method, signal, headers: body === undefined ? undefined : { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((data as { error?: string }).error ?? `${res.status} ${res.statusText}`);
-  return data as T;
-}
 
 export const guide = () => effectiveGuide(checkStore.get().app, checkStore.get().doc);
 
@@ -139,7 +132,7 @@ app.subscribe(() => {
     known = null;
     void loadStyle();
   }
-  if (now.tab !== "checks" && !checkStore.get().active) {
+  if (!["write","explore","review","publish","checks"].includes(now.tab) && !checkStore.get().active) {
     clearTimeout(timer);
     timer = setTimeout(countRepeats, 800);
     return;

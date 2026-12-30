@@ -2,7 +2,6 @@ import { capital, counted } from "../../shared/counts";
 import { levelName, outcomesLevel } from "../../shared/curriculum";
 import { useEffect, useRef, useState } from "react";
 import type { ExportFormat, ExportInfo, ExportLook, ExportOptions, ExportResult } from "../../shared/export";
-import { app } from "../lib/app";
 import { downloadExport, exportApi, exportDocument, saveBeforeExport } from "../lib/export";
 import { Icon, openDialog, Spinner } from "./common";
 
@@ -352,21 +351,5 @@ function FileButton({ label, accept, title, onFile }: { label: string; accept: s
         }}
       />
     </>
-  );
-}
-
-/** The top bar's button. */
-export function ExportButton() {
-  return (
-    <button
-      className="icon-btn"
-      title="Export to Word, PDF and more"
-      onClick={() => {
-        const { docId } = app.get();
-        if (docId) void openExport(docId);
-      }}
-    >
-      <Icon name="export" />
-    </button>
   );
 }

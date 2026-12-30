@@ -1,0 +1,57 @@
+# Product roadmap
+
+The [original review](code-review.md) records the ideas. The [implementation report](implementation.md) covers the first release. This list tracks follow-up work and acceptance criteria. The first three items are the priority sequence for curriculum authors.
+
+## Implemented priorities
+
+The [Trace guide](user-guide.md#number-labs-and-assessments) explains how to try all three.
+
+1. **Curriculum structure.** Give labs and exercises their own counters inside each lesson. Preserve topic numbers when an activity moves. Show the purpose of assessments in the editor, outline and publications. Respect manual headings and custom levels.
+2. **Learner simulation.** Walk the material in chapter order. At any point, show what a learner has encountered, practiced and been asked to demonstrate. Distinguish assumed prior knowledge from a prerequisite taught later. Surface possible misconceptions and a specific question to test each assumption.
+3. **Curriculum-wide change tracking.** Compare the current project with a saved checkpoint. Trace changes to concepts, learning outcomes, examples and assessments through dependent sections, including across chapters. Distinguish direct edits from potential consequences. Let the author inspect the text before accepting a new checkpoint.
+
+## Nine ideas from the vision
+
+| Idea | Current foundation | Next milestone |
+|---|---|---|
+| Curriculum knowledge graph | Reading graph, learning outcome links, cross-chapter change tracking | Review inferred dependencies, preview a revised teaching order and draft prerequisite refreshers. |
+| Living evidence map | Claim, citation, source and figure relationships | Trace a changed table cell to numerical claims and conclusions. Offer individually reviewable corrections. |
+| Expert reviewers | Role-specific reports and exact wording groups | Compare paraphrases, separate genuine disagreement from emphasis, and preserve dissent in a reconciled recommendation. |
+| Audience simulator | Novice reviewer and step-by-step Learner walkthrough | Compare two profiles at the same lesson and persist prior concepts across sessions. |
+| Personal style | Editable rules and suggestion history | Learn teaching conventions from repeated choices, show supporting decisions and allow exceptions by course. |
+| Reverse outlining | Paragraph-level reviewer | Compare actual instruction against section intent and learning outcomes in a side-by-side outline. |
+| Reading-level heatmaps | Sentence length and concept references | Show unfamiliar concept density, prerequisite depth and abrupt increases in cognitive demand. |
+| Reproducible diagrams | Figure sources, instructions and version history | Queue affected figures for regeneration with a before-and-after preview. |
+| Computational documents | Variables, units and derived calculations | Add parameter controls, live charts and recalculated exercise answer keys. |
+
+Keep each new suggestion inspectable and reversible. A passage mentioning a concept establishes exposure only. Learner performance requires evidence from actual learners.
+
+## Implemented React Flow views
+
+The [graph guide](user-guide.md#explore-connections) covers the Reading graph and four additional views. Each diagram focuses on a selection and shows up to four connections at once.
+
+1. **Changes** — Select a changed definition or calculation. Show affected passages one connection at a time, label each reason, and let the author open the passage. Labels identify term matches, requirements, outcome links and indirect effects.
+2. **Outcomes** — Select a single outcome in the matrix. Trace teaching, practice, formative and summative evidence. Show missing stages and links awaiting review.
+3. **Learner** — Start at a lab or assessment. Trace prerequisites back to their introductions and flag terms first defined after this point. Reflect the learner’s prior concepts.
+4. **Variables** — Follow an input one formula at a time to the lines that use it, including computed values inside charts. Future work includes generated answer keys.
+
+## Integrated writing workspace
+
+The [workspace](user-guide.md#the-writing-workspace) connects writing, exploration, review and publication to the same editor selection. The composer supports questions, drafts, edits, merges and scoped reviews. The margin combines local relationships with saved review results. Trace and Evidence map remain available for detailed inspection.
+
+Future improvements include synchronizing queue decisions across browsers, tracking individual findings as passages move and reviewing changes across project files in one proposal. Today, project scope is available for questions and reviews. Merges work within one manuscript.
+
+## Construction plan · December 29, 2026
+
+| Order | Deliverable | Acceptance |
+|---|---|---|
+| 1 | Coordinated revisions | Preview a plan, rationale and individual edits across sections. Accept selected edits with stale text protection and history. |
+| 2 | Editorial memory | Review learned preferences. Edit, disable or scope instructions globally, per project and per manuscript. |
+| 3 | Manuscript debugger | Locate broken assumptions, outcome gaps, formulas and timing problems. Inspect consequences and choose a repair. |
+| 4 | Curriculum canvas | Move lessons between units. Preview order, teaching time, prerequisites and dependencies before applying. Generate and revise units. |
+| 5 | Materials | Create labs, assessments, rubrics, slides, instructor guides, student handouts and question banks. Track source changes. |
+| 6 | Editions | Derive instructor, student, self-paced, accelerated, accessible and LMS publications from shared material. |
+| 7 | Experiments | Vary inputs. Recalculate charts, timelines, examples and answers. Check outputs in an isolated runner. |
+| 8 | Learner profiles | Persist profiles, attempt tasks at a stopping point and compare simulated answers without later lesson content. |
+| 9 | Knowledge atlas | Follow concepts across the library, compare definitions and discover reusable examples. |
+| 10 | Review room | Collect independent critiques, exchange responses, invite author challenges and record agreement and dissent. |

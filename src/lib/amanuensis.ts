@@ -1,12 +1,11 @@
-// Amanuensis itself: watches the document, reviews settled paragraphs, checks
-// claims, researches, and turns the author's requests into proposals.
+import { PRESETS } from "./presets";
 import type { Editor } from "@tiptap/core";
 import { capital, counted, inWords } from "../../shared/counts";
-import type { FactCheck, Source, WritingMode } from "../../shared/schemas";
+import type { FactCheck, Source } from "../../shared/schemas";
 import { annoState, dispatchAnno, textAt, type Annotation } from "../editor/annotations";
 import { allBlocks, blockText, locate, reviewableBlocks, surroundings, textBefore, trimNext, trimOverlap, type BlockText } from "../editor/textmap";
 import { api, stream } from "./api";
-import { app, bumpActivity, docContext, editorRef, rememberSources, reportError, toast, type ResearchItem } from "./app";
+import { app, bumpActivity, documentSignal, docContext, editorRef, rememberSources, reportError, toast, type ResearchItem } from "./app";
 import { isLibraryUrl } from "../../shared/library";
 import { keepBefore } from "./saving";
 import { citeLibrarySource, wantsLibrary, withLibraryCitations } from "./library";
@@ -15,6 +14,9 @@ import { allowed, noteChoice } from "./checkup";
 import { authorText } from "./models";
 import { acceptedChange, changedSentences, dismissal, sentences, touches, unsettled } from "./settled";
 import { hash, uid } from "./store";
+export { PRESETS,presetsFor,type Preset } from "./presets";
+// Amanuensis itself: watches the document, reviews settled paragraphs, checks
+// claims, researches, and turns the author's requests into proposals.
 
 const MIN_CHARS = 40;
 const SETTLED = /[.!?:;)\]"'”’]\s*$/;
@@ -35,6 +37,7 @@ class Watcher {
   attach(editor: Editor) {
     this.editor = editor;
     this.abortAll();
+    this.facts.clear();
     this.reviewed.clear();
     this.read.clear();
     for (const b of reviewableBlocks(editor.state.doc)) this.reviewed.add(hash(b.text));
@@ -66,6 +69,7 @@ class Watcher {
   private abortAll() {
     this.inflight.forEach((c) => c.abort());
     this.inflight.clear();
+    this.factQueue = [];
     clearTimeout(this.timer);
   }
 
@@ -120,6 +124,7 @@ class Watcher {
     if (force) this.inflight.get(h)?.abort();
     const ctl = new AbortController();
     this.inflight.set(h, ctl);
+    const signal = AbortSignal.any([ctl.signal, documentSignal()]);
     bumpActivity("reviewing", 1);
     try {
       const before = textBefore(editor.state.doc, b.pos);
@@ -127,8 +132,8 @@ class Watcher {
       const changed = force ? null : changedSentences(b.text, this.read);
       const { accepted, dismissed } = app.get();
       const settled = { dismissed: dismissed.slice(-30), accepted: accepted.slice(-30).map(({ was, now }) => ({ was, now })), changed: changed?.map((s) => s.text) };
-      const result = await api.review(docContext(), b.text, before, settled, ctl.signal);
-      if (ctl.signal.aborted || this.editor !== editor) return;
+      const result = await api.review(docContext(), b.text, before, settled, signal);
+      if (signal.aborted || this.editor !== editor) return;
       // Find the block again: it may have moved, or changed (then it'll be reviewed again).
       const current = reviewableBlocks(editor.state.doc).find((x) => hash(x.text) === h);
       this.reviewed.add(h);
@@ -173,7 +178,7 @@ class Watcher {
       } else dispatchAnno(editor, { type: "add", annos, replaceRange: { from: current.pos, to: current.end } });
       this.pumpFacts();
     } catch (err) {
-      if (!ctl.signal.aborted) reportError(err);
+      if (!signal.aborted) reportError(err);
     } finally {
       if (this.inflight.get(h) === ctl) this.inflight.delete(h);
       bumpActivity("reviewing", -1);
@@ -210,10 +215,12 @@ class Watcher {
     bumpActivity("checking", 1);
     dispatchAnno(editor, { type: "update", id, patch: { fact: { status: "checking" } } });
     try {
-      const result = await api.factCheck(docContext(), anno.claim.claim, anno.text);
+      const signal = documentSignal();
+      const result = await api.factCheck(docContext(), anno.claim.claim, anno.text, signal);
+      if (signal.aborted || !annoState(editor).annos.some(a => a.id === id && a.text === anno.text)) return;
       this.facts.set(anno.claim.claim, result);
       rememberSources(result.sources);
-      if (this.editor === editor) dispatchAnno(editor, { type: "update", id, patch: { fact: { status: "done", result } } });
+      if (this.editor === editor) dispatchAnno(editor, { type: "update", id, patch: { previousFact: undefined, fact: { status: "done", result } } });
     } catch (err) {
       if (this.editor === editor)
         dispatchAnno(editor, { type: "update", id, patch: { fact: { status: "error", error: (err as Error).message } } });
@@ -261,7 +268,7 @@ export function checkSelection() {
     createdAt: Date.now(),
   };
   dispatchAnno(editor, { type: "add", annos: [anno] });
-  watcher.checkNow(anno.id);
+  watcher.checkNow(annoState(editor).annos.find(a => a.type === "claim" && a.from === from && a.to === to)?.id ?? anno.id);
   app.set({ tab: "margin" });
 }
 
@@ -403,7 +410,9 @@ export async function researchSelection(question = "") {
   addResearch(item);
   bumpActivity("researching", 1);
   try {
-    const research = await api.research(docContext(), passage, question);
+    const signal = documentSignal();
+    const research = await api.research(docContext(), passage, question, signal);
+    if (signal.aborted) return;
     research.findings.forEach((f) => rememberSources(f.sources));
     patchResearch(item.id, { status: "done", research });
   } catch (err) {
@@ -421,7 +430,7 @@ export async function reviewDocument() {
   addResearch(item);
   bumpActivity("researching", 1);
   try {
-    patchResearch(item.id, { status: "done", review: await api.docReview(docContext(), markdown) });
+    patchResearch(item.id, { status: "done", review: await api.docReview(docContext(), markdown, documentSignal()) });
   } catch (err) {
     patchResearch(item.id, { status: "error", error: (err as Error).message });
   } finally {
@@ -485,7 +494,7 @@ export async function propose(instruction: string, label: string, opts: { replac
     const p = app.get().proposal;
     if (p?.id === id) app.set({ proposal: { ...p, ...patch } });
   };
-  const around = surroundings(editor.state.doc, from, to);
+  const around = surroundings(editor.state.doc, from, runs?.at(-1)?.to ?? to);
   const source = runs?.length ? runs.map((r) => selectionMarkdown(editor, r.from, r.to)).join("\n\n") : selection ? selectionMarkdown(editor, from, to) : "";
   const context = docContext();
   const run = async (signal: AbortSignal, previous?: { text: string; asks: string[] }) => {
@@ -500,12 +509,12 @@ export async function propose(instruction: string, label: string, opts: { replac
         raw += e.text;
         update({ text: raw });
       },
-      signal,
+      AbortSignal.any([signal, documentSignal()]),
     );
     raw = raw.trim();
     // Only an in-place edit of part of a paragraph can collide with the words around it.
-    const joined = replace && selection ? trimOverlap(raw, around.inBefore, around.inAfter) : raw;
-    const text = replace && selection && !around.inAfter.trim() ? trimNext(joined, around.after) : joined;
+    const joined = replace && selection && !runs?.length ? trimOverlap(raw, around.inBefore, around.inAfter) : raw;
+    const text = replace && selection && !runs?.length && !around.inAfter.trim() ? trimNext(joined, around.after) : joined;
     return { text: opts.finish && text ? opts.finish(text) : text, made };
   };
   const refine = async (ask: string) => {
@@ -613,6 +622,11 @@ export function acceptProposal(how: "replace" | "insert") {
   const p = app.get().proposal;
   if (!p || !p.text.trim()) return;
   const editor = ed();
+  if (how === "replace" && p.original !== undefined) {
+    if ([p,...(p.also??[])].some(r=>r.to>editor.state.doc.content.size)) return toast("The passage moved. Select it again.");
+    const current = [p, ...(p.also ?? [])].map(r => selectionMarkdown(editor, r.from, r.to)).join("\n\n");
+    if (current !== p.original) return toast("This passage changed. Try again with the new text or insert the suggestion below.");
+  }
   const text = withLibraryCitations(p.text.trim());
   keepBefore(`Before: ${p.label}`, Math.max(text.length, p.to - p.from));
   const inline = !/\n\s*\n/.test(text) && !/^(#|[-*+] |\d+\. |>|```|\$\$|\|)/m.test(text);
@@ -641,48 +655,6 @@ export function acceptProposal(how: "replace" | "insert") {
 export function closeProposal() {
   proposalCtl?.abort();
   app.set({ proposal: null });
-}
-
-export interface Preset {
-  id: string;
-  label: string;
-  instruction: string;
-  needsSelection: boolean;
-  /** Only offered for these kinds of writing. */
-  modes?: WritingMode[];
-  /** With no selection, work on the section around the cursor (or the whole document). */
-  section?: boolean;
-  /** Where the result goes: under the section heading, or after the material. */
-  place?: "section-start" | "after";
-}
-
-export const PRESETS: Preset[] = [
-  { id: "improve", label: "Improve", instruction: "Improve this text: clearer, tighter and more precise, keeping the meaning and the author's voice.", needsSelection: true },
-  { id: "simplify", label: "Simplify", instruction: "Rewrite this so a newcomer to the field can follow it, without losing accuracy.", needsSelection: true },
-  { id: "formalize", label: "Formalize", instruction: "Rewrite this in a more formal, rigorous register suitable for publication.", needsSelection: true },
-  { id: "concise", label: "Shorten", instruction: "Make this substantially more concise without losing information.", needsSelection: true },
-  { id: "expand", label: "Expand", instruction: "Expand this with more detail, reasoning and a concrete example where useful.", needsSelection: true },
-  { id: "example", label: "Add example", instruction: "Write a short, concrete, accurate example that illustrates this point, to follow it.", needsSelection: true, place: "after" },
-  { id: "math", label: "To LaTeX", instruction: "Express this as mathematical notation in LaTeX ($…$ inline or $$…$$ display), with a sentence of prose if needed.", needsSelection: true },
-  { id: "table", label: "To table", instruction: "Restructure this information as a Markdown table, with a one-line lead-in sentence if needed.", needsSelection: true },
-  { id: "outcomes", label: "Learning outcomes", modes: ["curriculum"], needsSelection: false, section: true, place: "section-start", instruction: "" }, // see curriculum.ts
-  { id: "assessment", label: "Assessment…", modes: ["curriculum"], needsSelection: false, section: true, place: "after", instruction: "" },
-  {
-    id: "lab",
-    label: "Make it a lab",
-    modes: ["curriculum"],
-    needsSelection: false,
-    section: true,
-    place: "after",
-    instruction:
-      "Turn this material into a hands-on lab exercise the learner can do right after reading it. Use this structure, with headings one level below the section's heading: a title starting \"Lab:\"; a one-line goal; estimated time; \"Before you begin\" (prerequisites, tools with versions, starting state); numbered steps in the imperative, one action each, showing the expected output or result after key steps (code blocks for commands and output); \"Check your work\" (how the learner knows they succeeded); and \"Troubleshooting\" (the two or three most likely mistakes and their fixes). Everything must be doable exactly as written; don't invent tools or commands that don't exist.",
-  },
-  { id: "continue", label: "Continue writing", instruction: "Continue the document from the cursor with the next paragraph, matching its voice, register and argument. Write only what comes next.", needsSelection: false },
-];
-
-/** Presets that apply to the current document's kind of writing. */
-export function presetsFor(mode: WritingMode, filter: (p: Preset) => boolean = () => true) {
-  return PRESETS.filter((p) => (!p.modes || p.modes.includes(mode)) && filter(p));
 }
 
 /**
@@ -728,6 +700,15 @@ export function runPreset(id: string) {
   if (p.place === "section-start") {
     if (sec) insertAt = sec.headingEnd ?? 0;
     else insertAt = editor.state.doc.resolve(range.from).before(1);
+  }
+  if(id==="lab"){
+    const level=Math.min(6,1+(sec?.headingEnd?editor.state.doc.nodeAt(sec.from)?.attrs.level??1:1));
+    return propose(p.instruction,p.label,{replace:false,range,insertAt:sec?.to,finish:text=>{
+      const match=/^#+[ \t]+(.+)/.exec(text.trim());
+      const title=match?.[1].replace(/^Lab(?: \d+)?[:. –—-]+/i,"").replace(/\s*\{[^{}]*\}\s*$/,"").trim()||"Hands-on activity";
+      const body=match?text.trim().slice(match[0].length).trim():text.trim();
+      return "#".repeat(level)+" "+title+" {.lab}\n\n"+body;
+    }});
   }
   return propose(p.instruction, p.label, { replace: false, range, insertAt });
 }

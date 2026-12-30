@@ -189,7 +189,7 @@ export function Backstage() {
           ))}
         </div>
         <Divider key={shape} expanded={expanded} share={shares[shape]} set={(share) => setShares((s) => ({ ...s, [shape]: share }))} />
-        <div className="bs-detail">{selected ? <Detail e={selected} now={now} /> : <div className="muted pad">Select an exchange to see it in full.</div>}</div>
+        <div className="bs-detail">{selected ? <LiveDetail key={selected.id} id={selected.id} now={now} /> : <div className="muted pad">Select an exchange to see it in full.</div>}</div>
       </div>
     </section>
   );
@@ -198,6 +198,22 @@ export function Backstage() {
 function shortBackend(e: TraceEntry) {
   const kind = e.backendKind === "claude-cli" ? "claude" : e.backendKind === "codex-cli" ? "codex" : e.backendKind === "openai" ? "local" : e.backendKind;
   return e.model && e.model !== "default" ? `${kind} · ${e.model}` : kind;
+}
+
+function LiveDetail({ id, now }: { id: string; now: number }) {
+  const [entry, setEntry] = useState<TraceEntry | null>(null);
+  useEffect(() => {
+    const source = new EventSource("/api/trace/" + encodeURIComponent(id) + "/detail");
+    source.onmessage = event => {
+      const data = JSON.parse(event.data);
+      if (data.entry) {
+        setEntry(data.entry);
+        if (data.entry.status !== "running") source.close();
+      } else setEntry(prev => prev && { ...prev, raw: prev.raw + data.raw, output: prev.output + data.output });
+    };
+    return () => source.close();
+  }, [id]);
+  return entry ? <Detail e={entry} now={now} /> : <Spinner />;
 }
 
 function Detail({ e, now }: { e: TraceEntry; now: number }) {

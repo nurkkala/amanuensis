@@ -1,5 +1,5 @@
 // Finds everything that can be numbered or referred to, keeps the numbers live, and changes labels.
-import { assessmentOf, isLevel, levelName } from "../../shared/curriculum";
+import { activityOf,assessmentOf, isLevel, levelName } from "../../shared/curriculum";
 import { Extension, type Editor } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, type EditorState, type Transaction } from "@tiptap/pm/state";
@@ -179,7 +179,7 @@ export const labelHandlers = {
 /** Do they only say what level a part is? The number beside the heading shows that in curriculum material. */
 const onlyLevel = (source: string) => {
   const { id, classes, kv } = parseAttrs(source);
-  return !id && !kv.length && classes.length === 1 && isLevel(classes[0]);
+  return !id && !kv.length && (classes.length === 1 && isLevel(classes[0]) || !!activityOf(classes)&&!classes.includes("unnumbered"));
 };
 
 /** A heading's attributes as the editor shows them: "Unit" for {.unit}, or the source if they say more. */
@@ -188,6 +188,7 @@ export function attrsInWords(source: string): string {
   if (id || kv.length) return source;
   const purpose = assessmentOf(classes);
   if (purpose && classes.every((c) => c === "assessment" || c === purpose)) return purpose === "unspecified" ? "Assessment" : `${purpose[0].toUpperCase()}${purpose.slice(1)} assessment`;
+  if(classes.length===1&&activityOf(classes))return activityOf(classes)!;
   return classes.length === 1 && isLevel(classes[0]) ? levelName(classes[0]) : source;
 }
 

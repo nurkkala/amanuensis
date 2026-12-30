@@ -115,31 +115,54 @@ export function levelLetters(): Map<string, string> {
 /** The levels that headings stand for in a curriculum document, from the top; null for other kinds of writing. */
 export const partLevels = (meta: { mode: string; level?: string }): Level[] | null => (meta.mode === "curriculum" ? levelsBelow(docLevel(meta.level)) : null);
 
+export const describePart=(label:string)=>label.replace(/\bForm (?=\d+$)/,"Formative assessment ").replace(/\bSum (?=\d+$)/,"Summative assessment ");
+export const activities=["lab","exercise","practice"] as const;
+export function activityOf(classes:string[],title=""){
+ const purpose=assessmentOf(classes);
+ if(purpose)return purpose==="unspecified"?"Assessment":purpose==="formative"?"Form":"Sum";
+ const kind=activities.find(k=>classes.includes(k)&&!isLevel(k));
+ if(kind==="lab"||kind==="practice"&&/^lab\b/i.test(title))return "Lab";
+ if(kind==="exercise")return "Exercise";
+ if(kind==="practice")return "Practice";
+ return null;
+}
+
 export interface PartNumber {
+  activity?:string;
   /** Its number within each part it's in, and in the last one: [1, 2] for the second lesson of the first unit. */
   path: number[];
   /** What it is, by how deep it's nested; null below the last level. */
   level: Level | null;
 }
 
-/** Number headings by how deep they are nested, whatever their titles say. Null for those marked {-}. */
-export function numberParts(heads: { level: number; unnumbered: boolean }[], parts: Level[]): (PartNumber | null)[] {
-  const open: { level: number; path: number[]; count: number }[] = [{ level: 0, path: [], count: 0 }];
-  return heads.map((h) => {
-    while (open.length > 1 && open[open.length - 1].level >= h.level) open.pop();
-    const above = open[open.length - 1];
-    if (h.unnumbered) return null; // what's under it counts in the part around it
-    const path = [...above.path, ++above.count];
-    open.push({ level: h.level, path, count: 0 });
-    return { path, level: parts[path.length - 1] ?? null };
-  });
+/** Each parent owns its structural counter and separate counters for activities. */
+export function numberParts(heads: { level:number;unnumbered:boolean;classes?:string[];title?:string }[],parts:Level[]):(PartNumber|null)[]{
+ const frame=(level:number,path:number[],inside=false)=>({level,path,count:0,activities:new Map<string,number>(),inside});
+ const open=[frame(0,[])];
+ const letters=levelLetters();
+ return heads.map(h=>{
+ while(open.length>1&&open.at(-1)!.level>=h.level)open.pop();
+ const above=open.at(-1)!;
+ const activity=activityOf(h.classes??[],h.title);
+ if(activity){
+ const next=(above.activities.get(activity)??0)+1;
+ above.activities.set(activity,next);
+ open.push(frame(h.level,above.path,true));
+ if(h.unnumbered)return null;
+ const parents=above.path.map((x,i)=>(letters.get(parts[i])??"")+x);
+ return {path:above.path,level:null,activity:[...parents,activity,next].join(" ")};
+ }
+ if(h.unnumbered||above.inside)return null;
+ const path=[...above.path,++above.count];
+ open.push(frame(h.level,path));
+ return {path,level:parts[path.length-1]??null};
+ });
 }
 
-/** What goes in front of a part's title in an export: "Lesson 1.2: ". */
-export const partPrefix = (n: PartNumber | null): string => (n?.level ? `${levelName(n.level)} ${n.path.join(".")}: ` : "");
+export const partPrefix=(n:PartNumber|null):string=>n?.activity?n.activity+": ":n?.level?levelName(n.level)+" "+n.path.join(".")+": ":"";
 
 /** What an AI may call a section: the levels by name, the kinds of assessment, or none of them. */
-export const kindWords = (): string[] => [...levels().slice(1).map(levelWord), "formative", "summative", "none"];
+export const kindWords = (): string[] => [...levels().slice(1).map(levelWord), ...activities.filter(k=>!isLevel(k)), "formative", "summative", "none"];
 export const kindWord = (kind: string): string => (isLevel(kind) ? levelWord(kind) : kind);
 /** The id behind an AI's word for a section. */
 export const kindFromWord = (word: string): string => now.levels.find((l) => fold(l.name) === fold(word))?.id ?? word;

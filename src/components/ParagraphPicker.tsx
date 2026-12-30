@@ -142,14 +142,14 @@ function PickedBar({ editor, pageRef, picks, anchor, count }: { editor: Editor; 
 }
 
 /** Rewrite the picked paragraphs together, then let the author decide on each. */
-export function rewritePicked(editor: Editor, instruction: string) {
+export function rewritePicked(editor: Editor, instruction: string, initialBackend="") {
   const { doc } = editor.state;
   const { apart } = picked(editor.state);
-  if (apart.length) void openDialog({ title: `Rewrite ${everyOne(apart.length, "paragraph")}`, wide: true, body: (close) => <Rewriting editor={editor} doc={doc} blocks={apart} instruction={instruction} close={() => close(null)} /> });
+  if (apart.length) void openDialog({ title: `Rewrite ${everyOne(apart.length, "paragraph")}`, wide: true, body: (close) => <Rewriting initialBackend={initialBackend} editor={editor} doc={doc} blocks={apart} instruction={instruction} close={() => close(null)} /> });
 }
 
-function Rewriting({ editor, doc, blocks, instruction, close }: { editor: Editor; doc: PMNode; blocks: Block[]; instruction: string; close: () => void }) {
-  const [backend, setBackend] = useState("");
+function Rewriting({ editor, doc, blocks, instruction, close, initialBackend }: { initialBackend:string; editor: Editor; doc: PMNode; blocks: Block[]; instruction: string; close: () => void }) {
+  const [backend, setBackend] = useState(initialBackend);
   const [turn, setTurn] = useState(0);
   const [result, setResult] = useState<{ changes?: Change[]; error?: string } | null>(null);
   const model = useRef(backend);

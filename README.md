@@ -21,6 +21,10 @@ It also:
 
 **The [user guide](docs/user-guide.md) explains every feature in detail.**
 
+Start in the [writing workspace](docs/user-guide.md#the-writing-workspace) to ask questions, merge passages, review a manuscript or explore its connections. Open [Trace](docs/user-guide.md#trace) for alternative drafts, calculations, reviewer panels, project libraries, reading graphs and note recovery. Use `npm run offline` for [offline writing](docs/user-guide.md#offline-writing).
+
+Explore the [Evidence map](docs/user-guide.md#evidence-map) from the Write toolbar. See the [original code review](docs/code-review.md) and [implementation notes](docs/implementation.md) for the engineering roadmap.
+
 ## Run it
 
 ```sh
@@ -70,7 +74,7 @@ Open the **Activity** tab of the right-hand panel (⌘⌥B) to watch every excha
 - the raw output, verbatim, streaming in while the model works,
 - the validated result, stderr, exit code, duration, and token usage; for `claude`, the API-price cost it reports (your subscription is billed, not that).
 
-Web searches and page reads that Amanuensis does itself for local models appear too. The server keeps the last 400 exchanges in memory only; nothing is written to disk, and Clear empties it.
+Web searches and page reads that Amanuensis does itself for local models appear too. Activity keeps up to 400 exchanges in memory, with a 32 MiB budget for finished records. Clear empties it.
 
 ## Documents
 
@@ -102,6 +106,9 @@ Images are in `documents/assets/`. History, notes, chat and each document's libr
 ```sh
 npm test           # vitest
 npm run typecheck
+npm run lint
+npm run test:e2e   # production build, isolated demo server and Chrome
+npm run benchmark  # 500 synthetic manuscripts
 ```
 
 ## How it's built
@@ -112,3 +119,5 @@ npm run typecheck
 - `src/editor/markdown/`: reads and writes Pandoc Markdown, keeping the original source of every block you haven't changed.
 - `server/`, by feature: `library/` (attached files), `scholar/` (Crossref, OpenAlex, PubMed, arXiv, Zotero, citation checks), `export/` (Pandoc and PDF engines), `history.ts` and `doc-state.ts` (versions, notes and chat), `local-only.ts` and `net-guard.ts` (request checks).
 - `src/lib/checks/`: the whole-document checks that need no AI.
+
+See the [product roadmap](docs/roadmap.md) for curriculum priorities and the nine follow-up ideas.

@@ -1,11 +1,11 @@
 // "Check citations": every sentence that cites a source, against that source.
 import type { CitationResult } from "../../shared/scholarship";
-import { app, bumpActivity, docContext, editorRef, toast, type ResearchItem } from "./app";
+import { app, bumpActivity, documentSignal, docContext, editorRef, toast, type ResearchItem } from "./app";
 import { citationPlaces, usage } from "./citations";
 import { referenceToCsl } from "./reference";
 import { noteNotice } from "./references";
 import { scholarApi } from "./scholarApi";
-import { uid } from "./store";
+import { hash, uid } from "./store";
 
 export interface CitationRow {
   id: string;
@@ -15,6 +15,7 @@ export interface CitationRow {
   others: number;
   status: "queued" | "running" | "done" | "error" | "stopped";
   result?: CitationResult;
+  referenceHash?: string;
   error?: string;
 }
 
@@ -63,6 +64,7 @@ export const stopCheck = (itemId: string) => running.get(itemId)?.abort();
 
 async function run(itemId: string, rows: CitationRow[]) {
   const ctl = new AbortController();
+  const signal = AbortSignal.any([documentSignal(), ctl.signal]);
   running.get(itemId)?.abort();
   running.set(itemId, ctl);
   const { docId } = app.get();
@@ -71,7 +73,7 @@ async function run(itemId: string, rows: CitationRow[]) {
   bumpActivity("researching", 1);
   const worker = async () => {
     for (let row = queue.shift(); row; row = queue.shift()) {
-      if (ctl.signal.aborted || app.get().docId !== docId) return;
+      if (signal.aborted || app.get().docId !== docId) return;
       const ref = app.get().meta.references.find((r) => r.id === row!.key);
       if (!ref) {
         patchRow(itemId, row.id, { status: "error", error: "This reference has been removed." });
@@ -79,12 +81,12 @@ async function run(itemId: string, rows: CitationRow[]) {
       }
       patchRow(itemId, row.id, { status: "running", error: undefined });
       try {
-        const result = await scholarApi.check({ context: docContext(), docId: docId ?? "", statement: row.statement, paragraph: row.paragraph, reference: referenceToCsl(ref), others: row.others }, ctl.signal);
-        if (app.get().docId !== docId) return;
-        patchRow(itemId, row.id, { status: "done", result });
+        const result = await scholarApi.check({ context: docContext(), docId: docId ?? "", statement: row.statement, paragraph: row.paragraph, reference: referenceToCsl(ref), others: row.others }, signal);
+        if (signal.aborted || app.get().docId !== docId) return;
+        patchRow(itemId, row.id, { status: "done", result, referenceHash: hash(JSON.stringify(referenceToCsl(ref))) });
         noteNotice(row.key, result.notice);
       } catch (err) {
-        patchRow(itemId, row.id, ctl.signal.aborted ? { status: "stopped" } : { status: "error", error: (err as Error).message });
+        patchRow(itemId, row.id, signal.aborted ? { status: "stopped" } : { status: "error", error: (err as Error).message });
       }
     }
   };

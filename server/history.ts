@@ -5,6 +5,8 @@ import path from "node:path";
 import { VERSION_KINDS, type VersionInfo, type VersionKind } from "../shared/safety.js";
 import { writeFileAtomic } from "./fs-safe.js";
 
+import { frontMatterFence } from "../shared/frontmatter.js";
+
 const MIN = 60_000;
 const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
@@ -14,8 +16,7 @@ export const SPACING = 10 * MIN;
 const MAX_VERSIONS = 600;
 
 export function countWords(markdown: string): number {
-  return markdown
-    .replace(/^---\n[\s\S]*?\n---\n?/, "")
+  return markdown.slice(frontMatterFence(markdown)?.[0].length ?? 0)
     .replace(/<!--[\s\S]*?-->/g, " ")
     .split(/\s+/)
     .filter(Boolean).length;

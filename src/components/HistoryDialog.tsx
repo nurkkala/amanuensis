@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { tally } from "../../shared/counts";
 import type { VersionInfo, VersionKind } from "../../shared/safety";
 import { reportError, toast } from "../lib/app";
@@ -37,7 +37,7 @@ function History({ docId, close }: { docId: string; close: () => void }) {
   const [busy, setBusy] = useState(false);
   const now = currentMarkdown();
 
-  const refresh = () =>
+  const refresh = useCallback(() =>
     safetyApi
       .versions(docId)
       .then((list) => {
@@ -47,8 +47,8 @@ function History({ docId, close }: { docId: string; close: () => void }) {
       .catch((err) => {
         setVersions([]);
         reportError(err);
-      });
-  useEffect(() => void refresh(), []);
+      }), [docId]);
+  useEffect(() => void refresh(), [refresh]);
   useEffect(() => {
     if (!picked) return;
     let live = true;
@@ -59,7 +59,7 @@ function History({ docId, close }: { docId: string; close: () => void }) {
     return () => {
       live = false;
     };
-  }, [picked]);
+  }, [docId, picked]);
 
   const name = async () => {
     const title = await promptText("Save a named version", { placeholder: "e.g. Draft sent to reviewers" });

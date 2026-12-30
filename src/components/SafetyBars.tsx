@@ -27,7 +27,7 @@ export function SafetyBars() {
       const gone = conflict?.deleted;
       if (await sync.keepMine()) toast(gone ? "Saved again" : "Kept yours. The other version is in History.");
     });
-  const useTheirs = () => run(async () => (await takeTheirs()) && toast("Using the other version. Yours is in History."));
+  const chooseTheirs = () => run(async () => (await takeTheirs()) && toast("Using the other version. Yours is in History."));
   const restoreDraft = () => recovery && run(() => recoverDraft(recovery));
   const discard = () => recovery && run(() => discardDraft(recovery));
 
@@ -55,7 +55,7 @@ export function SafetyBars() {
         <button className="btn btn-small btn-primary" disabled={busy} onClick={keepMine}>
           Keep mine
         </button>
-        <button className="btn btn-small" disabled={busy} onClick={useTheirs}>
+        <button className="btn btn-small" disabled={busy} onClick={chooseTheirs}>
           Use theirs
         </button>
         <button
@@ -63,7 +63,7 @@ export function SafetyBars() {
           onClick={async () => {
             const pick = await compare("Compare versions", currentMarkdown(), conflict.markdown, "Struck-through text is only in yours; highlighted text is only in theirs.", ["Keep mine", "Use theirs"]);
             if (pick === 0) await keepMine();
-            if (pick === 1) await useTheirs();
+            if (pick === 1) await chooseTheirs();
           }}
         >
           Compare

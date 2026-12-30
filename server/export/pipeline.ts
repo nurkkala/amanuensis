@@ -7,6 +7,8 @@
 //
 // Pandoc never sees the document's front matter, folder or image paths, so nothing in a
 // document can make it read other files, use the network, or run a filter.
+import {parseAttrs} from "../../src/lib/pandoc.js";
+import { computeDocument } from "../../shared/quantities.js";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -254,7 +256,8 @@ export function choosePdfEngine(wanted: ExportOptions["engine"], available: PdfE
 }
 
 export async function exportDocument(job: ExportJob): Promise<Exported> {
-  const { front, body } = splitDocument(job.markdown);
+  if(process.env.AMANUENSIS_OFFLINE==="1"&&job.options.format==="pdf")throw Error("PDF engines may download packages. Use HTML and print locally while offline.");
+  const { front, body } = splitDocument(job.options.format === "markdown" ? job.markdown : computeDocument(job.markdown));
   const levels = partLevels(front);
   // Curriculum material has the names of its parts where other documents have section numbers.
   const opts = levels ? { ...job.options, numbered: false } : job.options;
@@ -383,7 +386,7 @@ async function makePdf(engine: PdfEngine, input: string, dir: string, signal?: A
 /** The same as nameParts, in the Markdown itself. */
 export function nameHeadings(body: string, parts: Level[]): string {
   const lines = body.split("\n");
-  const heads: { line: number; level: number; unnumbered: boolean; title: string; at: number }[] = [];
+  const heads: { classes:string[];line: number; level: number; unnumbered: boolean; title: string; at: number }[] = [];
   let fence = "";
   let comment = false;
   lines.forEach((l, line) => {
@@ -396,11 +399,11 @@ export function nameHeadings(body: string, parts: Level[]): string {
     const inside = comment;
     comment = l.lastIndexOf("<!--") > l.lastIndexOf("-->") || (comment && !l.includes("-->"));
     const m = inside ? null : /^( {0,3}(#{1,6})[ \t]+)(\S.*)$/.exec(l);
-    if (m) heads.push({ line, level: m[2].length, unnumbered: /\{(?:[^{}]*\s)?(?:-|\.unnumbered)(?:\s[^{}]*)?\}\s*#*\s*$/.test(m[3]), title: m[3], at: m[1].length });
+    if (m) heads.push({ classes:parseAttrs(m[3].match(/\{[^{}]*\}\s*#*\s*$/)?.[0].replace(/\s*#*\s*$/,"")).classes,line, level: m[2].length, unnumbered: /\{(?:[^{}]*\s)?(?:-|\.unnumbered)(?:\s[^{}]*)?\}\s*#*\s*$/.test(m[3]), title: m[3], at: m[1].length });
   });
   numberParts(heads, parts).forEach((n, i) => {
     const h = heads[i];
-    if (!withoutPrefix(h.title)) lines[h.line] = lines[h.line].slice(0, h.at) + partPrefix(n) + h.title;
+    if (n?.activity||!withoutPrefix(h.title)) lines[h.line] = lines[h.line].slice(0, h.at) + partPrefix(n) + h.title;
   });
   return lines.join("\n");
 }

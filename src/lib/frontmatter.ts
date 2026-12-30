@@ -15,7 +15,7 @@ export interface FrontMatterSource {
   bom?: boolean;
 }
 
-const FENCED = /^(---[ \t]*\n)([\s\S]*?\n)??((?:---|\.\.\.)[ \t]*(?:\n|$))/;
+import { frontMatterFence } from "../../shared/frontmatter";
 
 export function readFrontMatter(file: string): { source: FrontMatterSource; data: Record<string, unknown>; body: string } {
   const bom = file.startsWith("\ufeff");
@@ -24,9 +24,8 @@ export function readFrontMatter(file: string): { source: FrontMatterSource; data
   const crlf = /\r\n/.test(text) && !/(^|[^\r])\n/.test(text);
   if (crlf) text = text.replace(/\r\n/g, "\n");
   const source: FrontMatterSource = { yaml: null, open: "---\n", close: "---\n", ...(crlf ? { crlf } : {}), ...(bom ? { bom } : {}) };
-  const m = FENCED.exec(text);
-  // A `---` with a blank line after it is a horizontal rule, not front matter.
-  if (!m || /^[ \t]*\n/.test(m[2] ?? "")) return { source, data: {}, body: text };
+  const m = frontMatterFence(text);
+  if (!m) return { source, data: {}, body: text };
   Object.assign(source, { yaml: m[2] ?? "", open: m[1], close: m[3] });
   const body = text.slice(m[0].length);
   try {

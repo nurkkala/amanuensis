@@ -1,17 +1,14 @@
 import { capital, counted, tally } from "../shared/counts";
 import { UsageDialog, UsageMeter } from "./components/Usage";
 import { ModelWarning } from "./components/ModelWarning";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Assistant } from "./components/Assistant";
 import { ColumnGrip, columns, columnStyle } from "./components/Columns";
 import { DialogHost, Icon } from "./components/common";
 import { askAmanuensis, EditorPane, saveNow } from "./components/EditorPane";
 import { openHistory } from "./components/HistoryDialog";
-import { Preview } from "./components/Preview";
-import { StudioHost } from "./components/FigureStudio";
+import { studio } from "./lib/studio/open";
 import { hideMarkdown, MarkdownView, showMarkdown } from "./components/MarkdownView";
-import { ExportButton } from "./components/ExportDialog";
-import { SettingsDialog } from "./components/Settings";
 import { Sidebar } from "./components/Sidebar";
 import { checkSelection, PRESETS, propose, researchSelection, reviewParagraphAtCursor } from "./lib/amanuensis";
 import { checkStore } from "./lib/checkup";
@@ -21,7 +18,14 @@ import { useStore } from "./lib/store";
 import { raw } from "./lib/saving";
 import { connectTrace } from "./lib/trace";
 
+const Preview = lazy(() => import("./components/Preview").then(m => ({ default: m.Preview })));
+const StudioHost = lazy(() => import("./components/FigureStudio").then(m => ({ default: m.StudioHost })));
+const SettingsDialog = lazy(() => import("./components/Settings").then(m => ({ default: m.SettingsDialog })));
+import {trace,evidence} from "./components/openTrace";
+
 export function App() {
+  const studioOpen = useStore(studio, s => !!s.session || s.suggesting);
+  const settingsOpen = useStore(app, s => s.settingsOpen);
   const theme = useStore(app, (s) => s.theme);
   const focus = useStore(app, (s) => s.focus);
   const sidebar = useStore(app, (s) => s.sidebar);
@@ -31,6 +35,11 @@ export function App() {
   const tab = useStore(app, (s) => s.tab);
   const writing = !preview && !markdown;
   const [panel, setPanel] = useState(true);
+  useEffect(()=>{
+    const ask=()=>{setPanel(true); app.set({focus:false,tab:"write"}); requestAnimationFrame(()=>document.getElementById("workspace-ask")?.focus());};
+    window.addEventListener("am-ask",ask);
+    return ()=>window.removeEventListener("am-ask",ask);
+  },[]);
   const widths = useStore(columns, (s) => s);
 
   useEffect(() => {
@@ -142,15 +151,15 @@ export function App() {
         <TopBar panel={panel} setPanel={setPanel} />
         <div className={`stage ${writing ? "" : "previewing"}`}>
           <EditorPane />
-          {preview && <Preview docId={docId!} />}
+          {preview && <Suspense fallback={null}><Preview docId={docId!} /></Suspense>}
           {markdown && <MarkdownView />}
         </div>
         <StatusBar showRepeats={() => (showView("write"), setPanel(true), app.set({ focus: false, tab: "checks" }))} />
       </main>
       {showPanel && <Assistant />}
-      <SettingsDialog />
+      {settingsOpen && <Suspense fallback={null}><SettingsDialog /></Suspense>}
       <UsageDialog />
-      <StudioHost />
+      {studioOpen && <Suspense fallback={null}><StudioHost /></Suspense>}
       <DialogHost />
       <Toast />
     </div>
@@ -171,6 +180,7 @@ function showView(view: View) {
 }
 
 function TopBar({ panel, setPanel }: { panel: boolean; setPanel: (v: boolean) => void }) {
+  const offline=useStore(app,s=>s.settings?.offline);
   const focus = useStore(app, (s) => s.focus);
   const sidebar = useStore(app, (s) => s.sidebar);
   const docId = useStore(app, (s) => s.docId);
@@ -197,15 +207,23 @@ function TopBar({ panel, setPanel }: { panel: boolean; setPanel: (v: boolean) =>
       <span className="grow" />
       {docId && (
         <>
+          {view === "write" && <button className="btn btn-small btn-ghost" onClick={()=>trace()}>Trace</button>}
+          {view === "write" && <button className="btn btn-small btn-ghost" title="Explore claims, citations and figures" onClick={()=>evidence()}>Evidence map</button>}
           <button className="icon-btn" onClick={openHistory} title="History: earlier versions">
             <Icon name="history" />
           </button>
-          <ExportButton />
+          <button className="icon-btn" title="Export to Word, PDF and more" onClick={() => {
+            void import("./components/ExportDialog").then(m => {
+              if (app.get().docId === docId) return m.openExport(docId);
+              return;
+            }).catch(reportError);
+          }}><Icon name="export" /></button>
         </>
       )}
       <button className={`icon-btn ${focus ? "on" : ""}`} onClick={() => app.set({ focus: !focus })} title="Focus mode (⌘.)">
         <Icon name="focus" />
       </button>
+      {offline&&<strong>Offline</strong>}
       <button className="icon-btn" onClick={() => app.set({ settingsOpen: true })} title="Settings (⌘,)">
         <Icon name="gear" />
       </button>

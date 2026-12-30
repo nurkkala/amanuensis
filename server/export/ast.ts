@@ -156,8 +156,8 @@ export function promoteHeadings(blocks: Block[]): Block[] {
 /** "Lesson 1.2: " in front of each heading that stands for a level, unless its title says so already. Links to it still work. */
 export function nameParts(blocks: Block[], parts: Level[]): Block[] {
   const heads = blocks.filter((b) => b.t === "Header");
-  const numbers = numberParts(heads.map((h) => ({ level: h.c[0], unnumbered: h.c[1][1].includes("unnumbered") })), parts);
-  const prefix = new Map(heads.map((h, i) => [h, withoutPrefix(plainText(h.c[2])) ? "" : partPrefix(numbers[i]).trim()]));
+  const numbers = numberParts(heads.map((h) => ({ level: h.c[0],classes:h.c[1][1],title:plainText(h.c[2]), unnumbered: h.c[1][1].includes("unnumbered") })), parts);
+  const prefix = new Map(heads.map((h, i) => [h, !numbers[i]?.activity && withoutPrefix(plainText(h.c[2])) ? "" : partPrefix(numbers[i]).trim()]));
   return blocks.map((b) => (prefix.get(b) ? { t: "Header", c: [b.c[0], b.c[1], [...prefix.get(b)!.split(" ").flatMap((w) => [{ t: "Str", c: w }, { t: "Space" }]), ...b.c[2]]] } : b));
 }
 

@@ -9,6 +9,27 @@ const MAX_ENTRIES = 400;
 const MAX_TEXT = 400_000;
 
 const entries: TraceEntry[] = [];
+const sizes = new WeakMap<TraceEntry, number>();
+const HISTORY_BYTES = 32 * 1024 * 1024;
+
+function trimHistory() {
+  let total = 0;
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const e = entries[i];
+    if (e.status === "running") continue;
+    total += sizes.get(e) ?? 0;
+    if (total > HISTORY_BYTES || entries.length - i > MAX_ENTRIES) {
+      entries.splice(i, 1);
+      traceEvents.emit("remove", e.id);
+    }
+  }
+}
+
+export function traceSummary(e: TraceEntry): TraceEntry {
+  const { id, activityId, activity, kind, step, backendLabel, backendKind, model, startedAt, endedAt, status, usage } = e;
+  return { id, activityId, activity, kind, step, backendLabel, backendKind, model, startedAt, endedAt, status, usage, notes: [], raw: "", output: "" };
+}
+
 export const traceEvents = new EventEmitter();
 traceEvents.setMaxListeners(50);
 
@@ -16,20 +37,18 @@ export function recentTraces(): TraceEntry[] {
   return entries;
 }
 
+let generation = 0;
 export function clearTraces() {
+  generation++;
   entries.length = 0;
   traceEvents.emit("clear");
 }
-
-/** Taken off the record one at a time; a late note about one doesn't bring it back. */
-const removed = new Set<string>();
 
 /** Remove one finished exchange. False if it isn't there, or is still going. */
 export function removeTrace(id: string): boolean {
   const i = entries.findIndex((e) => e.id === id && e.status !== "running");
   if (i < 0) return false;
   entries.splice(i, 1);
-  removed.add(id);
   traceEvents.emit("remove", id);
   return true;
 }
@@ -83,6 +102,7 @@ export async function* iterateWithTrace<T>(trace: TraceHandle, make: () => Async
 const clip = (s: string) => (s.length > MAX_TEXT ? `${s.slice(0, MAX_TEXT)}\n…[truncated ${s.length - MAX_TEXT} characters]` : s);
 
 export class TraceHandle {
+  private readonly generation = generation;
   entry: TraceEntry;
   private timer: ReturnType<typeof setTimeout> | null = null;
 
@@ -100,7 +120,7 @@ export class TraceHandle {
       ...init,
     };
     entries.push(this.entry);
-    if (entries.length > MAX_ENTRIES) entries.splice(0, entries.length - MAX_ENTRIES);
+    if (entries.length > MAX_ENTRIES) trimHistory();
     this.flush();
   }
 
@@ -156,7 +176,12 @@ export class TraceHandle {
   private flush() {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
-    if (!removed.has(this.entry.id)) traceEvents.emit("upsert", this.entry);
+    if (this.generation !== generation || !entries.includes(this.entry)) return;
+    traceEvents.emit("upsert", this.entry);
+    if (this.entry.status !== "running") {
+      sizes.set(this.entry, Buffer.byteLength(JSON.stringify(this.entry)));
+      trimHistory();
+    }
   }
 }
 

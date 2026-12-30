@@ -33,7 +33,7 @@ export function useCiting(source: Source, at: number | undefined, onCite?: () =>
     }
     const ref = referenceOf(source, refs);
     return ref ? { key: ref.id } : null;
-  }, [source.url, source.title, refs, files]);
+  }, [source, refs, files]);
   const cited = !!useEditorState({
     editor: editorRef.current,
     selector: ({ editor }) => !!editor && !!what && (at === undefined ? isCited(editor.state.doc, what) : isCitedAt(editor.state.doc, at, what)),

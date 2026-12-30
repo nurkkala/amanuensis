@@ -147,7 +147,7 @@ export const OutlineGapsSchema = z.object({
  */
 const curriculumSection = () => OutlineSection.extend({
   level: z.number().int().describe("Heading level, 1 to 6."),
-  kind: z.enum(kindWords()).describe(`What this section is: ${kindWords().slice(0, -3).join(", ")}; a formative or summative assessment; or none for anything else (outcomes, prerequisites, a lab, a summary…).`),
+  kind: z.enum(kindWords()).describe(`What this section is: ${kindWords().slice(0, -3).join(", ")}; a formative or summative assessment; or none for anything else (outcomes, prerequisites, a summary…).`),
 });
 export const curriculumOutlineSchema = () => OutlineSchema.extend({ sections: z.array(curriculumSection()) });
 export const curriculumGapsSchema = () => OutlineGapsSchema.extend({ additions: z.array(curriculumSection().extend(OutlineGapsSchema.shape.additions.element.pick({ after: true, why: true }).shape)) });
@@ -242,6 +242,7 @@ export interface BackendConfig {
 }
 
 export interface Settings {
+  offline?: boolean;
   backends: BackendConfig[];
   roles: Roles;
   watch: { mode: WatchMode; delayMs: number; autoFactCheck: boolean };

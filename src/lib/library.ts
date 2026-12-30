@@ -10,17 +10,8 @@ import { createStore } from "./store";
 
 export const library = createStore<{ docId: string | null; files: LibraryFile[]; /** The file chat is about, if any. */ asking: string | null }>({ docId: null, files: [], asking: null });
 
-async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const raw = body instanceof Blob;
-  const res = await fetch(`/api/library/${path}`, {
-    method,
-    headers: body === undefined ? undefined : { "content-type": raw ? "application/octet-stream" : "application/json" },
-    body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((data as { error?: string }).error ?? `${res.status} ${res.statusText}`);
-  return data as T;
-}
+import {call as request} from "./api";
+const call=<T>(method:string,path:string,body?:unknown)=>request<T>(method,"/api/library/"+path,body);
 
 const here = () => app.get().docId ?? "";
 

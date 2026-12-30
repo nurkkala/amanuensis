@@ -119,6 +119,7 @@ interface DialogSpec {
   title: string;
   body: (close: (value: unknown) => void) => ReactNode;
   wide?: boolean;
+  canDismiss?:()=>boolean;
 }
 
 const dialogs = createStore<{ stack: (DialogSpec & { id: number; resolve: (v: unknown) => void })[] }>({ stack: [] });
@@ -152,12 +153,13 @@ export function DialogBox(props: ComponentProps<"div">) {
 
 /** One open dialog. */
 function DialogFrame({ d, close }: { d: DialogSpec; close: (v: unknown) => void }) {
+  const dismiss=()=>{if(!d.canDismiss||d.canDismiss())close(null)};
   return (
-    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && close(null)}>
-      <DialogBox className={`modal ${d.wide ? "modal-wide" : ""}`} aria-label={d.title} onKeyDown={(e) => e.key === "Escape" && close(null)}>
+    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && dismiss()}>
+      <DialogBox className={`modal ${d.wide ? "modal-wide" : ""}`} aria-label={d.title} onKeyDown={(e) => e.key === "Escape" && dismiss()}>
         <div className="modal-head">
           <h2>{d.title}</h2>
-          <button className="icon-btn" onClick={() => close(null)} aria-label="Close">
+          <button className="icon-btn" onClick={dismiss} aria-label="Close">
             <Icon name="x" />
           </button>
         </div>

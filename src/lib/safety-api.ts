@@ -1,3 +1,4 @@
+import {contract} from "../../shared/contracts";
 import type { LoadedDoc, SaveRequest, SaveResult, TrashItem, VersionInfo, VersionKind } from "../../shared/safety";
 
 async function call<T>(method: string, url: string, body?: unknown, init: RequestInit = {}): Promise<{ status: number; data: T }> {
@@ -12,7 +13,8 @@ async function call<T>(method: string, url: string, body?: unknown, init: Reques
   // Vite's proxy answers for a server that's down, with a 5xx and no JSON.
   if (!res.ok && res.status !== 409 && res.status !== 404) throw new Error((data as { error?: string } | null)?.error ?? `Amanuensis's server isn't answering (${res.status}).`);
   if (res.ok && data === null) throw new Error("Amanuensis's server gave an unreadable answer.");
-  return { status: res.status, data };
+  const schema=res.ok?contract(method,url):undefined;
+  return {status:res.status,data:schema?schema[1].parse(data) as T:data};
 }
 
 const must = <T,>(r: { status: number; data: T }): T => {
@@ -38,8 +40,8 @@ export const safetyApi = {
   keep: async (id: string, kind: VersionKind, markdown?: string, name = "") => must(await call<{ id: string }>("POST", `${doc(id)}/history`, { kind, markdown, name })),
   restoreVersion: async (id: string, version: string, ticket: Pick<SaveRequest, "base" | "session" | "seq">) =>
     must(await call<{ rev: string; markdown: string }>("POST", `${doc(id)}/history/${version}/restore`, ticket)),
-  state: async (id: string) => must(await call<unknown>("GET", `${doc(id)}/state`)),
-  saveState: async (id: string, state: unknown, init?: RequestInit) => must(await call<{ ok: true }>("PUT", `${doc(id)}/state`, state, init)),
+  state: async (id: string) => must(await call<{state: unknown; rev: string}>("GET", `${doc(id)}/state`)),
+  saveState: async (id: string, state: unknown, base: string, session: string, init?: RequestInit) => must(await call<{ conflict: true; copy: string } | { conflict: false; rev: string }>("PUT", `${doc(id)}/state`, { state, base, session }, init)),
   trash: async () => must(await call<TrashItem[]>("GET", "/api/trash")),
   untrash: async (trashId: string) => must(await call<{ id: string }>("POST", `/api/trash/${encodeURIComponent(trashId)}/restore`, {})).id,
 };

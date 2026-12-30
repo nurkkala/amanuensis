@@ -10,7 +10,7 @@ import type { Accepted } from "./settled";
 import { backendName } from "./models";
 import { createStore } from "./store";
 
-export type Tab = "margin" | "outline" | "checks" | "research" | "chat" | "sources" | "scenes";
+export type Tab = "write" | "explore" | "review" | "publish" | "margin" | "outline" | "checks" | "research" | "chat" | "sources" | "scenes";
 
 export interface ResearchItem {
   id: string;
@@ -113,7 +113,7 @@ export const app = createStore<AppState>({
   activity: { reviewing: 0, checking: 0, researching: 0, error: "" },
   research: [],
   proposal: null,
-  tab: "margin",
+  tab: "write",
   chat: [],
   chatBackend: "",
   seen: [],
@@ -130,6 +130,16 @@ export const app = createStore<AppState>({
 
 // Before anything is drawn with new settings: this is the store's first listener.
 app.subscribe(() => setHierarchy(app.get().settings?.curriculum));
+
+// Every request started during a visit shares its lifetime, even on A → B → A.
+import {renewSession} from "./session";
+export {documentSignal} from "./session";
+let currentDoc=app.get().docId;
+app.subscribe(()=>{
+ if(currentDoc===app.get().docId)return;
+ currentDoc=app.get().docId;
+ renewSession();
+});
 
 /** The live editor (set by the editor component). */
 export const editorRef: { current: Editor | null } = { current: null };

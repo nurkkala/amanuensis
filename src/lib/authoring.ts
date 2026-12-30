@@ -19,7 +19,20 @@ import { formatAttrs, parseAttrs } from "./pandoc";
 // Exports go on white paper, whatever the editor looks like.
 diagramRenderer.current = async (source, language) => (await drawFigure(language, source, "light")).svg;
 
-const followTheme = () => app.get().theme !== figureTheme.get().theme && figureTheme.set({ theme: app.get().theme });
+import {variablesOf,quantities} from "../../shared/quantities";
+let lastYaml:string|null|undefined;
+function followTheme(){
+ const {theme,meta}=app.get();
+ const yaml=meta.source?.yaml;
+ if(yaml===lastYaml&&theme===figureTheme.get().theme)return;
+ lastYaml=yaml;
+ let expand;
+ try{
+ const vars=variablesOf("---\n"+(yaml??"")+"---\n");
+ if(vars!==undefined)expand=quantities(vars).expand;
+ }catch(error){expand=()=>{throw error}}
+ figureTheme.set({theme,expand});
+}
 followTheme();
 app.subscribe(followTheme);
 

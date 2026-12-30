@@ -1,0 +1,162 @@
+.modal:has(.workshop) {
+  width: min(980px, 95vw);
+}
+.workshop {
+  display: flex;
+  flex-direction: column;
+  height: 70vh;
+  min-height: 0;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.workshop nav,
+.wkrow {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.workshop nav {
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.workshop fieldset {
+  overflow: auto;
+  padding: 12px 24px 30px;
+  border: none;
+  min-width: 0;
+}
+.workshop article {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+}
+.workshop :is(textarea, input:not([type="checkbox"]), select) {
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 7px;
+  max-width: 100%;
+}
+.workshop textarea,
+.workshop pre {
+  display: block;
+  width: 100%;
+  margin: 12px 0;
+  font: 13px/1.6 monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.workshop summary {
+  cursor: pointer;
+}
+.workshop [role="alert"],
+.workshop [role="status"] {
+  padding: 4px 24px;
+  color: var(--accent);
+}
+.out-grid {
+  overflow: auto;
+  max-height: 32vh;
+  margin-top: 10px;
+}
+.out-grid table {
+  width: 100%;
+  border-spacing: 0;
+  font-size: 13px;
+}
+.out-grid th {
+  position: sticky;
+  top: 0;
+  background: var(--paper);
+  z-index: 1;
+}
+.out-grid td,
+.out-grid th {
+  padding: 6px;
+  text-align: center;
+  border-bottom: 1px solid var(--line);
+}
+.out-grid :first-child:is(td, th) {
+  text-align: left;
+  width: 48%;
+}
+.out-grid tr:has([aria-pressed="true"]),
+.out-impact {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.out-grid [aria-pressed="true"] {
+  background: var(--accent);
+  color: white;
+}
+.out-impact,
+.out-choice {
+  padding: 10px 14px;
+  margin: 8px 0;
+  border-left: 3px solid var(--accent);
+}
+.out-choice {
+  border-color: var(--line);
+}
+.out-choice small {
+  margin-right: 16px;
+}
+.out-source {
+  margin-bottom: 8px;
+}
+.outcomes input[type="search"] {
+  flex: 1;
+  min-width: 210px;
+}
+.outcomes .wkrow {
+  margin-top: 10px;
+}
+.outcomes h3 {
+  margin: 0;
+}
+
+.course-view .wkrow {margin:12px 0}
+.course-view .wkrow > :is(input,select){flex:1;min-width:160px}
+.course-view input[type=range]{width:100%;accent-color:var(--accent)}
+.course-metrics{display:flex;flex-wrap:wrap;gap:18px;padding:12px 16px;background:color-mix(in srgb,var(--accent) 7%,transparent);color:var(--accent);margin:12px 0}
+.course-view summary{padding:5px 0}
+.course-view .btn-small{margin-left:6px}
+.focus-graph {
+  margin: 12px 0;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  overflow: hidden;
+}
+.focus-graph > .wkrow { padding: 8px 12px; border-bottom: 1px solid var(--line); }
+.focus-graph .react-flow__node {
+  width: 205px;
+  height: 84px;
+  display: grid;
+  align-items: center;
+  background: var(--paper);
+  border: 1px solid var(--accent);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.25;
+  border-radius: 8px;
+}
+.focus-graph .react-flow__node-input { background: var(--accent); color: white; }
+.focus-graph .needs-review { border-style: dashed; }
+.focus-graph .react-flow__node :is(button, strong, span) {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.focus-graph .react-flow__node button {
+  pointer-events: auto;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 0;
+  cursor: pointer;
+}
+.focus-graph .react-flow__node button:hover { text-decoration: underline; }

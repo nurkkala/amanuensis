@@ -15,6 +15,7 @@ export interface Annotation {
   type: "suggestion" | "claim";
   suggestion?: Suggestion;
   claim?: Claim;
+  previousFact?: FactCheck;
   fact?: { status: FactStatus; result?: FactCheck & { author?: Author }; error?: string };
   /** What the author and Amanuensis have said about the suggestion. */
   thread?: NoteTurn[];
@@ -75,7 +76,15 @@ function apply(tr: Transaction, prev: AnnoState): AnnoState {
   if (tr.docChanged) {
     annos = annos
       .map((a) => ({ ...a, from: tr.mapping.map(a.from, 1), to: tr.mapping.map(a.to, -1) }))
-      .filter((a) => a.from < a.to && rangeText(tr, a.from, a.to) === a.text);
+      .flatMap((a): Annotation[] => {
+        if (a.from >= a.to) return [];
+        const text = rangeText(tr, a.from, a.to);
+        if (text === a.text) return [a];
+        const previousFact = a.fact?.result ?? a.previousFact;
+        if (!previousFact || !a.claim || !text.trim()) return [];
+        // Keep the evidence for comparison, never the old verdict on new wording.
+        return [{ ...a, text, claim: { ...a.claim, quote: text, claim: text }, previousFact, fact: undefined }];
+      });
     changed = true;
   }
 
@@ -129,7 +138,7 @@ export const Annotations = Extension.create({
       new Plugin<AnnoState>({
         key: annoKey,
         state: {
-          init: (_, state) => ({ annos: [], activeId: null, hoverId: null, decos: DecorationSet.empty }),
+          init: () => ({ annos: [], activeId: null, hoverId: null, decos: DecorationSet.empty }),
           apply: (tr, prev) => apply(tr, prev),
         },
         props: {

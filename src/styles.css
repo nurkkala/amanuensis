@@ -1611,7 +1611,7 @@ select.input {
   gap: 2px;
   margin-top: 10px;
 }
-.source {
+.source:not(.react-flow__handle) {
   display: flex;
   gap: 8px;
   align-items: flex-start;
@@ -1619,7 +1619,7 @@ select.input {
   margin: 0 -4px;
   border-radius: 8px;
 }
-.source:hover {
+.source:not(.react-flow__handle):hover {
   background: var(--paper);
 }
 .source-main {
@@ -3074,3 +3074,7 @@ button.kind-chip:hover {
     display: none;
   }
 }
+
+.computed-value { color: var(--accent); border-bottom: 1px dotted currentColor; }
+.computed-value::after { content: " = " attr(data-value); font-weight: 600; }
+.computed-value.invalid { color: var(--v-disputed); }

@@ -8,7 +8,7 @@ import { closeRaw, currentMarkdown, edited, openRaw, raw, releaseDocument, openD
 const disk = vi.hoisted(() => ({ text: "# One\n\nWords to keep.\n", saves: [] as string[], kept: [] as string[] }));
 vi.mock("./safety-api", () => ({
   safetyApi: {
-    load: async () => ({ markdown: disk.text, rev: disk.text }),
+    load: async () => ({ markdown: disk.text, writers: {}, rev: disk.text }),
     rev: async () => disk.text,
     state: async () => null,
     saveState: async () => {},
@@ -132,4 +132,23 @@ describe("editing the Markdown itself", () => {
     await sync.flush();
     expect(disk.text).toBe("# Mine\n");
   });
+});
+
+it("keeps a conflict draft across A → B → A and a clean flush", async () => {
+  const { safetyApi } = await import("./safety-api");
+  const { draftsFor, dropDraft } = await import("./drafts");
+  const { safety } = await import("./saving");
+  const e = mount();
+  disk.text = "Original";
+  await openDocument(e, "a");
+  e.commands.insertContentAt(1, "Mine ");
+  vi.spyOn(safetyApi, "save").mockResolvedValueOnce({ ok: false, conflict: true, markdown: "Outside", rev: "other", deleted: false });
+  disk.text = "Outside";
+  await openDocument(e, "b");
+  await openDocument(e, "a");
+  expect(safety.get().recovery?.markdown).toContain("Mine");
+  await sync.flush();
+  expect(draftsFor("a")[0].markdown).toContain("Mine");
+  dropDraft(draftsFor("a")[0]);
+  vi.restoreAllMocks();
 });

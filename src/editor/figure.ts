@@ -1,7 +1,5 @@
-// How figures look and behave in the editor: pictures, drawn code blocks, and captions edited in place.
+import { el, button, setWidth, cssWidth, resizeHandle, sizeButtons } from "./figureSize";
 import { InputRule, mergeAttributes, Node, type Editor } from "@tiptap/core";
-import CodeBlock from "@tiptap/extension-code-block";
-import Image from "@tiptap/extension-image";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { NodeSelection, Plugin, Selection, TextSelection } from "@tiptap/pm/state";
 import type { Decoration, NodeView } from "@tiptap/pm/view";
@@ -17,6 +15,11 @@ import { CodeEditor, labelOf } from "./codeEditor";
 import { pickLanguage } from "./languagePicker";
 import { imageAtStart } from "./markdown/lexer";
 import { imageSource } from "./markdown/nodes";
+export { cssWidth } from "./figureSize";
+// How figures look and behave in the editor: pictures, drawn code blocks, and captions edited in place.
+
+import CodeBlock from "@tiptap/extension-code-block";
+import Image from "@tiptap/extension-image";
 
 /** What the buttons on a figure do. The app fills these in; `pos` is the figure's position. */
 export const figureHandlers = {
@@ -30,21 +33,6 @@ export const figureHandlers = {
 };
 
 type GetPos = () => number | undefined;
-
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = ""): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tag);
-  e.className = cls;
-  if (text) e.textContent = text;
-  return e;
-}
-
-function button(text: string, title: string, run: () => void, cls = "") {
-  const b = el("button", cls, text);
-  b.type = "button";
-  b.title = title;
-  b.addEventListener("click", run);
-  return b;
-}
 
 /** The label at the end of a caption: `#fig:setup`, or “Add a label”. */
 function labelChip(editor: Editor, getPos: GetPos) {
@@ -169,60 +157,6 @@ function leaveFigure(editor: Editor, getPos: GetPos) {
   if (!tr.doc.nodeAt(after)?.isTextblock) tr.insert(after, schema.nodes.paragraph.create());
   editor.view.dispatch(tr.setSelection(TextSelection.create(tr.doc, after + 1)).scrollIntoView());
   editor.view.focus();
-}
-
-// ------------------------------------------------------------------ size
-
-const CSS_SIZE = /^\d+(?:\.\d+)?(?:%|px|in|cm|mm|em|pt)$/;
-/** Pandoc's `width=`: a bare number is pixels. */
-export const cssWidth = (width: string) => (/^\d+(\.\d+)?$/.test(width) ? `${width}px` : CSS_SIZE.test(width) ? width : "");
-
-/** The box takes the width, so that what sits on the picture stays on it. */
-function setWidth(box: HTMLElement, width: string) {
-  box.style.width = width;
-  box.classList.toggle("fig-sized", !!width);
-}
-
-/** A handle that changes the width, in steps of 5% of the text's width. */
-function resizeHandle(box: HTMLElement, commit: (width: string) => void) {
-  const handle = el("span", "fig-handle");
-  handle.title = "Drag to resize";
-  handle.addEventListener("pointerdown", (down) => {
-    down.preventDefault();
-    down.stopPropagation();
-    const full = box.parentElement!.clientWidth;
-    const start = box.getBoundingClientRect().width;
-    const before = box.style.width;
-    let percent = 0;
-    handle.setPointerCapture(down.pointerId);
-    const move = (e: PointerEvent) => {
-      // The picture is centred, so it grows on both sides.
-      percent = Math.min(100, Math.max(10, Math.round(((start + 2 * (e.clientX - down.clientX)) / full) * 20) * 5));
-      setWidth(box, `${percent}%`);
-      handle.dataset.size = `${percent}%`;
-    };
-    const stop = (e: PointerEvent) => {
-      handle.removeEventListener("pointermove", move);
-      handle.removeEventListener("pointerup", stop);
-      handle.removeEventListener("pointercancel", stop);
-      delete handle.dataset.size;
-      if (e.type === "pointerup" && percent) commit(`${percent}%`);
-      else setWidth(box, before);
-    };
-    handle.addEventListener("pointermove", move);
-    handle.addEventListener("pointerup", stop);
-    handle.addEventListener("pointercancel", stop);
-  });
-  return handle;
-}
-
-function sizeButtons(commit: (width: string) => void) {
-  return [
-    button("Small", "A third of the text's width", () => commit("33%")),
-    button("Medium", "Two thirds of the text's width", () => commit("66%")),
-    button("Full", "The full width of the text", () => commit("100%")),
-    button("Natural", "Its own size, up to the width of the text", () => commit("")),
-  ];
 }
 
 // ------------------------------------------------------------------ pictures
@@ -518,7 +452,6 @@ class FigureArea {
     this.dom.append(this.box, this.problem);
     this.box.hidden = true;
     this.unsubscribe = figureTheme.subscribe(() => {
-      if (figureTheme.get().theme === this.theme) return;
       this.theme = figureTheme.get().theme;
       void this.draw();
     });
@@ -543,7 +476,7 @@ class FigureArea {
   private async draw() {
     const turn = ++this.turn;
     try {
-      const { svg, width } = await drawFigure(this.language, this.source ?? "", this.theme);
+      const { svg, width } = await drawFigure(this.language, figureTheme.get().expand?.(this.source??"")??this.source??"", this.theme);
       if (turn !== this.turn) return;
       this.natural = width;
       this.img.src = svgUrl(svg);

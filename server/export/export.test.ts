@@ -338,3 +338,30 @@ describe("the parts of curriculum material", () => {
     expect(heads(await text(doc("general"), { titleBlock: false }))[1]).toBe("Why pods");
   });
 });
+
+withPandoc("front matter and prose", () => {
+  it("retains paragraphs between horizontal rules", async () => {
+    expect(await text("---\n\nOpening paragraph.\n\n---\n\nRest.")).toContain("Opening paragraph.");
+  });
+});
+
+withPandoc("computational manuscript",()=>{
+ it("resolves prose for publication but preserves formulas in Markdown",async()=>{
+ const source="---\nvariables:\n  elapsed: 35 ms\n  gain: 120 ms / elapsed\n---\n\nMeasured {{gain}}×.";
+ expect(await text(source)).toContain("3.43×");
+ expect((await make(source,{format:"markdown"})).data.toString()).toContain("{{gain}}");
+ });
+});
+
+describe("activity numbering",()=>{
+ const body="## Threads {.unit}\n\n### Trace {.lesson}\n\n#### Jobs {.lab}\n\n#### Exit ticket {.assessment .formative}\n\n#### Final {.assessment .summative}\n\n#### Timing {.topic}\n\n##### Batch {.exercise}";
+ const expected=["U1 L1 Lab 1: Jobs","U1 L1 Form 1: Exit ticket","U1 L1 Sum 1: Final","Topic 1.1.1: Timing","U1 L1 T1 Exercise 1: Batch"];
+ it("uses compact activity labels in Markdown",()=>{
+ const output=nameHeadings(body,["unit","lesson","topic"]);
+ for(const label of expected)expect(output).toContain(label);
+ });
+ it.skipIf(!pandoc||pandoc.tooOld)("matches the editor in HTML",async()=>{
+ const output=(await text("---\nmode: curriculum\ncurriculum-level: course\n---\n\n"+body)).replace(/<[^>]*>/g,"").replace(/\s+/g," ");
+ for(const label of expected)expect(output).toContain(label);
+ });
+});

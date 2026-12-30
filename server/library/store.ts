@@ -4,7 +4,8 @@ import { createHash, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { LibraryFile, LibraryPage } from "../../shared/library.js";
-import { DOCS_DIR } from "../docs.js";
+import { onDocumentMove } from "../document-events.js";
+import { DOCS_DIR, docExists } from "../docs.js";
 import { extract, kindOf, LibraryError, MAX_FILE } from "./extract.js";
 import { buildIndex, type Index } from "./search.js";
 
@@ -22,7 +23,6 @@ function fileDir(docId: string, fileId: string): string {
 
 /** A file name fit to show and to send back; never used as a path. */
 export function safeName(name: string): string {
-  // eslint-disable-next-line no-control-regex
   const base = (name.normalize("NFC").split(/[\\/]/).pop() ?? "").replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, "").trim();
   if (base.length <= 180) return base || "untitled.txt";
   const ext = path.extname(base).slice(0, 12);
@@ -89,6 +89,14 @@ export function originalPath(docId: string, fileId: string): string {
 
 const indexes = new Map<string, Index>();
 
+onDocumentMove((id) => {
+  indexes.delete(id);
+  for (const [key, job] of jobs) if (key.startsWith(id + "/")) {
+    job.ctl.abort();
+    jobs.delete(key);
+  }
+});
+
 export function libraryIndex(docId: string): Index {
   const cached = indexes.get(docId);
   if (cached) return cached;
@@ -112,7 +120,7 @@ export function libraryTextFor(docId: string, referenceId: string): { file: Libr
 // ---------------------------------------------------------------- changing
 
 export function addToLibrary(docId: string, rawName: string, data: Buffer, title = ""): LibraryFile {
-  if (!existsSync(path.join(DOCS_DIR, `${docId}.md`)) || !libraryDir(docId)) throw new LibraryError("That document doesn't exist.");
+  if (!docExists(docId) || !libraryDir(docId)) throw new LibraryError("That document doesn't exist.");
   if (data.length > MAX_FILE) throw new LibraryError(`This file is too large (the limit is ${MAX_FILE / 1024 / 1024} MB).`);
   const name = safeName(rawName);
   const kind = kindOf(name, data);
@@ -208,7 +216,7 @@ function readFile(docId: string, fileId: string, useTitle = false): Promise<void
   const done = queue
     .then(run)
     .catch((err) => console.error("[amanuensis] library:", err))
-    .finally(() => jobs.delete(key));
+    .finally(() => { if (jobs.get(key) === job) jobs.delete(key); });
   queue = done;
   return done;
 }

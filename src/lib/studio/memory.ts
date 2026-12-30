@@ -7,7 +7,7 @@ import { parseChart, type ChartSpec } from "../../../shared/chart/spec";
 import { isFigureLanguage } from "../../../shared/figures";
 import type { Basis, FigureRecord, FigureVersion } from "../../../shared/studio";
 import { setFlags, type FigureFlag } from "../../editor/figureFlags";
-import { app } from "../app";
+import { app,documentSignal } from "../app";
 import { readInfo } from "../codeinfo";
 import { hash, uid } from "../store";
 import { basisName, checkBasis, type Freshness } from "./basis";
@@ -85,14 +85,16 @@ class FigureMemory {
 
   async load(editor: Editor, docId: string) {
     this.close();
+    const signal=documentSignal();
     let figures: FigureRecord[] = [];
     try {
-      const res = await fetch(`/api/studio/figures/${encodeURIComponent(docId)}`);
+      const res = await fetch(`/api/studio/figures/${encodeURIComponent(docId)}`,{signal});
       if (res.ok) figures = ((await res.json()) as { figures: FigureRecord[] }).figures;
     } catch {
       return; // a document opens without them; and what's stored isn't overwritten
     }
-    if (editor.isDestroyed || app.get().docId !== docId) return;
+    if (signal.aborted||editor.isDestroyed || app.get().docId !== docId) return;
+    signal.addEventListener("abort",()=>this.close(),{once:true});
     this.editor = editor;
     this.docId = docId;
     this.live = placeRecords(figures.map((record) => ({ record, pos: null })), editor.state.doc).live;
@@ -140,6 +142,12 @@ class FigureMemory {
       if (state.state !== "fresh") flags.push({ pos, from: basisName(record.basis), gone: state.state === "gone" });
     }
     setFlags(editor, flags);
+  }
+
+  relationships() {
+    if (!this.editor || app.get().docId !== this.docId) return [];
+    return this.live.flatMap(({ pos, record }) => pos === null || !record.basis ? [] :
+      [{ pos, basis: record.basis, state: this.states.get(record.id)?.state ?? "fresh" }]);
   }
 
   at(pos: number): { record: FigureRecord; state: Freshness } | null {

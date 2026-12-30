@@ -2,7 +2,7 @@
 import { Router, type Request, type Response } from "express";
 import { VERSION_KINDS, type SaveRequest, type VersionKind } from "../../shared/safety.js";
 import { readState, writeState } from "../doc-state.js";
-import { createDoc, currentRev, docExists, listDocs, listTrash, loadDoc, readDoc, restoreTrashed, saveDoc, sidecarDir, trashDoc } from "../docs.js";
+import { revision, createDoc, currentRev, docExists, listDocs, listTrash, loadDoc, readDoc, restoreTrashed, saveDoc, sidecarDir, trashDoc } from "../docs.js";
 import { listVersions, readVersion, snapshot } from "../history.js";
 
 export const safetyRoutes = Router();
@@ -80,12 +80,25 @@ safetyRoutes.post(
 
 // ------------------------------------------------------------------ notes, chat and research
 
-safetyRoutes.get("/docs/:id/state", answer((req) => readState(sidecar(req.params.id)) ?? {}));
+safetyRoutes.get("/docs/:id/state", answer((req) => {
+  const state = readState(sidecar(req.params.id)) ?? {};
+  return { state, rev: revision(JSON.stringify(state)) };
+}));
 safetyRoutes.put(
   "/docs/:id/state",
   answer((req) => {
-    writeState(sidecar(req.params.id), req.body);
-    return { ok: true };
+    const dir = sidecar(req.params.id);
+    const { state, base, session } = req.body ?? {};
+    if (typeof base !== "string" || typeof session !== "string" || !/^[a-z0-9]{1,32}$/.test(session)) throw new Error("Invalid notes revision");
+    const current = revision(JSON.stringify(readState(dir) ?? {}));
+    const rev = revision(JSON.stringify(state ?? {}));
+    if (base !== current && rev !== current) {
+      const name = "state-conflict-" + session + ".json";
+      writeState(dir, state, name);
+      return { conflict: true, copy: ".amanuensis/" + req.params.id + "/" + name };
+    }
+    writeState(dir, state);
+    return { conflict: false, rev };
   }),
 );
 

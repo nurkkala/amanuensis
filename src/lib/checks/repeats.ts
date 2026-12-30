@@ -42,7 +42,15 @@ export function alike(a: string[], b: string[]): number {
 }
 const threes = (w: string[]) => w.slice(2).map((x, i) => `${w[i]} ${w[i + 1]} ${x}`);
 
+// ProseMirror nodes are immutable. Reuse tokenization and figure labels when
+// an unchanged block merely slides up or down as another paragraph changes.
+const unitsByNode=new WeakMap<PMNode,Unit>();
 export function unitOf(node: PMNode, from: number): Unit {
+ let unit=unitsByNode.get(node);
+ if(!unit){unit=readUnit(node,from);unitsByNode.set(node,unit)}
+ return {...unit,from,to:from+node.nodeSize};
+}
+function readUnit(node: PMNode, from: number): Unit {
   const name = node.type.name;
   const base = { from, to: from + node.nodeSize, level: 0, labels: new Set<string>() };
   if (name === "sectionNote") return { ...base, kind: "note", text: "", words: [] };

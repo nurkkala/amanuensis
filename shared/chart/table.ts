@@ -152,6 +152,8 @@ export function readNumber(text: string, decimalComma = false): Reading | null {
   const error = m[5] === undefined ? null : plainNumber(m[5], decimalComma);
   if (value === null || (m[5] !== undefined && error === null)) return null;
   const scale = m[3] ? 10 ** Number(m[3]) : 1;
+  if (m[4] && m[6] && m[4] !== m[6]) return null;
+  if (!Number.isFinite(value * scale) || !Number.isFinite((error ?? 0) * scale)) return null;
   const unit = (m[1] + (m[4] || m[6] || "")).trim();
   // “3 of 5”, “2 to 4 hours”: more than a number and its unit.
   if (unit.length > 16) return null;
@@ -203,9 +205,12 @@ const DATE = /^(\d{4})-(\d{2})(?:-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?)?
 export function readDate(text: string): number | null {
   const m = DATE.exec(text.trim());
   if (!m) return null;
-  const [y, mo, d, h, mi, s] = m.slice(1).map((v) => Number(v ?? NaN));
-  const at = Date.UTC(y, mo - 1, d || 1, h || 0, mi || 0, s || 0);
-  return new Date(at).getUTCMonth() === mo - 1 ? at : null;
+  const [y, mo, d = 1, h = 0, mi = 0, s = 0] = m.slice(1).map(v => v === undefined ? undefined : Number(v));
+  if (!y || !mo || d < 1 || h > 23 || mi > 59 || s > 59) return null;
+  const date = new Date(0);
+  date.setUTCFullYear(y, mo - 1, d);
+  date.setUTCHours(h, mi, s);
+  return date.getUTCMonth() === mo - 1 ? date.getTime() : null;
 }
 
 export type ColumnKind = "number" | "date" | "text" | "empty";

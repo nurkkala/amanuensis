@@ -39,7 +39,12 @@ export function repairRoles({ roles, backends }: Pick<Settings, "roles" | "backe
   if (!known(roles.figures)) delete roles.figures;
 }
 
+import {offline,offlineSettings} from "./offline.js";
 export function getSettings(): Settings {
+ const s=storedSettings();
+ return offline?offlineSettings(s):s;
+}
+function storedSettings(): Settings {
   if (current) return current;
   const base = defaults();
   if (existsSync(FILE)) {
@@ -83,6 +88,13 @@ export function publicSettings(): Settings {
   };
 }
 
+export function resolveBackendKey(config: BackendConfig, saved = getSettings().backends): BackendConfig {
+  if (!config.apiKey?.startsWith(MASK)) return config;
+  const old = saved.find(b => b.id === config.id && b.kind === config.kind && b.baseUrl === config.baseUrl);
+  if (!old) throw new Error("Enter a key for the new server or clear the key field.");
+  return { ...config, apiKey: old.apiKey };
+}
+
 export function saveSettings(input: unknown): Settings {
   const next = checkSettings(input);
   const prev = getSettings();
@@ -91,7 +103,7 @@ export function saveSettings(input: unknown): Settings {
   const merged: Settings = {
     ...next,
     curriculum: next.curriculum ?? prev.curriculum,
-    backends: next.backends.map((b) => ({ ...b, apiKey: keep(b.apiKey ?? "", prev.backends.find((p) => p.id === b.id)?.apiKey ?? "") })),
+    backends: next.backends.map(b => resolveBackendKey(b, prev.backends)),
     search: { ...next.search, apiKey: keep(next.search.apiKey ?? "", prev.search.apiKey) },
   };
   repairRoles(merged, () => merged.backends[0]?.id ?? "demo");

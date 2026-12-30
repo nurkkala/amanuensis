@@ -1,6 +1,8 @@
+import { frontMatterFence } from "../shared/frontmatter.js";
+import { documentMoved } from "./document-events.js";
 import { isLevel } from "../shared/curriculum.js";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, lstatSync } from "node:fs";
 import path from "node:path";
 import { parse as parseYaml } from "yaml";
 import type { LoadedDoc, SaveRequest, SaveResult, TrashItem } from "../shared/safety.js";
@@ -23,8 +25,16 @@ function checkId(id: string) {
   return id;
 }
 
-function fileFor(id: string) {
-  return path.join(DOCS_DIR, `${checkId(id)}.md`);
+import {Identities,identityKey} from "./identity.js";
+const names=new Identities(DOCS_DIR);
+function remember(id:string,file:string){
+ names.update(id,path.basename(file),identityKey(lstatSync(file,{bigint:true})));
+}
+function fileFor(id:string){
+ checkId(id);
+ const known=names.get(id);
+ if(known&&!existsSync(path.join(DOCS_DIR,known)))listDocs();
+ return path.join(DOCS_DIR,names.get(id)??id+".md");
 }
 
 /** Per-document data kept beside the documents: history, notes and so on. */
@@ -37,10 +47,10 @@ const assetsDir = (id: string) => path.join(DOCS_DIR, "assets", checkId(id));
 export const docExists = (id: string) => existsSync(fileFor(id));
 
 function frontMatter(markdown: string): Record<string, unknown> {
-  const m = markdown.match(/^---\n([\s\S]*?)\n---\n?/);
+  const m = frontMatterFence(markdown);
   if (!m) return {};
   try {
-    return (parseYaml(m[1]) as Record<string, unknown>) ?? {};
+    return (parseYaml(m[2] ?? "") as Record<string, unknown>) ?? {};
   } catch {
     return {};
   }
@@ -51,16 +61,37 @@ const titleOf = (markdown: string, fallback: string) => {
   return typeof title === "string" && title ? title : fallback;
 };
 
+const metadata = new Map<string, { stamp: string; info: DocInfo }>();
+
 export function listDocs(): DocInfo[] {
-  return readdirSync(DOCS_DIR)
+  const files = readdirSync(DOCS_DIR);
+  const present = new Set(files);
+  for (const name of metadata.keys()) if (!present.has(name)) metadata.delete(name);
+  const entries=files
     .filter((f) => f.endsWith(".md") && !f.startsWith("."))
     .flatMap((f) => {
-      const id = f.slice(0, -3);
+
       const full = path.join(DOCS_DIR, f);
       try {
+        const link=lstatSync(full,{bigint:true});
+        const stat=link.isSymbolicLink()?statSync(full,{bigint:true}):link;
+        if (!stat.isFile()) return [];
+        return [{name:f,key:link.isSymbolicLink()?"":identityKey(stat),stat,full}];
+      }catch{return []}
+    });
+  const ids=names.scan(entries.map(({name,key})=>({name,key})));
+  return entries.flatMap(({name:f,stat,full})=>{
+      const id=ids.get(f)!;
+      try{
+        const stamp = [stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].join(":");
+        const hit = metadata.get(f);
+        if (hit?.stamp === stamp && hit.info.id===id) return [hit.info];
         const text = readFileSync(full, "utf8");
-        const { mode } = frontMatter(text);
-        return [{ id, title: titleOf(text, id), mode: typeof mode === "string" ? mode : "general", updated: statSync(full).mtimeMs, words: countWords(text) }];
+        const { title, mode } = frontMatter(text);
+        const info = { id, title: typeof title === "string" && title ? title : f.slice(0, -3),
+          mode: typeof mode === "string" ? mode : "general", updated: Number(stat.mtimeMs), words: countWords(text) };
+        metadata.set(f, { stamp, info });
+        return [info];
       } catch {
         return []; // removed while listing, or not a file
       }
@@ -132,6 +163,7 @@ export function saveDoc(id: string, req: SaveRequest): SaveResult {
       else snapshotBeforeSave(dir, current, req.markdown);
     }
     writeFileAtomic(file, req.markdown);
+    remember(id,file);
   }
   const next = revision(req.markdown);
   if (session) {
@@ -160,9 +192,10 @@ export function createDoc(title: string, mode: string, purpose = "", level = "")
     .replace(/[^\w]+/g, "-")
     .replace(/^-|-$/g, "")
     .slice(0, 60) || "untitled";
-  const id = freeId(slug);
+  const id = freeId(slug.startsWith("_external_") ? "doc-" + slug : slug);
   const fm = [`title: ${JSON.stringify(title || "Untitled")}`, `mode: ${/^[a-z]+$/.test(mode) ? mode : "general"}`, mode === "curriculum" && isLevel(level) ? `curriculum-level: ${level}` : "", purpose.trim() ? `purpose: ${JSON.stringify(purpose.trim())}` : ""].filter(Boolean);
   writeFileAtomic(fileFor(id), `---\n${fm.join("\n")}\n---\n\n`);
+  remember(id,fileFor(id));
   return id;
 }
 
@@ -183,7 +216,11 @@ export function trashDoc(id: string) {
   let at = Date.now();
   while (existsSync(path.join(TRASH, `${checkId(id)}-${at}.md`))) at++;
   const dest = path.join(TRASH, `${id}-${at}`);
+  const name = names.get(id) ?? path.basename(fileFor(id));
+  if (name!==id+".md") writeFileAtomic(dest + ".name", name);
   renameSync(fileFor(id), `${dest}.md`);
+  documentMoved(id);
+  names.delete(id);
   moveIfThere(sidecarDir(id), `${dest}.sidecar`);
   moveIfThere(assetsDir(id), `${dest}.assets`);
   writes.delete(id);
@@ -211,7 +248,15 @@ export function restoreTrashed(trashId: string): string {
   if (!m) throw new Error("Invalid trash item");
   const src = path.join(TRASH, trashId);
   if (!existsSync(`${src}.md`)) throw new Error("That document is no longer in the trash.");
-  const id = freeId(m[1]);
+  let original="";
+  if (existsSync(src + ".name")) {
+    const name = readFileSync(src + ".name", "utf8");
+    if (path.basename(name) !== name || name.startsWith(".") || !name.endsWith(".md")) throw new Error("Invalid trash filename");
+    original=name;
+  }
+  const taken=!!original&&existsSync(path.join(DOCS_DIR,original));
+  const id=freeId(taken||(m[1].startsWith("_external_")&&!isFree(m[1]))?"restored-document":m[1]);
+  documentMoved(id);
   // Images first: if this is interrupted, the document is still in the trash to try again.
   moveIfThere(`${src}.assets`, assetsDir(id));
   moveIfThere(`${src}.sidecar`, sidecarDir(id));
@@ -220,6 +265,8 @@ export function restoreTrashed(trashId: string): string {
     const moved = text.replaceAll(`assets/${m[1]}/`, `assets/${id}/`);
     if (moved !== text) writeFileAtomic(`${src}.md`, moved);
   }
-  renameSync(`${src}.md`, fileFor(id));
+  const target=original&&id===m[1]?path.join(DOCS_DIR,original):fileFor(id);
+  renameSync(src+".md",target);
+  remember(id,target);
   return id;
 }

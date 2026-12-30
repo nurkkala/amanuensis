@@ -1,15 +1,13 @@
-import { everyOne } from "../../shared/counts";
+import { DocHeader } from "./DocHeader";
 import { ProposalElsewhere, ProposalFollowUp, ProposalModel, ProposalText, ProposalWarnings } from "./ProposalParts";
-import "../lib/curriculum";
-import "./AssessmentDialog";
-import { docLevel, levelName, levels, levelsAboveOutcomes, levelWord, outcomesLevel, partLevels, withArticle } from "../../shared/curriculum";
+import { partLevels } from "../../shared/curriculum";
 import type { Editor } from "@tiptap/core";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import { imageHandlers } from "../editor/imagePaste";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { WRITING_MODES, type WritingMode } from "../../shared/schemas";
+
 import { SafetyBars } from "./SafetyBars";
 import { annoState, dispatchAnno } from "../editor/annotations";
 import { citationHandlers, numberCitations } from "../editor/citation";
@@ -32,19 +30,13 @@ import { figureIn } from "../lib/codeinfo";
 import { crossRefIndex, idOf, isLabel, jumpToLabel } from "../editor/crossrefs";
 import { cleanLabel, makeLabel } from "../lib/crossref";
 import { parseCitation } from "../lib/pandoc";
-import { picked, pickedSection, pickedRuns } from "../editor/picks";
+import { pickedSection } from "../editor/picks";
 import { refreshPills } from "../editor/pills";
-import { ParagraphPicker, rewritePicked } from "./ParagraphPicker";
+import { ParagraphPicker } from "./ParagraphPicker";
 import { Icon, MathPreview, openDialog, promptText, Spinner } from "./common";
 
-const MODE_LABEL: Record<WritingMode, string> = {
-  technical: "Technical",
-  scientific: "Scientific",
-  engineering: "Engineering",
-  curriculum: "Curriculum",
-  creative: "Creative",
-  general: "General",
-};
+import "../lib/curriculum";
+import "./AssessmentDialog";
 
 export { saveNow } from "../lib/saving";
 
@@ -53,6 +45,7 @@ export { saveNow } from "../lib/saving";
 export function EditorPane() {
   const docId = useStore(app, (s) => s.docId);
   const pageRef = useRef<HTMLDivElement>(null);
+  const statsTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const editor = useEditor({
     extensions: buildExtensions(),
@@ -62,7 +55,11 @@ export function EditorPane() {
       if (isPlacing()) return;
       edited();
       watcher.onEdit();
-      afterChange(editor);
+      // Large manuscripts can receive many edits in a single typing burst.
+      clearTimeout(statsTimer.current);
+      statsTimer.current = setTimeout(() => {
+        if (!editor.isDestroyed && editorRef.current === editor) afterChange(editor);
+      }, 150);
     },
     onSelectionUpdate: () => watcher.onSelection(),
     onTransaction: ({ transaction }) => onEditorTransaction(transaction),
@@ -72,6 +69,7 @@ export function EditorPane() {
     editorRef.current = editor;
     wireActions(editor);
     return () => {
+      clearTimeout(statsTimer.current);
       releaseDocument();
       editorRef.current = null;
     };
@@ -139,9 +137,20 @@ export function EditorPane() {
   );
 }
 
+// Count only changed blocks. ProseMirror shares immutable nodes across edits.
+const counts=new WeakMap<object,number>();
 function afterChange(editor: Editor) {
   numberCitations(editor.view.dom, app.get().meta.references, crossRefIndex(editor.state));
-  app.set({ words: editor.storage.characterCount?.words?.() ?? 0 });
+  let words=0;
+  editor.state.doc.forEach(node=>{
+    let count=counts.get(node);
+    if(count===undefined){
+      count=editor.storage.characterCount.words({node});
+      counts.set(node,count);
+    }
+    words+=count;
+  });
+  app.set({words});
 }
 
 function EmptyState() {
@@ -151,95 +160,6 @@ function EmptyState() {
       <h1>Amanuensis</h1>
       <p>A writing desk with a scholar at your elbow.</p>
     </div>
-  );
-}
-
-// ------------------------------------------------------------------ title & document settings
-
-function DocHeader({ editor }: { editor: Editor }) {
-  const meta = useStore(app, (s) => s.meta);
-  useStore(app, (s) => s.settings?.curriculum); // the levels may be renamed
-  const [more, setMore] = useState(false);
-  const set = (patch: Partial<typeof meta>) => app.set({ meta: { ...app.get().meta, ...patch } });
-  return (
-    <header className="doc-header">
-      <textarea
-        className="doc-title"
-        rows={1}
-        value={meta.title}
-        placeholder="Untitled"
-        onChange={(e) => set({ title: e.target.value.replace(/\n/g, "") })}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === "ArrowDown") {
-            e.preventDefault();
-            editor.commands.focus("start");
-          }
-        }}
-        ref={(el) => {
-          if (el) {
-            el.style.height = "auto";
-            el.style.height = `${el.scrollHeight}px`;
-          }
-        }}
-      />
-      <div className="doc-meta">
-        <div className="segmented" role="radiogroup" aria-label="Kind of writing">
-          {WRITING_MODES.map((m) => (
-            <button key={m} role="radio" aria-checked={meta.mode === m} className={meta.mode === m ? "on" : ""} onClick={() => set({ mode: m })}>
-              {MODE_LABEL[m]}
-            </button>
-          ))}
-        </div>
-        {meta.mode === "curriculum" && (
-          <label className="level-pick" title="What this whole document is. Its parts are the levels below.">
-            <span className="muted small">This is {withArticle(levelWord(docLevel(meta.level))).split(" ")[0]}</span>
-            <select className="input input-small" aria-label="Level of this document" value={docLevel(meta.level)} onChange={(e) => set({ level: e.target.value })}>
-              {levels().map((l) => (
-                <option key={l} value={l}>
-                  {levelName(l)}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        <button className="btn btn-ghost btn-small" onClick={() => setMore(!more)}>
-          {more ? "Hide" : "Purpose & audience"}
-        </button>
-      </div>
-      {meta.source?.error && (
-        <p className="front-matter-error" role="status">
-          This file's front matter isn't valid YAML ({meta.source.error}). Amanuensis keeps it as it is, so changes to the title, purpose, audience, style notes and references won't be saved until it is corrected. You can do that in the Markdown view (⌘/).
-        </p>
-      )}
-      {more && (
-        <div className="doc-more">
-          <label>
-            <span className="field-label">Purpose</span>
-            <textarea
-              className="input"
-              rows={2}
-              value={meta.purpose}
-              placeholder="What is this for? e.g. a 2-day hands-on course that gets support engineers debugging Kubernetes networking on their own"
-              onChange={(e) => set({ purpose: e.target.value })}
-            />
-          </label>
-          <label>
-            <span className="field-label">Audience</span>
-            <input className="input" value={meta.audience} placeholder="e.g. firmware engineers new to the codebase" onChange={(e) => set({ audience: e.target.value })} />
-          </label>
-          <label>
-            <span className="field-label">Style notes for Amanuensis</span>
-            <textarea
-              className="input"
-              rows={2}
-              value={meta.styleNotes}
-              placeholder="e.g. British spelling; SI units; use “shall” for requirements; numbered citations"
-              onChange={(e) => set({ styleNotes: e.target.value })}
-            />
-          </label>
-        </div>
-      )}
-    </header>
   );
 }
 
@@ -355,25 +275,8 @@ async function editLink(editor: Editor) {
   else editor.chain().focus().extendMarkRange("link").setLink({ href: url }).run();
 }
 
-export async function askAmanuensis(editor: Editor) {
-  const { apart } = picked(editor.state);
-  const blocks = pickedRuns(editor.state);
-  const hasSel = apart.length > 0 || !editor.state.selection.empty;
-  const curriculum = app.get().meta.mode === "curriculum";
-  const instruction = await promptText(blocks.length ? "Ask Amanuensis about the selected sections" : apart.length ? `Ask Amanuensis to rewrite ${everyOne(apart.length, "paragraph")}` : hasSel ? "Ask Amanuensis about the selection" : "Ask Amanuensis to write", {
-    multiline: true,
-    placeholder: hasSel ? "e.g. Rewrite as a numbered procedure" : "e.g. Draft an introduction that motivates the problem",
-    chips: curriculum
-      ? hasSel
-        ? ["Add a worked example before the practice", "Rewrite for a beginner, defining every term", "Turn this into a step-by-step demo", "Write a scenario-based question on this", "List common misconceptions and how to address them"]
-        : [`Outline ${withArticle(levelWord(outcomesLevel()))}: outcomes, content, demo, practice, formative assessment`, `Write an overview of the ${levelWord(levelsAboveOutcomes()[0])} with prerequisites and timing`, "Draft a recap and key takeaways", `Write a facilitator note for this ${levelWord(outcomesLevel())}`, "Write a capstone exercise that combines the outcomes"]
-      : hasSel
-        ? ["Rewrite as a numbered procedure", "Explain this more intuitively", "Make the argument more rigorous", "Turn this into requirements (SHALL)", "Give it more vivid imagery"]
-        : ["Draft an introduction for this document", "Write a summary of the document so far", "Outline the next section", "Write a short worked example", "Write a limitations section"],
-  });
-  if (instruction && blocks.length) propose(instruction, "Ask", { blocks });
-  else if (instruction && apart.length) rewritePicked(editor, instruction);
-  else if (instruction) propose(instruction, "Ask");
+export function askAmanuensis(editor: Editor) {
+  if (!editor.isDestroyed) window.dispatchEvent(new Event("am-ask"));
 }
 
 // ------------------------------------------------------------------ slash menu

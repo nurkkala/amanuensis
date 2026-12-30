@@ -317,7 +317,7 @@ function Reader({ file, at, close }: { file: LibraryFile; at: Place; close: () =
         if (target) setN(target.n);
       })
       .catch((err) => setError((err as Error).message));
-  }, [file.id]);
+  }, [file.id, at.n, at.where]);
   useEffect(() => {
     const onSelect = () => {
       const sel = getSelection();

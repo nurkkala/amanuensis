@@ -3,7 +3,7 @@
 import type { Editor, JSONContent } from "@tiptap/core";
 import { Fragment, type Node as PMNode } from "@tiptap/pm/model";
 import { counted } from "../../shared/counts";
-import { assessmentOf, betterWord, docLevel, isLevel, kindFromWord, kindWord, levelName, levelOf, levels, numberParts, outcomesLevel, partLevels, PURPOSES, topLevel, withoutPrefix, type Level } from "../../shared/curriculum";
+import { activities,assessmentOf, betterWord, docLevel, isLevel, kindFromWord, kindWord, levelName, levelOf, levels, numberParts, outcomesLevel, partLevels, PURPOSES, topLevel, withoutPrefix, type Level } from "../../shared/curriculum";
 import type { Outline, OutlineAction, OutlineGaps, OutlineOp, PlannedSection, Restructure } from "../../shared/schemas";
 import { picked, tickBlocks } from "../editor/picks";
 import { propose } from "./amanuensis";
@@ -25,6 +25,7 @@ export interface SectionInfo {
   /** Curriculum: a course, unit, lesson or topic, from its class or its title. */
   kind: Level | null;
   /** Curriculum: set when the section is an assessment. */
+  activity?:string;
   assessment: ReturnType<typeof assessmentOf>;
   intent: string;
   /** Position of the intent note, if there is one. */
@@ -37,7 +38,7 @@ const countWords = (s: string) => (s.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) ?
 
 const kindsOf = (heading: PMNode) => {
   const { classes } = parseAttrs(heading.attrs.pandocAttrs);
-  return { kind: levelOf(heading.textContent, classes), assessment: assessmentOf(classes) };
+  return { kind: levelOf(heading.textContent, classes),activity:activities.find(k=>classes.includes(k)&&!isLevel(k)), assessment: assessmentOf(classes) };
 };
 
 /** Every section in the document, in order. */
@@ -142,8 +143,8 @@ export function setKind(headingPos: number, kind: string) {
   const classes = [...attrs.classes.filter((c) => !kindClasses().includes(c)), ...classesFor(kind)];
   editor.view.dispatch(editor.state.tr.setNodeAttribute(headingPos, "pandocAttrs", formatAttrs({ ...attrs, classes })));
 }
-const kindClasses = (): string[] => [...levels(), ...PURPOSES, "assessment"];
-const classesFor = (kind = ""): string[] => ((PURPOSES as readonly string[]).includes(kind) ? ["assessment", kind] : isLevel(kind) && kind !== topLevel() ? [kind] : []);
+const kindClasses = (): string[] => [...levels(), ...activities,...PURPOSES, "assessment"];
+const classesFor = (kind = ""): string[] => ((PURPOSES as readonly string[]).includes(kind) ? ["assessment", kind] : ((activities as readonly string[]).includes(kind)||isLevel(kind) && kind !== topLevel()) ? [kind] : []);
 
 type Heads = { pos: number; level: number }[];
 /** How many levels a section can go in (1) or out (-1) from where it is; 0 if it can't. `levels` are those of `heads`, in order. */
@@ -174,7 +175,7 @@ export function shiftSections(positions: number[], dir: 1 | -1) {
   if (all.every((s, i) => s.level === now[i])) return;
   const parts = partLevels(app.get().meta);
   const attrs = all.map((s) => parseAttrs(doc.nodeAt(s.pos)!.attrs.pandocAttrs));
-  const partsAt = (level: (i: number) => number) => parts && numberParts(all.map((_, i) => ({ level: level(i), unnumbered: attrs[i].classes.includes("unnumbered") })), parts);
+  const partsAt = (level: (i: number) => number) => parts && numberParts(all.map((_, i) => ({ level: level(i),classes:attrs[i].classes, unnumbered: attrs[i].classes.includes("unnumbered") })), parts);
   const [before, after] = [partsAt((i) => all[i].level), partsAt((i) => now[i])];
   all.forEach((s, i) => {
     if (s.level === now[i]) return;
@@ -402,7 +403,7 @@ export function onDocLoaded(docId: string) {
 }
 export const expandSection = (pos: number) => {
   const s = sectionAtHeading(pos);
-  if (s) return ask("expand", s);
+  return s ? ask("expand", s) : undefined;
 };
 export const findGaps = () => ask("missing");
 export const suggestOrder = () => ask("restructure");

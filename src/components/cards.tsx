@@ -105,6 +105,7 @@ export function ClaimCard({ anno }: { anno: Annotation }) {
       <div className="quote" onClick={() => focusAnno(anno)}>
         {c.claim}
       </div>
+      {anno.previousFact && !r && <p className="muted">The wording changed. Check the revised claim again.</p>}
       {!f && (
         <div className="card-actions">
           <button className="btn btn-small btn-primary" onClick={() => watcher.checkNow(anno.id)}>
@@ -138,6 +139,7 @@ export function ClaimCard({ anno }: { anno: Annotation }) {
               </button>
             </div>
           )}
+          {!r.sources.length && <p className="muted">Model assessment only. No sources were verified.</p>}
           {r.sources.length > 0 && (
             <div className="sources">
               {onePerPage(r.sources).map((s, i) => (

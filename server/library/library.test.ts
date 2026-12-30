@@ -291,3 +291,14 @@ describe("library on disk", () => {
     expect(store.safeName("a\u202e/b\\..\\c\u0000.txt")).toBe("c.txt");
   });
 });
+
+it("doesn't reuse a trashed document's index", async () => {
+  const docs = await import("../docs.js");
+  const id = docs.createDoc("Reuse", "general");
+  store.addToLibrary(id, "data.txt", Buffer.from("Thermocouple tests and measurement results. ".repeat(10)));
+  await store.librarySettled();
+  expect(search(store.libraryIndex(id), "thermocouple", 5)).toHaveLength(1);
+  docs.trashDoc(id);
+  expect(docs.createDoc("Reuse", "general")).toBe(id);
+  expect(search(store.libraryIndex(id), "thermocouple", 5)).toEqual([]);
+});

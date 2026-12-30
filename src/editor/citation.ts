@@ -150,6 +150,7 @@ function neighbors(doc: PMNode, from: number, to: number) {
 /** Give every citation chip its number and tooltip. Call after each document change. */
 export function numberCitations(root: HTMLElement, references: { id: string; title: string; URL: string }[], index: CrossRefIndex = emptyIndex()) {
   const order = new Map<string, number>();
+  const byId = new Map(references.map(r => [r.id, r]));
   root.querySelectorAll<HTMLElement>("span.cite[data-key]").forEach((el) => {
     const parts = parseCitation(el.dataset.source ?? `[@${el.dataset.key}]`);
     if (!parts) return;
@@ -164,14 +165,14 @@ export function numberCitations(root: HTMLElement, references: { id: string; tit
       tips.push(target ? `${targetName(target)}${target.title && target.kind !== "eq" ? `: ${target.title}` : ""}\nClick to go there, ⌥-click to edit` : `Nothing has the label ${key}`);
     }
     const labels = cited.map((item) => {
-      const known = references.some((r) => r.id === item.key);
+      const known = byId.has(item.key);
       // An unknown `@name` in a sentence may be a handle or a numbered example: no number.
       if (parts.textual && !known) {
         tips.push(`No reference called “${item.key}”`);
         return { label: "", item };
       }
       if (!order.has(item.key)) order.set(item.key, order.size + 1);
-      const ref = references.find((r) => r.id === item.key);
+      const ref = byId.get(item.key);
       if (!ref) missing = true;
       tips.push(ref ? `${ref.title}${ref.URL ? `\n${ref.URL}` : ""}` : `Unknown reference “${item.key}”`);
       return { label: String(order.get(item.key)), item };

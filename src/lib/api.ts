@@ -21,16 +21,22 @@ export interface DocInfo {
   words: number;
 }
 
-async function call<T>(method: string, url: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+import {documentSignal} from "./session";
+import {contract} from "../../shared/contracts";
+export async function call<T>(method: string, url: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+  if(body&&typeof body==="object"&&"context" in body)signal=documentSignal(signal);
+  const raw=body instanceof Blob;
   const res = await fetch(url, {
     method,
     signal,
-    headers: body === undefined ? undefined : { "content-type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    headers: body === undefined ? undefined : { "content-type": raw?"application/octet-stream":"application/json" },
+    body: body === undefined ? undefined : raw?body:JSON.stringify(body),
   });
-  const data = await res.json().catch(() => ({}));
+  const data = await res.json().catch(() => {signal?.throwIfAborted();throw Error("Unreadable response from "+url+" ("+res.status+")")});
+  signal?.throwIfAborted();
   if (!res.ok) throw new Error((data as { error?: string }).error ?? `${res.status} ${res.statusText}`);
-  return data as T;
+  const schema=contract(method,url);
+  return (schema?schema[1].parse(data):data) as T;
 }
 
 export const api = {
@@ -64,6 +70,7 @@ export const api = {
 
 /** POST and read a server-sent event stream of StreamEvents. */
 export async function stream(url: string, body: unknown, onEvent: (e: StreamEvent) => void, signal?: AbortSignal) {
+  if(body&&typeof body==="object"&&"context" in body)signal=documentSignal(signal);
   const res = await fetch(url, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -79,7 +86,8 @@ export async function stream(url: string, body: unknown, onEvent: (e: StreamEven
   let buffer = "";
   for (;;) {
     const { value, done } = await reader.read();
-    if (done) break;
+    signal?.throwIfAborted();
+    if (done) throw new Error("The response ended before completion. Please try again.");
     buffer += decoder.decode(value, { stream: true });
     let idx: number;
     while ((idx = buffer.indexOf("\n\n")) >= 0) {
@@ -90,6 +98,7 @@ export async function stream(url: string, body: unknown, onEvent: (e: StreamEven
       const event = JSON.parse(line.slice(5)) as StreamEvent;
       if (event.type === "error") throw new Error(event.message);
       onEvent(event);
+      if (event.type === "done") return;
     }
   }
 }

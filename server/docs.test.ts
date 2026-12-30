@@ -176,3 +176,59 @@ it("history reads back exactly what was kept", () => {
   expect(readVersion(docs.sidecarDir("h"), v.id)).toBe(text);
   expect(() => readVersion(docs.sidecarDir("h"), "../../h")).toThrow("Invalid");
 });
+
+it("round-trips external filenames, including through trash and cached listings", () => {
+  const name = "Ålice notes.v2";
+  const text = "\uFEFF---\r\ntitle: External\r\n...\r\nOne two";
+  writeFileSync(file(name), text);
+  const entry = docs.listDocs().find(d => d.title === "External")!;
+  expect(entry.words).toBe(2);
+  expect(docs.loadDoc(entry.id).markdown).toBe(text);
+  docs.saveDoc(entry.id, { markdown: "Updated" });
+  expect(readFileSync(file(name), "utf8")).toBe("Updated");
+  expect(docs.listDocs().find(d => d.id === entry.id)?.words).toBe(1);
+  docs.trashDoc(entry.id);
+  docs.restoreTrashed(docs.listTrash().find(d => d.docId === entry.id)!.id);
+  expect(readFileSync(file(name), "utf8")).toBe("Updated");
+});
+
+it("tracks an external rename across a save, name reuse and restore",async()=>{
+ const {renameSync}=await import("node:fs");
+ const id=docs.createDoc("Old filename","general");
+ docs.saveDoc(id,{markdown:"Chapter"});
+ renameSync(file(id),file("New filename"));
+ writeFileSync(file(id),"Unrelated");
+ const all=docs.listDocs();
+ expect(docs.readDoc(id)).toBe("Chapter");
+ const other=all.find(x=>x.title===id)!;
+ expect(other.id).not.toBe(id);
+ expect(docs.readDoc(other.id)).toBe("Unrelated");
+ docs.trashDoc(id);
+ const restored=docs.restoreTrashed(docs.listTrash().find(x=>x.docId===id)!.id);
+ expect(docs.readDoc(restored)).toBe("Chapter");
+ expect(docs.readDoc(other.id)).toBe("Unrelated");
+});
+
+it("keeps branch revisions independent of the saved manuscript", async()=>{
+ const {workshop}=await import("./routes/workshop");
+ const id=docs.createDoc("Alternates","general"),base=docs.readDoc(id);
+ const action={op:"branch",name:"Alternate",base,text:"New",rev:null};
+ const [branch]=workshop(id,action).branches;
+ expect(()=>workshop(id,action)).toThrow("changed elsewhere");
+ expect(workshop(id,{...action,rev:branch.rev,text:"Later"}).branches[0].text).toBe("Later");
+ expect(docs.readDoc(id)).toBe(base);
+});
+
+it("protects course checkpoints from stale saves and stale comparisons",async()=>{
+ const {workshop}=await import("./routes/workshop");
+ const id=docs.createDoc("Checkpoint","curriculum");
+ const inspect=()=>workshop(id,{op:"inspect"});
+ const version=inspect().courseVersion;
+ const save={op:"checkpoint",base:null,version};
+ const first=workshop(id,save);
+ expect(first.checkpoint?.chapters[0].markdown).toEqual(docs.readDoc(id));
+ expect(()=>workshop(id,save)).toThrow("course changed");
+ docs.saveDoc(id,{markdown:"Revised lesson"});
+ expect(()=>workshop(id,{...save,base:first.checkpointRev})).toThrow("course changed");
+ expect(inspect().checkpointRev).toBe(first.checkpointRev);
+});

@@ -1,3 +1,4 @@
+import { findQuote } from "./library/text.js";
 import { counted } from "../shared/counts.js";
 import { followUpPrompt } from "./prompts/rewrite.js";
 import { docLevel, kindFromWord, retitled } from "../shared/curriculum.js";
@@ -107,15 +108,20 @@ async function gatherEvidence(backend: Backend, settings: Settings, ctx: DocCont
     text: blocks.length
       ? `Evidence gathered from the web (use only these sources and cite them by their exact URL):\n\n${blocks.join("\n\n---\n\n")}`
       : "The web search found nothing; say so and rely on your own knowledge only where you are confident.",
-    hits: top,
+    hits: top.map((hit, i) => ({ ...hit, text: pages[i] || hit.snippet })),
   };
 }
 
 /** Drop sources whose URL the model didn't actually see (local models sometimes invent them). */
-function groundSources(sources: Source[], hits: SearchHit[]): Source[] {
-  if (!hits.length) return sources.filter((s) => /^https?:\/\//.test(s.url));
-  const urls = new Map(hits.map((h) => [normUrl(h.url), h.url]));
-  return sources.flatMap((s) => (urls.has(normUrl(s.url)) ? [{ ...s, url: urls.get(normUrl(s.url))! }] : []));
+export function groundSources(sources: Source[], hits: SearchHit[]): Source[] {
+  const urls = new Map(hits.map(h => [normUrl(h.url), h]));
+  return sources.flatMap(s => {
+    const hit = urls.get(normUrl(s.url));
+    if (!hit) return [];
+    const excerpt = hit.text ?? hit.snippet;
+    const quote = excerpt.includes(s.quote) ? s.quote : findQuote(excerpt, s.quote);
+    return [{ ...s, title: hit.title, url: hit.url, quote: quote || "" }];
+  });
 }
 
 // ------------------------------------------------------------ tasks
@@ -161,7 +167,8 @@ export async function factCheck(backend: Backend, settings: Settings, ctx: DocCo
     effort: "medium",
     signal,
   });
-  return { ...data, confidence: fraction(data.confidence), sources: lib.ground(data.sources, (web) => groundSources(web, ev.hits)) };
+  const sources = lib.ground(data.sources, (web) => groundSources(web, ev.hits));
+  return { ...data, verdict: sources.length ? data.verdict : "unverifiable" as const, confidence: fraction(data.confidence), sources };
 }
 
 /** Models sometimes give confidence as a percentage or on a 1–5 or 1–10 scale. */
@@ -200,10 +207,10 @@ export async function research(backend: Backend, settings: Settings, ctx: DocCon
   return { ...data, findings: data.findings.map((f) => ({ ...f, sources: lib.ground(f.sources, (web) => groundSources(web, ev.hits)) })) };
 }
 
-export async function docReview(backend: Backend, ctx: DocContext, markdown: string, signal?: AbortSignal) {
+export async function docReview(backend: Backend, ctx: DocContext, markdown: string, signal?: AbortSignal, focus="") {
   const { data } = await backend.generateJson({
     system: P.persona(ctx),
-    prompt: P.docReviewPrompt(markdown),
+    prompt: (focus ? focus+"\n" : "")+P.docReviewPrompt(markdown),
     schema: DocReviewSchema,
     name: "document_review",
     web: false,
