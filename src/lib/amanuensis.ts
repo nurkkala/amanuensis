@@ -1,3 +1,4 @@
+import { closeHistory } from "@tiptap/pm/history";
 import { PRESETS } from "./presets";
 import type { Editor } from "@tiptap/core";
 import { capital, counted, inWords } from "../../shared/counts";
@@ -637,7 +638,10 @@ export function acceptProposal(how: "replace" | "insert") {
     const others = (p.elsewhere?.edits ?? []).filter((e) => e.keep).map((e) => ({ at: placeElsewhere(e.old, p), text: e.new }));
     const edits = [{ at: { from: p.from, to: p.to } as { from: number; to: number } | null, text }, ...(p.also ?? []).map((at) => ({ at, text: "" })), ...others].flatMap((e) => (e.at ? [{ from: e.at.from, to: e.at.to, text: e.text }] : [])).sort((a, b) => b.from - a.from);
     const changed = edits.length - 1 - (p.also?.length ?? 0);
-    const chain = editor.chain().focus();
+    const chain = editor.chain().focus().command(({ tr }) => {
+      closeHistory(tr);
+      return true;
+    });
     for (const e of edits) {
       if (e.text) chain.insertContentAt({ from: e.from, to: e.to }, e.text, { contentType: "markdown" });
       else chain.deleteRange({ from: e.from, to: e.to });

@@ -120,4 +120,4 @@ npm run benchmark  # 500 synthetic manuscripts
 - `server/`, by feature: `library/` (attached files), `scholar/` (Crossref, OpenAlex, PubMed, arXiv, Zotero, citation checks), `export/` (Pandoc and PDF engines), `history.ts` and `doc-state.ts` (versions, notes and chat), `local-only.ts` and `net-guard.ts` (request checks).
 - `src/lib/checks/`: the whole-document checks that need no AI.
 
-See the [product roadmap](docs/roadmap.md) for curriculum priorities and the nine follow-up ideas.
+The [authoring and teaching tools](docs/user-guide.md#authoring-and-teaching-tools) cover coordinated revisions, learner profiles, experiments, publications and backups. See the [product roadmap](docs/roadmap.md) for curriculum priorities and the nine follow-up ideas.

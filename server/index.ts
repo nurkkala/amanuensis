@@ -24,6 +24,7 @@ import { exportRouter } from "./routes/export.js";
 import * as tasks from "./tasks.js";
 import { clearTraces, recentTraces, traceSummary, removeTrace, traceEvents, withActivity } from "./trace.js";
 
+import {production} from "./routes/production.js";
 import {workshop} from "./routes/workshop.js";
 import {reviewers} from "../shared/workshop.js";
 const app = express();
@@ -52,6 +53,7 @@ app.use((req,res,next)=>{
 });
 app.use(styleContext); // adds the style guide to the document context sent with AI requests
 app.use("/api", safetyRoutes);
+app.use("/api",production);
 app.post("/api/workshop/:id",json(async req=>workshop(String(req.params.id),req.body)));
 app.use("/api", authoring);
 app.use("/api/library", libraryRouter);

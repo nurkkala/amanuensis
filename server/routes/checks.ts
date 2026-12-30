@@ -1,4 +1,5 @@
 // Whole-document checks, the style guide, and what's been learned from the author's choices.
+import { memory } from "./production.js";
 import { Router, type NextFunction, type Request, type Response } from "express";
 import { z } from "zod";
 import { stylePrompt, type AiCheckEvent } from "../../shared/checks.js";
@@ -22,6 +23,8 @@ export function styleContext(req: Request, _res: Response, next: NextFunction) {
       const focus = [b.passage, b.claim, b.selection, b.markdown].find((x): x is string => typeof x === "string" && !!x.trim()) ?? (typeof b.before === "string" ? b.before : "");
       const style = stylePrompt(guideFor(b.context.docId), focus);
       if (style) b.context.style = style;
+      const rules=memory(b.context.docId);
+      if(rules)b.context.style=[style,"Editorial memory. More specific scopes take precedence.",rules].filter(Boolean).join("\n");
     } catch (err) {
       console.error("[amanuensis] style guide:", (err as Error).message);
     }

@@ -18,13 +18,15 @@ import { ReviewPanel } from "./ReviewPanel";
 import { Reading } from "./Reading";
 import "../styles/workshop.css";
 
-import {Learner,Changes} from "./Course";
+import { Learner, Changes } from "./Course";
 import { Outcomes } from "./Outcomes";
 export type WorkshopProps = Props;
 type Action = z.infer<typeof actionSchema>;
 type Guard = { dirty: boolean };
 type Props = {
-  heading?:number; variable?:string;outcome?:string;
+  heading?: number;
+  variable?: string;
+  outcome?: string;
   guard: Guard;
   desk: Desk;
   send: (action: Action) => Promise<void>;
@@ -34,9 +36,30 @@ type Props = {
   id: string;
   close: () => void;
 };
-const tabs = ["Outcomes","Learner","Changes", "Branches", "Variables", "Reviewers", "Project", "Reading", "Notes"] as const;
-export type TraceTab=(typeof tabs)[number];
-export default function TracePanel({ close, guard, initial,heading,variable,outcome }: { close: () => void; guard: Guard; initial?:TraceTab; heading?:number;variable?:string;outcome?:string }) {
+import { Production, type Tool } from "./Production";
+const groups = {
+  Write: ["Revisions", "Materials", "Memory", "Branches"],
+  Explore: ["Canvas", "Atlas", "Experiments", "Variables", "Reading"],
+  Review: ["Debug", "Outcomes", "Profiles", "Learner", "Debate", "Reviewers", "Changes"],
+  Publish: ["Editions", "Project", "Notes"],
+} as const;
+const tabs = Object.values(groups).flat();
+export type TraceTab = (typeof tabs)[number];
+export default function TracePanel({
+  close,
+  guard,
+  initial,
+  heading,
+  variable,
+  outcome,
+}: {
+  close: () => void;
+  guard: Guard;
+  initial?: TraceTab;
+  heading?: number;
+  variable?: string;
+  outcome?: string;
+}) {
   useEffect(() => {
     const before = (e: BeforeUnloadEvent) => {
       if (guard.dirty) e.preventDefault();
@@ -44,7 +67,9 @@ export default function TracePanel({ close, guard, initial,heading,variable,outc
     window.addEventListener("beforeunload", before);
     return () => window.removeEventListener("beforeunload", before);
   }, [guard]);
-  const [tab, select] = useState<(typeof tabs)[number]>(() => initial ?? (app.get().meta.mode === "curriculum" ? "Outcomes" : "Branches"));
+  const [tab, select] = useState<(typeof tabs)[number]>(
+    () => initial ?? (app.get().meta.mode === "curriculum" ? "Outcomes" : "Branches"),
+  );
   const [desk, set] = useState<Desk>();
   const [error, fail] = useState("");
   const [busy, wait] = useState(false);
@@ -81,41 +106,52 @@ export default function TracePanel({ close, guard, initial,heading,variable,outc
     toast("Saved. The previous manuscript is in History.");
     close();
   }
-  const Body = { Outcomes,Learner,Changes, Branches, Variables, Reviewers: ReviewPanel, Project, Reading, Notes }[tab];
+  const standard = { Outcomes, Learner, Changes, Branches, Variables, Reviewers: ReviewPanel, Project, Reading, Notes };
+  const props = desk && { desk, text, id, apply, send, run, close, guard, heading, variable, outcome };
+  const Body = standard[tab as keyof typeof standard];
   return (
     <div className="workshop">
-      <nav>
-        {tabs.map((t) => (
-          <button
-            key={t}
-            className={"btn btn-small " + (tab === t ? "btn-primary" : "btn-ghost")}
-            disabled={busy}
-            onClick={() => {
-              if (t === tab) return;
-              if (guard.dirty && !window.confirm("Discard unsaved Trace edits?")) return;
-              guard.dirty = false;
-              select(t);
-              fail("");
-            }}
-          >
-            {t}
-            {t === "Notes" && desk?.conflicts.length ? " · " + desk.conflicts.length : ""}
-          </button>
+      <nav aria-label="Trace tools">
+        {Object.entries(groups).map(([group, links]) => (
+          <section key={group}>
+            <strong>{group}</strong>
+            {links.map((t) => (
+              <button
+                key={t}
+                className={"btn btn-small " + (tab === t ? "btn-primary" : "btn-ghost")}
+                aria-current={tab === t ? "page" : undefined}
+                disabled={busy}
+                onClick={() => {
+                  if (t === tab) return;
+                  if (guard.dirty && !window.confirm("Discard unsaved Trace edits?")) return;
+                  guard.dirty = false;
+                  select(t);
+                  fail("");
+                }}
+              >
+                {t}
+                {t === "Notes" && desk?.conflicts.length ? " · " + desk.conflicts.length : ""}
+              </button>
+            ))}
+          </section>
         ))}
       </nav>
       {error && <p role="alert">{error}</p>}
       {busy && <small role="status">Working…</small>}
-      <fieldset disabled={busy}>{desk ? <Body {...{ desk, text, id, apply, send, run, close, guard, heading,variable,outcome }} /> : !error && "Opening…"}</fieldset>
+      <fieldset key={tab} disabled={busy}>
+        {props ? Body ? <Body {...props} /> : <Production key={tab} tool={tab as Tool} {...props} /> : !error && "Opening…"}
+      </fieldset>
     </div>
   );
 }
-function Variables({ text, apply, run, guard,variable }: Props) {
+function Variables({ text, apply, run, guard, variable }: Props) {
   const { source, data, body } = readFrontMatter(text);
   const [yaml, set] = useState(() => (data.variables === undefined ? "" : stringify(data.variables)));
-  const [chosen, choose] = useState(variable??"");
+  const [chosen, choose] = useState(variable ?? "");
   const [example, inspect] = useState("");
   const links: Connection[] = [];
-  let keys: string[] = [], root = "";
+  let keys: string[] = [],
+    root = "";
   function trace(key: string) {
     choose(key);
     inspect("");
@@ -130,14 +166,15 @@ function Variables({ text, apply, run, guard,variable }: Props) {
     next = writeFrontMatter(source, new Map([["variables", vars]]), body);
     keys = q.keys;
     root = keys.includes(chosen) ? chosen : keys[0];
-    const variable = (key: string, relation: string) => links.push({title: key + " · " + q.format(key), relation, open: () => trace(key)});
+    const variable = (key: string, relation: string) =>
+      links.push({ title: key + " · " + q.format(key), relation, open: () => trace(key) });
     for (const key of q.dependencies.get(root) ?? []) variable(key, "Uses");
     for (const [key, inputs] of q.dependencies) if (inputs.has(root)) variable(key, "Feeds");
     const lines = new Set<string>();
     computeDocument(next, (key, section, line) => {
       if (key !== root || lines.has(section + "\n" + line)) return;
       lines.add(section + "\n" + line);
-      links.push({title: section, relation: "Appears in", detail:line, open: () => inspect(line)});
+      links.push({ title: section, relation: "Appears in", detail: line, open: () => inspect(line) });
     });
   } catch (e) {
     error = String(e);
@@ -146,8 +183,8 @@ function Variables({ text, apply, run, guard,variable }: Props) {
     <>
       <h3>Document variables</h3>
       <p>
-        Define one quantity per line. Use <code>{"{{speedup:3}}×"}</code> for three significant digits or <code>{"{{time|number}}"}</code> for a
-        chart value in base units. Preview and exports resolve formulas. Markdown keeps them editable.
+        Define one quantity per line. Use <code>{"{{speedup:3}}×"}</code> for three significant digits or <code>{"{{time|number}}"}</code>{" "}
+        for a chart value in base units. Preview and exports resolve formulas. Markdown keeps them editable.
       </p>
       <textarea
         aria-label="Variable definitions"
@@ -175,14 +212,26 @@ function Variables({ text, apply, run, guard,variable }: Props) {
       <button className="btn btn-primary" disabled={!!source.error || !!error || next === text} onClick={() => run(() => apply(next))}>
         Save variables
       </button>
-      {!error && !source.error && root && <>
-        <p><label>Trace variable <select value={root} onChange={e=>trace(e.target.value)}>
-          {keys.map(key=><option key={key}>{key}</option>)}
-        </select></label></p>
-        {links.length ? <FocusGraph key={root} label="Formula dependencies" root={results[keys.indexOf(root)]} links={links}/> :
-          <p>This variable has no connections yet.</p>}
-        {example && <pre>{example}</pre>}
-      </>}
+      {!error && !source.error && root && (
+        <>
+          <p>
+            <label>
+              Trace variable{" "}
+              <select value={root} onChange={(e) => trace(e.target.value)}>
+                {keys.map((key) => (
+                  <option key={key}>{key}</option>
+                ))}
+              </select>
+            </label>
+          </p>
+          {links.length ? (
+            <FocusGraph key={root} label="Formula dependencies" root={results[keys.indexOf(root)]} links={links} />
+          ) : (
+            <p>This variable has no connections yet.</p>
+          )}
+          {example && <pre>{example}</pre>}
+        </>
+      )}
     </>
   );
 }
@@ -198,7 +247,9 @@ function Branches({ desk, text, send, run, apply, guard }: Props) {
     choose([]);
   }
   const saveSection = (section: string) =>
-    choose([...new Set([...chosen, ...parts.flatMap((p, i) => (p.section === section && !p.conflict && p.before !== p.after ? [i] : []))])]);
+    choose([
+      ...new Set([...chosen, ...parts.flatMap((p, i) => (p.section === section && !p.conflict && p.before !== p.after ? [i] : []))]),
+    ]);
   return (
     <>
       <h3>Alternative drafts</h3>
@@ -287,7 +338,12 @@ function Project({ desk, text, send, run, apply, id }: Props) {
     const signal = documentSignal();
     const results = await Promise.all(
       [{ id, title: "This document" }, ...desk.members].map(async (m) => {
-        const items = await call<LibraryPassage[]>("GET", "/api/library/" + m.id + "/search?q=" + encodeURIComponent(query), undefined, signal);
+        const items = await call<LibraryPassage[]>(
+          "GET",
+          "/api/library/" + m.id + "/search?q=" + encodeURIComponent(query),
+          undefined,
+          signal,
+        );
         return items.slice(0, 5).map((hit) => ({ ...hit, chapter: m.title }));
       }),
     );
@@ -299,8 +355,8 @@ function Project({ desk, text, send, run, apply, id }: Props) {
     <>
       <h3>Shared reading list</h3>
       <p>
-        Use the same project name in related manuscripts. Lower chapter numbers come first. Imports are independent copies. Leave the name blank
-        to leave a project.
+        Use the same project name in related manuscripts. Lower chapter numbers come first. Imports are independent copies. Leave the name
+        blank to leave a project.
       </p>
       <div className="wkrow">
         <input placeholder="Project name" value={project} onChange={(e) => set(e.target.value)} />
@@ -398,8 +454,8 @@ function Notes({ desk, id, run, send }: Props) {
         "No pending copies."
       ) : (
         <p>
-          Merge adds missing notes, research, chat and learning history. Existing entries with matching IDs win. Detached annotations stay in the
-          archived file.
+          Merge adds missing notes, research, chat and learning history. Existing entries with matching IDs win. Detached annotations stay
+          in the archived file.
         </p>
       )}
       {desk.conflicts.map((c) => (

@@ -1,0 +1,307 @@
+import { useState } from "react";
+import { create, type Studio } from "./Production";
+import type { Entry } from "../../shared/production";
+import { reviewers } from "../../shared/workshop";
+import { app } from "../lib/app";
+import { Markdown } from "./common";
+import { edition, stamp } from "../lib/production";
+import { readFrontMatter } from "../lib/frontmatter";
+import { analyze } from "../lib/reading";
+const defaults = [
+  create("Profile", "Maya", "Experienced Python programmer. Weak mathematical background. Unfamiliar with computer architecture."),
+  create("Profile", "Alex", "Strong theoretical background. Little practical programming experience."),
+];
+export function Profiles(s: Studio) {
+  const saved = s.items.filter((i) => i.kind === "Profile");
+  const all = [...saved, ...defaults.filter((d) => !saved.some((p) => p.name === d.name))];
+  const [selected, pick] = useState<string[]>(all.slice(0, 2).map((i) => i.id));
+  const [at, stop] = useState(
+    Math.max(
+      0,
+      s.book.parts.findIndex((p) => p.classes.includes("lab")),
+    ),
+  );
+  const [question, ask] = useState(
+    "Attempt the last task. Show your reasoning in a concise worked answer and report confusing instructions or missing concepts.",
+  );
+  const [name, label] = useState(""),
+    [body, set] = useState("");
+  const [answers, display] = useState<Entry[]>([]);
+  const section = s.book.parts[at];
+  const preview = (() => {
+    try {
+      return {
+        text: [
+          ...priorText(),
+          edition(
+            s.book.wrap(
+              s.book.parts
+                .slice(0, at + 1)
+                .map((p) => p.text)
+                .join(""),
+            ),
+            "Student",
+          ),
+        ].join("\n\n"),
+      };
+    } catch (e) {
+      return { text: "", error: String(e) };
+    }
+  })();
+  function priorText() {
+    return s.desk.members
+      .filter((c) => c.order < s.desk.order)
+      .sort((a, b) => a.order - b.order)
+      .map((d) => edition(d.markdown, "Student"));
+  }
+  const history = s.items.filter((i) => i.kind === "Attempt");
+  const prior = s.desk.members.filter((c) => c.order < s.desk.order).sort((a, b) => a.order - b.order);
+  const excerpt = s.book.parts
+    .slice(0, at + 1)
+    .map((p) => p.text)
+    .join("");
+  const rows = analyze([{ title: "Current", order: 0, body: excerpt }]);
+  async function simulate() {
+    const content = preview.text;
+    const results: Entry[] = [];
+    for (const profile of all.filter((p) => selected.includes(p.id))) {
+      const output = await s.draft(
+        "Reader profile: " +
+          profile.body +
+          "\nTask: " +
+          question +
+          "\nUse no outside knowledge beyond this profile and the supplied student text. Give your answer, confidence and one possible mistake.",
+        content,
+        "attempt",
+      );
+      results.push(create("Attempt", profile.name + " · " + section.title, output, section.path, content));
+      display([...results]);
+    }
+    if (results.length)
+      await s.save(
+        create("Attempt", section.title, results.map((r) => "## " + r.name + "\n\n" + r.body).join("\n\n"), section.path, content),
+      );
+  }
+  return (
+    <>
+      <p>
+        Compare simulated responses, not actual student performance. The model gets the selected profile, question, earlier chapters and
+        student text through the stopping point. Check for unmarked answers first.
+      </p>
+      <div className="prod-grid">
+        {all.map((p) => (
+          <article key={p.id}>
+            <label>
+              <input
+                type="checkbox"
+                checked={selected.includes(p.id)}
+                onChange={(e) => pick(e.target.checked ? [...selected, p.id] : selected.filter((k) => k !== p.id))}
+              />{" "}
+              <strong>{p.name}</strong>
+            </label>
+            <p>{p.body}</p>
+            <button
+              className="btn btn-small"
+              onClick={() => {
+                label(p.name);
+                set(p.body);
+              }}
+            >
+              Edit profile
+            </button>
+          </article>
+        ))}
+      </div>
+      <details>
+        <summary>Add or update a profile</summary>
+        <input aria-label="Profile name" placeholder="Name" value={name} onChange={(e) => label(e.target.value)} />
+        <textarea aria-label="Prior learning" value={body} onChange={(e) => set(e.target.value)} />
+        <button
+          className="btn"
+          disabled={!name.trim() || !body.trim()}
+          onClick={() =>
+            s.run(async () => {
+              const item = { ...(saved.find((i) => i.name === name) ?? create("Profile", name, body)), body };
+              await s.save(item);
+              pick([item.id]);
+              set("");
+              label("");
+            })
+          }
+        >
+          Save profile
+        </button>
+      </details>
+      <label>
+        Stop after{" "}
+        <select
+          value={at}
+          onChange={(e) => {
+            stop(+e.target.value);
+            display([]);
+          }}
+        >
+          {s.book.parts.map((p) => (
+            <option key={p.index} value={p.index}>
+              {p.title}
+            </option>
+          ))}
+        </select>
+      </label>
+      <details>
+        <summary>Inspect student text · {prior.length} previous chapters</summary>
+        <pre>{preview.error || preview.text}</pre>
+      </details>
+      <small>{rows.flatMap((r) => r.notes).join(" · ")}</small>
+      <textarea aria-label="Learner task" value={question} onChange={(e) => ask(e.target.value)} />
+      <button
+        className="btn btn-primary"
+        disabled={!preview.text || !all.some((p) => selected.includes(p.id)) || !question.trim()}
+        onClick={() => s.run(simulate)}
+      >
+        Compare attempts
+      </button>
+      <div className="prod-grid">
+        {answers.map((i) => (
+          <article key={i.id}>
+            <strong>{i.name}</strong>
+            <Markdown text={i.body} />
+          </article>
+        ))}
+      </div>
+      {history.map((i) => (
+        <details key={i.id}>
+          <summary>
+            {i.name} · {new Date(i.at).toLocaleString()}
+          </summary>
+          <Markdown text={i.body} />
+        </details>
+      ))}
+    </>
+  );
+}
+export function Debate(s: Studio) {
+  const [jobs, set] = useState<Record<string, string>>({ Educator: "", Skeptic: "" });
+  const [thread, show] = useState("");
+  const [request, ask] = useState("");
+  const source = readFrontMatter(s.text).body;
+  const roles = Object.keys(jobs) as (keyof typeof reviewers)[];
+  async function discuss() {
+    const first: string[] = [],
+      responses: string[] = [];
+    const previous = thread && request.trim() ? "\nPrior discussion for this challenge:\n" + thread.slice(0, 10000) : "";
+    const challenge = request.trim() ? "Author challenge: " + request.trim() : "Review the most consequential issue.";
+    for (const role of roles) {
+      const text = await s.draft(
+        "Independent reviewer: " +
+          role +
+          ". " +
+          reviewers[role] +
+          " Cite a specific passage. Identify strengths, one major concern and a repair. " +
+          challenge +
+          previous,
+        source,
+        "debate",
+        jobs[role] || s.backend,
+      );
+      first.push("### " + role + "\n\n" + text);
+      show(first.join("\n\n"));
+    }
+    const round = first.join("\n\n");
+    for (const role of roles) {
+      const text = await s.draft(
+        "Respond as " +
+          role +
+          ". Evaluate the other critiques against the manuscript. State where you agree, disagree or changed your mind. " +
+          challenge,
+        source + "\n\n## Independent critiques\n" + round,
+        "debate",
+        jobs[role] || s.backend,
+      );
+      responses.push("### " + role + "\n\n" + text);
+      show(round + "\n\n## Responses\n" + responses.join("\n\n"));
+    }
+    const minutes = "## Independent critiques\n" + round + "\n\n## Responses\n" + responses.join("\n\n");
+    const closing = await s.draft(
+      "Moderate the discussion. Separate agreement, minority views, unresolved disagreements and concrete revision priorities. Preserve dissent by name. " +
+        challenge,
+      minutes,
+      "debate",
+    );
+    const result = "## Decision record\n" + closing + "\n\n" + challenge + "\n\n" + minutes;
+    show(result);
+    await s.save(create("Debate", roles.join(", "), result, undefined, s.text));
+  }
+  return (
+    <>
+      <p>
+        Select at least two voices. Each reads the manuscript independently and then responds to the other critiques. The moderator
+        receives their discussion. This uses {roles.length * 2 + 1} model calls.
+      </p>
+      <div className="prod-grid">
+        {Object.keys(reviewers).map((role) => (
+          <div key={role} className="wkrow">
+            <label>
+              <input
+                type="checkbox"
+                checked={role in jobs}
+                onChange={(e) => {
+                  const next = { ...jobs };
+                  if (e.target.checked) next[role] = "";
+                  else delete next[role];
+                  set(next);
+                }}
+              />
+              {role}
+            </label>
+            {role in jobs && (
+              <select aria-label={role + " model"} value={jobs[role]} onChange={(e) => set({ ...jobs, [role]: e.target.value })}>
+                <option value="">Panel model</option>
+                {app.get().settings?.backends.map((b) => (
+                  <option value={b.id} key={b.id}>
+                    {b.label}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+        ))}
+      </div>
+      <textarea
+        aria-label="Challenge"
+        placeholder="Challenge the panel or focus the next round…"
+        value={request}
+        onChange={(e) => ask(e.target.value)}
+      />
+      <button className="btn btn-primary" disabled={roles.length < 2} onClick={() => s.run(discuss)}>
+        Convene reviewers
+      </button>
+      {thread && (
+        <>
+          <button
+            className="btn"
+            onClick={() =>
+              s.plan(
+                "Use these reviewer recommendations to propose specific coordinated changes. Preserve disputed decisions for author review. " +
+                  thread.slice(0, 8000),
+              )
+            }
+          >
+            Prepare revisions
+          </button>
+          <Markdown text={thread} />
+        </>
+      )}
+      {s.items
+        .filter((i) => i.kind === "Debate")
+        .map((i) => (
+          <article key={i.id}>
+            <button className="btn" onClick={() => show(i.body)}>
+              {i.name} · {new Date(i.at).toLocaleString()}
+            </button>
+            {stamp(s.text) !== i.stamp && "Manuscript changed"}
+          </article>
+        ))}
+    </>
+  );
+}

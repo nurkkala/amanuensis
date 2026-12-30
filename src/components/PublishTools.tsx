@@ -1,0 +1,409 @@
+import { useEffect, useMemo, useState } from "react";
+import { stringify, parse } from "yaml";
+import { variablesOf, computeDocument } from "../../shared/quantities";
+import { edition, editions, stamp } from "../lib/production";
+import { type Studio, create, download, Preview } from "./Production";
+import { readFrontMatter, writeFrontMatter } from "../lib/frontmatter";
+import { lmsPackage } from "../lib/editions";
+import type { Entry } from "../../shared/production";
+import { Markdown } from "./common";
+const formats = {
+  Lab: "Provide runnable starter files as named code fences, setup, ordered instructions, hints, checkpoints and a separate instructor solution.",
+  Formative: "Write a formative assessment, feedback prompts, an answer key and rationale.",
+  Summative: "Write a summative performance assessment, scoring guide, answer key and rationale.",
+  Rubric: "Create a Markdown rubric table with criteria, performance levels and explicit links to learning outcomes.",
+  Slides: "Create a Markdown slide deck separated by horizontal rules. Include demonstrations and speaker notes.",
+  "Instructor guide": "Include timing, facilitation, prompts, misconceptions and interventions.",
+  "Student handout": "Provide exercises, key terms and a reference sheet without solutions.",
+  "Question bank": "Give varied questions tagged by difficulty, cognitive level and learning outcome. Separate the answer key.",
+};
+export function Materials(s: Studio) {
+  const choices = s.book.lessons.length ? s.book.lessons : s.book.parts;
+  const [index, set] = useState(() =>
+    Math.max(
+      0,
+      choices.findLastIndex((p) => p.index <= (s.heading ?? 0)),
+    ),
+  );
+  const [format, choose] = useState<keyof typeof formats>("Lab");
+  const [request, ask] = useState("");
+  const [active, open] = useState<Entry>();
+  const part = choices[index];
+  const source = s.book.slice(part);
+  async function generate() {
+    const value = await s.draft(
+      "Create a " +
+        format +
+        " for " +
+        part.title +
+        ". " +
+        formats[format] +
+        " Map activities to the lesson's learning outcomes. Mark every private section with {.instructor} on its heading. Use only supplied facts. " +
+        request,
+      source,
+    );
+    const item = create("Material", format + " · " + part.title, value, part.path, source);
+    await s.save(item);
+    open(item);
+  }
+  return (
+    <>
+      <p>Generate a separate resource from one lesson. Its source is tracked when the lesson changes.</p>
+      <div className="wkrow">
+        <select aria-label="Source lesson" value={index} onChange={(e) => set(+e.target.value)}>
+          {choices.map((p, i) => (
+            <option key={p.index} value={i}>
+              {p.title}
+            </option>
+          ))}
+        </select>
+        <select aria-label="Material type" value={format} onChange={(e) => choose(e.target.value as keyof typeof formats)}>
+          {Object.keys(formats).map((k) => (
+            <option key={k}>{k}</option>
+          ))}
+        </select>
+      </div>
+      <textarea
+        aria-label="Material instructions"
+        rows={2}
+        placeholder="Optional constraints, time or format"
+        value={request}
+        onChange={(e) => ask(e.target.value)}
+      />
+      <button className="btn btn-primary" disabled={s.guard.dirty} onClick={() => s.run(generate)}>
+        Generate and save
+      </button>
+      {s.items
+        .filter((i) => i.kind === "Material")
+        .map((i) => {
+          const owner = choices.find((p) => p.path === i.source);
+          const stale = !!i.source && (!owner || stamp(s.book.slice(owner)) !== i.stamp);
+          return (
+            <article key={i.id}>
+              <button
+                className="btn"
+                onClick={() => {
+                  if (!s.guard.dirty || window.confirm("Discard unsaved material edits?")) {
+                    s.guard.dirty = false;
+                    open(i);
+                  }
+                }}
+              >
+                {i.name}
+              </button>
+              {stale ? "Source changed · review" : i.source ? "Linked" : "Library"} · {new Date(i.at).toLocaleString()}{" "}
+              <button className="btn" onClick={() => download(i.name + ".md", i.body)}>
+                Download
+              </button>
+            </article>
+          );
+        })}
+      {active && (
+        <>
+          <h4>{active.name}</h4>
+          <Markdown text={active.body} />
+          <textarea
+            aria-label="Edit resource"
+            rows={8}
+            value={active.body}
+            onChange={(e) => {
+              s.guard.dirty = true;
+              open({ ...active, body: e.target.value });
+            }}
+          />
+          <button className="btn" onClick={() => s.run(() => s.save(active))}>
+            Save edits
+          </button>
+        </>
+      )}
+    </>
+  );
+}
+export function Editions(s: Studio) {
+  const [mode, set] = useState<string>("Student"),
+    [selected, pick] = useState<string[]>([]);
+  const [adapt, setAdapt] = useState<{ basis: string; body: string }>();
+  const base = useMemo(() => {
+    try {
+      let result = edition(s.text, mode);
+      for (const item of s.items.filter((i) => selected.includes(i.id))) result += "\n\n" + edition(item.body, mode);
+      return { body: result };
+    } catch (e) {
+      return { error: String(e), body: "" };
+    }
+  }, [s.text, mode, selected, s.items]);
+  const content = adapt?.basis === stamp(base.body + mode) ? adapt.body : base.body;
+  const publish = (body: string, name: string) =>
+    download(name + (mode === "LMS" ? ".zip" : ".md"), mode === "LMS" ? lmsPackage(body) : body);
+  return (
+    <>
+      <p>
+        Mark private sections with <code>{"{.instructor}"}</code> or <code>{"{.solution}"}</code>. Use <code>{"{.optional}"}</code> for
+        topics to omit in accelerated delivery. Inspect every preview for unmarked answers and private notes before distribution.
+      </p>
+      <select aria-label="Edition" value={mode} onChange={(e) => set(e.target.value)}>
+        {editions.map((k) => (
+          <option key={k}>{k}</option>
+        ))}
+      </select>
+      {s.items
+        .filter((i) => i.kind === "Material")
+        .map((i) => (
+          <p key={i.id}>
+            <label>
+              <input
+                type="checkbox"
+                checked={selected.includes(i.id)}
+                onChange={(e) => pick(e.target.checked ? [...selected, i.id] : selected.filter((x) => x !== i.id))}
+              />{" "}
+              Append {i.name}
+            </label>
+          </p>
+        ))}
+      {mode === "LMS" && (
+        <p>IMS content package with a single text-based HTML page. Images, interactive assets and grade reporting are excluded.</p>
+      )}
+      {base.error ? (
+        <p role="alert">{base.error}</p>
+      ) : (
+        <>
+          {["Self-paced", "Accelerated", "Accessible"].includes(mode) && (
+            <button
+              className="btn"
+              onClick={() =>
+                s.run(async () => {
+                  const body = await s.draft(
+                    "Adapt this entire filtered manuscript for a " +
+                      mode +
+                      " edition. Preserve facts and learning outcomes. Use plain language, descriptive headings, screen-reader friendly text, and provide scaffolding appropriate to this edition. Do not add instructor answers.",
+                    base.body,
+                  );
+                  setAdapt({ basis: stamp(base.body + mode), body });
+                  await s.save(create("Edition", mode, body, undefined, s.text));
+                })
+              }
+            >
+              Adapt filtered text with AI
+            </button>
+          )}
+          <button className="btn" onClick={() => s.run(() => s.save(create("Edition", mode, content, undefined, s.text)))}>
+            Save edition
+          </button>
+          <button className="btn btn-primary" onClick={() => publish(content, mode)}>
+            Download preview
+          </button>
+          <details>
+            <summary>Saved copies</summary>
+            {s.items
+              .filter((i) => i.kind === "Edition" && i.name === mode)
+              .map((i) => (
+                <p key={i.id}>
+                  <button className="btn" onClick={() => publish(i.body, i.name)}>
+                    Download · {new Date(i.at).toLocaleString()}
+                  </button>
+                  {i.stamp !== stamp(s.text) && "Source changed"}
+                </p>
+              ))}
+          </details>
+          <div className="prod-box">
+            <Markdown text={content} />
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+function Timeline({ result }: { result: Result }) {
+  const values = new Map(result.values.map(([key, value]) => [key, parseFloat(value)]));
+  const cores = values.get("cores") ?? 0,
+    tasks = values.get("photos") ?? values.get("tasks") ?? 0;
+  const duration = values.get("resize") ?? 0,
+    delay = values.get("dispatch") ?? 0;
+  if (
+    !Number.isInteger(cores) ||
+    cores < 1 ||
+    cores > 32 ||
+    !Number.isInteger(tasks) ||
+    tasks < 1 ||
+    tasks > 256 ||
+    duration <= 0 ||
+    delay < 0
+  )
+    return null;
+  const total = delay + duration * Math.ceil(tasks / cores);
+  return (
+    <>
+      <h4>Execution timeline · {Number(total.toPrecision(5))} s</h4>
+      <p>
+        Equal-duration jobs in waves after one dispatch. The last wave can have idle cores. The formula for parallel time models perfectly
+        divisible work.
+      </p>
+      {Array.from({ length: Math.min(cores, tasks) }, (_, lane) => (
+        <div className="wkrow" key={lane}>
+          <small>Core {lane + 1}</small>
+          <div className="prod-lane">
+            <div style={{ width: (100 * delay) / total + "%" }} title={"Dispatch · " + delay + " s"} />
+            {Array.from({ length: Math.ceil((tasks - lane) / cores) }, (_, wave) => (
+              <span key={wave} style={{ width: (100 * duration) / total + "%" }} title={"Starts at " + (delay + wave * duration) + " s"}>
+                {lane + 1 + wave * cores}
+              </span>
+            ))}
+          </div>
+        </div>
+      ))}
+    </>
+  );
+}
+type Result = {
+  program?: string;
+  error?: string;
+  keys: string[];
+  inputs: string[];
+  input: string;
+  output: string;
+  unit: string;
+  values: string[][];
+  points: { x: number; y: number; label: string }[];
+  check: boolean | null;
+};
+const sample =
+  "photos: 8\ncores: 4\nresize: 100 ms\ndispatch: 40 ms\nserial: photos * resize\nparallel: serial / cores + dispatch\nspeedup: serial / parallel";
+export function Experiment(s: Studio) {
+  const [program, code] = useState(() => {
+    try {
+      return stringify(variablesOf(s.text) ?? parse(sample));
+    } catch {
+      return sample;
+    }
+  });
+  const [index, cursor] = useState(4);
+  const [input, x] = useState(""),
+    [output, y] = useState(""),
+    [expected, expect] = useState(""),
+    [result, set] = useState<Result>(),
+    [preview, show] = useState("");
+  useEffect(() => {
+    show("");
+    const worker = new Worker(new URL("../lib/experiment.worker.ts", import.meta.url), { type: "module" });
+    const timer = setTimeout(() => worker.postMessage({ program, input, output, expected }), 180);
+    const timeout = setTimeout(() => {
+      worker.terminate();
+      set({ error: "Execution timed out." } as Result);
+    }, 3500);
+    worker.onmessage = (e) => {
+      clearTimeout(timeout);
+      set({ ...e.data, program });
+    };
+    return () => {
+      clearTimeout(timer);
+      clearTimeout(timeout);
+      worker.terminate();
+    };
+  }, [program, input, output, expected]);
+  const r = result?.error || result?.program !== program ? undefined : result;
+  const max = Math.max(1e-12, ...(r?.points.map((p) => Math.abs(p.y)) ?? []));
+  function previewExperiment() {
+    const { source, body } = readFrontMatter(s.text);
+    const next = writeFrontMatter(source, new Map([["variables", parse(program)]]), body);
+    computeDocument(next);
+    show(next);
+  }
+  return (
+    <>
+      <p>
+        Run arithmetic and unit-aware YAML formulas in a dedicated worker. Sweep a parameter, then click a bar to try that value. The
+        answer key follows the formulas.
+      </p>
+      <textarea aria-label="Experiment program" rows={7} value={program} onChange={(e) => code(e.target.value)} />
+      <button className="btn" onClick={() => code(sample)}>
+        Try processor example
+      </button>
+      {result?.error && <p role="alert">{result.error}</p>}
+      {r && (
+        <>
+          <div className="wkrow">
+            Vary{" "}
+            <select aria-label="Input" value={r.input} onChange={(e) => x(e.target.value)}>
+              {r.inputs.map((k) => (
+                <option key={k}>{k}</option>
+              ))}
+            </select>
+            Measure{" "}
+            <select aria-label="Output" value={r.output} onChange={(e) => y(e.target.value)}>
+              {r.keys.map((k) => (
+                <option key={k}>{k}</option>
+              ))}
+            </select>
+          </div>
+          <div className="prod-bars">
+            {r.points.map((p, i) => (
+              <button
+                key={i}
+                title={p.x + " → " + p.label}
+                onClick={() => code(stringify({ ...parse(program), [r.input]: p.x + r.unit }))}
+              >
+                <span>{p.label}</span>
+                <i style={{ height: (110 * Math.abs(p.y)) / max }} />
+                {p.x}
+              </button>
+            ))}
+          </div>
+          <label>
+            Sweep {r.input} <input type="range" min={0} max={9} value={index} onChange={(e) => cursor(+e.target.value)} />
+          </label>
+          <strong>
+            {r.points[index].x}
+            {r.unit} → {r.points[index].label}
+          </strong>
+          <button className="btn" onClick={() => code(stringify({ ...parse(program), [r.input]: r.points[index].x + r.unit }))}>
+            Use this value
+          </button>
+          <Timeline result={r} />
+          <h4>Answer key</h4>
+          <pre>{r.values.map(([k, v]) => k + " = " + v).join("\n")}</pre>
+          <label>
+            Expected {r.output} <input value={expected} onChange={(e) => expect(e.target.value)} />
+          </label>{" "}
+          {r.check === null ? "Use the displayed base units." : r.check ? "Matches" : "Does not match"}
+          <p>
+            <button
+              className="btn"
+              onClick={() => s.run(() => s.save(create("Experiment", r.output, JSON.stringify({ program, input, output, expected }))))}
+            >
+              Save experiment
+            </button>
+            <button className="btn" onClick={() => download("answer-key.md", r.values.map(([k, v]) => "- " + k + " = " + v).join("\n"))}>
+              Download key
+            </button>
+            <button className="btn btn-primary" onClick={() => s.run(async () => previewExperiment())}>
+              Preview manuscript variables
+            </button>
+          </p>
+          {preview && (
+            <>
+              <pre>{computeDocument(preview)}</pre>
+              <Preview studio={s} next={preview} />
+            </>
+          )}
+        </>
+      )}
+      {s.items
+        .filter((i) => i.kind === "Experiment")
+        .map((i) => (
+          <button
+            key={i.id}
+            className="btn"
+            onClick={() => {
+              const v = JSON.parse(i.body);
+              code(v.program);
+              x(v.input);
+              y(v.output);
+              expect(v.expected);
+            }}
+          >
+            Load {i.name} · {new Date(i.at).toLocaleString()}
+          </button>
+        ))}
+    </>
+  );
+}

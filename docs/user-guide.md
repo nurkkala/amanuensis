@@ -618,6 +618,44 @@ These tools are also in the toolbar's **More** menu.
 
 Open **Write → Trace** with a manuscript open. Everything here works on the local files. **Run selected reviews** sends your current manuscript to each chosen model, including any unsaved text. Check the model choices before running a panel.
 
+### Authoring and teaching tools
+
+The side panel groups the following tools by activity. You can also open **Trace** and choose any tool in the left column. Switching tools does not apply a draft. Check the model selector before requesting an AI response. Demo provides sample responses for testing.
+
+#### Write
+
+**Revisions** lets you ask for several connected changes at once. Try “Introduce dispatch overhead earlier, revise the photo example, and update the exit ticket.” The writer receives the current manuscript body split into numbered sections. A section includes its heading and stops at the next heading. Review each rationale and proposed replacement. An empty replacement deletes that section's text. Tick the edits you want and review the combined diff and related passages. **Apply selected changes** saves a History version and updates this manuscript. The plan is retained. If the manuscript changes, generate a new plan. Linked project chapters appear in impact analysis and remain unchanged.
+
+**Memory** saves editable instructions at document, project or global scope. Project membership comes from **Project**. Repeated accepted wording changes can appear as suggestions. Choose a suggestion or type a rule, check the scope and use **Save rule**. Enable, disable or remove saved rules individually. Active rules enter the style context for model requests. More specific instructions take precedence. This is prompt guidance, so review what the model produces.
+
+**Materials** sends the chosen lesson or section to the writer. Generate a lab, formative or summative assessment, rubric, slide deck, instructor guide, handout or question bank. Edit and save the Markdown, download it, or append it to an edition. Starter code and slides are Markdown content. Check any generated code before running it. A moved or changed lesson can flag a resource for review.
+
+#### Explore
+
+**Canvas** organizes tagged lessons by unit. Use headings such as `## Foundations {.unit}` and `### Schedules {.lesson}`. Select a lesson to see its prerequisites. Drag it before a lesson or into a unit, or use the placement buttons. Inspect prerequisites and the diff. **Save layout** keeps a draft without applying it. An AI-generated unit uses the outline and your brief. **Revise unit** opens a coordinated revision request against the current manuscript.
+
+Time estimates assume 175 words per minute, 25 minutes per lab and 10 minutes per assessment. A line such as `Duration: 35 min` sets the duration for an activity or the total budget for a lesson. These defaults are estimates. Adjust the budget to your teaching context.
+
+**Atlas** builds an in-memory index of local documents on demand. Use a definition such as “Thread: a sequence of instructions.” Select a concept to follow its definitions and uses. Click through to copy an example. If definitions vary, **Compare definitions** explicitly sends those definitions and document titles to the writer. The comparison is saved in Materials. Reindex after edits.
+
+**Experiments** runs the variable language in a dedicated browser worker with a timeout. It supports arithmetic expressions, named variables and units. It does not run arbitrary Python, JavaScript or shell programs. Select an input and output, sweep values, select **Use this value**, and compare the answer key with the expected value in base units. The processor example illustrates equal-duration jobs scheduled in waves. Its timeline includes idle capacity in the final wave. Its formula assumes divisible work. These estimates can differ. **Save experiment** stores the program and settings. **Preview manuscript variables** proposes replacing the variable block and shows how dependent passages recalculate.
+
+#### Review
+
+**Debug** checks for missing or late prerequisites, unlinked activities, outcome gaps, changed links, timing concerns and calculation errors. A topic mentioned in an introduction can produce a warning. Choose **Local repair** or **Restructure** and edit the proposed request before sending it. Correct invalid formulas in Variables.
+
+**Profiles** lets you create a reader, select several readers, choose a stopping point and compare simulated attempts. Inspect the student text before sending. Each attempt uses the profile, task, earlier chapters in project order and student text up to the stopping point. It omits the normal outline and editorial context. Model responses can still draw on pretrained knowledge. Treat them as hypotheses for classroom testing. Completed comparisons are saved with this manuscript.
+
+**Debate** requests independent critiques from the chosen reviewers. Each then responds to the first round. A moderator summarizes agreement and dissent. With two reviewers this takes five model calls. A follow-up challenge can include the prior discussion. Reviewers receive manuscript text. The moderator receives the discussion. Choose **Prepare revisions** to convert a decision record into a request for a plan.
+
+#### Publish and back up
+
+**Editions** produces Instructor, Student, Self-paced, Accelerated, Accessible and LMS versions. Mark private sections with `{.instructor}` or `{.solution}`. The filter excludes the marked heading and all its children in learner editions. Mark optional topics with `{.optional}` to omit them from accelerated delivery. Self-paced mode adds reflection prompts and includes `{.self-paced}` sections. Accessible mode adjusts heading levels and exposes existing image descriptions. Optional AI adaptation sends filtered text with the usual document context. Inspect the preview for unmarked answers, accidental disclosures, missing descriptions and incorrect formatting. Accessibility requires human review.
+
+The LMS download is an IMS content package containing a manifest and one sanitized HTML page. It omits images, interactive assets, grade reporting and SCORM tracking. Verify compatibility in the intended LMS before distribution. Other editions download as Markdown. **Save edition** records a snapshot. Regenerate it after editing the source.
+
+**Persistence.** Back up the Markdown and the hidden `documents/.amanuensis/` directory together. Each manuscript's plans, profiles, materials, experiments, layouts, editions, discussions and document rules are stored in its `production.json`. Also back up `data/editorial.json` and `data/projects/` for global and project rules. **Download records** exports a private JSON copy including instructor material and rules. Keep it separate from student downloads. If another tab has saved a newer version, copy your pending edits, reopen Trace and reconcile the changes.
+
 ### Choose a review tool
 
 Use **Review** to work through findings across the manuscript. Open **Annotations** for passage-level suggestions. **Evidence map** lets you follow a claim back to its sources. Use **Trace** to compare versions, coordinate work across chapters and connect a review to a revision. A research paper might use Variables for repeated measurements, Reviewers for a statistical critique, then Branches to try a revised discussion. A technical manual might use Project to share terminology and Reading to find terms introduced too late.

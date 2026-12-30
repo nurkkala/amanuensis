@@ -9,3 +9,5 @@ data/usage-limits.json
 documents/.amanuensis/
 documents/.trash/
 .resume.md
+data/editorial.json
+data/projects/

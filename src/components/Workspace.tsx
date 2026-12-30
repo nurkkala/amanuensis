@@ -143,7 +143,8 @@ export function Workspace({
     }));
   });
   const local = open.filter(
-    (f) => f.pos !== undefined && f.pos >= (current?.pos ?? 0) && f.pos < (current?.bodyEnd ?? model.headings[0]?.pos ?? doc.content.size),
+    (f) =>
+      f.pos !== undefined && f.pos >= (current?.pos ?? 0) && f.pos < (current?.bodyEnd ?? model.headings[0]?.pos ?? doc.content.size),
   );
   const latest = reports.find((r) => r.kind === "docreview");
   const variables = useMemo(() => {
@@ -201,6 +202,20 @@ export function Workspace({
             {tab !== "explore" && <button onClick={() => tool("explore")}>Trace this ↗</button>}
           </div>
         </header>
+        <div className="desk-actions">
+          {(tab === "write"
+            ? (["Revisions", "Materials", "Memory"] as const)
+            : tab === "explore"
+              ? (["Canvas", "Atlas", "Experiments"] as const)
+              : tab === "review"
+                ? (["Debug", "Profiles", "Debate"] as const)
+                : (["Editions", "Materials"] as const)
+          ).map((tool) => (
+            <button key={tool} onClick={() => trace(tool, heading)}>
+              {tool}
+            </button>
+          ))}
+        </div>
         {error && <p role="alert">{error}</p>}
         {edited && (
           <button className="desk-link" onClick={() => trace("Changes")}>
@@ -403,7 +418,7 @@ export function Workspace({
         }}
         ask={async (...args) => {
           show(true);
-          pane.current?.scrollTo({top:0});
+          pane.current?.scrollTo({ top: 0 });
           await ask(...args);
         }}
       />

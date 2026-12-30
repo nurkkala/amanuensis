@@ -41,7 +41,9 @@ The [workspace](user-guide.md#the-writing-workspace) connects writing, explorati
 
 Future improvements include synchronizing queue decisions across browsers, tracking individual findings as passages move and reviewing changes across project files in one proposal. Today, project scope is available for questions and reviews. Merges work within one manuscript.
 
-## Construction plan · December 29, 2026
+## Authoring tools · December 29, 2026
+
+All ten tools below have working implementations. The [guide](user-guide.md#authoring-and-teaching-tools) describes access, scope and persistence. Revisions apply within one manuscript. Experiments execute a restricted formula language. The LMS export targets IMS content packaging. Live model quality and compatibility with specific LMS installations remain to be evaluated.
 
 | Order | Deliverable | Acceptance |
 |---|---|---|

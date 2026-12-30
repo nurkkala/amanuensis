@@ -47,8 +47,10 @@ test("preview and apply nonadjacent paragraph and lesson merges", async ({ page 
     await expect(editor).toContainText(type === "paragraphs" ? "Keep this passage." : "Never move this.");
   }
   await expect(editor).not.toContainText("Last idea.");
+  await expect(editor).toBeFocused();
   await page.keyboard.press("ControlOrMeta+z");
   await expect(editor).toContainText("Last idea.");
+  await expect(editor).toContainText("One integrated paragraph.");
 });
 test("scope questions to a lesson and route manuscript feedback to the queue", async ({ page }) => {
   const editor = await open(page);

@@ -56,7 +56,7 @@ Existing style learning, editable rules and figure version history supply the pe
 - Extracted Markdown block alignment, measurement checks, finding helpers, figure sizing and preview, proposal presets, document header, research cards and outline planning. Document visits own a cancellation signal shared by API clients. Saves retain a separate queue so switching documents cannot cancel persistence.
 - Added shared Zod contracts for document operations, history, notes, trash, Trace, paragraph and document reviews, fact checks, research and alignment. Consolidated JSON calls across checks, scholarship, library, export and figure generation. Specialized streaming, binary and conflict handling still have their own paths. Some legacy routes still rely on route-specific validation.
 - Reused word counts, tokenization and figure labels for unchanged ProseMirror blocks. Project reading analysis runs in a worker. Citation numbering and some whole-document checks still traverse the document.
-- Local verification included 803 Vitest tests, TypeScript, lint, a production build, the compressed bundle check, a 500-document benchmark and thirteen Playwright scenarios in offline mode. The ordinary server runs twelve of those scenarios. Browser tests use isolated files, Demo and simulated model responses. Model quality and hosted services were not exercised.
+- Local verification included 809 Vitest tests, TypeScript, lint, a production build, the compressed bundle check, a 500-document benchmark and fourteen Playwright scenarios in offline mode. The ordinary server runs thirteen of those scenarios. Browser tests use isolated files, Demo and simulated model responses. Model quality and hosted services were not exercised.
 
 ## Learning outcome coverage
 
