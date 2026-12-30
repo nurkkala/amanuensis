@@ -71,6 +71,12 @@ By default every AI job runs on the `claude` command-line tool, using your Claud
 | “Draft an exercise for this lesson.” | Inspect a proposed addition. **Insert draft** places it at the cursor. |
 | “Would a learner know how to start this lab?” | Get an editorial answer. Ask follow-up questions in the same conversation. |
 
+When you return, **Last visit** can take you to your earlier passage or suggest a related lab or assessment after a lesson edit. The bookmark stays in this browser. Dismiss it to keep writing. The desk checks for opposing statements and conflicting numbers locally. Compare the original words before deciding whether a difference matters.
+
+Try “Move the explanation of candidate keys into Lesson 1 and update the affected exercises.” Review the request before choosing **Generate plan**. This includes the whole manuscript. **Refine this plan** sends the previous plan with the original manuscript and your follow-up. Select the edits you want and read the combined preview. Check both ends of a move before applying.
+
+Two similar accepted choices can surface a suggested teaching convention. **Review convention** shows the supporting decisions and an editable rule. Choose a scope and **Save rule** to activate it. Opening or dismissing the suggestion leaves your instructions unchanged.
+
 **Review manuscript** prepares a request for three improvements. Edit the question before sending. **New conversation** starts fresh. The clock button opens saved conversations for this manuscript. Expand one and choose **Continue conversation**. Older messages from Classic remain available for reading. **Resume** reopens the most recent conversation. When the last question’s passage still matches, the editor returns to it.
 
 **Choose individual changes** appears for a single passage with separable Markdown edits. Uncheck changes to leave the original wording in place. Review the updated preview before applying. **Check related wording** offers a separate, whole-manuscript model request to look for related edits. Undo the applied set together with ⌘Z or Ctrl+Z. The conversation records applied requests. Short word substitutions can inform suggestions in **Editorial memory**. You choose which rules to save.

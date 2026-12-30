@@ -1,3 +1,4 @@
+import { conventions } from "../lib/continuity";
 import { ProjectEdits } from "./ProjectEdits";
 import { useEffect, useMemo, useState } from "react";
 import type { WorkshopProps } from "./Workshop";
@@ -33,7 +34,12 @@ export type Studio = WorkshopProps & {
   items: Entry[];
   records: Records;
   save: (item: Entry, scope?: Scope, remove?: boolean) => Promise<void>;
-  draft: (instruction: string, source: string, operation?: "attempt" | "debate" | "draft", model?: string) => Promise<string>;
+  draft: (
+    instruction: string,
+    source: string,
+    operation?: "attempt" | "debate" | "draft",
+    model?: string,
+  ) => Promise<string>;
   plan: (ask: string) => void;
   backend: string;
   prompt: string;
@@ -127,7 +133,11 @@ export function Production(props: WorkshopProps & { tool: Tool }) {
           onClick={() =>
             download(
               id + "-author-records.json",
-              JSON.stringify(records, (_key, v) => (Array.isArray(v) ? v.filter((x) => x?.kind !== "Private unit") : v), 2),
+              JSON.stringify(
+                records,
+                (_key, v) => (Array.isArray(v) ? v.filter((x) => x?.kind !== "Private unit") : v),
+                2,
+              ),
             )
           }
         >
@@ -146,7 +156,16 @@ export function Production(props: WorkshopProps & { tool: Tool }) {
       </div>
       <Body
         {...props}
-        {...{ book: parsed, items: records.Document?.items ?? [], records, save, draft, backend, prompt: task, plan: prepare }}
+        {...{
+          book: parsed,
+          items: records.Document?.items ?? [],
+          records,
+          save,
+          draft,
+          backend,
+          prompt: task || props.brief || "",
+          plan: prepare,
+        }}
       />
     </div>
   );
@@ -154,7 +173,8 @@ export function Production(props: WorkshopProps & { tool: Tool }) {
 export function Preview({ studio, next }: { studio: Studio; next: string }) {
   const { text, desk, id, run, apply } = studio;
   const impact = useMemo(() => {
-    const model = (markdown: string) => course([{ id, markdown, order: desk.order, links: desk.links }, ...desk.members]);
+    const model = (markdown: string) =>
+      course([{ id, markdown, order: desk.order, links: desk.links }, ...desk.members]);
     try {
       return changes(model(text), model(next));
     } catch {
@@ -168,8 +188,8 @@ export function Preview({ studio, next }: { studio: Studio; next: string }) {
       {impact ? (
         <details>
           <summary>
-            {impact.length} changed sections · {new Set(impact.flatMap((e) => e.impacts.map((i) => i.step.key))).size} related
-            sections
+            {impact.length} changed sections · {new Set(impact.flatMap((e) => e.impacts.map((i) => i.step.key))).size}{" "}
+            related sections
           </summary>
           {impact.map((e) => (
             <p key={(e.after ?? e.before)!.key}>
@@ -192,17 +212,23 @@ export function Preview({ studio, next }: { studio: Studio; next: string }) {
 function Revisions(s: Studio) {
   const [instruction, ask] = useState(s.prompt);
   const [plan, set] = useState<Plan>();
+  const [follow, refine] = useState("");
   const [keep, select] = useState<number[]>([]);
   const { book, text, items, run, save, backend } = s;
   const load = (p: Plan) => {
     set(validatePlan(p, book));
     select([]);
   };
-  async function generate() {
+  async function generate(reconsider = false) {
     const instructionText =
       "Plan coordinated revisions to this manuscript. Each numbered section owns just its own text. Return only changed indices, a rationale for each, and the complete replacement Markdown for each, retaining heading depth, attributes, notes, equations and citations. Include related practice and assessment changes if relevant. Empty replacement deletes the section. Do not duplicate subsections. Author request: " +
-      instruction;
-    const source = JSON.stringify(book.parts.map(({ index, path, text }) => ({ index, path, text })));
+      instruction +
+      (reconsider
+        ? "\nRevise the previous proposal included with the source. Return a complete new plan against the original text. Author follow-up: " +
+          follow
+        : "");
+    const sections = book.parts.map(({ index, path, text }) => ({ index, path, text }));
+    const source = JSON.stringify(reconsider ? { sections, previousPlan: plan } : sections);
     const p = validatePlan(
       planSchema.parse(
         await call(
@@ -215,13 +241,14 @@ function Revisions(s: Studio) {
       book,
     );
     load(p);
-    await save(create("Plan", instruction, JSON.stringify(p), undefined, text));
+    refine("");
+    await save(create("Plan", reconsider ? follow : instruction, JSON.stringify(p), undefined, text));
   }
   return (
     <>
       <p>
-        Describe a coordinated change. The writer reads this manuscript and returns a plan. Select individual edits to preview
-        their combined effect.
+        Describe a coordinated change. The writer reads this manuscript and returns a plan. Select individual edits to
+        preview their combined effect.
       </p>
       {s.desk.project && <ProjectEdits s={s} instruction={instruction} />}
       <textarea
@@ -260,6 +287,21 @@ function Revisions(s: Studio) {
       {plan && (
         <>
           <p>{plan.summary}</p>
+          <details>
+            <summary>Refine this plan</summary>
+            <textarea
+              aria-label="Plan follow-up"
+              value={follow}
+              onChange={(e) => refine(e.target.value)}
+              placeholder="Keep the original examples and revise the lab instead."
+            />
+            <button className="btn" disabled={!follow.trim()} onClick={() => run(() => generate(true))}>
+              Request another preview
+            </button>
+            <p>
+              The writer receives the original manuscript and previous plan. Review the new choices before applying.
+            </p>
+          </details>
           {plan.edits.map((e) => (
             <article key={e.index}>
               <label>
@@ -280,28 +322,43 @@ function Revisions(s: Studio) {
     </>
   );
 }
-function Memory({ records, save, run, draft }: Studio) {
-  const [body, set] = useState(""),
+function Memory({ records, save, run, draft, prompt }: Studio) {
+  const [body, set] = useState(prompt),
     [scope, choose] = useState<Scope>("Document");
   const [editing, edit] = useState<Entry>();
-  const examples = new Map<string, number>();
-  for (const change of app.get().accepted)
-    if (change.was && change.now) {
-      const rule = "Prefer “" + change.now + "” over “" + change.was + "”.";
-      examples.set(rule, (examples.get(rule) ?? 0) + 1);
-    }
+  const suggestions = conventions(app.get().accepted, app.get().chat).filter(
+    (item) =>
+      !Object.values(records).some((r) => r.items.some((saved) => saved.kind === "Rule" && saved.body === item.rule)),
+  );
   return (
     <>
       <p>
-        Active rules accompany writing requests. Document instructions take precedence over project and global rules. Review a
-        suggestion before saving it.
+        Active rules accompany writing requests. Document instructions take precedence over project and global rules.
+        Review a suggestion before saving it.
       </p>
+      {suggestions.map(({ rule, evidence }) => (
+        <article key={rule}>
+          <strong>{rule}</strong>
+          <details>
+            <summary>Based on {evidence.length} choices</summary>
+            {evidence.map((text) => (
+              <p key={text}>{text}</p>
+            ))}
+          </details>
+          <button
+            className="btn btn-small"
+            onClick={() => {
+              set(rule);
+              edit(undefined);
+              choose("Document");
+            }}
+          >
+            Review convention
+          </button>
+        </article>
+      ))}
       <div className="desk-actions">
-        {[
-          "Use learning outcome instead of objective.",
-          "Teach with an example before the abstraction.",
-          ...[...examples].filter(([, count]) => count >= 2).map(([rule]) => rule),
-        ].map((rule) => (
+        {["Use learning outcome instead of objective.", "Teach with an example before the abstraction."].map((rule) => (
           <button key={rule} onClick={() => set(rule)}>
             {rule}
           </button>
@@ -337,7 +394,12 @@ function Memory({ records, save, run, draft }: Studio) {
         </button>
       </details>
       <textarea aria-label="Editorial rule" value={body} maxLength={1000} onChange={(e) => set(e.target.value)} />
-      <select aria-label="Rule scope" disabled={!!editing} value={scope} onChange={(e) => choose(e.target.value as Scope)}>
+      <select
+        aria-label="Rule scope"
+        disabled={!!editing}
+        value={scope}
+        onChange={(e) => choose(e.target.value as Scope)}
+      >
         {Object.keys(records).map((k) => (
           <option key={k}>{k}</option>
         ))}

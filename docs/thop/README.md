@@ -7,7 +7,7 @@ How a sentence becomes a saved edit, a claim about a course, or part of a model 
 |---|---|
 | Reader | Authors who want to know what happens to their work, and engineers who change the application |
 | As of | December 30, 2026 |
-| Basis | Writing desk release `b178bf7`, application source, the database course, and automated checks |
+| Basis | Writing desk and continuity changes on main, application source, the database course, and automated checks |
 | Companion | [User guide](../user-guide.md) |
 
 ## At a glance
@@ -74,6 +74,14 @@ Ordinary questions can include the passage, document description, outline, libra
 ![An external rewrite needs a release decision before the provider receives text. Applying the reply is another decision.](diagrams/approval.svg)
 
 The editor shows additions and deletions. For a merge it checks each original passage again, applies changes from the end of the document toward the beginning, and places the combined text at the first passage. Working backward preserves all earlier positions. The author can undo the operation in one step. See [src/components/Companion.tsx · submit](../../src/components/Companion.tsx), [src/lib/deskIntent.ts](../../src/lib/deskIntent.ts), and [src/lib/amanuensis.ts · acceptProposal](../../src/lib/amanuensis.ts).
+
+## Returning to unfinished work
+
+The browser remembers the last passage and a [fingerprint](#glossary) per section in local storage. The bookmark contains no prose. When a teaching passage changed during the previous visit, the desk looks for a later activity that shares a defined term or belongs to the same lesson. It offers a place to check. Clearing browser storage removes the bookmark. Multiple tabs can replace one another’s last position.
+
+The desk compares short statements with similar subjects and predicates. A changed number or negation can prompt a comparison. A repeated substitution or an approved style request in distinct passages can suggest a convention. Only a saved rule changes future instructions. See [src/lib/continuity.ts](../../src/lib/continuity.ts).
+
+Requests to move material between sections open a plan for author review. On request, the model receives the manuscript divided into numbered sections. The editor rejects an unknown or repeated section index. A follow-up includes the earlier proposal and produces a fresh set of choices against the same original. The combined preview uses only selected edits. See [src/components/Production.tsx · Revisions](../../src/components/Production.tsx) and [src/lib/production.ts · validatePlan](../../src/lib/production.ts).
 
 ## The boundary around private material
 

@@ -25,6 +25,7 @@ export type WorkshopProps = Props;
 type Action = z.infer<typeof actionSchema>;
 type Guard = { dirty: boolean };
 type Props = {
+  brief?:string;
   concept?: string;
   heading?: number;
   variable?: string;
@@ -51,6 +52,7 @@ export default function TracePanel({
   close,
   guard,
   initial,
+  brief,
   concept,
   heading,
   variable,
@@ -59,6 +61,7 @@ export default function TracePanel({
   close: () => void;
   guard: Guard;
   initial?: TraceTab;
+  brief?:string;
   concept?: string;
   heading?: number;
   variable?: string;
@@ -111,7 +114,7 @@ export default function TracePanel({
     close();
   }
   const standard = { Outcomes, Learner, Changes, Branches, Variables, Reviewers: ReviewPanel, Project, Reading, Notes };
-  const props = desk && { desk, text, id, apply, send, run, close, guard, heading, variable, outcome, concept };
+  const props = desk && { desk, text, id, apply, send, run, close, guard, brief, heading, variable, outcome, concept };
   const Body = standard[tab as keyof typeof standard];
   return (
     <div className="workshop">

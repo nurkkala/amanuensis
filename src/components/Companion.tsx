@@ -14,7 +14,9 @@ import { app, backendLabel, toast, type ChatMessage, type Proposal } from "../li
 import { buildAtlas } from "../lib/atlas";
 import { chatParts } from "../lib/chatParts";
 import { course, type Step } from "../lib/course";
-import { editorialRequest, localTask, findTerm, namedScope } from "../lib/deskIntent";
+import { useContinuity } from "./useContinuity";
+import { conflicts, conventions } from "../lib/continuity";
+import { coordinated, editorialRequest, localTask, findTerm, namedScope } from "../lib/deskIntent";
 import { jumpToSection, outcomesOf, sections } from "../lib/outline";
 import { currentMarkdown, sync } from "../lib/saving";
 import { traceStore } from "../lib/trace";
@@ -208,7 +210,8 @@ export default function Companion({ editor, id, send, stop }: Props) {
   const thread = threadId ? messages.filter((m) => m.thread === threadId) : [];
   const latest = thread.at(-1);
   const previous = thread.at(-2);
-  const task = localTask(input);
+  const plan = coordinated(input);
+  const task = plan ? "Revisions" : localTask(input);
   const request = editorialRequest(input);
   const following = request.kind === "follow" && !task;
   const saved = useMemo(
@@ -257,6 +260,13 @@ export default function Companion({ editor, id, send, stop }: Props) {
     return buildAtlas(steps, false, recurring);
   }, [steps]);
   const here = steps.find((s) => s.heading === heading);
+  const resume = useContinuity(id, steps, here);
+  const choices = useStore(app, (s) => s.accepted);
+  const recurring = useMemo(() => conventions(choices, messages)[0], [choices, messages]);
+  const [returned, finishResume] = useState(false);
+  const recent = !returned && resume && (resume.related || resume.last) && resume;
+  const disagreements = useMemo(() => conflicts(steps), [steps]);
+  const collision = disagreements.find((c) => c.step === here && c.earlier.step !== here);
   const localTerm =
     findTerm(selected, index.terms) ||
     here?.defines.keys().next().value ||
@@ -265,11 +275,34 @@ export default function Companion({ editor, id, send, stop }: Props) {
   const matches = localTerm ? index.hits.get(localTerm) : undefined;
   const elsewhere =
     matches?.find((h) => h.step !== here && h.relation === "Defines") ?? matches?.find((h) => h.step !== here);
-  const concern = (!important && localConcern(steps, here)) || undefined;
+  const concern =
+    (!important &&
+      (collision
+        ? {
+            step: collision.earlier.step,
+            text:
+              "Compare “" +
+              collision.quote +
+              "” with “" +
+              collision.earlier.quote +
+              "” in “" +
+              collision.earlier.step.title +
+              "”.",
+          }
+        : localConcern(steps, here))) ||
+    undefined;
   const note = important ?? (concern ? undefined : (notes.find((a) => a.from <= to && a.to >= from) ?? notes[0]));
+  const convention = recurring && !dismissed.includes("desk:" + hash(recurring.rule)) ? recurring : undefined;
+  const reminder = !note && !concern && recent && (recent.related || recent.last !== here) ? recent : undefined;
+  const suggestion = !note && !concern && !reminder && convention;
   const thought =
     note?.suggestion?.explanation ||
     concern?.text ||
+    (reminder &&
+      (reminder.related
+        ? "You revised “" + reminder.changed!.title + "”. Check whether “" + reminder.related.title + "” still fits."
+        : "You left off in “" + reminder.last!.title + "”.")) ||
+    (suggestion && suggestion.rule) ||
     (elsewhere
       ? "“" +
         localTerm +
@@ -279,7 +312,7 @@ export default function Companion({ editor, id, send, stop }: Props) {
         elsewhere.step.title +
         "”."
       : outcomes[0] || current?.intent);
-  const thoughtId = "desk:" + hash(here?.key + ":" + thought);
+  const thoughtId = "desk:" + hash(suggestion ? suggestion.rule : here?.key + ":" + thought);
   useEffect(() => {
     const navigate = (e: Event) => {
       show({ kind: (e as CustomEvent<"coverage" | "impact" | "path">).detail });
@@ -406,7 +439,7 @@ export default function Companion({ editor, id, send, stop }: Props) {
       else if (task === "scenes") app.set({ tab: "scenes" });
       else if (task === "export") publish();
       else if (task === "preflight") openEvidence("Preflight");
-      else trace(task, heading);
+      else trace(task, heading, undefined, undefined, undefined, plan ? text : undefined);
       return;
     }
     if (request.kind === "combine") {
@@ -614,11 +647,15 @@ export default function Companion({ editor, id, send, stop }: Props) {
                     ? "An editorial note"
                     : concern
                       ? "Worth checking"
-                      : elsewhere
-                        ? "A connection"
-                        : outcomes.length
-                          ? "Learning outcome"
-                          : "Purpose"}
+                      : reminder
+                        ? "Last visit · " + new Date(reminder.at).toLocaleDateString()
+                        : suggestion
+                          ? "A pattern in your edits"
+                          : elsewhere
+                            ? "A connection"
+                            : outcomes.length
+                              ? "Learning outcome"
+                              : "Purpose"}
                 </small>
                 <p>{thought}</p>
                 <div className="row">
@@ -632,6 +669,24 @@ export default function Companion({ editor, id, send, stop }: Props) {
                     </button>
                   ) : concern ? (
                     <button onClick={() => visit(concern.step)}>Read the other passage →</button>
+                  ) : reminder ? (
+                    <button
+                      onClick={() => {
+                        finishResume(true);
+                        visit((reminder.related ?? reminder.last)!);
+                      }}
+                    >
+                      {reminder.related ? "Check passage" : "Return to passage"} →
+                    </button>
+                  ) : suggestion ? (
+                    <button
+                      onClick={() => {
+                        trace("Memory", heading, undefined, undefined, undefined, suggestion.rule);
+                        app.set({ dismissed: [...dismissed, thoughtId] });
+                      }}
+                    >
+                      Review convention →
+                    </button>
                   ) : elsewhere ? (
                     <button onClick={() => graph()}>Follow this term →</button>
                   ) : (
@@ -659,11 +714,13 @@ export default function Companion({ editor, id, send, stop }: Props) {
                   )}
                   <button
                     onClick={() =>
-                      note
-                        ? dismissNote(note)
-                        : app.set({
-                            dismissed: [...dismissed, thoughtId].slice(-300),
-                          })
+                      reminder
+                        ? finishResume(true)
+                        : note
+                          ? dismissNote(note)
+                          : app.set({
+                              dismissed: [...dismissed, thoughtId].slice(-300),
+                            })
                     }
                   >
                     Dismiss
@@ -797,7 +854,9 @@ export default function Companion({ editor, id, send, stop }: Props) {
           {p
             ? "Refine the proposed wording"
             : task
-              ? "Open locally · " + task
+              ? plan
+                ? "Prepare a coordinated revision plan locally"
+                : "Open locally · " + task
               : intent === "combine"
                 ? "Choose passages locally"
                 : local

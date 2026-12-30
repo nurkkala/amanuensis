@@ -5,7 +5,7 @@ import { app } from "../lib/app";
 import type { TraceTab } from "./Workshop";
 const TracePanel = lazy(() => import("./Workshop"));
 const EvidenceMap = lazy(() => import("./EvidenceMap"));
-export function trace(initial?: TraceTab, heading?: number, variable?: string, outcome?: string, concept?: string) {
+export function trace(initial?: TraceTab, heading?: number, variable?: string, outcome?: string, concept?: string, brief?: string) {
   const guard = { dirty: false };
   void openDialog({
     title: deskMode ? initial ?? "Manuscript" : "Trace",
@@ -13,7 +13,7 @@ export function trace(initial?: TraceTab, heading?: number, variable?: string, o
     canDismiss: () => !guard.dirty || window.confirm("Discard unsaved Trace edits?"),
     body: (close) => (
       <Suspense fallback="Opening…">
-        <TracePanel {...{ initial, heading, variable, outcome, concept, guard }} close={() => close(null)} />
+        <TracePanel {...{ initial, heading, variable, outcome, concept, brief, guard }} close={() => close(null)} />
       </Suspense>
     ),
   }).then(() => window.dispatchEvent(new Event("am-trace-update")));

@@ -120,3 +120,16 @@ export function localTask(text: string) {
             : "Editions";
   return undefined;
 }
+
+// A plan is prepared locally. The author reviews the destination, model and scope before generating.
+export function coordinated(text: string) {
+  const ask = text.trim().replace(/^(?:(?:can|would|could) you )?(?:please )?/i, "");
+  return (
+    /^(?:move|relocate|redistribute|reorder|split|transfer|consolidate)\b.*\b(?:chapter|section|topic|lesson|unit|appendix|paragraph)s?\b/i.test(
+      ask,
+    ) ||
+    /^(?:revise|rewrite|update|change|replace|rename|edit|fix|align|move|consolidate|combine)\b.*\b(?:throughout|across|everywhere|affected|dependent|downstream|all (?:the )?(?:examples|exercises|lessons|chapters|assessments|references))\b/i.test(
+      ask,
+    )
+  );
+}
