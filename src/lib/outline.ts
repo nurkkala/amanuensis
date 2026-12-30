@@ -102,11 +102,30 @@ export function findSection(title: string): SectionInfo | undefined {
   return all.find((s) => s.title.trim().toLowerCase() === t) ?? all.find((s) => s.title.toLowerCase().includes(t) || t.includes(s.title.toLowerCase()));
 }
 
+let arrival: Animation | undefined;
 export function jumpToSection(pos: number) {
   const editor = ed();
-  editor.chain().focus().setTextSelection(pos + 1).run();
-  const dom = editor.view.nodeDOM(pos) as HTMLElement | null;
-  dom?.scrollIntoView({ block: "start", behavior: "smooth" });
+  // Tiptap otherwise scrolls the caret to the nearest edge on the next frame.
+  editor.chain().focus(null, { scrollIntoView: false }).setTextSelection(pos + 1).run();
+  requestAnimationFrame(() => {
+    if (editor.isDestroyed || editor.state.selection.from !== pos + 1) return;
+    const dom = editor.view.nodeDOM(pos);
+    if (!(dom instanceof HTMLElement)) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    dom.scrollIntoView({ block: "center", behavior: reduced ? "instant" : "smooth" });
+    // Animate the rendered heading only. Do not add marks or undo history.
+    arrival?.cancel();
+    const highlight = {
+      backgroundColor: "#ffea52",
+      color: "#241d00",
+      boxShadow: "0 0 0 6px #ffea52, -12px 0 0 6px #ce8e00",
+    };
+    arrival = dom.animate(
+      [highlight, { ...highlight, offset: 0.72 }, reduced ? highlight : { backgroundColor: "transparent", color: "var(--ink)", boxShadow: "none" }],
+      { id: "section-arrival", duration: reduced ? 1900 : 2600 },
+    );
+    arrival.onfinish = () => { arrival = undefined; };
+  });
 }
 
 export function setIntent(headingPos: number, text: string) {

@@ -90,7 +90,11 @@ test("the writing desk traces terms locally, previews edits and keeps the classi
 });
 
 test("new default follows local evidence and keeps help accessible on a smaller screen", async ({ page, request }) => {
-  const { id } = await (await request.post("/api/docs", { data: { mode: "technical", title: "Desk evidence" } })).json();
+  const { id } = await (
+    await request.post("/api/docs", {
+      data: { mode: "technical", title: "Desk evidence" },
+    })
+  ).json();
   const markdown =
     "---\ntitle: Desk evidence\nreferences:\n  - id: smith\n    title: A study of parallelism\n    type: book\n---\n\n# Results\n\nThroughput rose 42% [@smith].";
   expect((await request.put("/api/docs/" + id, { data: { markdown } })).ok()).toBeTruthy();
@@ -121,14 +125,20 @@ test("new default follows local evidence and keeps help accessible on a smaller 
   await expect(field).toBeVisible();
 });
 
-test("open live model details, expand, check usage and return to the unfinished question", async ({ page, request }) => {
+test("open live model details, expand, check usage and return to the unfinished question", async ({
+  page,
+  request,
+}) => {
   await page.goto("/");
   const field = page.getByLabel("Ask Amanuensis", { exact: true });
   await field.fill("What could I clarify here?");
   await page.getByRole("button", { name: "Behind the scenes" }).click();
   await expect(page.locator(".bs-live")).toHaveText("live");
   const response = await request.post("/api/review", {
-    data: { context: { outline: [] }, passage: "A number of keys identify each test row." },
+    data: {
+      context: { outline: [] },
+      passage: "A number of keys identify each test row.",
+    },
   });
   expect(response.ok()).toBeTruthy();
   await expect(page.locator(".bs-detail")).toContainText("A number of keys identify each test row.");
@@ -145,9 +155,15 @@ test("open live model details, expand, check usage and return to the unfinished 
 });
 
 test("dragging a heading moves its body, and undo restores it", async ({ page, request }) => {
-  const { id } = await (await request.post("/api/docs", { data: { title: "Moving sections", mode: "general" } })).json();
+  const { id } = await (
+    await request.post("/api/docs", {
+      data: { title: "Moving sections", mode: "general" },
+    })
+  ).json();
   await request.put("/api/docs/" + id, {
-    data: { markdown: "# First\n\nAlpha.\n\n## Nested\n\nBeta.\n\n# Second\n\nGamma." },
+    data: {
+      markdown: "# First\n\nAlpha.\n\n## Nested\n\nBeta.\n\n# Second\n\nGamma.",
+    },
   });
   await page.goto("/?doc=" + id);
   const rows = page.locator(".leaf");
@@ -160,4 +176,41 @@ test("dragging a heading moves its body, and undo restores it", async ({ page, r
   await expect(editor).toBeFocused();
   await page.keyboard.press("ControlOrMeta+z");
   await expect(editor.locator("h1").first()).toContainText("First");
+});
+
+test("Connections centers and briefly highlights the target in Write, including repeated jumps", async ({
+  page,
+  request,
+}) => {
+  const { id } = await (await request.post("/api/samples/gallery", { data: {} })).json();
+  await page.goto("/?doc=" + id);
+  const field = page.getByLabel("Ask Amanuensis", { exact: true });
+  await expect(page.locator(".ProseMirror").first()).toContainText("The courier");
+  await field.fill("Where is grain defined?");
+  await field.press("Enter");
+  const heading = page.locator(".ProseMirror h3").filter({ hasText: "Start with one row" }).first();
+  const centered = async () => {
+    await expect
+      .poll(() =>
+        heading.evaluate((h) => {
+          const rect = h.getBoundingClientRect(),
+            pane = h.closest(".page-scroll")!.getBoundingClientRect();
+          return Math.abs(rect.y + rect.height / 2 - pane.y - pane.height / 2);
+        }),
+      )
+      .toBeLessThan(4);
+    await expect(heading).toHaveCSS("background-color", "rgb(255, 234, 82)");
+    await expect(heading).toHaveCSS("color", "rgb(36, 29, 0)");
+  };
+  const graph = page.locator(".companion .atlas-map").first();
+  await graph.getByRole("button", { name: "Start with one row" }).click();
+  await centered();
+  await expect
+    .poll(() => heading.evaluate((h) => h.getAnimations().some((a) => a.id === "section-arrival")))
+    .toBe(false);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await heading.evaluate((h) => h.scrollIntoView({ block: "end", behavior: "instant" }));
+  await page.getByText("Expand ↗").click();
+  await page.locator(".modal-body .atlas-map").getByRole("button", { name: "Start with one row" }).click();
+  await centered();
 });
