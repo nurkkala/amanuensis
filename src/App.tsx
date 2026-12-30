@@ -1,3 +1,4 @@
+import {Privacy} from "./components/Privacy";
 import { capital, counted, tally } from "../shared/counts";
 import { UsageDialog, UsageMeter } from "./components/Usage";
 import { ModelWarning } from "./components/ModelWarning";
@@ -223,7 +224,7 @@ function TopBar({ panel, setPanel }: { panel: boolean; setPanel: (v: boolean) =>
       <button className={`icon-btn ${focus ? "on" : ""}`} onClick={() => app.set({ focus: !focus })} title="Focus mode (⌘.)">
         <Icon name="focus" />
       </button>
-      {offline&&<strong>Offline</strong>}
+      <Privacy/>{offline&&<strong>Offline</strong>}
       <button className="icon-btn" onClick={() => app.set({ settingsOpen: true })} title="Settings (⌘,)">
         <Icon name="gear" />
       </button>

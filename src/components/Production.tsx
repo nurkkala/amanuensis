@@ -112,7 +112,7 @@ export function Production(props: WorkshopProps & { tool: Tool }) {
         <button
           className="btn btn-small"
           title="Includes saved resources, private answers and editorial rules"
-          onClick={() => download(id + "-author-records.json", JSON.stringify(records, null, 2))}
+          onClick={() => download(id + "-author-records.json", JSON.stringify(records,(_key,v)=>Array.isArray(v)?v.filter(x=>x?.kind!=="Private unit"):v,2))}
         >
           Download records
         </button>

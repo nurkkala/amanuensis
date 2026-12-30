@@ -4,6 +4,8 @@ Amanuensis is a writing desk with an expert reader beside you. As you write, it 
 
 The editor and document store run on your machine. **Claude and Codex send prompts to cloud services**, even when launched from a local command line. Web lookups also share queries externally. Before using confidential material, verify that your model runs entirely under your control, disable background research and use offline mode. The AI comes from subscriptions you already have (the `claude` and `codex` command-line tools) or from local models (Ollama, oMLX and similar). There is no pay-per-token API.
 
+[Private curriculum planning and cloud approval](#private-curriculum-planning-and-cloud-approval)
+
 **Contents**
 
 1. [Getting started](#getting-started)
@@ -747,6 +749,18 @@ In **Reading**, select a shaded section to see its words per sentence, source te
 ### Recover another tab’s notes
 
 If two tabs edit notes concurrently, reopen the document to load the latest saved state. Go to **Notes** and expand the other copy. **Merge and archive** adds missing entries and keeps the current version of matching IDs. Annotations must still match the text. **Archive only** leaves current notes alone. Both actions retain the original copy with an `.archived` suffix under the document’s hidden folder.
+
+## Private curriculum planning and cloud approval
+
+Every tab starts in **Local only**. The server blocks ordinary cloud generation, chat, external searches and web page retrieval in this mode. Automatic paragraph monitoring runs only with Demo or a trusted local watcher. To use general cloud tools, click **Local only** and allow individual approvals. A striped black and yellow warning shows the destination and prompt or query. Read it, check the sharing box and choose **Send once**. Escape cancels. A pending approval expires after two minutes. Reload the page to clear access. A multi-step review can trigger several approvals.
+
+Local control is a property of the entire system. Before trusting a model, confirm that inference runs on your hardware, forwarding and cloud features are disabled, and your organization's network controls are in place. Only named Ollama or OpenAI-compatible models on loopback are eligible. A local proxy can still forward prompts. The app cannot inspect the server behind a port. A CLI running on your computer can use cloud inference. The warning covers application prompts and queries. Provider tooling can add instructions and make additional web requests. It does not cover browser extensions, manually opened links, external tools or their telemetry. For disconnected writing use [offline mode](#offline-writing).
+
+1. Under **Settings**, configure a named local model. Click **Local only** in the toolbar and confirm control of that exact model and address.
+2. Open **Write → Private unit**. Enter the unit name and proprietary learning outcomes here. **Save privately** before changing views. The private record lives in the document's unencrypted local sidecar, separate from manuscript text and ordinary model context. Protect local backups, traces and the browser as you would the original material.
+3. Choose **Plan lessons** or add lessons manually. Rewrite lesson and topic titles as short, generic public subjects. Remove distinctive terminology, internal names and identifiers. Save again.
+4. In the normal online app, keep **Local only** selected. Choose **Research** for one topic. This isolated exception uses Claude CLI with web search and fetch tools. The server builds a fresh prompt from the two saved headings. It rejects extra fields and some repeated wording. Only you can determine whether the titles disclose sensitive meaning. Cancel and rename if in doubt.
+5. Open the saved brief alongside your editor. Treat coverage questions and references as leads. Verify publication details and claims against the original sources, record citations, close the sources and write your own explanation and examples. The brief has no insertion command. Check your wording independently before publication.
 
 ## Offline writing
 

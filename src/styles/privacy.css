@@ -1,0 +1,108 @@
+.privacy-switch {
+  border-radius: 6px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: #d2f3df;
+  color: #154335;
+  padding: 5px 9px;
+  font-size: 12px;
+}
+.privacy-dialog {
+  margin: auto;
+  width: min(660px, 90vw);
+  max-height: 89vh;
+  background: white;
+  color: #162121;
+  padding: 25px;
+  border: 1px solid #222;
+  border-radius: 10px;
+  font:
+    15px/1.45 Inter,
+    sans-serif;
+  white-space: normal;
+  overflow: auto;
+}
+.privacy-dialog::backdrop {
+  background: #10212699;
+}
+.privacy-dialog.police::backdrop {
+  background: #111b;
+  border: clamp(12px, 2.5vw, 44px) solid;
+  border-image: repeating-linear-gradient(
+      135deg,
+      #0a0a0a 0 24px,
+      #ffdc00 24px 48px
+    )
+    28;
+}
+.privacy-dialog.police {
+  border: 10px solid #ffda00;
+  box-shadow: 0 0 0 6px black;
+}
+.privacy-dialog pre {
+  font-size: 13px;
+  background: #f6f5ec;
+  padding: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 39vh;
+  overflow: auto;
+  user-select: text;
+}
+.privacy-dialog .btn {
+  color: #111;
+  background: #efefef;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.privacy-switch.caution,
+.privacy-dialog .caution {
+  background: #ffdc00;
+  color: #000;
+  border: 2px solid black;
+  font-weight: 800;
+}
+.privacy-dialog .btn:disabled {
+  opacity: 0.45;
+}
+.private-unit {
+  padding: 12px;
+  border: 1px solid #699888;
+  border-radius: 9px;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.private-unit summary {
+  cursor: pointer;
+  font-weight: bold;
+}
+.private-unit textarea,
+.private-unit select,
+.private-unit input {
+  width: 100%;
+  margin: 4px 0;
+  color: inherit;
+  background: transparent;
+  border: 1px solid #88968d;
+  border-radius: 5px;
+  padding: 6px;
+  font: inherit;
+}
+.private-unit fieldset {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+}
+.private-unit button {
+  margin: 4px 3px 4px 0;
+  white-space: normal;
+}
+.private-unit article {
+  margin: 10px 0;
+  border-top: 1px solid #8999;
+  padding-top: 8px;
+}
+.private-unit ol {
+  padding-left: 20px;
+}

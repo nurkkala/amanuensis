@@ -1,3 +1,4 @@
+import {guardedRequest} from "./privacy";
 // Figures written by an AI: ask, check by drawing it, and ask once more with the mistake if need be.
 import type { FigureDraft, FigureRequest } from "../../shared/authoring";
 import type { FigureLanguage } from "../../shared/figures";
@@ -41,7 +42,7 @@ export class FigureDraftError extends Error {
 }
 
 async function ask(request: FigureRequest & { backend?: string }, signal?: AbortSignal): Promise<Answer> {
-  const res = await fetch("/api/authoring/figure", { method: "POST", signal, headers: { "content-type": "application/json" }, body: JSON.stringify({ context: docContext(), ...request }) });
+  const res = await guardedRequest("/api/authoring/figure", { method: "POST", signal, headers: { "content-type": "application/json" }, body: JSON.stringify({ context: docContext(), ...request }) });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error((data as { error?: string }).error ?? `${res.status} ${res.statusText}`);
   return data as Answer;

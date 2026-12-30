@@ -1,3 +1,4 @@
+import {guardedRequest} from "./privacy";
 import type { ElsewhereEdit, RewrittenPart, NoteReply, NoteTurn } from "../../shared/rewrite";
 import type {
   BackendConfig,
@@ -26,7 +27,7 @@ import {contract} from "../../shared/contracts";
 export async function call<T>(method: string, url: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   if(body&&typeof body==="object"&&"context" in body)signal=documentSignal(signal);
   const raw=body instanceof Blob;
-  const res = await fetch(url, {
+  const res = await guardedRequest(url, {
     method,
     signal,
     headers: body === undefined ? undefined : { "content-type": raw?"application/octet-stream":"application/json" },
@@ -71,7 +72,7 @@ export const api = {
 /** POST and read a server-sent event stream of StreamEvents. */
 export async function stream(url: string, body: unknown, onEvent: (e: StreamEvent) => void, signal?: AbortSignal) {
   if(body&&typeof body==="object"&&"context" in body)signal=documentSignal(signal);
-  const res = await fetch(url, {
+  const res = await guardedRequest(url, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),

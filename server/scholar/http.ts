@@ -1,3 +1,4 @@
+import {publicWeb} from "../privacy.js";
 // Polite HTTP for the scholarly services: one request at a time per service, spaced as
 // each asks, cached, timed out, and left alone for a while after it says "slow down".
 import { guardedFetch } from "../net-guard.js";
@@ -74,6 +75,7 @@ export async function get(service: Service, url: string, opts: { accept?: string
     service,
     before.then(() => new Promise<void>((r) => (release = r))),
   );
+  await publicWeb("Scholarly lookup",url,opts.signal);
   const timeout = AbortSignal.timeout(opts.timeoutMs ?? 20_000);
   const signal = opts.signal ? AbortSignal.any([opts.signal, timeout]) : timeout;
   try {

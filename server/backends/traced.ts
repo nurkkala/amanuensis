@@ -1,3 +1,4 @@
+import {authorizeModel} from "../privacy.js";
 import type { StreamEvent } from "../../shared/schemas.js";
 import { strictJsonSchema } from "../json.js";
 import { currentActivity, iterateWithTrace, runWithTrace, TraceHandle } from "../trace.js";
@@ -32,6 +33,7 @@ export class TracedBackend implements Backend {
   }
 
   async generateJson<T>(req: JsonRequest<T>): Promise<JsonResult<T>> {
+    await authorizeModel(this.config,JSON.stringify({system:req.system,prompt:req.prompt},null,2),req.web&&this.nativeWeb,req.signal);
     const t = this.start(req.name, "json", req);
     t.set({ prompt: req.prompt, schema: strictJsonSchema(req.schema) });
     try {
@@ -50,6 +52,7 @@ export class TracedBackend implements Backend {
   }
 
   async *streamText(req: StreamRequest): AsyncIterable<StreamEvent> {
+    await authorizeModel(this.config,JSON.stringify({system:req.system,messages:req.messages},null,2),req.web&&this.nativeWeb,req.signal);
     const t = this.start(req.step ?? "stream", "stream", req);
     t.set({ messages: req.messages });
     try {

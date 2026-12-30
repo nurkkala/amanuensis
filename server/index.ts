@@ -51,6 +51,9 @@ app.use((req,res,next)=>{
  }
  next();
 });
+import {privacy} from "./privacy.js";
+import {curriculum} from "./routes/curriculum.js";
+app.use("/api",privacy,curriculum);
 app.use(styleContext); // adds the style guide to the document context sent with AI requests
 app.use("/api", safetyRoutes);
 app.use("/api",production);

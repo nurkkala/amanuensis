@@ -1,3 +1,4 @@
+import {PrivateUnit} from "./PrivateUnit";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Editor } from "@tiptap/core";
 import type { Desk } from "../../shared/workshop";
@@ -216,6 +217,7 @@ export function Workspace({
             </button>
           ))}
         </div>
+        {tab==="write"&&<PrivateUnit key={id} id={id}/>}
         {error && <p role="alert">{error}</p>}
         {edited && (
           <button className="desk-link" onClick={() => trace("Changes")}>

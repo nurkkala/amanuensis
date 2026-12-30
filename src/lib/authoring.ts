@@ -1,3 +1,4 @@
+import {guardedRequest} from "./privacy";
 // Connects figures, captions, labels and references in the editor to the app: storing pictures,
 // dialogs, and Amanuensis's help.
 import type { Editor } from "@tiptap/core";
@@ -192,7 +193,7 @@ function captionContext(editor: Editor, target: Target): Pick<CaptionRequest, "k
 async function suggestText(request: Omit<CaptionRequest, "want">, want: CaptionRequest["want"]): Promise<string> {
   bumpActivity("reviewing", 1);
   try {
-    const res = await fetch("/api/authoring/caption", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ context: docContext(), ...request, want }) });
+    const res = await guardedRequest("/api/authoring/caption", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ context: docContext(), ...request, want }) });
     const data = (await res.json().catch(() => ({}))) as { text?: string; error?: string };
     if (!res.ok) throw new Error(data.error ?? `${res.status} ${res.statusText}`);
     return data.text ?? "";

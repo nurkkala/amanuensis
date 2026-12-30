@@ -8,7 +8,7 @@ import type { Backend, ChatTurn, JsonRequest, JsonResult, StreamRequest } from "
 async function tracedFetch(url: string, init: RequestInit & { body: string }, streamed = false): Promise<Response> {
   const t = currentTrace();
   t?.set({ command: `${init.method ?? "GET"} ${url}`, stdin: prettyJson(init.body) });
-  const res = await fetch(url, init);
+  const res = await fetch(url, {...init, redirect:"error"});
   if (t && !streamed) {
     const text = await res.clone().text();
     t.raw(`HTTP ${res.status}\n${prettyJson(text)}`);

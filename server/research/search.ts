@@ -1,3 +1,4 @@
+import {publicWeb} from "../privacy.js";
 // Web search and page reading for backends that can't browse on their own
 // (Ollama, oMLX and other OpenAI-compatible servers).
 // Uses official search APIs only; pages are read when a model cites or researches them.
@@ -16,6 +17,7 @@ export interface SearchHit {
 const UA = CLIENT;
 
 export async function webSearch(settings: Settings["search"], query: string, limit = 6, signal?: AbortSignal): Promise<SearchHit[]> {
+  if(settings.provider!=="none")await publicWeb(settings.provider==="searxng"?settings.baseUrl||"SearXNG":settings.provider,query,signal);
   switch (settings.provider) {
     case "none":
       return [];

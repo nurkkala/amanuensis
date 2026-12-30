@@ -1,3 +1,4 @@
+import {publicWeb} from "./privacy.js";
 // Reading pages from the web on a model's say-so: make sure "the web" can't turn out to be
 // this machine or the local network, whether by address, by DNS, or by a redirect.
 import { lookup as dnsLookup, type LookupAddress } from "node:dns";
@@ -68,6 +69,7 @@ const resolveAll = (host: string) =>
  */
 export async function guardedFetch(url: string, opts: GuardOptions = {}): Promise<Response> {
   if(process.env.AMANUENSIS_OFFLINE==="1")throw Error("Network access is disabled offline.");
+  await publicWeb("Open public page",url,opts.signal);
   let at = new URL(url);
   let headers = { ...opts.headers };
   for (let hop = 0; ; hop++) {

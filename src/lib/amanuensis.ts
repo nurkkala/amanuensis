@@ -1,3 +1,5 @@
+import {access} from "./privacy";
+import {identity,localCandidate} from "../../shared/privacy";
 import { closeHistory } from "@tiptap/pm/history";
 import { PRESETS } from "./presets";
 import type { Editor } from "@tiptap/core";
@@ -75,6 +77,10 @@ class Watcher {
   }
 
   private get settings() {
+    const s=app.get().settings;
+    const b=s?.backends.find(b=>b.id===s.roles.watcher);
+    if(s&&b&&b.kind!=="demo"&&(!localCandidate(b)||identity(b)!==access.get().trust))return {...s.watch,mode:"off" as const};
+    if(s&&!access.get().ask)return {...s.watch,autoFactCheck:false};
     return app.get().settings?.watch ?? { mode: "pauses" as const, delayMs: 2500, autoFactCheck: true };
   }
 
