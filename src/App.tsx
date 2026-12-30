@@ -140,6 +140,7 @@ function TopBar({ panel, setPanel }: { panel: boolean; setPanel: (v: boolean) =>
           <Icon name="sidebar" />
         </button>
       )}
+      {docId && <SaveMark key={docId} />}
       <span className="grow" />
       {docId && (
         <>
@@ -189,6 +190,28 @@ function BackstageButton() {
       {running > 0 && <span className="bs-badge">{running}</span>}
     </button>
   );
+}
+
+/** A dot while something is unsaved, then a check mark that fades. The browser tab has the dot too. */
+function SaveMark() {
+  const save = useStore(app, (s) => s.saveState);
+  const title = useStore(app, (s) => s.meta.title.trim());
+  const [changed, setChanged] = useState(false);
+  useEffect(() => {
+    if (save !== "saved") setChanged(true);
+  }, [save]);
+  useEffect(() => {
+    document.title = `${save === "saved" ? "" : "• "}${title || "Untitled"}`;
+  }, [save, title]);
+  useEffect(() => () => void (document.title = "Amanuensis"), []);
+  const stuck = save === "error" || save === "conflict";
+  if (save === "saved")
+    return changed ? (
+      <span className="save-mark done" title="Saved">
+        <Icon name="check" size={14} />
+      </span>
+    ) : null;
+  return <span className={`save-mark ${stuck ? "stuck" : ""}`} title={stuck ? "Not saved" : "Not saved yet"} />;
 }
 
 function StatusBar({ showRepeats }: { showRepeats: () => void }) {

@@ -150,6 +150,42 @@ a {
   flex-shrink: 0;
 }
 
+.save-mark {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-left: 4px;
+  color: var(--ink-3);
+}
+.save-mark:not(.done)::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.6;
+}
+.save-mark.stuck {
+  color: var(--c-correct);
+}
+.save-mark.stuck::before {
+  opacity: 1;
+}
+.save-mark.done {
+  animation: save-fade 2.4s ease-out forwards;
+}
+@keyframes save-fade {
+  0%,
+  45% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
 .statusbar {
   display: flex;
   align-items: center;
