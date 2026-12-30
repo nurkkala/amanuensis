@@ -273,3 +273,29 @@ test("local planning and one-time release use isolated model inputs", async ({ p
   await expect(page.getByLabel("My private reading notes")).toHaveValue("Private synthesis");
   await expect(page.getByLabel("I checked this source")).toBeChecked();
 });
+
+test("a chat rewrite can remove a redundant paragraph without inserting another copy", async ({ page }) => {
+  const editor = await open(page);
+  const text = "```insert\n### First {.lesson}\n\nFirst idea.\n\nThird idea.\n```";
+  await page.route("**/api/chat", (route) => route.fulfill({
+    contentType: "text/event-stream",
+    body: "data: " + JSON.stringify({ type: "text", text }) + '\n\ndata: {"type":"done"}\n\n',
+  }));
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByLabel("Scope", { exact: true }).selectOption("Lesson");
+  await page.getByLabel("Ask Amanuensis", { exact: true }).fill("Remove repetition.");
+  await page.locator("aside.assistant").getByRole("button", { name: "Ask", exact: true }).click();
+  const block = page.locator(".insert-block").last();
+  await block.getByText("Preview section replacement").click();
+  await expect(page.locator(".diff-view del")).toContainText("Keep this passage.");
+  await expect(editor).toContainText("Keep this passage.");
+  await page.getByRole("button", { name: "Replace section", exact: true }).click();
+  await expect(editor).not.toContainText("Keep this passage.");
+  await expect(editor.getByText("First idea.")).toHaveCount(1);
+  await expect(editor).toContainText("Never move this.");
+  await expect(block).toContainText("Already in the document");
+  await expect(block.getByText("Insert at cursor")).toHaveCount(0);
+  await editor.getByText("First idea.").click();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(editor).toContainText("Keep this passage.");
+});

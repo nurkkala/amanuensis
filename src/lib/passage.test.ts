@@ -60,3 +60,29 @@ suite("a passage from the chat", () => {
     expect(result(DOC, `${C}\n\n${P}`)).toMatchObject({ changes: [], present: true });
   });
 });
+
+suite("headed chat rewrites", () => {
+  const title = "### Keys {#keys .topic}";
+  const sql = "```sql\nSELECT * FROM artwork;\n```";
+  const reply = [title, C, sql, P].join("\n\n");
+  const original = [title, "<!-- intent: Demonstrate keys. -->", C, "Repeated Q&A.", sql, P, "#### Child", "Child text.", "### Exercise", "Exercise text."].join("\n\n");
+  it("targets just the omission, preserving the note, SQL, children and sibling", () => {
+    const doc = docOf(original);
+    const placed = placePassage(doc, docOf(reply));
+    expect(placed.sectionPreview).toBe(true);
+    expect(placed.changes).toMatchObject([{ replaces: 1, nodes: [], section: "Keys" }]);
+    const [change] = placed.changes;
+    expect(doc.replace(change.from, change.to, doc.slice(0, 0)).eq(docOf(original.replace("Repeated Q&A.\n\n", "")))).toBe(true);
+    expect(result(original.replace("Repeated Q&A.\n\n", ""), reply).present).toBe(true);
+  });
+  it("checks order and SQL operators even when all the words already occur", () => {
+    expect(result(reply, [title, P, sql, C].join("\n\n")).sectionPreview).toBe(true);
+    expect(result(reply, reply.replace("*", "1")).sectionPreview).toBe(true);
+    expect(result(reply.replace("*", "a > b"), reply.replace("*", "a < b")).sectionPreview).toBe(true);
+  });
+  it("requires an unambiguous matching heading for a section preview", () => {
+    expect(result(original + "\n\n" + original, reply).sectionPreview).toBeFalsy();
+    expect(result(original, reply.replace("#keys", "#other")).sectionPreview).toBeFalsy();
+    expect(result(original, reply.replace(title, "")).sectionPreview).toBeFalsy();
+  });
+});

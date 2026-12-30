@@ -2,6 +2,7 @@
 // fills in. Worked out from the wording, so it doesn't depend on a model saying what it meant to replace.
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { counted } from "../../shared/counts";
+import { parseAttrs } from "./pandoc";
 import { getKv, readInfo, withKv, writeInfo } from "./codeinfo";
 import { alike, same, sameFigure, unitOf, type Unit } from "./checks/repeats";
 
@@ -20,6 +21,7 @@ export interface Placement {
   changes: Change[];
   /** All of it is in the document already. */
   present: boolean;
+  sectionPreview?: boolean;
 }
 
 const NONE: Placement = { changes: [], present: false };
@@ -83,6 +85,54 @@ export function placePassage(doc: PMNode, passage: PMNode): Placement {
     nodes.push(node);
   });
   if (!P.length || !old.length) return NONE;
+
+  // A reply can rewrite a section solely by leaving paragraphs out. Matching
+  // its blocks independently would lose those deletions (and their order).
+  if (P[0].kind === "heading" && P.length > 1 && P.slice(1).every((u) => u.kind !== "heading")) {
+    const id = parseAttrs(nodes[0].attrs.pandocAttrs).id;
+    const matches = old.flatMap((u, i) => {
+      if (u.kind !== "heading") return [];
+      const matchesHeading = id ? parseAttrs(doc.child(i).attrs.pandocAttrs).id === id : u.text === P[0].text;
+      return matchesHeading ? [i] : [];
+    });
+    if (matches.length === 1) {
+      const index = matches[0];
+      const heading = old[index];
+      let start = index + 1;
+      while (old[start]?.kind === "note") start++;
+      let end = start;
+      while (end < old.length && old[end].kind !== "heading" && old[end].kind !== "note") end++;
+      // Never consume a child heading or an embedded author note.
+      if (heading.level === P[0].level && heading.text === P[0].text && end > start && old[end]?.kind !== "note") {
+        const body = nodes.slice(1);
+        // Leave unchanged edges in place so their annotations stay anchored.
+        let first = 0;
+        let last = body.length;
+        while (start < end && first < last && body[first].eq(doc.child(start))) {
+          start++;
+          first++;
+        }
+        while (start < end && first < last && body[last - 1].eq(doc.child(end - 1))) {
+          end--;
+          last--;
+        }
+        if (start === end && first === last) {
+          return { changes: [], present: true };
+        }
+        return {
+          present: false,
+          sectionPreview: true,
+          changes: [{
+            from: old[start - 1].to,
+            to: old[end - 1].to,
+            nodes: body.slice(first, last),
+            replaces: end - start,
+            section: heading.text,
+          }],
+        };
+      }
+    }
+  }
 
   // The surest pairs first; between equals, the ones nearest to where the passage has already been placed.
   const pairs = P.flatMap((p, i) => old.flatMap((d, j) => ((s) => (s ? [{ i, j, s }] : []))(likeness(p, d))));

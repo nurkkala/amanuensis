@@ -63,13 +63,6 @@ export function applyChanges(editor: Editor, doc: PMNode, changes: Change[]) {
 
 export function PassageButtons({ text, streaming }: { text: string; streaming: boolean }) {
   const placement = usePlacement(text, streaming);
-  const insert = (
-    <button className={`btn btn-small ${placement?.changes.length || placement?.present ? "" : "btn-primary"}`} disabled={streaming} onClick={() => insertAfter(text, null)}>
-      Insert at cursor
-    </button>
-  );
-  if (placement?.present) return <><span className="muted small">Already in the document</span>{insert}</>;
-  if (!placement?.changes.length) return insert;
   /** Worked out afresh, for the text as it is at the click. */
   const now = () => {
     const editor = editorRef.current;
@@ -78,18 +71,33 @@ export function PassageButtons({ text, streaming }: { text: string; streaming: b
     const { doc } = editor.state;
     return { editor, doc, ...placePassage(doc, passage) };
   };
+  if (streaming) return null;
+  if (placement?.present) return <span className="muted small">Already in the document</span>;
+  const insert = (
+    <button className={`btn btn-small ${placement?.changes.length ? "" : "btn-primary"}`} onClick={() => {
+      const current = now();
+      if (!current || current.present || current.sectionPreview) return toast("Check the updated passage before inserting.");
+      insertAfter(text, null);
+    }}>
+      Insert at cursor
+    </button>
+  );
+  if (!placement?.changes.length) return insert;
   const replace = () => {
     const p = now();
     if (!p) return;
     // What the button said is what it does; otherwise the author sees the changes first.
-    if (describe(p) === describe(placement)) applyChanges(p.editor, p.doc, p.changes);
+    if (!p.sectionPreview && describe(p) === describe(placement)) applyChanges(p.editor, p.doc, p.changes);
     else compare();
   };
   const compare = () => {
     const p = now();
     if (!p?.changes.length) return toast("That passage no longer matches the document.");
-    void openDialog({ title: describe(p), wide: true, body: (close) => <Changes {...p} close={() => close(null)} /> });
+    void openDialog({ title: p.sectionPreview ? "Review section replacement" : describe(p), wide: true, body: (close) => <Changes {...p} close={() => close(null)} /> });
   };
+  if (placement.sectionPreview) return (
+    <button className="btn btn-small btn-primary" onClick={compare}>Preview section replacement</button>
+  );
   return (
     <>
       <button className="btn btn-small btn-primary" onClick={replace}>
@@ -105,6 +113,7 @@ export function PassageButtons({ text, streaming }: { text: string; streaming: b
 
 /** The first words of a part, to tell it from others in its section. */
 function opening(c: Change): string {
+  if (!c.nodes.length) return `Remove ${counted(c.replaces, "block")}`;
   if (c.nodes[0]?.type.name === "codeBlock") return "Figure or code";
   const words = c.nodes.map((n) => n.textContent).join(" ").trim().split(/\s+/);
   return words.length > 5 ? `${words.slice(0, 5).join(" ")}…` : words.join(" ");
@@ -119,7 +128,7 @@ interface Part extends Change {
 }
 
 /** Each change with its own Replace and Ignore. They act at once; the window closes after the last one. */
-export function Changes({ editor, doc, changes, close }: { editor: Editor; doc: PMNode; changes: Change[]; close: () => void }) {
+export function Changes({ editor, doc, changes, close, sectionPreview }: { sectionPreview?: boolean; editor: Editor; doc: PMNode; changes: Change[]; close: () => void }) {
   const seen = useRef(doc);
   const kept = useRef(false);
   const [parts, setParts] = useState<Part[]>(() =>
@@ -164,6 +173,7 @@ export function Changes({ editor, doc, changes, close }: { editor: Editor; doc: 
   return (
     <>
       <div className="modal-body">
+        {sectionPreview && <p>The heading and any subsections stay in place. Check the struck-through text for anything you want to keep.</p>}
         {parts.map((p, i) => (
           <section key={i} className={`passage-change ${p.state}`}>
             <div className="row">
@@ -176,7 +186,7 @@ export function Changes({ editor, doc, changes, close }: { editor: Editor; doc: 
                     Ignore
                   </button>
                   <button className="btn btn-small btn-primary" onClick={() => decide([i], "made")}>
-                    {p.was.length ? "Replace" : "Add"}
+                    {sectionPreview ? "Replace section" : p.was.length ? "Replace" : "Add"}
                   </button>
                 </>
               ) : (
@@ -188,7 +198,7 @@ export function Changes({ editor, doc, changes, close }: { editor: Editor; doc: 
                 </>
               )}
             </div>
-            {p.state === "open" && (p.before && comparable(p.before, p.after) ? <DiffView before={p.before} after={p.after} /> : <Markdown text={p.after} />)}
+            {p.state === "open" && ((sectionPreview || (p.before && comparable(p.before, p.after))) ? <DiffView before={p.before} after={p.after} /> : <Markdown text={p.after} />)}
             {p.state === "open" && p.lost.length > 0 && (
               <p className="small passage-lost">
                 <b>Missing from the new text:</b> {p.lost.map((d) => `${DETAIL_NAME[d.kind]} ${d.source.slice(0, 60)}`).join(", ")}

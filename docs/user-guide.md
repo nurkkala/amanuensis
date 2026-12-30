@@ -969,7 +969,7 @@ Claude Code and Codex search the web themselves. For local models, Amanuensis al
 
 ## Chat
 
-The **Chat** tab is a conversation with Amanuensis about the whole document: ask for feedback, explanations, alternatives or new material. With **Web** on, it can search the web while answering. When it proposes text for the document, the passage appears with **Insert at cursor** and **Copy** buttons. If the passage rewrites text you already have, it offers to [replace that text](#replacing-what-a-reply-rewrites) as well. Diagrams and code blocks in the passage go in with it.
+The **Chat** tab is a conversation with Amanuensis about the whole document: ask for feedback, explanations, alternatives or new material. With **Web** on, it can search the web while answering. When it proposes text for the document, you can **Copy** it or use **Insert at cursor** for new material. If the passage rewrites text you already have, it offers to [replace that text](#replacing-what-a-reply-rewrites) as well. Diagrams and code blocks in the passage go in with it.
 
 The menu above the message box picks the model that answers. It starts as the [Writer](#jobs). Another choice lasts until you start a new chat or open another document, and Settings stay as they are. If you pick Claude or Codex, the menu says what is sent with each message. Every reply names the model that wrote it.
 
@@ -977,15 +977,17 @@ The same model draws the diagrams in a reply. For a better one, click **Redraw i
 
 ### Replacing what a reply rewrites
 
-When a passage in a reply is a new version of text in the document, its first button is **Replace**. When the passage changes several parts, the button says how many and makes all the changes. Amanuensis finds the paragraphs by comparing the wording, so this works with any model, wherever your cursor is.
+When a reply starts with one matching heading, **Preview section replacement** compares the proposed body with the text up to the next heading. This catches edits that only remove material. Read the struck-through passages before choosing **Replace section**. The heading, its attributes, the opening purpose note and any subsections stay in place. **Close** leaves the manuscript unchanged. If the text already matches, **Already in the document** appears without an insert button.
+
+For paragraph rewrites, the first button is **Replace**. When the passage changes several parts, the button says how many and makes all the changes. Amanuensis finds the paragraphs by comparing the wording, so this works with any model, wherever your cursor is.
 
 - **Compare** shows the change, with removals struck through and additions highlighted.
 - With several parts, **One by one…** takes its place. Every changed paragraph has its own **Replace** and **Ignore** buttons, which act right away; **Undo** takes a decision back while the window is open. The parts you ignore are still offered in the chat afterward.
 - New paragraphs go beside the ones they came with, and text for a section that has only its heading goes under that heading (**Add to “…”**).
 - Paragraphs that stay the same are left alone, and a redrawn figure keeps its label and caption.
-- After **Replace** in the chat, one ⌘Z undoes all of it. Changes made one by one are undone one by one. **Insert at cursor** is always there too.
+- After **Replace** in the chat, one ⌘Z undoes all of it. Changes made one by one are undone one by one.
 
-A passage that has been reworded beyond recognition is only offered for insertion.
+For a complete rewrite without a matching heading, use **Revise** with the **Section** scope to choose the target before generating text.
 
 **Chat, or select first?** For one passage, select it and choose **Improve** or use ⌘K and choose **Revise** to preview a replacement. Use the chat for changes that touch several places, or when you want to talk it over first.
 
