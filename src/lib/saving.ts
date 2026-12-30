@@ -147,9 +147,34 @@ export const onShown = (f: (editor: Editor) => void) => (shown = f);
 
 let opening = 0;
 
+/** The last save of an editor that has gone, which the next one waits for before it loads the file. */
+let parting: Promise<unknown> = Promise.resolve();
+
+/**
+ * The editor is going away with a document open. Let go of the document while its text can still be
+ * read: a new editor starts empty, and must never be taken for the document and saved over it.
+ */
+export function releaseDocument() {
+  if (!sync.id) return;
+  void flushNotes();
+  const send = sync.leaving();
+  if (send) {
+    const kept = { docId: send.id, session };
+    parting = safetyApi.save(send.id, send.req).then(
+      () => dropDraft(kept),
+      () => {}, // the draft stays, and is offered when the page is next loaded
+    );
+  }
+  notesFor = null;
+  opening++;
+  sync.stop();
+}
+
 /** Load a document into the editor. False if another was asked for meanwhile. */
 export async function openDocument(editor: Editor, id: string): Promise<boolean> {
   const turn = ++opening;
+  await parting;
+  if (turn !== opening) return false;
   await closeDocument();
   if (turn !== opening) return false;
   // Notes are a bonus: failing to read them must not stop the document from opening.

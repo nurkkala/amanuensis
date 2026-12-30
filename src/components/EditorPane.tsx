@@ -16,7 +16,7 @@ import { expandSection, onDocLoaded, proposeOutline, sections, setIntent } from 
 import { slashActions, slashState } from "../editor/slash";
 import { acceptProposal, checkAlignment, checkSelection, closeProposal, PRESETS, presetsFor, propose, researchSelection, runPreset, watcher } from "../lib/amanuensis";
 import { app, editorRef, reportError, toast } from "../lib/app";
-import { isPlacing, onEditorTransaction, onShown, openDocument, sync, watchWindow } from "../lib/saving";
+import { isPlacing, onEditorTransaction, onShown, openDocument, releaseDocument, sync, watchWindow } from "../lib/saving";
 import { useStore } from "../lib/store";
 import { ClaimCard, SuggestionCard } from "./cards";
 import { pickReference } from "./ReferencePicker";
@@ -68,6 +68,7 @@ export function EditorPane() {
     editorRef.current = editor;
     wireActions(editor);
     return () => {
+      releaseDocument();
       editorRef.current = null;
     };
   }, [editor]);
