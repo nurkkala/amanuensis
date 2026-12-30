@@ -276,13 +276,13 @@ export const ASSESSMENT_TYPES: AssessmentType[] = [
 export const usualPurpose = (t: AssessmentType): AssessmentPurpose => (t.usual === "summative" ? "summative" : "formative");
 
 /** The request for a drafted assessment. `outcomes` are those stated for the lessons it covers. */
-export function assessmentInstruction(o: { purpose: AssessmentPurpose; type: AssessmentType | null; other?: string; level: Level; outcomes: string[]; notes?: string }): string {
+export function assessmentInstruction(o: { purpose: AssessmentPurpose; type: AssessmentType | null; other?: string; level: Level; depth?: number; outcomes: string[]; notes?: string }): string {
   const name = o.type?.label ?? (o.other?.trim() || "Assessment");
   const part = levelWord(o.level);
   const owner = outcomesLevel();
   const own = o.level === owner || levelsBelow(owner).includes(o.level);
   return [
-    `Write a ${o.purpose} assessment for this ${part}: ${name.toLowerCase()}. Begin with one heading, one level below the section's own, that names it (for example "${name}: …").`,
+    `Write a ${o.purpose} assessment for this ${part}: ${name.toLowerCase()}. Begin with one heading, ${o.depth ? "at heading level " + o.depth : "one level below the section's own"}, that names it (for example "${name}: …").`,
     o.outcomes.length ? `${own ? "It must assess these outcomes" : `These are the outcomes of the ${plural(levelWord(owner))} in this ${part}. Assess the ones that matter most, combining several where that's realistic`}, and nothing that isn't taught:\n${o.outcomes.map((x) => `- ${x}`).join("\n")}\nUnder the heading, say in one line which outcomes it assesses.` : `Work out from the material which outcomes it should assess, say so in one line under the heading, and assess nothing that isn't taught.`,
     o.type ? `Include: ${o.type.how}` : `Set it out as that kind of assessment usually is, with clear instructions for the learner.`,
     o.purpose === "formative"
@@ -300,7 +300,7 @@ export function markAssessment(markdown: string, purpose: AssessmentPurpose, nam
   const mark = `{.assessment .${purpose}}`;
   const m = /^(#{1,6})[ \t]+(.+?)(?:[ \t]*\{[^{}\n]*\})?[ \t]*$/m.exec(text);
   if (!m || text.slice(0, m.index).trim()) return `${"#".repeat(Math.min(6, depth))} ${name} ${mark}\n\n${text}`;
-  return `${text.slice(0, m.index)}${m[1]} ${m[2]} ${mark}${text.slice(m.index + m[0].length)}`;
+  return `${text.slice(0, m.index)}${"#".repeat(Math.min(6, depth))} ${m[2]} ${mark}${text.slice(m.index + m[0].length)}`;
 }
 
 // ------------------------------------------------------------------ outcomes

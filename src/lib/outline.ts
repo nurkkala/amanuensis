@@ -476,7 +476,7 @@ export function applyOp(op: OutlineOp): string | null {
       const after = op.after ? need(op.after) : null;
       if (op.after && !after) return `Couldn't find “${op.after}”.`;
       const at = after ? after.end : ed().state.doc.content.size;
-      insertSections(at, [{ level: op.level ?? after?.level ?? 2, title: op.title, intent: op.intent ?? "", kind: kindFromWord(op.kind ?? "") }]);
+      insertSections(at, [{ level: op.level ?? after?.level ?? (app.get().meta.mode === "curriculum" ? 1 : 2), title: op.title, intent: op.intent ?? "", kind: kindFromWord(op.kind ?? "") }]);
       return null;
     }
     case "move": {

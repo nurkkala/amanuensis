@@ -241,12 +241,18 @@ export async function outline(backend: Backend, ctx: DocContext, action: Outline
     prompt: P.outlinePrompt(action, markdown, description, target, ctx.mode, proposal, instruction, docLevel(ctx.level)),
     schema: schema as z.ZodType<unknown>,
     name: `outline_${action}`,
+    outlineLevel: curriculum ? docLevel(ctx.level) : undefined,
     web: false,
     effort: "medium",
     signal,
   });
   if (curriculum && action !== "restructure") {
     const { sections = [], additions = [] } = data as Partial<Outline & OutlineGaps>;
+    // Rebase full outlines only. Expansions are relative to the selected section.
+    if (sections.length && (action === "propose" || (action === "revise" && !target))) {
+      const top = Math.min(...sections.map(s => s.level));
+      for (const section of sections) section.level = Math.min(6, section.level - top + 1);
+    }
     for (const s of [...sections, ...additions]) {
       if (s.kind) s.kind = kindFromWord(s.kind);
       // A heading the document already has is given as it stands there, so it can be matched.

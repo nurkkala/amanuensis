@@ -42,7 +42,7 @@ export function Canvas(s: Studio) {
     }
   }
   const children = (u: Part) => book.lessons.filter((l) => l.index > u.index && l.index < u.end);
-  const heading = s.book.units[0]?.depth ?? 2;
+  const heading = s.book.units[0]?.depth ?? 1;
   async function add() {
     const outline = book.parts.map((p) => p.path).join("\n");
     const block = await s.draft(

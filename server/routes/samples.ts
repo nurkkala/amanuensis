@@ -44,6 +44,6 @@ samples.get("/samples/gallery/kit", (_req, res) => {
     .replace(/^(#+ .+?) \{#[^{}]+\}$/gm, "$1")
     .replace(/ \[@[\w-]+\]/g, "")
     .replace(/^```\{\.mermaid .*\}$/gm, "```mermaid");
-  files["course.md"] = strToU8("# Relational Database Design\n\n" + student);
+  files["course.md"] = strToU8("---\ntitle: Relational Database Design\n---\n\n" + student);
   res.attachment("night-window.zip").send(Buffer.from(zipSync(files)));
 });

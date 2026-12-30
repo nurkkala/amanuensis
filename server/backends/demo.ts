@@ -1,6 +1,6 @@
 // A no-AI backend that returns plausible canned results, so the interface can be
 // tried (and tested) without any model or credentials.
-import { isLevel, levelWord, outcomesLevel } from "../../shared/curriculum.js";
+import { levelsBelow, levelWord, outcomesLevel } from "../../shared/curriculum.js";
 import type { BackendConfig, StreamEvent } from "../../shared/schemas.js";
 import type { Backend, JsonRequest, JsonResult, StreamRequest } from "./types.js";
 
@@ -13,7 +13,31 @@ const WORDY: [RegExp, string, string][] = [
   [/\ba number of\b/i, "several", "Vague quantity; give the number if you know it."],
 ];
 
-const demoKind = (id: string) => (isLevel(id) ? levelWord(id) : id === "lesson" ? levelWord(outcomesLevel()) : "none");
+function demoOutline(scope: string) {
+  const below = levelsBelow(scope);
+  const owner = outcomesLevel();
+  const sections = below.map((kind, i) => ({
+    level: Math.min(6, i + 1),
+    kind: levelWord(kind),
+    title: kind === "topic" ? "Key idea" : "First " + levelWord(kind),
+    intent: "Introduce the idea with a worked example.",
+  }));
+  const index = scope === owner ? -1 : below.indexOf(owner);
+  if (scope === owner || index >= 0) {
+    const level = Math.min(6, index + 2);
+    sections.splice(index + 1, 0, {
+      level,
+      kind: "none",
+      title: "Learning outcomes",
+      intent: "Say what learners will be able to do.",
+    });
+    sections.push({ level, kind: "formative", title: "Exit ticket", intent: "See whether the idea landed." });
+    if (index >= 0)
+      sections.push({ level: level - 1, kind: "summative", title: "Practical", intent: "Demonstrate the learning outcomes." });
+  }
+  if (!sections.length) sections.push({ level: 1, kind: "none", title: "Worked example", intent: "Demonstrate the idea." });
+  return sections;
+}
 
 export class DemoBackend implements Backend {
   nativeWeb = true;
@@ -138,16 +162,10 @@ export class DemoBackend implements Backend {
         break;
       case "outline_propose":
       case "outline_revise":
-        data = req.prompt.includes('"kind"')
-          ? { note: "Demo mode: an example outline.", sections: [
-              { level: 2, kind: demoKind("unit"), title: "First unit", intent: "Introduce the ideas the rest builds on." },
-              { level: 3, kind: demoKind("lesson"), title: "First lesson", intent: "Get one idea working from start to finish." },
-              { level: 4, kind: "none", title: "Learning outcomes", intent: "Say what learners will be able to do." },
-              { level: 4, kind: demoKind("topic"), title: "Key idea", intent: "Explain it with a worked example." },
-              { level: 4, kind: "formative", title: "Exit ticket", intent: "See whether the idea landed." },
-              { level: 3, kind: "summative", title: "Unit practical", intent: "Show the lesson's outcomes on a realistic task." },
-            ] }
-          : { note: "Demo mode: an example outline.", sections: [{ level: 2, title: "Introduction", intent: "Say what this is for." }] };
+        data = {
+          note: "Demo mode: an example outline.",
+          sections: req.outlineLevel ? demoOutline(req.outlineLevel) : [{ level: 2, title: "Introduction", intent: "Say what this is for." }],
+        };
         break;
       case "rewrite_elsewhere": {
         // The first later mention of a word the rewrite changed.

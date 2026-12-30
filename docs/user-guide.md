@@ -454,7 +454,7 @@ In curriculum material the label names the part: **Unit 2**, **U2·Lesson 1** fo
 
 In the sample course, **Prologue** and **Orientation** introduce the gallery before **Unit 1**. Numbered sections use blue, supplementary material gray, instructor notes purple, practice green and assessments amber. Hover over a label for its meaning. **Instructor Note** also excludes the heading and its subsections from student editions. Changing that role can make material visible to students.
 
-The editor saves roles in Markdown, for example `## Getting ready {.unnumbered section-role=Orientation}`. Numbers are calculated. [Curriculum exports](#exporting) include role names alongside the numbered headings when **Names and numbers of parts** is enabled. For other documents, turn on **Numbered sections** to include section numbers.
+The editor saves roles in Markdown, for example `# Getting ready {.unnumbered section-role=Orientation}`. Numbers are calculated. [Curriculum exports](#exporting) include role names alongside the numbered headings when **Names and numbers of parts** is enabled. For other documents, turn on **Numbered sections** to include section numbers.
 
 ### The Outline tab
 
@@ -584,7 +584,15 @@ Curriculum material is a hierarchy: a **curriculum** has **courses**, a course h
 
 One document can hold any part of it. Say which with **This is a…** under the title, or when you create the document.
 
-The [number](#section-numbers) beside each heading shows its level by depth. Amanuensis also keeps track of what each part is, to know which sections need outcomes and what an assessment covers. It marks the sections it proposes, and recognizes titles like “Unit 2: Networking”. To change what a section is taken for, such as an assessment, point at it in the **Outline** tab and click the flask. The marks are saved as Pandoc classes on the heading (`## Networking {.unit}`), and readers don't see them in exports.
+Keep the document title in metadata. Its immediate children start at **Heading 1**. In a course, the Prologue, Orientation, units and Reference are peers. Selecting the Prologue stops at the next H1. An unnumbered role leaves the first unit at **Unit 1**.
+
+| Document | H1 | H2 | H3 |
+|---|---|---|---|
+| Course | Unit | Lesson | Topic or lesson activity |
+| Unit | Lesson | Topic or lesson activity | Topic activity |
+| Lesson | Topic or lesson activity | Topic activity | Further detail |
+
+The [number](#section-numbers) beside each heading shows its level by depth. Amanuensis also keeps track of what each part is, to know which sections need outcomes and what an assessment covers. It marks the sections it proposes, and recognizes titles like “Unit 2: Networking”. To change what a section is taken for, such as an assessment, point at it in the **Outline** tab and click the flask. The marks are saved as Pandoc classes on the heading (`# Networking {.unit}`), and readers don't see them in exports.
 
 If headings use another word for a level, such as “Module 2: Networking” where your levels say Unit, the Outline tab points it out. **Change to Unit** changes the headings and the references to them in the text (“see Module 2”), and ⌘Z undoes it. If you'd rather keep “Module”, choose **Edit levels…** and rename the level, or **Leave it**.
 
@@ -654,7 +662,7 @@ The side panel groups the following tools by activity. You can also open **Trace
 
 #### Explore
 
-**Canvas** organizes tagged lessons by unit. Use headings such as `## Foundations {.unit}` and `### Schedules {.lesson}`. Choose **Preview persistent heading IDs** and apply the diff before confirming links. Pandoc IDs let newly linked lessons and evidence follow heading changes within a manuscript. Wording, audience or chapter-order changes can still require another review. Existing links without IDs use their original paths. After adding IDs, open **Outcomes → Attach heading IDs** before moving sections to upgrade matching confirmed links. Select a lesson to see its prerequisites. Drag it before a lesson or into a unit, or use the placement buttons. Inspect prerequisites and the diff. **Save layout** keeps a draft without applying it. An AI-generated unit uses the outline and your brief. **Revise unit** opens a coordinated revision request against the current manuscript.
+**Canvas** organizes tagged lessons by unit. Use headings such as `# Foundations {.unit}` and `## Schedules {.lesson}`. Choose **Preview persistent heading IDs** and apply the diff before confirming links. Pandoc IDs let newly linked lessons and evidence follow heading changes within a manuscript. Wording, audience or chapter-order changes can still require another review. Existing links without IDs use their original paths. After adding IDs, open **Outcomes → Attach heading IDs** before moving sections to upgrade matching confirmed links. Select a lesson to see its prerequisites. Drag it before a lesson or into a unit, or use the placement buttons. Inspect prerequisites and the diff. **Save layout** keeps a draft without applying it. An AI-generated unit uses the outline and your brief. **Revise unit** opens a coordinated revision request against the current manuscript.
 
 Time estimates assume 175 words per minute, 25 minutes per lab and 10 minutes per assessment. A line such as `Duration: 35 min` sets the duration for an activity or the total budget for a lesson. These defaults are estimates. Adjust the budget to your teaching context.
 
@@ -712,7 +720,7 @@ Open **Write → Trace**. Each graph starts with the selected item on the left. 
 
 ### Number labs and assessments
 
-In Outline, mark the activity type and assessment purpose. In Markdown, use a title such as `#### Reconstruct a schedule {.lab}`. The editor, outline and published output supply the number. Leave the number out of the title.
+In Outline, mark the activity type and assessment purpose. In Markdown, use a title such as `### Reconstruct a schedule {.lab}`. The editor, outline and published output supply the number. Leave the number out of the title.
 
 | Heading attributes | Write | Outline, Preview, print and export |
 |---|---|---|

@@ -70,11 +70,10 @@ export function draftAssessment(spec: AssessmentSpec) {
   const section = spec.part < 0 ? null : (sections(doc).find((s) => s.pos === spec.part) ?? null);
   const level = section?.kind && isLevel(section.kind) ? section.kind : partAt(doc, -1).level;
   const name = spec.type?.label ?? (spec.other.trim() || "Assessment");
-  const tops = sections(doc).map((s) => s.level);
-  const depth = section ? section.level + 1 : Math.min(2, ...tops);
+  const depth = section ? Math.min(6, section.level + 1) : 1;
   const range = rangeOf(section);
   if (range.to - range.from < 2) return toast("There's nothing here to assess yet.");
-  return propose(assessmentInstruction({ purpose: spec.purpose, type: spec.type, other: spec.other, level, outcomes: outcomesOf(doc, section), notes: spec.notes }), `${spec.purpose === "formative" ? "Formative" : "Summative"}: ${name}`, {
+  return propose(assessmentInstruction({ purpose: spec.purpose, type: spec.type, other: spec.other, level, depth, outcomes: outcomesOf(doc, section), notes: spec.notes }), `${spec.purpose === "formative" ? "Formative" : "Summative"}: ${name}`, {
     replace: false,
     range,
     insertAt: section ? section.end : doc.content.size,

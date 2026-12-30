@@ -23,7 +23,7 @@ function draft(outcome: Outcome, stage: Stage) {
   const doc = editor.state.doc;
   const h = sections(doc)[outcome.heading];
   const lesson = h && lessonAt(doc, h.pos);
-  const depth = Math.min(6, (lesson?.level ?? 1) + 1);
+  const depth = lesson ? Math.min(6, lesson.level + 1) : 1;
   const end = lesson?.end ?? doc.content.size;
   const label = stage + " · " + outcome.text;
   return propose(

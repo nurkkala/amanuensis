@@ -130,9 +130,11 @@ describe("assessments", () => {
 });
 
 describe("prompts", () => {
-  it("lay the document's own levels out from heading level 2", () => {
-    expect(curriculumGuide("course")).toContain("units at heading level 2, lessons at heading level 3, topics at heading level 4");
-    expect(curriculumGuide("lesson")).toContain("topics at heading level 2");
+  it("lay the document's own levels out from heading level 1", () => {
+    expect(curriculumGuide("course")).toContain("units at heading level 1, lessons at heading level 2, topics at heading level 3");
+    expect(curriculumGuide("unit")).toContain("lessons at heading level 1, topics at heading level 2");
+    expect(curriculumGuide("lesson")).toContain("topics at heading level 1");
+    expect(markAssessment("### Quiz", "formative", "Quiz", 1)).toBe("# Quiz {.assessment .formative}");
     const ctx = { title: "T", mode: "curriculum" as const, purpose: "", audience: "", styleNotes: "", outline: [] };
     expect(persona({ ...ctx, level: "unit" })).toContain("The document as a whole is a unit.");
     expect(persona({ ...ctx, mode: "technical" })).not.toContain("as a whole is a");

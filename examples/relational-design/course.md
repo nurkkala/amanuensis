@@ -42,7 +42,7 @@ The courier is at the door. The packing slip says **Low Tide, Sam Lee**. Two pri
 
 You are the registrar for Night Window, a small print gallery. Your job is to replace the gallery spreadsheet with a database that can tell the prints apart, remember where each appeared and reject impossible bookings. The gallery, people and records in this course are fictional.
 
-## Field kit {#kit .unnumbered section-role=Orientation}
+# Field kit {#kit .unnumbered section-role=Orientation}
 
 Plan on seven one-hour lessons and a two-hour design project. The timetable totals {{totalHours}} hours. Work alone or in pairs. Switch keyboard and reviewer roles halfway through each lab. Each lesson contributes one artifact to your design portfolio.
 
@@ -76,11 +76,11 @@ Use `workbook.sql` as a starting point. Save each lab as a diagram, a short Mark
 
 **Scoring.** The first seven portfolio tasks are worth 10 points each. The lending project is worth 30. Exit tickets are ungraded. Revisit a lesson if you can produce a result but cannot explain why it occurred.
 
-## From records to relations {#records .unit}
+# From records to relations {#records .unit}
 
 The shipping mistake begins with the meaning of a row. Work out what the rows describe before choosing column names.
 
-### Two artists, one name {#identity .lesson}
+## Two artists, one name {#identity .lesson}
 
 <!-- intent: Use a real collision in the data to distinguish identity from description. -->
 
@@ -88,7 +88,7 @@ The shipping mistake begins with the meaning of a row. Work out what the rows de
 
 - Select and defend a primary key by testing candidate columns for uniqueness, completeness and stability.
 
-#### Start with one row {#grain .topic}
+### Start with one row {#grain .topic}
 
 An **entity** is something the gallery tracks individually. An artist and a physical print are different entities. An **attribute** describes an entity. Medium describes a print. Email describes an artist. A relational table groups rows with the same attributes. Its columns carry named values. Row order has no business meaning.
 
@@ -102,7 +102,7 @@ Grain means what one row represents. Say it out loud before writing SQL. In `art
 | 14 | Low Tide | Screenprint | 3 |
 | 15 | Orbit | Etching | 2 |
 
-#### Put candidate keys on trial {#keys .topic}
+### Put candidate keys on trial {#keys .topic}
 
 **Candidate key** means a minimal set of columns guaranteed to identify one row. Minimal means removing any column breaks that guarantee.
 
@@ -126,11 +126,11 @@ HAVING COUNT(*) > 1;
 
 The first query gives works 11 and 14. The second finds two people named Sam Lee. A counterexample disproves uniqueness immediately. Five distinct values in a sample cannot guarantee uniqueness tomorrow.
 
-#### A proposed shortcut {#keys-ex .exercise}
+### A proposed shortcut {#keys-ex .exercise}
 
 A colleague suggests `(title, medium)` as the key. Invent one legal arrival that defeats it. Then explain why `(work_id, title)` is larger than necessary.
 
-#### Resolve the packing slip {#keys-lab .lab}
+### Resolve the packing slip {#keys-lab .lab}
 
 Duration: 20 min
 
@@ -141,21 +141,21 @@ Duration: 20 min
 
 Check your work by covering the title and email on your slip. Can a colleague still locate one print?
 
-#### Exit ticket — One lucky sample {#keys-form .assessment .formative}
+### Exit ticket — One lucky sample {#keys-form .assessment .formative}
 
 All five prices on a worksheet happen to differ. Can price identify future prints? Give a counterexample and name the key you would trust.
 
-#### Accession policy {#keys-sum .assessment .summative}
+### Accession policy {#keys-sum .assessment .summative}
 
 Submit a key policy for artists and prints. State both row meanings, give the two primary keys, defend them against two changes and specify one additional uniqueness rule. Include the SQL result that exposed the original error.
 
-#### Instructor notes — Identity {#keys-guide .instructor .unnumbered}
+### Instructor notes — Identity {#keys-guide .instructor .unnumbered}
 
 A second woodcut called Low Tide defeats the pair. The work ID already identifies the object. Sam Lee has IDs 1 and 3 with addresses sam.l@example.org and sam.r@example.org. Ship work 11 by artist 1. Two prints can share a price. Names are required but repeatable. Emails are required, unique by gallery policy and mutable. IDs are required in stored rows and stable by policy.
 
 Award 2 for row meanings, 2 for keys, 2 for stability reasoning, 2 for the email constraint and 2 for collision evidence.
 
-### Give every fact a home {#decomposition .lesson}
+## Give every fact a home {#decomposition .lesson}
 
 <!-- intent: Derive a normalized schema from update, insertion and deletion failures. -->
 
@@ -163,7 +163,7 @@ Award 2 for row meanings, 2 for keys, 2 for stability reasoning, 2 for the email
 
 - Decompose a repeated booking sheet into relations and explain how the design prevents three data anomalies.
 
-#### The price of repeating facts {#anomalies .topic}
+### The price of repeating facts {#anomalies .topic}
 
 Requires: Grain, primary key
 
@@ -177,7 +177,7 @@ Requires: Grain, primary key
 
 One row now represents one appearance of a print in a show. Changing one copy of Sam's email leaves inconsistent contacts, an **update anomaly**. A show without works has no natural row, an **insertion anomaly**. Removing the last booking for Water Lines erases its name, a **deletion anomaly**.
 
-#### Split the sheet without losing the story {#normal .topic}
+### Split the sheet without losing the story {#normal .topic}
 
 **Normalization** uses dependencies to decide where facts belong. Apply these checks to this sheet.
 
@@ -187,11 +187,11 @@ One row now represents one appearance of a print in a show. Changing one copy of
 
 The smaller tables retain the IDs needed to reconstruct the sheet. This is a lossless decomposition when recombining valid rows recovers the original booking facts without inventing new ones. Later you will test that claim with a join.
 
-#### Whose fact is it? {#normal-ex .exercise}
+### Whose fact is it? {#normal-ex .exercise}
 
 Place each new attribute in one table and justify the decision. Consider a print's width, a show's opening time and a curator's note about why this particular print was selected for this particular show.
 
-#### Recover an empty exhibition {#normal-lab .lab}
+### Recover an empty exhibition {#normal-lab .lab}
 
 Duration: 20 min
 
@@ -204,25 +204,25 @@ SELECT COUNT(*) AS artists FROM artist;
 SELECT COUNT(DISTINCT artist_id) AS makers_with_work FROM artwork;
 ```
 
-#### Exit ticket — One change, three edits {#normal-form .assessment .formative}
+### Exit ticket — One change, three edits {#normal-form .assessment .formative}
 
 Sam's email appears three times. Which dependency explains the repetition? In the new design, how many rows change when the address changes?
 
-#### Repair an order sheet {#normal-sum .assessment .summative}
+### Repair an order sheet {#normal-sum .assessment .summative}
 
 A shop records `order_id, order_date, customer_id, customer_email, product_id, product_name, quantity`. Each order belongs to one customer and contains a given product at most once. Draw the resulting tables, underline their keys and locate quantity. Give one example of each anomaly the split prevents.
 
-#### Instructor notes — Decomposition {#normal-guide .instructor .unnumbered}
+### Instructor notes — Decomposition {#normal-guide .instructor .unnumbered}
 
 Width belongs to artwork, opening time to exhibition and the curator's note to placement. The excerpt has one artist, two works, two shows and three placements. Removing bookings leaves all independent entities. The full database has four artists and three makers with work. Artist ID determines email, so update one row.
 
 Expect customer, product, order header and order line. Quantity depends on order plus product. Credit 4 for tables, 2 for keys and quantity, 3 for anomalies and 1 for a reconstruction path.
 
-## Drawing and enforcing relationships {#relationships .unit}
+# Drawing and enforcing relationships {#relationships .unit}
 
 The registrar needs a map that an installer, a curator and a programmer can all challenge. Every line should answer two questions, one from each end.
 
-### Read a crow's foot in both directions {#drawing .lesson}
+## Read a crow's foot in both directions {#drawing .lesson}
 
 <!-- intent: Translate minimum and maximum participation into endpoints, then test them against rows. -->
 
@@ -230,7 +230,7 @@ The registrar needs a map that an installer, a curator and a programmer can all 
 
 - Draw and interpret one-to-many and optional one-to-one relationships, including minimum participation at each end.
 
-#### Four marks, four sentences {#endpoints .topic}
+### Four marks, four sentences {#endpoints .topic}
 
 Requires: Primary key
 
@@ -249,7 +249,7 @@ Draw a rectangle for each entity. Give it a singular name. Put its key first and
 
 Stand at one artist. Ask how many works that artist may have. Put the answer beside **artwork**, at the far end. Now stand at a work and ask how many artists it must have. Put that answer beside **artist**. Night Window records one maker per print and accepts artists before their first submission.
 
-#### Which table carries the reference? {#foreign .topic}
+### Which table carries the reference? {#foreign .topic}
 
 **Foreign key** means a column or group of columns that refers to a key in another table, or sometimes the same table. The referenced table is the parent. The row carrying the reference is the child. In a one-to-many relationship put the foreign key on the many side. Many artwork rows can repeat the same artist number.
 
@@ -278,11 +278,11 @@ The profile is the zero-or-one case of **one-to-one**. Each profile belongs to e
 
 In this Mermaid notation a solid line shows that the parent's key helps identify the child. A dashed line means the child has its own independent identity. The endpoint marks still determine the counts [@erd].
 
-#### Remove a mark {#drawing-ex .exercise}
+### Remove a mark {#drawing-ex .exercise}
 
 Sketch the result if every artist must contribute a work before registration. Change just one symbol. Does a required artist ID on each work enforce the new minimum for artists?
 
-#### Draw it from interviews {#drawing-lab .lab}
+### Draw it from interviews {#drawing-lab .lab}
 
 Duration: 25 min
 
@@ -300,21 +300,21 @@ EXCEPT SELECT artist_id FROM profile;
 
 `EXCEPT` returns distinct values in the first result that the second lacks. If your picture forbids a returned artist, check whether you reversed an endpoint.
 
-#### Exit ticket — The second biography {#drawing-form .assessment .formative}
+### Exit ticket — The second biography {#drawing-form .assessment .formative}
 
 A designer gives profile its own profile number and keeps artist ID as a required, nonunique foreign key. Draw the resulting cardinality and name the missing constraint.
 
-#### Model a print archive {#drawing-sum .assessment .summative}
+### Model a print archive {#drawing-sum .assessment .summative}
 
 A drawer may contain several prints or be empty. Every print is assigned exactly one drawer. A print may have one condition report. Each report belongs to one print. Turn those statements into a labeled crow's-foot ERD, mark every key and provide one valid and one impossible set of rows.
 
-#### Instructor notes — Diagrams {#drawing-guide .instructor .unnumbered}
+### Instructor notes — Diagrams {#drawing-guide .instructor .unnumbered}
 
 Return 4 without artwork and 3 and 4 without profiles. A mandatory first work changes the circle to a bar beside artwork. A child foreign key cannot compel a parent to have a child. The ticket permits many profiles unless artist ID is unique. For the archive use drawer ID in print and print ID as the report's shared key. An empty drawer is legal. Two reports for one print violate the rule.
 
 Award 4 for endpoints, 3 for keys, 1 for verbs and 2 for testing the diagram against rows.
 
-### A work can travel {#bridge .lesson}
+## A work can travel {#bridge .lesson}
 
 <!-- intent: Derive an associative table by locating a fact that varies with both parents. -->
 
@@ -322,7 +322,7 @@ Award 4 for endpoints, 3 for keys, 1 for verbs and 2 for testing the diagram aga
 
 - Resolve a many-to-many relationship with an associative table and enforce both pair identity and local label uniqueness.
 
-#### From a line to a table {#pair .topic}
+### From a line to a table {#pair .topic}
 
 Requires: Foreign key, cardinality
 
@@ -339,7 +339,7 @@ Where would you write a wall label? Work 11 is label 1 at After Dark and label 4
 
 **Composite key** means a key with more than one column. Here the two foreign keys together identify one appearance.
 
-#### Two different kinds of duplicate {#unique .topic}
+### Two different kinds of duplicate {#unique .topic}
 
 ```{.mermaid #fig:gallery caption="Physical design for Night Window. Every placement joins exactly one work and one show."}
 erDiagram
@@ -383,11 +383,11 @@ WHERE work_id = 11 OR label = 1
 ORDER BY show_id, label;
 ```
 
-#### Try a different key {#bridge-ex .exercise}
+### Try a different key {#bridge-ex .exercise}
 
 Suppose placement receives an auto-assigned placement number. What two additional uniqueness rules would you keep? Construct a duplicate that the new number alone would allow.
 
-#### Test the curator's proposals {#bridge-lab .lab}
+### Test the curator's proposals {#bridge-lab .lab}
 
 Duration: 25 min
 
@@ -403,25 +403,25 @@ Start with the five placements in the reference data. Evaluate these proposals *
 
 Submit the decision table and redraw the physical ERD from memory. Add the local label rule and the rule that labels are positive whole numbers. Trace work 11 through the diagram to both shows.
 
-#### Exit ticket — An almost convincing fix {#bridge-form .assessment .formative}
+### Exit ticket — An almost convincing fix {#bridge-form .assessment .formative}
 
 The curator suggests `UNIQUE (work_id)` to prevent duplicate bookings. Which existing appearance would this forbid? Propose a narrower rule.
 
-#### Catalogue of techniques {#bridge-sum .assessment .summative}
+### Catalogue of techniques {#bridge-sum .assessment .summative}
 
 A work can use several techniques. Each technique can be used in many works. For each pairing record the order in which the technique was applied. A technique appears at most once per work and no two share a step on the same work. Submit the logical ERD, resolved ERD, keys and two counterexamples.
 
-#### Instructor notes — Placements {#bridge-guide .instructor .unnumbered}
+### Instructor notes — Placements {#bridge-guide .instructor .unnumbered}
 
 A repeats a pair, B takes a used label, C is legal, D lacks a parent and E is legal. Unique work ID would prohibit work 11's second appearance. Even with a surrogate retain both composite uniqueness rules. Expect a technique table and a work-technique table with primary key on the two IDs and unique work plus step. Two works can both start at step 1.
 
 Award 2 for the conceptual line, 3 for the resolved relationships, 3 for constraints and 2 for counterexamples.
 
-## Implement the rules in SQLite {#implementation .unit}
+# Implement the rules in SQLite {#implementation .unit}
 
 A diagram claims a rule is true. A constraint gives the database a way to reject a counterexample. Test the two against each other.
 
-### Build the schema {#ddl .lesson}
+## Build the schema {#ddl .lesson}
 
 <!-- intent: Translate each symbol in the physical ERD into a constraint and test failures in a disposable database. -->
 
@@ -429,7 +429,7 @@ A diagram claims a rule is true. A constraint gives the database a way to reject
 
 - Implement a relational schema with SQLite DDL and demonstrate which invalid rows its constraints reject.
 
-#### Create parents before children {#create .topic}
+### Create parents before children {#create .topic}
 
 Requires: Composite key, foreign key
 
@@ -459,7 +459,7 @@ CREATE TABLE profile (
 
 `INTEGER PRIMARY KEY` lets SQLite assign a row identifier when you omit the value. For a shared key like profile's, always supply the actual artist ID. `NOT NULL` requires a value. Empty text is still a value, so the name check also rejects strings made entirely of ordinary spaces. The sample uses case-insensitive comparison for ASCII email addresses. Dates are stored as zero-padded `YYYY-MM-DD` text. The application must validate calendar dates.
 
-#### Constrain relationships on the child {#constraints .topic}
+### Constrain relationships on the child {#constraints .topic}
 
 ```sql
 CREATE TABLE artwork (
@@ -483,11 +483,11 @@ Read each child column in three passes. `NOT NULL` makes the link required. `REF
 
 SQLite's ordinary tables use type affinity. The label check tests the stored type as well as the range. Declare both composite key columns `NOT NULL` explicitly because SQLite has historical exceptions to the usual primary-key null rule [@sqlite-table]. An index can speed up lookup. The pair key already starts with show ID, so the extra placement index starts with work ID for the reverse search.
 
-#### Predict a failure {#ddl-ex .exercise}
+### Predict a failure {#ddl-ex .exercise}
 
 Remove only `NOT NULL` from the artwork reference on paper. Which of `NULL` and `999` could then be stored when artist 999 does not exist? Explain the separate jobs of the two constraints.
 
-#### Break the schema on purpose {#ddl-lab .lab}
+### Break the schema on purpose {#ddl-lab .lab}
 
 Duration: 25 min
 
@@ -525,15 +525,15 @@ PRAGMA foreign_key_check;
 
 Expect five artwork columns and no foreign-key violations. Quit the scratch session. Your gallery file has not changed.
 
-#### Exit ticket — Vanishing bookings {#ddl-form .assessment .formative}
+### Exit ticket — Vanishing bookings {#ddl-form .assessment .formative}
 
 If you delete exhibition 101 in the scratch database, what happens to its placement, artwork and artist? Identify the DDL clause responsible for each deletion.
 
-#### Build a condition report {#ddl-sum .assessment .summative}
+### Build a condition report {#ddl-sum .assessment .summative}
 
 On a new practice copy, implement condition reports. Each report records a required observation for one existing work. Each work may have at most one report. Delete reports automatically with their work. Submit the DDL, one successful insert, one rejected duplicate and one rejected orphan. Show how you enabled enforcement.
 
-#### Instructor notes — DDL {#ddl-guide .instructor .unnumbered}
+### Instructor notes — DDL {#ddl-guide .instructor .unnumbered}
 
 The nullable reference accepts a missing value. A non-null missing parent still fails. The lab rejects an orphan, a repeated pair, a negative label and a restricted deletion. Deleting a show cascades only to its placements.
 
@@ -547,7 +547,7 @@ INSERT INTO condition_report VALUES (11,'Lower edge creased');
 
 Repeat 11 for the duplicate and use 999 for the orphan. Award 2 for the shared key, 2 for reference and cascade, 2 for required observation, 1 for enforcement and 3 for the tests.
 
-### Change data without losing history {#dml .lesson}
+## Change data without losing history {#dml .lesson}
 
 <!-- intent: Design a bounded data change and prove both the forward and reverse effects. -->
 
@@ -555,7 +555,7 @@ Repeat 11 for the duplicate and use 999 for the orphan. Award 2 for the shared k
 
 - Write and verify a transaction using INSERT, UPDATE and DELETE, then justify a commit or rollback.
 
-#### Make a reversible booking {#writes .topic}
+### Make a reversible booking {#writes .topic}
 
 Requires: Schema, associative table
 
@@ -579,7 +579,7 @@ SELECT COUNT(*) AS remaining FROM placement WHERE show_id = 103;
 
 The row moves from label 1 to 7. The update count is one. The final count is zero. The rollback covers the insert as well as the update.
 
-#### Make the predicate earn your trust {#predicate .topic}
+### Make the predicate earn your trust {#predicate .topic}
 
 `WHERE` is the row-selection condition, also called a predicate. Without it an update or delete can affect every row. A title can identify too many works, and a work ID can identify too many placements. Test the predicate with a read before reusing it.
 
@@ -594,11 +594,11 @@ ROLLBACK;
 
 Only the appearance in show 101 remains inside the transaction. The other one returns after rollback. If a constraint fails during a multi-step edit, stop and inspect your transaction. A rejected statement can leave earlier changes pending. Explicitly roll back an unfinished operation before retrying.
 
-#### Narrow the target {#dml-ex .exercise}
+### Narrow the target {#dml-ex .exercise}
 
 A volunteer wants to rename only the screenprint titled Low Tide. Write a query that previews the affected row and a matching update. Explain what would happen if the title alone were the predicate.
 
-#### Rehearse an exhibition change {#dml-lab .lab}
+### Rehearse an exhibition change {#dml-lab .lab}
 
 Duration: 25 min
 
@@ -607,15 +607,15 @@ Duration: 25 min
 3. Roll back. Verify that show 103 is empty and row `(101,12,2)` is back.
 4. Repeat on a disposable copy with `COMMIT`. Close and reopen the file. Verify the final state with a query. Record which observations prove durability.
 
-#### Exit ticket — Half a change {#dml-form .assessment .formative}
+### Exit ticket — Half a change {#dml-form .assessment .formative}
 
 An insert succeeded but the next update failed a label constraint. You want neither change. Which statement should you issue now? Why is deleting the last row you remember a poor recovery plan?
 
-#### Transfer a booking {#dml-sum .assessment .summative}
+### Transfer a booking {#dml-sum .assessment .summative}
 
 Move the placement of work 13 from show 101 to show 103 at label 8 on a fresh copy. The gallery requires an explicit withdrawal and a new booking. Then change the new label to 9. Show both a rollback rehearsal and a committed run. Prove no work record was lost and no unrelated placement changed.
 
-#### Instructor notes — DML {#dml-guide .instructor .unnumbered}
+### Instructor notes — DML {#dml-guide .instructor .unnumbered}
 
 Use `WHERE work_id = 14` for the rename. Both titles match a title-only update. The lab produces counts 2, 2 and 1. Rollback restores 3, 2 and 0. Compare a sorted before-and-after list to catch unintended changes.
 
@@ -631,11 +631,11 @@ ROLLBACK;
 
 Repeat with `COMMIT` only after the checks. Award 3 for targeted DML, 2 for transaction boundaries, 2 for rollback evidence and 3 for the reopened state and comparison.
 
-## Ask better questions {#reports .unit}
+# Ask better questions {#reports .unit}
 
 A report can be wrong even when every row is valid. Start from a sentence describing what each output row must mean. End by checking a case that might disappear.
 
-### Count what the curator meant {#queries .lesson}
+## Count what the curator meant {#queries .lesson}
 
 <!-- intent: Contrast the grain of joined rows, distinct objects and groups with no children. -->
 
@@ -643,7 +643,7 @@ A report can be wrong even when every row is valid. Start from a sentence descri
 
 - Construct and validate joined SQLite reports that preserve empty groups and distinguish appearances from distinct works.
 
-#### Follow a foreign key {#join .topic}
+### Follow a foreign key {#join .topic}
 
 Requires: Foreign key, grain
 
@@ -661,7 +661,7 @@ ORDER BY e.opens, p.label;
 
 Trace the first row by hand. Placement `(101,11,1)` finds After Dark, then work 11, then artist 1. You should get five rows. If a spreadsheet supplied only maker names, joining those names to artist instead of using IDs could pair the same print with both Sam Lees.
 
-#### Count the missing row {#outer .topic}
+### Count the missing row {#outer .topic}
 
 **Left join** means a join that preserves every row from its left input. If there is no match, the right-side columns in the result are `NULL`. `GROUP BY` collects rows that share a value so an aggregate such as `COUNT` can summarize each group.
 
@@ -682,7 +682,7 @@ ORDER BY e.show_id;
 
 The empty show contributes one preserved row. `COUNT(*)` counts it. `COUNT(p.work_id)` skips the missing work ID. `WHERE` filters rows after joining. `HAVING` filters groups after aggregation. To keep empty shows while counting only low labels, add `AND p.label <= 2` to the join condition. Putting it in `WHERE` removes the empty show.
 
-#### Find the double count {#queries-ex .exercise}
+### Find the double count {#queries-ex .exercise}
 
 Predict both numbers before running the query. Explain why neither number alone proves every registered print has appeared.
 
@@ -692,7 +692,7 @@ SELECT COUNT(*) AS appearances,
 FROM placement;
 ```
 
-#### Print the wall cards {#queries-lab .lab}
+### Print the wall cards {#queries-lab .lab}
 
 Duration: 25 min
 
@@ -701,15 +701,15 @@ Duration: 25 min
 3. Find prints exhibited in more than one show. Group by work ID and use `HAVING`. Compare the result with the previous exercise.
 4. Submit the three queries, the returned rows and one sentence describing the grain of each result.
 
-#### Exit ticket — An empty room {#queries-form .assessment .formative}
+### Exit ticket — An empty room {#queries-form .assessment .formative}
 
 A report gives Small Worlds one work. Identify the probable counting expression and replace it. What happens if you then change the left join to an inner join?
 
-#### Report to the board {#queries-sum .assessment .summative}
+### Report to the board {#queries-sum .assessment .summative}
 
 For **every** artist show ID, name, number of distinct works owned by the artist in our register and total placements. Include zeroes. The board expects four rows, five registered works and five placements. Explain why two totals that happen to be equal describe different things.
 
-#### Instructor notes — Reports {#queries-guide .instructor .unnumbered}
+### Instructor notes — Reports {#queries-guide .instructor .unnumbered}
 
 The exercise returns five appearances and four exhibited works. Water Lines has label 1 for work 14 by artist 3 and label 4 for work 11 by artist 1. Orbit, work 15, is unplaced. Work 11 appears twice. Equality with NULL is unknown. Count the child's non-null key. An inner join drops the empty show.
 
@@ -725,7 +725,7 @@ ORDER BY a.artist_id;
 
 Expected work and appearance pairs in ID order are (2,3), (2,2), (1,0) and (0,0). Award 3 for join paths, 2 for preserving all artists, 2 for distinct counting, 2 for verified output and 1 for explaining the coincidence.
 
-### Capstone — The lending desk {#loans .lesson}
+## Capstone — The lending desk {#loans .lesson}
 
 <!-- intent: Transfer the design to a repeatable, time-dependent relationship and defend its limits. -->
 
@@ -733,7 +733,7 @@ Expected work and appearance pairs in ID order are (2,3), (2,2), (1,0) and (0,0)
 
 - Design, implement and test a lending extension that preserves history and reports open loans accurately.
 
-#### Why a pair can stop being a key {#events .topic}
+### Why a pair can stop being a key {#events .topic}
 
 Requires: Composite key, transaction, left join
 
@@ -741,7 +741,7 @@ The gallery will lend prints to libraries. A borrower can borrow several works. 
 
 An **event** records one occurrence. Give each loan its own ID. Record the work, borrower, date lent and an optional return date. A missing return date means the loan is open. A returned loan remains in the table. Never delete a row to signify return.
 
-#### Enforce a rule on a subset {#partial .topic}
+### Enforce a rule on a subset {#partial .topic}
 
 A **partial index** indexes rows that satisfy a condition. A unique partial index enforces uniqueness within that subset. For a different example, a press station may have many past operators and at most one current operator.
 
@@ -761,11 +761,11 @@ DROP TABLE shift;
 
 Rae is current. A third open shift at station 7 would be rejected. This mechanism does not detect overlaps between two completed date ranges. For the lending project enforce at most one open loan per work and document the distinction. Use ISO calendar dates and assume valid date inputs so text order follows date order.
 
-#### Two visits, one print {#loans-ex .exercise}
+### Two visits, one print {#loans-ex .exercise}
 
 Draw two rows for the same borrower and work, one in January and one in February. Show which columns repeat. Write the business rule that separates an open loan from a closed one.
 
-#### Prototype and challenge {#loans-lab .lab}
+### Prototype and challenge {#loans-lab .lab}
 
 Duration: 45 min
 
@@ -780,11 +780,11 @@ Start from a fresh gallery copy. Add borrower and loan tables. Use the following
 
 Also register North Library with no loans. In a transaction, try to lend work 11 to North while West still holds it. Record the failure. Return West's copy, retry the new loan and check that the January and February records still exist. Roll back this rehearsal to restore the four-event test deck.
 
-#### Exit ticket — Where did East go? {#loans-form .assessment .formative}
+### Exit ticket — Where did East go? {#loans-form .assessment .formative}
 
 Imagine East returns its last work. A report left joins all loans and then applies `WHERE returned IS NULL`. Explain why East could disappear while North remains. How would you fix the query?
 
-#### Commissioning review {#loans-sum .assessment .summative}
+### Commissioning review {#loans-sum .assessment .summative}
 
 Duration: 45 min
 
@@ -797,7 +797,7 @@ Hand the gallery four artifacts. A peer must be able to build and inspect your e
 
 A complete submission includes both a diagram and executable SQL. A screenshot of a successful query cannot establish that invalid states are rejected.
 
-#### Instructor notes — Lending {#loans-guide .instructor .unnumbered}
+### Instructor notes — Lending {#loans-guide .instructor .unnumbered}
 
 Each borrower and work participates in zero or many loans. A loan points to exactly one of each. The separate loan ID makes both lines non-identifying. The return condition belongs in the join so a borrower with only closed loans still contributes one preserved row. Count loan IDs.
 
@@ -805,7 +805,7 @@ Use `instructor/loan.sql` from the source repository for the reference build. Th
 
 Award the design points equally across endpoints, keys, relationship labels and the repeat-visit explanation. Award two build points per stated integrity rule. Award two evidence points for the fixtures, three for failures, two for rollback and one for the integrity check. Award three report points for correct counts, two for filter reasoning and one for the limitation and proposal.
 
-## Desk reference {#reference .unnumbered section-role=Reference}
+# Desk reference {#reference .unnumbered section-role=Reference}
 
 To rebuild, use a new empty file and run `gallery.sql`. To inspect constraints, use `PRAGMA foreign_key_list(placement);`. To inspect indexes, use `PRAGMA index_list(placement);`. To check existing references, run `PRAGMA foreign_key_check;`. An empty result means the check found no violations. It does not tell you whether future writes will be checked.
 

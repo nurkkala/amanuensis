@@ -126,9 +126,9 @@ export function curriculumGuide(level: Level): string {
   const { all, owner, bigger, above, below: under } = levelTerms();
   const below = levelsBelow(level).map(levelWord);
   const me = levelWord(level);
-  const depth = below.length ? `Its parts are, from the top: ${below.map((l, i) => `${plural(l)} at heading level ${Math.min(6, i + 2)}`).join(", ")}. Skip a level the material doesn't need${below.length > 1 ? ` (a short ${me} may have no ${plural(below[0])})` : ""}; the next one then moves up.` : `It is a single ${me}, so it needs no lower levels.`;
+  const depth = below.length ? `Its parts are, from the top: ${below.map((l, i) => `${plural(l)} at heading level ${Math.min(6, i + 1)}`).join(", ")}. Keep the document title in metadata. Begin each immediate child at heading level 1.` : `It is a single ${me}, so it needs no lower levels.`;
   const none = [...above, ...under];
-  return `The document is ${withArticle(me)}, in the hierarchy ${all.map(levelWord).join(" > ")}. ${depth} Other sections (outcomes, prerequisites, a lab, a summary, an assessment) sit one heading level below the part they belong to, or at level 2 if they belong to the whole ${me}. Give each section's "kind". Use "lab", "exercise" or "practice" for hands-on activities, "formative" or "summative" for assessments. Leave numbering to the editor.
+  return `The document is ${withArticle(me)}, in the hierarchy ${all.map(levelWord).join(" > ")}. ${depth} Other sections (outcomes, prerequisites, a lab, a summary, an assessment) sit one heading level below the part they belong to, or at level 1 if they belong to the whole ${me}. Give each section's "kind". Use "lab", "exercise" or "practice" for hands-on activities, "formative" or "summative" for assessments. Leave numbering to the editor.
 Only ${plural(owner)} have learning outcomes (never call them objectives): each ${owner} starts with them, and ${withArticle(none.length > 1 ? `${none.slice(0, -1).join(", ")} or ${none[none.length - 1]}` : none[0])} has no outcomes section of its own. ${withArticle(owner).replace(/^a/, "A")} moves from its outcomes through its ${under.length ? plural(under[0]) : "content"} and a worked example to practice and a formative assessment. ${withArticle(bigger).replace(/^a/, "A")} ends with a summative assessment of its ${plural(owner)}' outcomes. Choose types of assessment that suit the outcomes: a quiz is only one of them. Name parts by their subject alone: a title never begins with its level or a number ("Unit 2:"), which the app shows beside it.${level === topLevel() && below.length > 2 ? ` For a whole ${me}, plan ${plural(below[0])} and their ${plural(below[1])}, and leave the levels below for later unless asked.` : ""}`;
 }
 
@@ -155,7 +155,7 @@ export function outlinePrompt(action: string, markdown: string, description: str
     case "restructure":
       return [has, about, `Would a different order of the existing sections serve the reader better? Propose moves of whole sections (a heading and everything under it), giving headings by their exact text. Keep moves to a minimum, and propose none if the order is already good. ${guide}`].filter(Boolean).join("\n\n");
     default:
-      return [has, about, `Propose an outline for this document: headings (levels starting at 2; the title is already the document's) with a one-sentence intent for each. Aim for a structure the author can start writing into, usually 4 to 10 top-level sections with subsections only where they help. If the document already has content, propose the full outline that would incorporate it. ${guide}`].filter(Boolean).join("\n\n");
+      return [has, about, `Propose an outline for this document: headings starting at level ${mode === "curriculum" ? 1 : 2} with the document title kept in metadata. Give each heading a one-sentence intent. Aim for a structure the author can start writing into, usually 4 to 10 top-level sections with subsections only where they help. If the document already has content, propose the full outline that would incorporate it. ${guide}`].filter(Boolean).join("\n\n");
   }
 }
 
@@ -181,8 +181,8 @@ export function transformPrompt(instruction: string, selection: string, before: 
     .join("\n\n");
 }
 
-const outlineOpsGuide = () => `The document's outline is its headings; a hidden \`<!-- intent: … -->\` comment under a heading says what that section is for. When the author asks you to change the structure (add, move, rename, split or remove sections, or change what a section is for), explain briefly and then put the changes in a fenced block marked \`\`\`outline containing a JSON array of operations, which the author can apply with one click each:
-- {"op":"add","title":"…","level":2,"intent":"…","after":"<exact existing heading, or empty for the end>"}
+const outlineOpsGuide = (curriculum: boolean) => `The document's outline is its headings; a hidden \`<!-- intent: … -->\` comment under a heading says what that section is for. When the author asks you to change the structure (add, move, rename, split or remove sections, or change what a section is for), explain briefly and then put the changes in a fenced block marked \`\`\`outline containing a JSON array of operations, which the author can apply with one click each:
+- {"op":"add","title":"…","level":${curriculum ? 1 : 2},"intent":"…","after":"<exact existing heading, or empty for the end>"}
 - {"op":"move","section":"<exact heading>","before":"<exact heading at the same level, or empty for the end of its parent>"}
 - {"op":"rename","section":"<exact heading>","title":"<new heading>"}
 - {"op":"note","section":"<exact heading>","intent":"<what the section is for>"}
@@ -196,7 +196,8 @@ export function chatSystem(ctx: DocContext, markdown: string, evidence: string):
   return [
     persona(ctx),
     `The author is talking with you in a side panel while writing. Answer helpfully and concisely in Markdown. When you propose text for the document, put it in a block that opens with \`\`\`\`insert and closes with \`\`\`\` (four backticks each) so the author can drop it in with one click. Everything meant for the document goes inside that block, including code and diagrams, which keep their own three-backtick fences (\`\`\`mermaid, for example). To rewrite text that is already in the document, give each paragraph you change in full, in its new wording and in the document's order, and leave out what stays as it is; the author is shown which paragraphs it replaces. Use a separate block for each part of the document. When you rely on web sources, cite them inline as Markdown links.`,
-    outlineOpsGuide(),
+    outlineOpsGuide(ctx.mode === "curriculum"),
+    ctx.mode === "curriculum" ? curriculumGuide(docLevel(ctx.level)) : "",
     `The current document:\n<document>\n${doc}\n</document>`,
     evidence,
   ]

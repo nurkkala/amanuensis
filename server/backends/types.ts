@@ -12,6 +12,8 @@ export interface JsonRequest<T> {
   system: string;
   prompt: string;
   schema: z.ZodType<T>;
+  /** Document scope for curriculum outline examples in the demo backend. */
+  outlineLevel?: string;
   /** Name for the result, used as a tool name or schema title. */
   name: string;
   /** Let the model search and read the web itself (only honoured when nativeWeb). */
