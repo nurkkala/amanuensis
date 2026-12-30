@@ -1,0 +1,145 @@
+<!-- paper: delivery=file theme=switcher -->
+# Amanuensis · Theory of Operation
+
+How a sentence becomes a saved edit, a claim about a course, or part of a model request.
+
+| Provenance | Details |
+|---|---|
+| Reader | Authors who want to know what happens to their work, and engineers who change the application |
+| As of | December 30, 2026 |
+| Basis | Writing desk release `b178bf7`, application source, the database course, and automated checks |
+| Companion | [User guide](../user-guide.md) |
+
+## At a glance
+
+An author writes in a browser. A small server on the same computer keeps the manuscript in Markdown, a text format in which a line starting with `#` can identify a heading. A [sidecar](#glossary) beside that file holds information such as earlier versions, conversations, and the connections the author has confirmed between assessments and learning outcomes.
+
+Consider the exit ticket in *Two artists, one name*. Changing one sentence has three distinct consequences. The editor saves the new wording. The learning outcomes graph stops counting the old connection until someone checks it. A rewrite proposed against the old wording must pass a fresh comparison before it can replace anything.
+
+All three operations work locally. Asking a model for a new version adds a separate decision about where the words may go. The author can inspect the exchange and decide whether the new wording belongs in the manuscript.
+
+![The desk saves on the author’s computer. External model calls pass through a separate approval step.](diagrams/context.svg)
+
+## A day at the desk
+
+The application serves the person who controls this workspace. Student and instructor editions represent different publications of the author's work. They do not create separate login accounts.
+
+**The author makes a different decision in each workflow.**
+
+| Situation | What happens | Decision |
+|---|---|---|
+| Resume writing | Contents follows the cursor. History preserves earlier text. | Which passage needs work? |
+| Question a definition | The local index finds definitions, uses, and explicit prerequisites. | Has the reader encountered the idea soon enough? |
+| Revise several paragraphs | The desk requests a proposal and shows differences. | Which changes preserve the intended meaning? |
+| Review a course | Confirmed links join instruction and assessment to outcomes. | What must a learner actually demonstrate? |
+| Release a document | Preview and export resolve references and calculated values. | Does this edition contain only the intended material? |
+
+## What runs where
+
+The browser runs React, which updates the visible controls as the application state changes. Tiptap represents the writing as a tree of paragraphs, headings, and other blocks. Positions in that tree describe the current selection. The editor can display a heading number without writing that number into the title.
+
+The local server runs on Node.js. Express directs requests to handlers for documents, review, model calls, and export. Shared schemas describe the data that the two sides exchange. For a save the reply identifies the new [revision](#glossary). For a streamed reply the server can send pieces of text while the writer watches. See [src/main.tsx](../../src/main.tsx), [src/App.tsx · App](../../src/App.tsx), and [server/index.ts](../../server/index.ts).
+
+![The browser presents the result of a request. The local server owns the file operation or provider call.](diagrams/architecture.svg)
+
+**Selected packages share a vocabulary for documents and requests.**
+
+| Package | Responsibility |
+|---|---|
+| `shared` | Defines file formats, request shapes, and curriculum rules. |
+| `server` | Checks permissions and revisions, calls models, and writes files. |
+| `src/editor` | Translates Markdown and tracks passages through edits. |
+| `src/components` | Presents selections, model replies, diagrams, and decisions. |
+
+![Dependency arrows point toward the packages that supply shared definitions and editor behavior.](diagrams/packages.svg)
+
+## Saving without losing another edit
+
+When an author pauses for 1.2 seconds, the browser attempts an autosave. The request includes the text, the [revision](#glossary) from which the edit began, the tab session, and a sequence number. This last number distinguishes two saves from the same tab that arrive out of order.
+
+![The server reads the current file before it decides whether a save can proceed.](diagrams/save.svg)
+
+The server compares the base revision with the current file. It acknowledges a delayed request that a later save from the same session has overtaken. It can accept a new write over that session’s own earlier save. If a different writer changed the base, the normal editor receives a conflict and the disk copy survives. A caller that omits the base can replace the file after the server preserves the outgoing version. Integrations should always send the base.
+
+A visible editor checks for outside changes every 2.5 seconds. A clean copy can adopt them. With unsaved edits the browser keeps a recovery draft and the author chooses which version to keep. The server writes the new contents through an atomic replacement, so another reader sees a complete file. Companion notes have an independent revision. A collision there can leave a separate conflict file for recovery.
+
+The server keeps outgoing nonempty text at intervals of ten minutes and before a cut of at least 50 words that removes more than a quarter of the text. Older automatic versions become sparser. A named version survives that pruning. See [src/lib/docsync.ts · DocSync](../../src/lib/docsync.ts), [server/docs.ts · saveDoc](../../server/docs.ts), [server/history.ts · snapshotBeforeSave](../../server/history.ts), and [server/routes/safety.ts](../../server/routes/safety.ts).
+
+## From a request to a revision
+
+“Where do I introduce primary keys?” follows the local concept index. “Rewrite this paragraph” selects a passage and requests text. A question that the local rules do not recognize goes to conversation. The label under the input lets the author catch a mistaken interpretation before sending.
+
+Ordinary questions can include the passage, document description, outline, library excerpts, and as many as three earlier exchanges. A rewrite can include surrounding prose and part of the previous reply. A follow-up such as “Do what you suggested” checks a saved [fingerprint](#glossary) at the original positions. If the passage no longer matches, the desk asks for a new target.
+
+![An external rewrite needs a release decision before the provider receives text. Applying the reply is another decision.](diagrams/approval.svg)
+
+The editor shows additions and deletions. For a merge it checks each original passage again, applies changes from the end of the document toward the beginning, and places the combined text at the first passage. Working backward preserves all earlier positions. The author can undo the operation in one step. See [src/components/Companion.tsx · submit](../../src/components/Companion.tsx), [src/lib/deskIntent.ts](../../src/lib/deskIntent.ts), and [src/lib/amanuensis.ts · acceptProposal](../../src/lib/amanuensis.ts).
+
+## The boundary around private material
+
+Each tab starts in Local only. Settings assign models to watching, writing, research, and figures. A named local model needs a supported adapter and a loopback address, which points back to this computer. The author must confirm control of the deployment. Changing the endpoint or model changes its identity. A local address alone cannot establish what the service behind it does.
+
+The server checks each generation. Ordinary external calls need cloud access and approval of the individual request. A pending decision belongs to one tab and one request. Denial, disconnection, cancellation, or a two-minute timeout stops an outstanding approval. Once the provider has received text, cancellation cannot recall it. Behind the scenes exposes prompts, responses, errors, and timing in a bounded server log shared across tabs. Treat that display as sensitive.
+
+![The private planning route narrows the release to a reviewed lesson and topic pair.](diagrams/privacy.svg)
+
+For proprietary outcomes, use the separate private unit record. The planner receives outcomes locally. The research route checks a saved heading pair for blocked phrases, copied five-word sequences, and short outcome lines. The author inspects the titles for revealing paraphrases. Only the approved pair and fixed research instructions may take this special route to web-enabled Claude. Ordinary manuscript chat has a broader context. The research returns questions and sources for the author to verify.
+
+See [server/privacy.ts · authorizeModel](../../server/privacy.ts), [shared/unit.ts · checkTitles](../../shared/unit.ts), [server/routes/curriculum.ts](../../server/routes/curriculum.ts), and [server/trace.ts · withActivity](../../server/trace.ts).
+
+## How a course becomes a graph
+
+The parser walks headings in project order, remembers the enclosing lesson, and separates learning outcomes from instructional text. A definition such as “Grain means what one row represents” introduces a concept. A line such as “Requires: Grain” marks an explicit prerequisite. A mention suggests exposure. Only an author-confirmed link supplies evidence for an outcome.
+
+![An outcome link identifies both ends, records the stage, and retains a value for checking the source.](diagrams/links.svg)
+
+**Checking a learning outcome link**
+
+1. Find the outcome by document, lesson identifier or heading path, and wording. Find the source passage by document and section identifier or path.
+2. Require one match at each end. An ambiguous heading requires review.
+3. Compare the saved audience, chapter order, and source [fingerprint](#glossary) with the current values. The fingerprint reflects the activity stage and text.
+4. Count the link only if every check passes. Keep changed links available for inspection.
+
+![Editing the exit ticket suspends its Form link. The unchanged Sum link still counts.](diagrams/course.svg)
+
+The graph groups teaching and practice before the outcome and assessments after it. Expanding reveals individual passages. Selecting a local heading centers it and briefly colors its rendered background yellow. The highlight creates no document edit. Assessment coverage traverses the same relationships from an assessment. Change impact compares a saved [checkpoint](#glossary) to the current project, following old and new dependencies while counting each reachable passage once. A path suggests an inspection, never a conclusion about student performance.
+
+See [src/lib/coverage.ts · checkLinks](../../src/lib/coverage.ts), [src/lib/course.ts · course](../../src/lib/course.ts), [src/lib/deskPaths.ts · pathways](../../src/lib/deskPaths.ts), and [src/components/DeskOverview.tsx](../../src/components/DeskOverview.tsx).
+
+## Publication and recovery
+
+The browser settles pending edits and prepares diagrams. For rich output the server resolves quantities and passes the saved material to Pandoc, a document converter. Preview uses the HTML route. PDF also needs a rendering engine and is disabled in offline mode. A temporary download can expire after ten minutes or earlier under memory pressure. Generate it again from the saved manuscript.
+
+![Preview uses a saved input and a temporary conversion result.](diagrams/publish.svg)
+
+If a formula, diagram, or converter fails, inspect the input and correct the reported problem before retrying. Keep the Markdown, the associated assets directory, and the hidden `.amanuensis` directory together when backing up documents. Retain the data directory separately for settings and shared preferences. It can contain credentials.
+
+See [src/lib/export.ts · make](../../src/lib/export.ts), [server/export/pipeline.ts · exportDocument](../../server/export/pipeline.ts), and [server/routes/export.ts](../../server/routes/export.ts).
+
+## Running and testing
+
+Use Node.js 26, npm, and a local checkout. From the repository root run the following commands in order.
+
+```sh
+npm ci
+npm run build
+npm start
+```
+
+Open http://127.0.0.1:8787 in the browser. In another terminal, run `curl -f http://127.0.0.1:8787/api/docs` to check that the server answers. Development uses `npm run dev` with the browser on port 5173. The development proxy reads `AMANUENSIS_API`. The server reads `PORT`, `AMANUENSIS_DOCS`, and `AMANUENSIS_DATA`. The last two default to `documents` and `data` relative to the working directory. Starting in the wrong directory can make the library appear empty.
+
+Install Pandoc 3 or later for rich export and a compatible PDF engine for PDF. Select and verify any real model in Settings. This requires the operator's knowledge of the deployment. For offline writing run `npm run offline` on port 8788. The server limits outbound requests, disables background watching, and restricts available models. The operator still controls any local model process.
+
+Run `npm test` for logic and server checks. Install the browser with `npx playwright install chromium` and run `CI=1 npm run test:e2e`. The [test server](../../e2e/server.ts) creates a temporary library and substitutes controlled model responses. The [desk tests](../../e2e/writingDesk.pw.ts) drive the real editor and graphs. Use `python3 examples/relational-design/verify.py` to check the SQLite exercises. These checks cannot establish teaching quality or compatibility with every provider and learning platform.
+
+To rebuild this document from a checkout with Python 3.9 or later and Pandoc 3, run `make -C docs/thop check`. Open `docs/thop/thop.html` offline. GitHub displays this Markdown source and the same diagrams.
+
+## Glossary
+
+**Checkpoint.** A saved set of project chapters and links for comparison with a later draft.
+
+**Fingerprint.** A short value computed from content to detect a change. Here it serves as an editing aid.
+
+**Revision.** A value that identifies a file’s contents when the editor reads or saves it.
+
+**Sidecar.** A companion file or directory that stores application data separately from the author’s prose.

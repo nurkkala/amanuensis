@@ -1,0 +1,24 @@
+<svg id="packages" viewBox="0 0 278 380" role="img"
+     aria-label="Direct dependencies among selected packages">
+  <style>
+    #packages .box{fill:var(--paper,#fff); stroke:var(--rule-firm,#C3CDCE); stroke-width:1.2;}
+    #packages .box.key{fill:var(--teal-tint,#E4EEF0); stroke:var(--teal-edge,#8FB3BB);}
+    #packages .lbl{fill:var(--ink,#16262B); font-family:var(--mono,monospace);
+      font-size:12.5px; text-anchor:middle;}
+    #packages .edge{fill:none; stroke:var(--teal-edge,#8FB3BB); stroke-width:1.6;}
+    #packages .head{fill:var(--teal-edge,#8FB3BB);}
+    #packages .leg{fill:var(--muted,#5E7178); font-family:var(--sans,sans-serif); font-size:11.5px;}
+    #packages .leg.dim{fill:var(--faint,#7C8D92);}
+    #packages a:hover .box{stroke:var(--teal,#24616F); stroke-width:2;}
+  </style>
+  <defs>
+    <!-- markerUnits="userSpaceOnUse" so the head is the size written rather than
+         that size times the stroke width, and refX on the tip so the tip lands
+         on the target's edge instead of overshooting or stopping short. -->
+    <marker id="packages-head" markerUnits="userSpaceOnUse" viewBox="0 0 9 9"
+            refX="9" refY="4.5" markerWidth="9" markerHeight="9" orient="auto">
+      <path class="head" d="M0,0 L9,4.5 L0,9 z"/>
+    </marker>
+  </defs>
+  <path class="edge" d="M202.0,170.0 L157.0,250.0" marker-end="url(#packages-head)"/><path class="edge" d="M76.0,170.0 L121.0,250.0" marker-end="url(#packages-head)"/><path class="edge" d="M76.0,56.0 L76.0,136.0" marker-end="url(#packages-head)"/><rect class="box" x="22.0" y="22.0" width="108" height="34" rx="5"/><text class="lbl" x="76.0" y="43.0">src/components</text><rect class="box key" x="22.0" y="136.0" width="108" height="34" rx="5"/><text class="lbl" x="76.0" y="157.0">src/editor</text><rect class="box" x="148.0" y="136.0" width="108" height="34" rx="5"/><text class="lbl" x="202.0" y="157.0">server</text><rect class="box key" x="85.0" y="250.0" width="108" height="34" rx="5"/><text class="lbl" x="139.0" y="271.0">shared</text>
+</svg>

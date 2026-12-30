@@ -1,0 +1,743 @@
+/* House paper stylesheet.
+ *
+ * Lifted from one white paper's stylesheet and generalized. Two
+ * families of custom property carry everything a document should need to
+ * restyle itself: the palette (--ground/--paper/--ink/--body/--muted plus the
+ * three accents) and the measures (--measure/--wide/--sidebar). Change those
+ * and the rest follows; edit rules below them only when a document needs a
+ * component this file does not have.
+ *
+ * Light and dark are both first-class: every color is a variable, redefined
+ * under prefers-color-scheme and again under [data-theme]. Nothing here loads
+ * over the network.
+ */
+
+:root {
+  --ground:   #F6F7F5;
+  --paper:    #FFFFFF;
+  --ink:      #16262B;
+  --body:     #23343A;
+  --muted:    #5E7178;
+  --faint:    #7C8D92;
+  --rule:     #DCE2E0;
+  --rule-firm:#C3CDCE;
+
+  --teal:     #24616F;
+  --teal-tint:#E4EEF0;
+  --teal-edge:#8FB3BB;
+
+  --amber:    #8A5A12;
+  --amber-tint:#FCF7EE;
+  --amber-edge:#C79A55;
+  --amber-ink:#7A6132;
+
+  --green:    #3C6B3D;
+  --green-tint:#EDF3EC;
+  --green-edge:#9CBA9A;
+
+  --serif: ui-serif, Charter, "Iowan Old Style", Georgia, "Times New Roman", serif;
+  --sans:  ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, sans-serif;
+  --mono:  "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+
+  --measure: 44rem;
+  --wide: 60rem;
+  --sidebar: 18rem;
+}
+
+/* The dark palette is declared twice on purpose: once for a reader who has
+   chosen nothing, once for a reader who picked dark from an in-page control.
+   The media query is guarded so an explicit light choice beats a dark OS, and
+   the [data-theme] block is what lets the control win in both directions, as
+   in the pandoc backend (TODO-051-html-theme-guard). The two token lists must
+   stay identical — edit both or neither. */
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ground:   #12191C;
+    --paper:    #172125;
+    --ink:      #E8EDEC;
+    --body:     #CBD6D6;
+    --muted:    #97A8AC;
+    --faint:    #7C8D92;
+    --rule:     #26343A;
+    --rule-firm:#33444B;
+
+    --teal:     #7FB6C4;
+    --teal-tint:#16323A;
+    --teal-edge:#2E5D6B;
+
+    --amber:    #D6A65C;
+    --amber-tint:#2A2113;
+    --amber-edge:#7A5C24;
+    --amber-ink:#D6A65C;
+
+    --green:    #8FBE8B;
+    --green-tint:#18261A;
+    --green-edge:#3F5F40;
+  }
+}
+
+:root[data-theme="dark"] {
+  --ground:   #12191C;
+  --paper:    #172125;
+  --ink:      #E8EDEC;
+  --body:     #CBD6D6;
+  --muted:    #97A8AC;
+  --faint:    #7C8D92;
+  --rule:     #26343A;
+  --rule-firm:#33444B;
+
+  --teal:     #7FB6C4;
+  --teal-tint:#16323A;
+  --teal-edge:#2E5D6B;
+
+  --amber:    #D6A65C;
+  --amber-tint:#2A2113;
+  --amber-edge:#7A5C24;
+  --amber-ink:#D6A65C;
+
+  --green:    #8FBE8B;
+  --green-tint:#18261A;
+  --green-edge:#3F5F40;
+}
+
+* { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--body);
+  font-family: var(--serif);
+  font-size: 17px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* ---------- layout ---------- */
+
+.shell {
+  display: grid;
+  grid-template-columns: var(--sidebar) minmax(0, 1fr);
+  gap: 0 5rem;
+  max-width: 90rem;
+  margin: 0 auto;
+  padding: 0 2rem;
+}
+
+.rail {
+  grid-column: 1;
+  align-self: start;
+  position: sticky;
+  top: 0;
+  max-height: 100vh;
+  overflow-y: auto;
+  padding: 3rem 0 4rem;
+  font-family: var(--sans);
+  font-size: 0.78rem;
+  line-height: 1.45;
+  scrollbar-width: thin;
+}
+
+main {
+  grid-column: 2;
+  max-width: var(--measure);
+  padding: 3rem 0 8rem;
+}
+
+@media (max-width: 78rem) {
+  .shell { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0 1.25rem; }
+  .rail  { grid-column: 1; position: static; max-height: none; padding: 2rem 0 0; }
+  main   { grid-column: 1; padding-top: 1.5rem; }
+}
+
+/* ---------- rail ---------- */
+
+.rail-title {
+  font-weight: 650;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-size: 0.66rem;
+  color: var(--faint);
+  margin: 0 0 0.9rem;
+}
+
+.rail ol { list-style: none; margin: 0 0 1.75rem; padding: 0; counter-reset: r; }
+.rail ol ol { margin: 0.25rem 0 0.4rem 0.85rem; }
+.rail li { margin: 0.1rem 0; }
+
+/* the figure, table, and listing lists that follow the contents */
+.rail-items { font-size: 0.95em; }
+.rail-items .n { display: inline-block; min-width: 1.15em; }
+.rail-items a { color: var(--faint); }
+.rail-items a:hover { color: var(--ink); }
+
+.rail a {
+  display: block;
+  padding: 0.2rem 0.6rem 0.2rem 0.7rem;
+  color: var(--muted);
+  text-decoration: none;
+  border-left: 2px solid transparent;
+  border-radius: 0 3px 3px 0;
+  transition: color .12s, border-color .12s, background .12s;
+  text-wrap: pretty;
+}
+.rail a:hover { color: var(--ink); background: color-mix(in srgb, var(--teal) 7%, transparent); }
+.rail a.active { color: var(--teal); border-left-color: var(--teal); font-weight: 600; }
+.rail a .n { color: var(--faint); font-variant-numeric: tabular-nums; margin-right: 0.45em; font-weight: 500; }
+.rail a.active .n { color: var(--teal); }
+
+/* ---------- masthead ---------- */
+
+.kicker {
+  font-family: var(--sans);
+  font-size: 0.68rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--faint);
+  margin: 0 0 1rem;
+}
+
+h1 {
+  font-family: var(--sans);
+  font-size: clamp(2rem, 1.3rem + 2.4vw, 2.9rem);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-weight: 650;
+  color: var(--ink);
+  margin: 0 0 0.6rem;
+  text-wrap: balance;
+}
+
+/* keep hyphenated compounds off a line break */
+.nb { white-space: nowrap; }
+
+.deck {
+  font-size: 1.2rem;
+  line-height: 1.45;
+  color: var(--muted);
+  margin: 0 0 2rem;
+  text-wrap: pretty;
+}
+
+.meta {
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  line-height: 1.55;
+  color: var(--muted);
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+  padding: 0.9rem 0;
+  margin: 0 0 2.5rem;
+  /* One column at the full measure, each entry a paragraph with its label run in.
+     The entries are prose of uneven length that may not split, so columns could
+     never balance: a proposal set in three left a one-word Author entry alone
+     above a stub column beside a Basis twenty-five lines tall. A stacked block
+     costs only its text. Every child is block-level and its label inline, so a
+     value may mix plain text, code, and links without breaking apart. */
+}
+.meta > * { display: block; margin: 0 0 0.55rem; }
+.meta > *:last-child { margin-bottom: 0; }
+/* A repository URL has no break opportunities at all; `anywhere` is the value that
+   breaks a bare URL, where `break-word` waits for an opportunity it never gets. */
+.meta code { overflow-wrap: anywhere; }
+.meta dt, .meta .lbl {
+  font-size: 0.62rem; letter-spacing: 0.13em; text-transform: uppercase; color: var(--faint); font-weight: 600;
+}
+.meta .lbl { margin-right: 0.6em; }
+
+/* The byline: who wrote the page, set apart from the provenance rows because it
+   answers a different question -- whose page this is -- and a reader looks for it
+   under the title. */
+.byline {
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin: -1.25rem 0 1.5rem;
+}
+
+/* The build stamp closes the provenance block: quieter than the rows above it,
+   since it is consulted only once freshness is in question. */
+.stamp {
+  font-family: var(--sans);
+  font-size: 0.7rem;
+  letter-spacing: 0.03em;
+  color: var(--faint);
+  margin: 0 0 2.5rem;
+}
+.meta + .stamp, .provenance + .stamp { margin-top: -2rem; }
+.stamp code { font-family: var(--mono); font-size: 0.95em; }
+
+/* ---------- headings ---------- */
+
+h2, h3 {
+  font-family: var(--sans);
+  color: var(--ink);
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+  scroll-margin-top: 1.5rem;
+}
+
+h2 {
+  font-size: 1.6rem;
+  font-weight: 650;
+  line-height: 1.2;
+  margin: 3.6rem 0 1rem;
+  padding-top: 1.4rem;
+  border-top: 2px solid var(--ink);
+}
+h3 {
+  font-size: 1.12rem;
+  font-weight: 650;
+  margin: 2.4rem 0 0.7rem;
+}
+
+h2 .n, h3 .n {
+  display: block;
+  font-size: 0.66rem;
+  letter-spacing: 0.2em;
+  color: var(--faint);
+  font-weight: 600;
+  margin-bottom: 0.3rem;
+}
+h3 .n { display: inline; font-size: 0.85em; letter-spacing: 0; margin-right: 0.5em; }
+
+/* ---------- text ---------- */
+
+p { margin: 0 0 1.05rem; text-wrap: pretty; }
+
+a { color: var(--teal); text-underline-offset: 0.15em; text-decoration-thickness: 1px; }
+a:hover { color: var(--ink); }
+
+strong { font-weight: 650; color: var(--ink); }
+em { font-style: italic; }
+
+.lede { font-size: 1.06rem; color: var(--muted); }
+
+ol, ul { margin: 0 0 1.05rem; padding-left: 1.4rem; }
+li { margin: 0.4rem 0; text-wrap: pretty; }
+li > strong:first-child { color: var(--ink); }
+
+ol.spaced > li, ul.spaced > li { margin: 0.75rem 0; }
+
+code {
+  font-family: var(--mono);
+  font-size: 0.855em;
+  background: color-mix(in srgb, var(--teal) 8%, transparent);
+  padding: 0.1em 0.35em;
+  border-radius: 3px;
+  color: var(--ink);
+}
+
+dfn { font-style: normal; font-weight: 650; color: var(--ink); }
+
+/* ---------- callouts ---------- */
+
+.note {
+  border-left: 3px solid var(--teal);
+  background: var(--teal-tint);
+  padding: 0.95rem 1.15rem;
+  margin: 1.6rem 0;
+  border-radius: 0 4px 4px 0;
+  font-size: 0.95rem;
+}
+.hazard { border-left-color: var(--amber-edge); background: var(--amber-tint); }
+.gate   { border-left-color: var(--green-edge); background: var(--green-tint); }
+
+.note p:last-child { margin-bottom: 0; }
+.note .lbl {
+  display: block;
+  font-family: var(--sans);
+  font-size: 0.62rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--teal);
+  margin-bottom: 0.4rem;
+}
+.hazard .lbl { color: var(--amber); }
+.gate .lbl   { color: var(--green); }
+
+/* ---------- abstract ---------- */
+
+.abstract {
+  background: var(--paper);
+  border: 1px solid var(--rule-firm);
+  border-radius: 5px;
+  padding: 1.6rem 1.75rem;
+  margin: 0 0 2.5rem;
+}
+.abstract h2 {
+  border: 0; margin: 0 0 0.7rem; padding: 0;
+  font-size: 0.68rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--faint);
+}
+.abstract p { font-size: 0.98rem; }
+.abstract p:last-child { margin-bottom: 0; }
+
+/* ---------- part dividers ---------- */
+
+.part {
+  margin: 5rem 0 0;
+  scroll-margin-top: 1.5rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 3px double var(--rule-firm);
+}
+.part-n {
+  font-family: var(--sans);
+  font-size: 0.68rem;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--amber);
+  font-weight: 700;
+  margin: 0 0 0.2rem;
+}
+.part-title {
+  font-family: var(--sans);
+  font-size: 1.9rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  margin: 0;
+  line-height: 1.1;
+}
+.part + h2 { margin-top: 2.2rem; border-top: 0; padding-top: 0; }
+
+.rail-part a {
+  display: block;
+  color: var(--amber);
+  text-decoration: none;
+  border-left: 2px solid transparent;
+  border-radius: 0 3px 3px 0;
+  padding: 0.1rem 0.6rem 0.1rem 0.7rem;
+  margin-left: -0.7rem;
+}
+.rail-part a:hover { color: var(--ink); background: color-mix(in srgb, var(--amber) 12%, transparent); }
+
+.rail-part {
+  font-family: var(--sans);
+  font-size: 0.62rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--amber);
+  margin: 1.4rem 0 0.4rem;
+  padding-left: 0.7rem;
+}
+.rail ol > li.rail-part:first-child { margin-top: 0; }
+
+/* ---------- figures ---------- */
+
+figure {
+  margin: 2.2rem 0;
+}
+figure .frame {
+  background: #F6F7F5;
+  border: 1px solid var(--rule-firm);
+  border-radius: 5px;
+  padding: 0.75rem;
+  overflow-x: auto;
+}
+figure svg { display: block; width: 100%; height: auto; min-width: 33rem; }
+
+figcaption {
+  font-family: var(--sans);
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--muted);
+  margin-top: 0.7rem;
+  text-wrap: pretty;
+}
+figcaption .lbl { font-weight: 700; color: var(--ink); }
+
+/* wide figures may bleed past the measure on roomy screens */
+/* Tables, figures, and listings are scanned, not read line by line, so they
+   run wider than the prose column instead of scrolling inside it. */
+@media (min-width: 86rem) {
+  figure.wide, .tablewrap, .listing { width: var(--wide); }
+}
+
+/* ---------- click to zoom ---------- */
+
+figure .frame { cursor: zoom-in; }
+
+.zoom {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 2.5rem;
+  background: color-mix(in srgb, var(--ink) 88%, transparent);
+  cursor: zoom-out;
+  overscroll-behavior: contain;
+}
+.zoom.open { display: flex; }
+.zoom-art {
+  background: #F6F7F5;
+  border-radius: 5px;
+  padding: 0.9rem;
+  width: min(100%, 1500px);
+  max-height: 84vh;
+  overflow: auto;
+}
+.zoom-art svg { display: block; width: 100%; height: auto; }
+.zoom-cap {
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: #E8EDEC;
+  max-width: 62rem;
+  text-align: center;
+  text-wrap: pretty;
+}
+.zoom-hint { font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.6; }
+
+@media print { .zoom { display: none !important; } }
+
+/* ---------- tables ---------- */
+
+.tablewrap { overflow-x: auto; margin: 2.2rem 0; }
+.tablewrap table { margin: 0; }
+
+table {
+  border-collapse: collapse;
+  /* Shrink to content, never stretch to the measure. A stretched table spreads
+     its columns until a cell and its neighbor lose visual connection, and the
+     eye has to travel the whole page width to pair them. `.tablewrap` above
+     supplies the horizontal scroll a genuinely wide table needs. */
+  width: auto;
+  max-width: 100%;
+  font-family: var(--sans);
+  font-size: 0.83rem;
+  line-height: 1.45;
+}
+caption {
+  caption-side: bottom;
+  text-align: left;
+  font-family: var(--sans);
+  font-size: 0.82rem;
+  color: var(--muted);
+  padding-top: 0.7rem;
+  text-wrap: pretty;
+}
+caption .lbl { font-weight: 700; color: var(--ink); }
+
+th, td { text-align: left; vertical-align: top; padding: 0.6rem 0.9rem 0.6rem 0; }
+th:last-child, td:last-child { padding-right: 0; }
+
+thead th {
+  font-size: 0.64rem;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--faint);
+  font-weight: 700;
+  border-bottom: 1.5px solid var(--ink);
+  padding-bottom: 0.5rem;
+}
+tbody tr { border-bottom: 1px solid var(--rule); }
+tbody tr:last-child { border-bottom: 1.5px solid var(--rule-firm); }
+tbody th { font-weight: 650; color: var(--ink); white-space: nowrap; }
+
+td.tier { white-space: nowrap; font-weight: 650; }
+.dot { display: inline-block; width: 0.5rem; height: 0.5rem; border-radius: 50%; margin-right: 0.45rem; vertical-align: 0.02rem; }
+.dot-ok   { background: var(--green); }
+.dot-care { background: var(--amber-edge); }
+.dot-no   { background: #A4462F; }
+
+/* ---------- code ---------- */
+
+.listing { margin: 2rem 0; }
+.listing pre {
+  margin: 0;
+  background: var(--paper);
+  border: 1px solid var(--rule-firm);
+  border-radius: 5px;
+  padding: 1rem 1.1rem;
+  overflow-x: auto;
+  font-family: var(--mono);
+  font-size: 0.79rem;
+  line-height: 1.6;
+  color: var(--body);
+  tab-size: 2;
+}
+.listing pre code { background: none; padding: 0; font-size: inherit; }
+.listing figcaption { margin-top: 0.7rem; }
+
+.tok-str { color: #2F6B4F; }
+.tok-key { color: var(--teal); }
+.tok-num { color: #8A5A12; }
+.tok-kw  { color: #7A3E8F; font-weight: 600; }
+.tok-com { color: var(--faint); font-style: italic; }
+.tok-lit { color: #A4462F; }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .tok-str { color: #8DC7A4; }
+  :root:not([data-theme="light"]) .tok-key { color: #7FB6C4; }
+  :root:not([data-theme="light"]) .tok-num { color: #D6A65C; }
+  :root:not([data-theme="light"]) .tok-kw  { color: #C39BD8; }
+  :root:not([data-theme="light"]) .tok-lit { color: #E08A72; }
+}
+
+:root[data-theme="dark"] .tok-str { color: #8DC7A4; }
+:root[data-theme="dark"] .tok-key { color: #7FB6C4; }
+:root[data-theme="dark"] .tok-num { color: #D6A65C; }
+:root[data-theme="dark"] .tok-kw  { color: #C39BD8; }
+:root[data-theme="dark"] .tok-lit { color: #E08A72; }
+
+dl.scope { margin: 0.6rem 0 0; display: grid; grid-template-columns: max-content 1fr; gap: 0.3rem 1.1rem; }
+dl.scope dt { font-family: var(--sans); font-size: 0.72rem; letter-spacing: 0.09em; text-transform: uppercase; font-weight: 700; color: var(--green); padding-top: 0.18rem; }
+dl.scope dd { margin: 0; font-size: 0.95rem; }
+
+/* The card gloss.js draws for an in-page link: a glossary term, a role, a citation, or a
+   section, figure, or table. Its first line names what the link points at and links there;
+   the links inside it are live, so it takes the pointer and holds still. Inverted on the
+   page's tokens so it reads on either ground, and dropped in print. It sits in the text
+   after its link, so it resets what a heading, a caption, or an emphasis would pass on. */
+.tip {
+  position: absolute; z-index: 20; display: block; width: max-content; max-width: 24rem;
+  padding: 0.5rem 0.75rem; background: var(--ink); color: var(--paper);
+  font: normal 400 0.85rem/1.45 var(--sans); text-align: left; text-indent: 0;
+  letter-spacing: normal; text-transform: none; white-space: normal;
+  border-radius: 6px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+}
+.tip-head { display: block; margin-bottom: 0.2rem; text-decoration: none; }
+.tip-head:hover b, .tip-head:focus b { text-decoration: underline; }
+.tip-kind {
+  margin-right: 0.45em; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.08em;
+  text-transform: uppercase; opacity: 0.75;
+}
+.tip-body { display: block; }
+.tip-host { display: block; font-size: 0.78rem; opacity: 0.7; overflow-wrap: anywhere; }
+/* Anything that sets its own ink (strong, dfn, code) would vanish on the inverted card, so
+   everything inside it takes the card's color, and only the term and the links get the
+   accent back. A document that draws its own colored marks gives them a rule of its own. */
+.tip * { color: inherit; }
+.tip b { color: var(--teal-edge); font-weight: 700; }
+.tip code { background: color-mix(in srgb, var(--paper) 16%, transparent); }
+.tip a { color: var(--teal-edge); text-decoration-color: currentColor; }
+.tip[hidden] { display: none; }
+@media print { .tip { display: none !important; } }
+
+/* ---------- glossary ---------- */
+
+dl.gloss { margin: 1.5rem 0; }
+dl.gloss dt {
+  font-family: var(--sans);
+  font-weight: 650;
+  color: var(--ink);
+  font-size: 0.92rem;
+  margin-top: 1.1rem;
+  scroll-margin-top: 1.5rem;
+}
+dl.gloss dd { margin: 0.15rem 0 0; font-size: 0.96rem; }
+
+/* ---------- misc ---------- */
+
+.foot {
+  margin-top: 4rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--rule);
+  font-family: var(--sans);
+  font-size: 0.78rem;
+  color: var(--faint);
+}
+
+hr.thin { border: 0; border-top: 1px solid var(--rule); margin: 2.5rem 0; }
+
+.unverified {
+  font-family: var(--sans);
+  font-size: 0.72rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  color: var(--amber);
+  background: var(--amber-tint);
+  border: 1px solid var(--amber-edge);
+  border-radius: 3px;
+  padding: 0.05rem 0.35rem;
+  white-space: nowrap;
+}
+
+@media print {
+  .rail { display: none; }
+  .shell { display: block; max-width: none; padding: 0; }
+  main { max-width: none; }
+  h2 { break-after: avoid; }
+  figure, .tablewrap, .listing { break-inside: avoid; }
+}
+
+/* ---------- colophon ---------- */
+
+/* Where the page came from and how to make it again, for the reader who will
+   edit it. The masthead stamp answers whether the page is current; this
+   answers everything else, once, at the end, where the reader who wants it is
+   the one who read to the end. Every value is written by the build. The
+   hedera before the title is the printer's mark that the text is finished. */
+.colophon {
+  max-width: var(--measure);
+  margin-top: 5rem;
+  padding-top: 1.4rem;
+  border-top: 1px solid var(--rule);
+  font-family: var(--sans);
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.colophon-title {
+  margin: 0 0 1rem;
+  font-size: 0.62rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--faint);
+}
+.colophon-title::before { content: "\2767\00a0"; color: var(--teal); letter-spacing: 0; }
+.colophon dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.5rem 1.6rem;
+  margin: 0;
+}
+.colophon dl > div { display: contents; }
+.colophon dt {
+  font-size: 0.62rem;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  font-weight: 600;
+  color: var(--faint);
+  padding-top: 0.18rem;
+}
+.colophon dd { margin: 0; overflow-wrap: anywhere; }
+.colophon code { font-family: var(--mono); font-size: 0.95em; color: var(--ink); }
+.colophon a { color: var(--teal); }
+.colophon .chip {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.02rem 0.45rem;
+  font-family: var(--mono);
+  font-size: 0.88em;
+  color: var(--ink);
+  border: 1px solid var(--rule-firm);
+  border-radius: 999px;
+  vertical-align: 0.05em;
+}
+.stamp a { color: var(--faint); text-decoration: underline dotted; text-underline-offset: 0.2em; }
+.stamp a:hover { color: var(--teal); }
+.title-block label { float:right; font: 14px var(--sans); }
+#theme { padding: .3em; border: 1px solid var(--muted); border-radius: 6px; color:var(--ink); background:var(--paper); }
+main { min-width:0; overflow-wrap:anywhere; }
+figure svg { width:100%; height:auto; }
+@media(max-width:800px){.rail{max-height:10rem; overflow:auto}table{display:block;overflow:auto}}
+figure svg { min-width:0; cursor:zoom-in; }
+figure svg[aria-label^="Direct dependencies"] { max-height:23rem; }
+figcaption .lbl,caption .lbl { margin-right:.6rem; color:var(--teal); font-weight:bold; }
+.eyebrow { font:600 .78rem var(--sans); letter-spacing:.12em; text-transform:uppercase; color:var(--teal); }
+@media(max-width:78rem){.rail{max-height:8.5rem;overflow:auto;padding:.85rem 0;border-bottom:1px solid var(--rule)}main{margin:auto;width:100%}}
+dialog { background:var(--paper); color:var(--ink); border:0; padding:1rem; max-width:95vw; max-height:94vh; overflow:auto; }
+dialog svg { min-width:45rem; width:80vw;height:auto;display:block; }
+dialog button { position:sticky;top:0;left:0; }
+dialog::backdrop {background:#0009}

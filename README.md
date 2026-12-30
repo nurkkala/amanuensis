@@ -27,6 +27,8 @@ Start in the [writing desk](docs/user-guide.md#the-writing-desk). Ask a question
 
 Explore the [Evidence map](docs/user-guide.md#evidence-map) from the Write toolbar. See the [original code review](docs/code-review.md) and [implementation notes](docs/implementation.md) for the engineering roadmap.
 
+[Theory of Operation](docs/thop/README.md) follows a passage through editing, saving, local analysis, model approval, and publication.
+
 ## Run it
 
 ```sh

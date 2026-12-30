@@ -6,7 +6,7 @@ The editor and document store run on your machine. **Claude and Codex send promp
 
 [Private curriculum planning and cloud approval](#private-curriculum-planning-and-cloud-approval)
 
-**[Start with the writing desk](#the-writing-desk)** · [Inspect model activity](#activity)
+**[Start with the writing desk](#the-writing-desk)** · [Inspect model activity](#activity) · [Theory of Operation](thop/README.md)
 
 The writing desk opens by default. **Classic** in the toolbar opens the older interface for the same manuscript. Instructions that mention the Write, Explore, Review or Publish sidebar tabs, Trace, or Evidence map describe Classic. In the writing desk, use **Find a task** (⌘⇧P) to reach individual tools by name.
 
