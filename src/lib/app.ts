@@ -1,3 +1,4 @@
+import { deskMode } from "./deskMode";
 import type { ElsewhereEdit } from "../../shared/rewrite";
 import { assessmentOf, docLevel, kindWord, levelOf, setHierarchy } from "../../shared/curriculum";
 import { parseAttrs } from "./pandoc";
@@ -123,7 +124,7 @@ export const app = createStore<AppState>({
   focus: false,
   preview: false,
   theme: (localStorage.getItem("am-theme") as "light" | "dark") ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"),
-  sidebar: localStorage.getItem("am-sidebar") !== "0",
+  sidebar: deskMode ? (localStorage.getItem("am-desk-sidebar") ?? (window.innerWidth > 900 ? "1" : "0")) === "1" : localStorage.getItem("am-sidebar") !== "0",
   words: 0,
   toast: "",
 });

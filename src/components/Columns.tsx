@@ -1,3 +1,4 @@
+import { deskMode } from "../lib/deskMode";
 // The lines between the columns, which the author can drag to make a column wider or narrower.
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { createStore, useStore } from "../lib/store";
@@ -11,7 +12,7 @@ const LEAST: Record<Column, number> = { side: 180, panel: 320 };
 const MOST: Record<Column, number> = { side: 480, panel: 1400 };
 /** Room to leave for the page. A small window can still squeeze it further. */
 const PAGE = 560;
-const KEY = "am-columns";
+const KEY = deskMode ? "am-desk-columns" : "am-columns";
 
 function saved(): Widths {
   try {

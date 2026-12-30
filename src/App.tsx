@@ -18,9 +18,11 @@ import { checkStore } from "./lib/checkup";
 import { api } from "./lib/api";
 import { app, backendLabel, editorRef, reportError, type Tab } from "./lib/app";
 import { useStore } from "./lib/store";
-import { raw } from "./lib/saving";
+import { deskMode } from "./lib/deskMode";
+import { raw, readyToLeave } from "./lib/saving";
 import { connectTrace } from "./lib/trace";
 
+const Contents = lazy(() => import("./components/Contents"));
 const Preview = lazy(() => import("./components/Preview").then(m => ({ default: m.Preview })));
 const StudioHost = lazy(() => import("./components/FigureStudio").then(m => ({ default: m.StudioHost })));
 const SettingsDialog = lazy(() => import("./components/Settings").then(m => ({ default: m.SettingsDialog })));
@@ -43,6 +45,10 @@ export function App() {
     window.addEventListener("am-ask",ask);
     return ()=>window.removeEventListener("am-ask",ask);
   },[]);
+  const proposalId = useStore(app,s=>s.proposal?.id);
+  useEffect(()=>{
+    if (deskMode && proposalId) { setPanel(true); app.set({focus:false}); }
+  },[proposalId]);
   const widths = useStore(columns, (s) => s);
 
   useEffect(() => {
@@ -58,7 +64,7 @@ export function App() {
     api
       .docs()
       .then((docs) => {
-        const last = localStorage.getItem("am-doc");
+        const last = new URLSearchParams(location.search).get("doc") ?? localStorage.getItem("am-doc");
         const pick = docs.find((d) => d.id === last) ?? docs[0];
         if (pick) app.set({ docId: pick.id });
       })
@@ -137,19 +143,27 @@ export function App() {
     app.set({ focus: false, tab: "scenes" });
   };
 
+  useEffect(() => {
+    const url = new URL(location.href);
+    if (docId && url.searchParams.has("doc")) {
+      url.searchParams.set("doc", docId);
+      history.replaceState(null, "", url);
+    }
+  }, [docId]);
+
   // Another document opens for writing.
   useEffect(() => app.set({ preview: false }), [docId]);
 
   useEffect(() => {
-    localStorage.setItem("am-sidebar", sidebar ? "1" : "0");
+    localStorage.setItem(deskMode ? "am-desk-sidebar" : "am-sidebar", sidebar ? "1" : "0");
   }, [sidebar]);
 
   const showSidebar = sidebar && !focus;
   return (
-    <div className={`app ${showSidebar ? "with-sidebar" : ""} ${showPanel ? "with-panel" : ""} ${focus ? "focus" : ""}`} style={columnStyle(widths)}>
-      {showSidebar && <Sidebar />}
+    <div className={`app ${deskMode ? "writing-desk" : ""} ${showSidebar ? "with-sidebar" : ""} ${showPanel ? "with-panel" : ""} ${focus ? "focus" : ""}`} style={columnStyle(widths)}>
+      {showSidebar && (deskMode && docId ? <Suspense fallback={<aside />}><Contents key={docId}/></Suspense> : <Sidebar />)}
       <main className="main">
-        {showSidebar && <ColumnGrip side="left" column="side" label="Width of the document list" />}
+        {showSidebar && <ColumnGrip side="left" column="side" label={deskMode ? "Width of contents" : "Width of the document list"} />}
         {showPanel && <ColumnGrip side="right" column="panel" label="Width of the side panel" />}
         <TopBar panel={panel} setPanel={setPanel} />
         <div className={`stage ${writing ? "" : "previewing"}`}>
@@ -159,7 +173,7 @@ export function App() {
         </div>
         <StatusBar showRepeats={() => (showView("write"), setPanel(true), app.set({ focus: false, tab: "checks" }))} />
       </main>
-      {showPanel && <Assistant />}
+      {(showPanel || (deskMode && docId)) && <Assistant hidden={!showPanel}/>}
       {settingsOpen && <Suspense fallback={null}><SettingsDialog /></Suspense>}
       <UsageDialog />
       {studioOpen && <Suspense fallback={null}><StudioHost /></Suspense>}
@@ -193,7 +207,7 @@ function TopBar({ panel, setPanel }: { panel: boolean; setPanel: (v: boolean) =>
   return (
     <div className="topbar">
       {!focus && (
-        <button className="icon-btn" onClick={() => app.set({ sidebar: !sidebar })} title="Documents (⌘\)">
+        <button className="icon-btn" onClick={() => app.set({ sidebar: !sidebar })} title={deskMode ? "Contents" : "Documents (⌘\)"}>
           <Icon name="sidebar" />
         </button>
       )}
@@ -210,8 +224,8 @@ function TopBar({ panel, setPanel }: { panel: boolean; setPanel: (v: boolean) =>
       <span className="grow" />
       {docId && (
         <>
-          {view === "write" && <button className="btn btn-small btn-ghost" onClick={()=>trace()}>Trace</button>}
-          {view === "write" && <button className="btn btn-small btn-ghost" title="Explore claims, citations and figures" onClick={()=>evidence()}>Evidence map</button>}
+          {!deskMode && view === "write" && <button className="btn btn-small btn-ghost" onClick={()=>trace()}>Trace</button>}
+          {!deskMode && view === "write" && <button className="btn btn-small btn-ghost" title="Explore claims, citations and figures" onClick={()=>evidence()}>Evidence map</button>}
           <button className="icon-btn" onClick={openHistory} title="History: earlier versions">
             <Icon name="history" />
           </button>
@@ -223,6 +237,14 @@ function TopBar({ panel, setPanel }: { panel: boolean; setPanel: (v: boolean) =>
           }}><Icon name="export" /></button>
         </>
       )}
+      <button className="btn btn-small btn-ghost desk-switch" onClick={async () => {
+        if (!(await readyToLeave())) return;
+        const url = new URL(location.href);
+        if (deskMode) url.searchParams.delete("desk");
+        else url.searchParams.set("desk", "1");
+        if (docId) url.searchParams.set("doc", docId);
+        location.assign(url.href);
+      }}>{deskMode ? "Classic" : "Try new desk"}</button>
       <button className={`icon-btn ${focus ? "on" : ""}`} onClick={() => app.set({ focus: !focus })} title="Focus mode (⌘.)">
         <Icon name="focus" />
       </button>
@@ -293,12 +315,12 @@ function StatusBar({ showRepeats }: { showRepeats: () => void }) {
           {activity.error.length > 90 ? "…" : ""} ✕
         </button>
       )}
-      {repeated > 0 && (
+      {!deskMode && repeated > 0 && (
         <button className="status-repeats" title="Passages or figures are in this document more than once. Click to compare the copies." onClick={showRepeats}>
           {capital(counted(repeated, "repeated passage"))}
         </button>
       )}
-      <UsageMeter />
+      {!deskMode && <UsageMeter />}
       <button className="watch-toggle" onClick={cycle} title="Click to change how actively Amanuensis watches">
         <span className={`pulse ${busy ? "busy" : ""} ${mode === "off" ? "off" : ""}`} />
         {mode === "off" ? "Watching off" : blocked ? "Watcher paused for privacy" : mode === "active" ? "Watching actively" : "Watching on pauses"}

@@ -61,7 +61,7 @@ export function applyChanges(editor: Editor, doc: PMNode, changes: Change[]) {
   toast(`Changed ${counted(changes.length, "part")}. ⌘Z undoes it.`);
 }
 
-export function PassageButtons({ text, streaming }: { text: string; streaming: boolean }) {
+export function PassageButtons({ text, streaming, previewOnly }: { text: string; streaming: boolean; previewOnly?:boolean }) {
   const placement = usePlacement(text, streaming);
   /** Worked out afresh, for the text as it is at the click. */
   const now = () => {
@@ -82,7 +82,8 @@ export function PassageButtons({ text, streaming }: { text: string; streaming: b
       Insert at cursor
     </button>
   );
-  if (!placement?.changes.length) return insert;
+  if (!placement?.changes.length) return previewOnly ?
+    <button className="btn btn-small" onClick={()=>navigator.clipboard.writeText(text)}>Copy passage</button> : insert;
   const replace = () => {
     const p = now();
     if (!p) return;
@@ -95,8 +96,8 @@ export function PassageButtons({ text, streaming }: { text: string; streaming: b
     if (!p?.changes.length) return toast("That passage no longer matches the document.");
     void openDialog({ title: p.sectionPreview ? "Review section replacement" : describe(p), wide: true, body: (close) => <Changes {...p} close={() => close(null)} /> });
   };
-  if (placement.sectionPreview) return (
-    <button className="btn btn-small btn-primary" onClick={compare}>Preview section replacement</button>
+  if (previewOnly || placement.sectionPreview) return (
+    <button className="btn btn-small btn-primary" onClick={compare}>{placement.sectionPreview ? "Preview section replacement" : "Preview changes"}</button>
   );
   return (
     <>

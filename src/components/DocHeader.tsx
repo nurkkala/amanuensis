@@ -1,3 +1,4 @@
+import { deskMode } from "../lib/deskMode";
 import { docLevel, levelName, levels, levelWord, withArticle } from "../../shared/curriculum";
 import type { Editor } from "@tiptap/core";
 import { useState } from "react";
@@ -41,7 +42,8 @@ export function DocHeader({ editor }: { editor: Editor }) {
           }
         }}
       />
-      <div className="doc-meta">
+      {deskMode && <button className="desk-properties" onClick={()=>setMore(!more)} aria-expanded={more}>Document details {more?"−":"+"}</button>}
+      {(!deskMode || more) && <div className="doc-meta">
         <div className="segmented" role="radiogroup" aria-label="Kind of writing">
           {WRITING_MODES.map((m) => (
             <button key={m} role="radio" aria-checked={meta.mode === m} className={meta.mode === m ? "on" : ""} onClick={() => set({ mode: m })}>
@@ -66,10 +68,10 @@ export function DocHeader({ editor }: { editor: Editor }) {
             </select>
           </label>
         )}
-        <button className="btn btn-ghost btn-small" onClick={() => setMore(!more)}>
+        {!deskMode && <button className="btn btn-ghost btn-small" onClick={() => setMore(!more)}>
           {more ? "Hide" : "Purpose & audience"}
-        </button>
-      </div>
+        </button>}
+      </div>}
       {meta.source?.error && (
         <p className="front-matter-error" role="status">
           This file's front matter isn't valid YAML ({meta.source.error}). Amanuensis keeps it as it is, so changes to the title, purpose, audience,

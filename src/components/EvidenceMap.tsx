@@ -35,7 +35,7 @@ function graphNode(id: string, x: number, y: number, kind: string, text: string,
   };
 }
 
-function Graph({ item, jump, theme }: { item: Passage; jump: (pos: number) => void; theme: "dark" | "light" }) {
+export function Graph({ item, jump, theme }: { item: Passage; jump: (pos: number) => void; theme: "dark" | "light" }) {
   const [selected, select] = useState(0);
   const index = Math.min(selected, Math.max(0, item.links.length - 1));
   const first = Math.floor(index / pageSize) * pageSize;

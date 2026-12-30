@@ -22,13 +22,15 @@ import { CheckCount, ChecksTab, LearnCard } from "./ChecksTab";
 import { chatLibrary, linkLibraryCitations } from "../lib/library";
 import { applyOp, describeOp, findSection, parseOutlineOps } from "../lib/outline";
 
+import { deskMode } from "../lib/deskMode";
+const Companion = lazy(() => import("./Companion"));
 const Workspace=lazy(()=>import("./Workspace").then(m=>({default:m.Workspace})));
 const Backstage = lazy(() => import("./Backstage").then(m => ({ default: m.Backstage })));
 const OutlineTab = lazy(() => import("./OutlineTab").then(m => ({ default: m.OutlineTab })));
 const SourcesTab = lazy(() => import("./SourcesTab").then(m => ({ default: m.SourcesTab })));
 
 /** Re-render on every editor transaction (annotations live in editor state). */
-function useEditorTick(): Editor | null {
+export function useEditorTick(): Editor | null {
   const [, bump] = useReducer((x: number) => x + 1, 0);
   const editor = editorRef.current;
   useEffect(() => {
@@ -57,7 +59,7 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: "scenes", label: "Activity", icon: "pulse" },
 ];
 
-export function Assistant() {
+export function Assistant({hidden=false}:{hidden?:boolean}) {
   const tab = useStore(app, (s) => s.tab);
   const id=useStore(app,s=>s.docId);
   const reply=useStore(app,s=>s.chat.at(-1));
@@ -67,6 +69,13 @@ export function Assistant() {
   const annos = editor ? annoState(editor).annos : [];
   const researchCount = useStore(app, (s) => s.research.filter((r) => r.status === "running").length);
   const calls = useStore(traceStore, (s) => s.entries.filter((e) => e.status === "running").length);
+  if (deskMode) return (
+    <aside hidden={hidden} className="assistant companion" aria-label="Amanuensis">
+      <Suspense fallback={<Spinner />}>
+        {editor && id && <Companion key={id} editor={editor} id={id} send={sendChat} stop={() => chatCtl?.abort()} />}
+      </Suspense>
+    </aside>
+  );
   return (
     <aside className="assistant">
       <nav className="tabs" role="tablist" aria-label="Writing tools">
@@ -185,7 +194,7 @@ function Margin({ annos }: { annos: Annotation[] }) {
 
 let chatCtl: AbortController | null = null;
 
-async function sendChat(text:string,markdown:string,web:boolean,backend:string,scoped:boolean){
+export async function sendChat(text:string,markdown:string,web:boolean,backend:string,scoped:boolean,prior:ChatMessage[] = []){
     const user: ChatMessage = { id: uid(), role: "user", content: text };
     const reply: ChatMessage = { id: uid(), role: "assistant", content: "", streaming: true, sources: [] };
     const history = [...app.get().chat, user];
@@ -201,7 +210,7 @@ async function sendChat(text:string,markdown:string,web:boolean,backend:string,s
         {
           context: docContext(),
           markdown,
-          messages: (scoped ? [user] : history).map((m) => ({ role: m.role, content: m.content })),
+          messages: (scoped ? [...prior, user] : history).map((m) => ({ role: m.role, content: m.content })),
           web,
           backend,
           ...(scoped ? {} : chatLibrary()),

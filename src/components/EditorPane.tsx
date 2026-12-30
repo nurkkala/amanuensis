@@ -1,3 +1,4 @@
+import { deskMode } from "../lib/deskMode";
 import { DocHeader } from "./DocHeader";
 import { ProposalElsewhere, ProposalFollowUp, ProposalModel, ProposalText, ProposalWarnings } from "./ProposalParts";
 import { partLevels } from "../../shared/curriculum";
@@ -131,7 +132,7 @@ export function EditorPane() {
         <SelectionBar editor={editor} />
         <SlashMenu />
         <AnnoPopover editor={editor} pageRef={pageRef} />
-        <ProposalCard editor={editor} pageRef={pageRef} />
+        {!deskMode && <ProposalCard editor={editor} pageRef={pageRef} />}
       </div>
     </div>
   );
@@ -223,6 +224,14 @@ function SelectionBar({ editor }: { editor: Editor }) {
         <Icon name="sigma" size={15} />
       </button>
       <span className="sep" />
+      {deskMode ? <>
+        <button className="ai" onClick={() => askAmanuensis(editor)}>Ask</button>
+        <button className="ai" onClick={() => run("improve")}>Revise</button>
+        <button className="ai" onClick={() => {
+          askAmanuensis(editor);
+          requestAnimationFrame(()=>window.dispatchEvent(new Event("am-evidence")));
+        }}>Evidence</button>
+      </> : <>
       <button className="ai" onClick={() => run("improve")}>
         <Icon name="sparkle" size={14} /> Improve
       </button>
@@ -235,6 +244,7 @@ function SelectionBar({ editor }: { editor: Editor }) {
       <button className="ai" onClick={() => askAmanuensis(editor)} title="Ask anything (⌘K)">
         Ask…
       </button>
+      </>}
       <div className="bubble-more">
         <button className="ai" onClick={() => setMore(!more)} aria-expanded={more}>
           More ▾

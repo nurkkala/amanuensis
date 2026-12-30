@@ -1,0 +1,106 @@
+import { useState } from "react";
+import type { AtlasIndex } from "../lib/atlas";
+import type { Step } from "../lib/course";
+import { ConceptMap, type Arc } from "./ConceptMap";
+import { openDialog } from "./common";
+import "../styles/atlas.css";
+
+type Props = { index: AtlasIndex; initial: string; visit: (step: Step) => void; close?: () => void };
+
+export default function DeskGraph({ index, initial, visit, close }: Props) {
+  const [query, set] = useState(initial);
+  const matches = index.terms.filter((t) => t.includes(query.toLowerCase().trim()));
+  const term = query.trim() ? (matches.find((t) => t === query.toLowerCase().trim()) ?? matches[0]) : "";
+  const hits = [...(index.hits.get(term) ?? [])].sort(
+    (a, b) => Number(b.relation === "Defines") - Number(a.relation === "Defines"),
+  );
+  const arcs: Arc[] = hits.map((h) => ({
+    incoming: true,
+    title: h.step.title,
+    detail: h.snippet,
+    label: h.relation,
+    open: () => {
+      close?.();
+      visit(h.step);
+    },
+  }));
+  const family = index.relations.filter((r) => r.to === term && r.label === "Shares term");
+  if (family.length)
+    arcs.unshift(
+      ...family.map((r) => ({
+        incoming: true,
+        title: r.from,
+        detail: r.evidence.title,
+        label: "Shares term",
+        open: () => set(r.from),
+      })),
+    );
+  return (
+    <section aria-label="Concept connections" className="desk-graph">
+      <div className="atlas-bar">
+        <input
+          type="search"
+          aria-label="Find a concept"
+          placeholder="Find a concept"
+          value={query}
+          onChange={(e) => set(e.target.value)}
+        />
+        {!close && (
+          <button
+            className="btn btn-small"
+            onClick={() =>
+              void openDialog({
+                title: "Concept connections",
+                wide: true,
+                body: (dismiss) => (
+                  <div className="modal-body">
+                    <DeskGraph index={index} initial={query} visit={visit} close={() => dismiss(null)} />
+                  </div>
+                ),
+              })
+            }
+          >
+            Expand ↗
+          </button>
+        )}
+      </div>
+      {!query.trim() && matches.length ? (
+        <>
+          <p>Which term would you like to follow?</p>
+          {matches.map((t) => (
+            <button key={t} className="passage-link" onClick={() => set(t)}>
+              {t}
+            </button>
+          ))}
+        </>
+      ) : term && arcs.length ? (
+        <>
+          <ConceptMap key={term} compact={!close} term={term} arcs={arcs} />
+          <small>Follow a section to read it. Arrows point from the section to the term it defines or uses.</small>
+          {hits.length > 0 && (
+            <details>
+              <summary>Read matching passages</summary>
+              {hits.map((h, i) => (
+                <button
+                  className="passage-link"
+                  key={i}
+                  onClick={() => {
+                    close?.();
+                    visit(h.step);
+                  }}
+                >
+                  <b>
+                    {h.step.title} · {h.relation}
+                  </b>
+                  {h.snippet}
+                </button>
+              ))}
+            </details>
+          )}
+        </>
+      ) : (
+        <p>I couldn't find a definition or a use of that term. Try a shorter phrase.</p>
+      )}
+    </section>
+  );
+}
