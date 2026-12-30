@@ -2,7 +2,7 @@
 
 Amanuensis is a writing desk with an expert reader beside you. As you write, it reads along, suggests improvements, checks facts against the web, finds supporting evidence, and drafts or rewrites text when you ask. It is built for scientific, technical, engineering and training material, and it works for creative writing too.
 
-Everything runs on your own machine. The AI comes from subscriptions you already have (the `claude` and `codex` command-line tools) or from local models (Ollama, oMLX and similar). There is no pay-per-token API.
+The editor and document store run on your machine. **Claude and Codex send prompts to cloud services**, even when launched from a local command line. Web lookups also share queries externally. Before using confidential material, verify that your model runs entirely under your control, disable background research and use offline mode. The AI comes from subscriptions you already have (the `claude` and `codex` command-line tools) or from local models (Ollama, oMLX and similar). There is no pay-per-token API.
 
 **Contents**
 
