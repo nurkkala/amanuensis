@@ -14,7 +14,7 @@ import { checkStore } from "../lib/checkup";
 import { evidenceMap } from "../lib/evidenceMap";
 import { reviewQueue } from "../lib/reviewQueue";
 import { Composer, type Plan } from "./Composer";
-import { ReviewQueue, decisions } from "./ReviewQueue";
+import { ReviewQueue, useDecisions } from "./ReviewQueue";
 import { trace, evidence, publish } from "./openTrace";
 import { openHistory } from "./HistoryDialog";
 import { Markdown } from "./common";
@@ -59,7 +59,7 @@ export function Workspace({
   const [data, setData] = useState<ReturnType<typeof analyze>>();
   const [plan, setPlan] = useState<Plan>(initial);
   const [target, targetFinding] = useState("");
-  const [states, update] = useState(() => decisions(id));
+  const [states, update] = useDecisions(id);
   const pane = useRef<HTMLDivElement>(null);
   const [showAnswer, show] = useState(false);
   useEffect(() => {

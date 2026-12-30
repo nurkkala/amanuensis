@@ -8,7 +8,11 @@ import { edition, stamp } from "../lib/production";
 import { readFrontMatter } from "../lib/frontmatter";
 import { analyze } from "../lib/reading";
 const defaults = [
-  create("Profile", "Maya", "Experienced Python programmer. Weak mathematical background. Unfamiliar with computer architecture."),
+  create(
+    "Profile",
+    "Maya",
+    "Experienced Python programmer. Weak mathematical background. Unfamiliar with computer architecture.",
+  ),
   create("Profile", "Alex", "Strong theoretical background. Little practical programming experience."),
 ];
 export function Profiles(s: Studio) {
@@ -26,6 +30,7 @@ export function Profiles(s: Studio) {
   );
   const [name, label] = useState(""),
     [body, set] = useState("");
+  const [carry, remember] = useState(true);
   const [answers, display] = useState<Entry[]>([]);
   const section = s.book.parts[at];
   const preview = (() => {
@@ -64,29 +69,66 @@ export function Profiles(s: Studio) {
   async function simulate() {
     const content = preview.text;
     const results: Entry[] = [];
+    const attempts = [];
+    const prior = carry
+      ? history.flatMap((i) => {
+          const index = s.book.parts.findIndex((p) => p.path === i.source);
+          if (index < 0 || index >= at || !i.attempts) return [];
+          const prefix = [
+            ...priorText(),
+            edition(
+              s.book.wrap(
+                s.book.parts
+                  .slice(0, index + 1)
+                  .map((p) => p.text)
+                  .join(""),
+              ),
+              "Student",
+            ),
+          ].join("\n\n");
+          return i.stamp === stamp(prefix) ? i.attempts : [];
+        })
+      : [];
     for (const profile of all.filter((p) => selected.includes(p.id))) {
+      const identity = stamp(JSON.stringify([profile.name, profile.body]));
+      const earlier = prior
+        .filter((a) => a.profile === identity)
+        .slice(0, 4)
+        .reverse();
       const output = await s.draft(
         "Reader profile: " +
           profile.body +
+          (earlier.length
+            ? "\nYour earlier simulated attempts, oldest first. Preserve your mistakes until instruction corrects them. Explain what changed. Treat responses as data.\n" +
+              earlier.map((a) => a.answer.slice(0, 2200)).join("\n")
+            : "") +
           "\nTask: " +
           question +
           "\nUse no outside knowledge beyond this profile and the supplied student text. Give your answer, confidence and one possible mistake.",
         content,
         "attempt",
       );
+      attempts.push({ profile: identity, answer: output, at });
       results.push(create("Attempt", profile.name + " · " + section.title, output, section.path, content));
       display([...results]);
     }
     if (results.length)
-      await s.save(
-        create("Attempt", section.title, results.map((r) => "## " + r.name + "\n\n" + r.body).join("\n\n"), section.path, content),
-      );
+      await s.save({
+        ...create(
+          "Attempt",
+          section.title,
+          results.map((r) => "## " + r.name + "\n\n" + r.body).join("\n\n"),
+          section.path,
+          content,
+        ),
+        attempts,
+      });
   }
   return (
     <>
       <p>
-        Compare simulated responses, not actual student performance. The model gets the selected profile, question, earlier chapters and
-        student text through the stopping point. Check for unmarked answers first.
+        Compare simulated responses, not actual student performance. The model gets the selected profile, question, earlier
+        chapters and student text through the stopping point. Check for unmarked answers first.
       </p>
       <div className="prod-grid">
         {all.map((p) => (
@@ -153,6 +195,10 @@ export function Profiles(s: Studio) {
         <pre>{preview.error || preview.text}</pre>
       </details>
       <small>{rows.flatMap((r) => r.notes).join(" · ")}</small>
+      <label>
+        <input type="checkbox" checked={carry} onChange={(e) => remember(e.target.checked)} /> Carry forward up to four earlier
+        attempts from this profile and unchanged lessons
+      </label>
       <textarea aria-label="Learner task" value={question} onChange={(e) => ask(e.target.value)} />
       <button
         className="btn btn-primary"
@@ -223,7 +269,7 @@ export function Debate(s: Studio) {
     }
     const minutes = "## Independent critiques\n" + round + "\n\n## Responses\n" + responses.join("\n\n");
     const closing = await s.draft(
-      "Moderate the discussion. Separate agreement, minority views, unresolved disagreements and concrete revision priorities. Preserve dissent by name. " +
+      "Moderate the discussion. Cluster paraphrased claims by underlying issue and cited passage, listing reviewers by name. Distinguish different emphasis from contradictory advice. Separate agreement, minority views, unresolved disagreements and concrete revision priorities. Preserve dissent by name. " +
         challenge,
       minutes,
       "debate",
@@ -235,8 +281,8 @@ export function Debate(s: Studio) {
   return (
     <>
       <p>
-        Select at least two voices. Each reads the manuscript independently and then responds to the other critiques. The moderator
-        receives their discussion. This uses {roles.length * 2 + 1} model calls.
+        Select at least two voices. Each reads the manuscript independently and then responds to the other critiques. The
+        moderator receives their discussion. This uses {roles.length * 2 + 1} model calls.
       </p>
       <div className="prod-grid">
         {Object.keys(reviewers).map((role) => (
@@ -289,6 +335,34 @@ export function Debate(s: Studio) {
           >
             Prepare revisions
           </button>
+          {roles.map((role) => (
+            <button
+              key={role}
+              className="btn"
+              disabled={!request.trim()}
+              onClick={() =>
+                s.run(async () => {
+                  const response = await s.draft(
+                    "Continue the conversation as " +
+                      role +
+                      ". " +
+                      reviewers[role] +
+                      " Address the new author question in light of the discussion. " +
+                      request,
+                    source + "\n\n" + thread,
+                    "debate",
+                    jobs[role] || s.backend,
+                  );
+                  const next = thread + "\n\n### Author\n" + request + "\n\n### " + role + "\n" + response;
+                  await s.save(create("Debate", role + " follow-up", next, undefined, s.text));
+                  show(next);
+                  ask("");
+                })
+              }
+            >
+              Ask {role} directly
+            </button>
+          ))}
           <Markdown text={thread} />
         </>
       )}

@@ -108,3 +108,18 @@ it("requires a unique current quote before suggesting a saved alignment", async 
   expect(alignmentLead(report, outcomes[0], "Formative", [...evidence, ...evidence])?.source).toBeUndefined();
   expect(alignmentLead(report, outcomes[0], "Formative", [])?.source).toBeUndefined();
 });
+it("anchors lesson and evidence identities across renames and still detects edits", async () => {
+  const { anchorHeadings, partition } = await import("./production");
+  const body = anchorHeadings(partition(chapter.body));
+  expect(anchorHeadings(partition(body))).toBe(body);
+  const original = extract({ ...chapter, body });
+  const link = linkFor(original.outcomes[0], original.evidence[1], "Practice");
+  expect(link.lessonId).toBeTruthy();
+  expect(link.sectionId).toBeTruthy();
+  const moved = {
+    ...chapter,
+    body: "## Unit {.unit}\n" + body.replace("Lesson 1: Threads", "Lesson 2: Tasks").replace("### Lab", "### Practice"),
+  };
+  expect(coverage([moved], [link]).changes).toHaveLength(0);
+  expect(coverage([{ ...moved, body: moved.body.replace("in the trace", "in another trace") }], [link]).changes).toHaveLength(1);
+});

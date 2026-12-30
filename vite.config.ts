@@ -5,6 +5,7 @@ import react from "@vitejs/plugin-react";
 const api = process.env.AMANUENSIS_API ?? "http://localhost:8787";
 
 export default defineConfig({
+  worker: { format:"es" },
   plugins: [react()],
   server: {
     port: 5173,

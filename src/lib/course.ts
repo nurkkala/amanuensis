@@ -22,7 +22,7 @@ export function course(chapters: CourseChapter[]) {
     const content = extract(chapter);
     extracted.push(content);
     for (const p of content.parts) {
-      const path = JSON.stringify([d.id, p.section]);
+      const path = JSON.stringify([d.id, p.sectionId || p.section]);
       const n = repeats.get(path) ?? 0;
       repeats.set(path, n + 1);
       const step: Step = { ...p, key: path + n, defines: new Map(), requires: [], mentions: [], misconceptions: [] };
@@ -73,7 +73,7 @@ export function course(chapters: CourseChapter[]) {
     links,
   )
     .filter((c) => !c.changes.length)
-    .map((c) => c.link);
+    .map((c) => ({ ...c.link, lesson: c.outcome!.lesson, section: c.source!.section }));
   return { steps, definitions, links, currentLinks };
 }
 export type Course = ReturnType<typeof course>;
@@ -91,10 +91,17 @@ export function simulate(model: Course, index: number, prior: string) {
     for (const term of step.defines.keys()) seen.set(term, step);
     for (const text of step.misconceptions) misconceptions.push({ step, text });
   }
-  const challenges = [...gaps].map(([term, g]) => ({ ...g, term, definition: model.definitions.get(term)?.[0], later: seen.has(term) }));
+  const challenges = [...gaps].map(([term, g]) => ({
+    ...g,
+    term,
+    definition: model.definitions.get(term)?.[0],
+    later: seen.has(term),
+  }));
   const progress = path.flatMap((step) =>
     step.outcomes.map((outcome) => {
-      const matches = model.currentLinks.filter((l) => l.owner === step.chapter.id && l.lesson === step.lesson && l.outcome === outcome);
+      const matches = model.currentLinks.filter(
+        (l) => l.owner === step.chapter.id && l.lesson === step.lesson && l.outcome === outcome,
+      );
       const stages = matches
         .filter((l) => path.some((p) => p.chapter.id === l.source && p.section === l.section && p.stamp === l.stamp))
         .map((l) => l.stage);
@@ -115,12 +122,20 @@ function edges(model: Course) {
   }
   for (const s of model.steps) {
     for (const term of [...s.requires, ...s.mentions])
-      for (const def of model.definitions.get(term) ?? []) add(def, s, (s.requires.includes(term) ? "Requires " : "Mentions ") + term);
+      for (const def of model.definitions.get(term) ?? [])
+        add(def, s, (s.requires.includes(term) ? "Requires " : "Mentions ") + term);
   }
   const grouped = new Map<string, { link: OutcomeLink; source: Step }[]>();
   for (const link of model.links) {
-    const source = model.steps.find((s) => s.chapter.id === link.source && s.section === link.section);
-    const target = model.steps.find((s) => s.chapter.id === link.owner && s.lesson === link.lesson && s.outcomes.includes(link.outcome));
+    const source = model.steps.find(
+      (s) => s.chapter.id === link.source && (link.sectionId ? s.sectionId === link.sectionId : s.section === link.section),
+    );
+    const target = model.steps.find(
+      (s) =>
+        s.chapter.id === link.owner &&
+        (link.lessonId ? s.lessonId === link.lessonId : s.lesson === link.lesson) &&
+        s.outcomes.includes(link.outcome),
+    );
     if (!source || !target) continue;
     add(target, source, link.stage + " for " + link.outcome);
     const k = JSON.stringify([link.owner, link.lesson, link.outcome]);
@@ -158,7 +173,8 @@ export function changes(before: Course, after: Course): Change[] {
       if (first.text !== last.text) reasons.push("Passage changed");
       if (first.stage !== last.stage) reasons.push("Activity type changed");
       if (first.chapter.audience !== last.chapter.audience) reasons.push("Audience changed");
-      if (first.chapter.order !== last.chapter.order || previous.indexOf(key) !== next.indexOf(key)) reasons.push("Reading order changed");
+      if (first.chapter.order !== last.chapter.order || previous.indexOf(key) !== next.indexOf(key))
+        reasons.push("Reading order changed");
       if (JSON.stringify(first.outcomes) !== JSON.stringify(last.outcomes)) reasons.push("Learning outcomes changed");
       if (associated(before, first) !== associated(after, last)) reasons.push("Outcome links changed");
     }

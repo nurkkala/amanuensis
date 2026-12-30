@@ -20,18 +20,28 @@ export function chapterFromMarkdown(d: { id: string; markdown: string; order: nu
   const { body, data } = readFrontMatter(markdown);
   return { id: d.id, order: d.order, body, title: String(data.title || d.id), audience: String(data.audience ?? ""), problem };
 }
-type Location = { chapter: Chapter; lesson: string; section: string; heading: number };
+type Location = { lessonId?: string; sectionId?: string; chapter: Chapter; lesson: string; section: string; heading: number };
 export type Outcome = Location & { text: string };
 export type Evidence = Location & { stage: Stage | null; text: string; stamp: string };
-type Heading = { title: string; depth: number; kind: string | null; stage: Stage | null; heading: number; assessment: boolean };
+type Heading = {
+  id: string;
+  title: string;
+  depth: number;
+  kind: string | null;
+  stage: Stage | null;
+  heading: number;
+  assessment: boolean;
+};
 function headingOf(token: Tokens.Heading, heading: number): Heading {
   const { text, attrs } = headingAttrs(token.text);
-  const { classes } = parseAttrs(attrs);
+  const { classes, id } = parseAttrs(attrs);
   const purpose = assessmentOf(classes);
   const practice =
-    classes.some((c) => ["practice", "exercise", "lab"].includes(c)) || /^(?:lab|exercises?|practice|activity|worked practice)\b/i.test(text);
+    classes.some((c) => ["practice", "exercise", "lab"].includes(c)) ||
+    /^(?:lab|exercises?|practice|activity|worked practice)\b/i.test(text);
   return {
     title: text,
+    id,
     depth: token.depth,
     kind: levelOf(text, classes),
     heading,
@@ -62,6 +72,8 @@ export function extract(chapter: Chapter) {
     const lesson = stack.findLast((h) => h.kind === outcomesLevel());
     return {
       chapter,
+      lessonId: lesson?.id || undefined,
+      sectionId: stack.at(-1)?.id || undefined,
       heading,
       section: stack.map((h) => h.title).join(" › ") || "Opening",
       lesson: lesson
@@ -121,6 +133,8 @@ export function extract(chapter: Chapter) {
 export function linkFor(o: Outcome, e: Evidence, stage: Stage): OutcomeLink {
   return {
     owner: o.chapter.id,
+    lessonId: o.lessonId,
+    sectionId: e.sectionId,
     lesson: o.lesson,
     outcome: o.text,
     audience: o.chapter.audience,
@@ -132,8 +146,10 @@ export function linkFor(o: Outcome, e: Evidence, stage: Stage): OutcomeLink {
     sourceOrder: e.chapter.order,
   };
 }
-const sameOutcome = (l: OutcomeLink, o: Outcome) => l.owner === o.chapter.id && l.lesson === o.lesson && l.outcome === o.text;
-const sameSection = (l: OutcomeLink, e: Evidence) => l.source === e.chapter.id && l.section === e.section;
+const sameOutcome = (l: OutcomeLink, o: Outcome) =>
+  l.owner === o.chapter.id && (l.lessonId ? l.lessonId === o.lessonId : l.lesson === o.lesson) && l.outcome === o.text;
+const sameSection = (l: OutcomeLink, e: Evidence) =>
+  l.source === e.chapter.id && (l.sectionId ? l.sectionId === e.sectionId : l.section === e.section);
 const stem = (w: string) => w.toLowerCase().replace(/s$/, "");
 const stop = new Set(
   "the and for with from this that able will can using how explain identify describe understand know demonstrate compare apply design use define list analyze".split(
@@ -182,7 +198,8 @@ export function coverage(chapters: Chapter[], links: OutcomeLink[]) {
       })
       .sort((a, b) => b.shared.length - a.shared.length);
     const warnings: string[] = [];
-    if (/^(know|understand|learn|be familiar|appreciate)\b/i.test(outcome.text)) warnings.push("Specify what learners will do to show this.");
+    if (/^(know|understand|learn|be familiar|appreciate)\b/i.test(outcome.text))
+      warnings.push("Specify what learners will do to show this.");
     const assessed = linked.filter((c) => c.link.stage === "Formative" || c.link.stage === "Summative");
     if (assessed.length && gaps.includes("Teaching")) warnings.push("Assessed without confirmed teaching.");
     if (assessed.length && gaps.includes("Practice")) warnings.push("No confirmed practice before assessment.");

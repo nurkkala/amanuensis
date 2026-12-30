@@ -228,3 +228,35 @@ test("private outcomes stay separate and cloud release requires positive consent
   await send.click();
   await expect.poll(() => allowed).toBe(true);
 });
+test("project plan applies and reverses two selected files",async({page})=>{
+ const editor=await open(page);
+ const here=await page.evaluate(()=>localStorage.getItem("am-doc"));
+ const mate=await (await page.request.post("/api/docs",{data:{title:"Batch mate"}})).json();
+ await page.request.put("/api/docs/"+mate.id,{data:{markdown:"## Companion\n\nSecond chapter.\n"}});
+ for(const [order,id] of [here,mate.id].entries()){
+ expect((await page.request.post("/api/workshop/"+id,{data:{op:"join",project:"batch-demo",order}})).ok()).toBeTruthy();
+ }
+ await page.route("**/api/compose",route=>{
+ const rows=JSON.parse(route.request().postDataJSON().source) as {index:number;text:string}[];
+ return route.fulfill({json:{summary:"both files",edits:rows.filter(r=>/First idea|Second chapter/.test(r.text)).map(r=>({index:r.index,replacement:r.text.replace(/First idea|Second chapter/,"Changed here"),reason:"Check change"}))}});
+ });
+ const trace=page.getByRole("button",{name:"Trace",exact:true});
+ async function go(){
+ await trace.click();
+ await page.locator(".workshop").getByRole("button",{name:"Revisions",exact:true}).click();
+ await page.getByText("Project revisions · 2 manuscripts").click();
+ }
+ await go();
+ await page.getByLabel("Revision request").fill("Change examples");
+ await page.getByRole("button",{name:"Plan across files"}).click();
+ for(const el of [0,1])await page.locator(".production article input").nth(el).check();
+ page.on("dialog",d=>d.accept());
+ await page.getByText("Apply to 2 files").click();
+ await expect(editor).toContainText("Changed here");
+ const read=async()=> (await (await page.request.get("/api/docs/"+mate.id)).json()).markdown;
+ expect(await read()).toContain("Changed here");
+ await go();
+ await page.getByText(/Reverse last batch/).click();
+ await expect(editor).toContainText("First idea");
+ expect(await read()).toContain("Second chapter");
+});

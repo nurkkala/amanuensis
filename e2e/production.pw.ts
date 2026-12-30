@@ -45,6 +45,8 @@ test("save, reload and inspect authoring tools", async ({ page, request }) => {
   await click("Materials");
   await click("Generate and save");
   await expect(page.getByLabel("Edit resource")).toBeVisible();
+  await page.getByText("Graded question bank · QTI").click();
+  await expect(button("Download 2 QTI items")).toBeEnabled();
   await click("Editions");
   await expect(page.locator(".production .prod-box")).toContainText("Future material");
   await expect(page.locator(".production .prod-box")).not.toContainText("Secret content.");
@@ -57,6 +59,9 @@ test("save, reload and inspect authoring tools", async ({ page, request }) => {
   expect(strFromU8(zip["imsmanifest.xml"])).toContain("index.html");
   expect(strFromU8(zip["index.html"])).not.toContain("Secret content.");
   await click("Experiments");
+  await page.getByText("Programming lab · JavaScript").click();
+  await click("Run tests");
+  await expect(page.locator(".production")).toContainText("Pass · solve",{timeout:9000});
   await expect(page.locator(".prod-bars button")).toHaveCount(10);
   await expect(page.locator(".production")).toContainText("Execution timeline");
   await page.getByLabel("Expected speedup").fill("3.33333");

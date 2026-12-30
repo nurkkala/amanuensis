@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef } from "react";
-import { app } from "../lib/app";
+import { call } from "../lib/api";
+import { documentSignal } from "../lib/session";
+import { app, toast } from "../lib/app";
 import type { Finding } from "../lib/reviewQueue";
 import { trace, evidence } from "./openTrace";
 
@@ -11,6 +13,37 @@ export function decisions(id: string): Decisions {
   } catch {
     return {};
   }
+}
+export function useDecisions(id: string) {
+  const [states, update] = useState(() => decisions(id));
+  useEffect(() => {
+    const ctl = new AbortController();
+    let fetching = false;
+    async function refresh() {
+      if (fetching || document.hidden) return;
+      fetching = true;
+      try {
+        const shared = await call<Decisions>("GET", "/api/decisions/" + id, undefined, ctl.signal);
+        update((old) => {
+          const next = { ...old, ...shared };
+          return JSON.stringify(old) === JSON.stringify(next) ? old : next;
+        });
+      } catch {
+        /* retain the browser copy */
+      } finally {
+        fetching = false;
+      }
+    }
+    void refresh();
+    const timer = setInterval(refresh, 5000);
+    window.addEventListener("focus", refresh);
+    return () => {
+      ctl.abort();
+      clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [id]);
+  return [states, update] as const;
 }
 export function ReviewQueue({
   id,
@@ -42,6 +75,9 @@ export function ReviewQueue({
   function save(key: string, next: Status) {
     const values = { ...states, [key]: next };
     update(values);
+    void call("POST", "/api/decisions/" + id, { key, status: next }, documentSignal()).catch(() =>
+      toast("Decision could not sync. Check the local server."),
+    );
     try {
       localStorage.setItem("review-queue-" + id, JSON.stringify(values));
     } catch {
@@ -95,10 +131,14 @@ export function ReviewQueue({
             >
               Inspect
             </button>
-            <button onClick={() => assist("Explain this finding and give an example. " + f.title + " — " + f.detail, false, f.pos)}>
+            <button
+              onClick={() => assist("Explain this finding and give an example. " + f.title + " — " + f.detail, false, f.pos)}
+            >
               Explain
             </button>
-            <button onClick={() => assist("Address this finding. " + f.title + " — " + f.detail, true, f.pos)}>Suggest revision</button>
+            <button onClick={() => assist("Address this finding. " + f.title + " — " + f.detail, true, f.pos)}>
+              Suggest revision
+            </button>
             {status !== "Open" && <button onClick={() => save(f.key, "Open")}>Reopen</button>}
             {status !== "Resolved" && <button onClick={() => save(f.key, "Resolved")}>Resolve</button>}
             {status !== "Deferred" && <button onClick={() => save(f.key, "Deferred")}>Defer</button>}

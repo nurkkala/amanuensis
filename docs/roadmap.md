@@ -57,3 +57,15 @@ All ten tools below have working implementations. The [guide](user-guide.md#auth
 | 8 | Learner profiles | Persist profiles, attempt tasks at a stopping point and compare simulated answers without later lesson content. |
 | 9 | Knowledge atlas | Follow concepts across the library, compare definitions and discover reusable examples. |
 | 10 | Review room | Collect independent critiques, exchange responses, invite author challenges and record agreement and dissent. |
+
+## December 30 update
+
+The milestones below supersede earlier scope notes. See the [authoring guide](user-guide.md#authoring-and-teaching-tools) and [privacy workflow](user-guide.md#private-curriculum-planning-and-cloud-approval).
+
+- Every tab starts locally. Trust a named loopback model after verifying its deployment. Ordinary cloud prompts and web queries require explicit access and per-request consent. A separate unit workflow takes private learning outcomes to a local model and releases one reviewed pair of headings to a web-enabled Claude session.
+- Canvas adds persistent heading IDs. Debug supports confirming inferred prerequisites, drafting refreshers, inspecting load and comparing instruction with intent. Profiles can carry prior attempts into later lessons.
+- Project revisions support selective multi-file changes, reusable marked sections, backlink inspection, stale-file checks, history and reversal. Changes matches numerical table values and lists affected tracked figures. Materials can refresh individual resources with a diff.
+- Review decisions synchronize through local sidecars. Memory can infer conventions from accepted edits. Debate supports direct follow-ups and semantic grouping by the moderator.
+- Materials exports PowerPoint, starter files and parameterized QTI question banks. Experiments runs bounded JavaScript tests. LMS packages bundle local raster images.
+
+Further verification requires real provider responses, instructor assessment of pedagogy, accessibility testing with assistive technology and import testing in the target LMS. Names and word matches remain heuristics. Keep human approval for every external release and proposed manuscript change.

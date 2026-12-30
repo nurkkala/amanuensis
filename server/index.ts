@@ -1,3 +1,4 @@
+import {batchRoutes} from "./routes/batch.js";
 import { rewriteRoutes } from "./routes/rewrite.js";
 import express from "express";
 import { existsSync } from "node:fs";
@@ -33,7 +34,7 @@ app.use(localOnly);
 if(offline){
  isolate();
  app.use((_req,res,next)=>{
- res.set("Content-Security-Policy","default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; form-action 'none'; base-uri 'none'");
+ res.set("Content-Security-Policy","default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; form-action 'none'; base-uri 'none'");
  next();
  });
  const blocked=(_req:express.Request,res:express.Response)=>res.status(403).json({error:"Unavailable in offline mode."});
@@ -56,7 +57,7 @@ import {curriculum} from "./routes/curriculum.js";
 app.use("/api",privacy,curriculum);
 app.use(styleContext); // adds the style guide to the document context sent with AI requests
 app.use("/api", safetyRoutes);
-app.use("/api",production);
+app.use("/api",production,batchRoutes);
 app.post("/api/workshop/:id",json(async req=>workshop(String(req.params.id),req.body)));
 app.use("/api", authoring);
 app.use("/api/library", libraryRouter);

@@ -3,11 +3,25 @@ export const scopes = z.enum(["Document", "Project", "Global"]);
 export type Scope = z.infer<typeof scopes>;
 export const entry = z.object({
   id: z.string().min(1).max(100),
-  kind: z.enum(["Rule", "Material", "Profile", "Attempt", "Debate", "Plan", "Experiment", "Edition", "Layout", "Private unit"]),
+  kind: z.enum([
+    "Rule",
+    "Material",
+    "Profile",
+    "Attempt",
+    "Debate",
+    "Plan",
+    "Experiment",
+    "Edition",
+    "Layout",
+    "Private unit",
+    "Code",
+    "Bank",
+  ]),
   name: z.string().trim().min(1).max(300),
   body: z.string().max(1500000),
   source: z.string().optional(),
   stamp: z.string().optional(),
+  attempts: z.array(z.object({ profile: z.string(), answer: z.string(), at: z.number() })).optional(),
   disabled: z.boolean().optional(),
   at: z.number(),
 });

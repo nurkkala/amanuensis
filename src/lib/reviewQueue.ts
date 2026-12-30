@@ -53,7 +53,8 @@ export function reviewQueue(
     return matches.length === 1 ? matches[0].pos + 1 : undefined;
   };
   for (const r of reports) {
-    for (const f of r.review?.issues ?? []) add("Reviewer", f.issue, r.title + " · " + f.section + " · " + f.suggestion, locate(f.section));
+    for (const f of r.review?.issues ?? [])
+      add("Reviewer", f.issue, r.title + " · " + f.section + " · " + f.suggestion, locate(f.section));
     for (const f of r.alignment?.outcomes ?? []) if (f.gap) add("Alignment", f.outcome, f.gap, locate(f.lesson));
     for (const f of r.alignment?.orphans ?? []) add("Alignment", f.quote, f.problem);
     for (const f of r.alignment?.suggestions ?? []) add("Alignment", f.suggestion, r.title);
@@ -97,5 +98,15 @@ export function reviewQueue(
           );
       }
     }
+  // Unique findings follow the passage. Repeated findings retain location-specific keys.
+  const keys = list.map((f) => hash(JSON.stringify([f.source, f.title, f.detail])));
+  const unique = new Set<string>(),
+    repeated = new Set<string>();
+  for (const k of keys)
+    if (unique.has(k)) repeated.add(k);
+    else unique.add(k);
+  list.forEach((f, i) => {
+    if (!repeated.has(keys[i])) f.key = keys[i];
+  });
   return list.sort((a, b) => (a.pos ?? Infinity) - (b.pos ?? Infinity));
 }

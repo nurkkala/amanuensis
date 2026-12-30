@@ -1,3 +1,7 @@
+import { Bank } from "./Bank";
+import { starters } from "../lib/resources";
+import { CodeLab } from "./CodeLab";
+import { DiffView } from "./DiffView";
 import { useEffect, useMemo, useState } from "react";
 import { stringify, parse } from "yaml";
 import { variablesOf, computeDocument } from "../../shared/quantities";
@@ -8,7 +12,7 @@ import { lmsPackage } from "../lib/editions";
 import type { Entry } from "../../shared/production";
 import { Markdown } from "./common";
 const formats = {
-  Lab: "Provide runnable starter files as named code fences, setup, ordered instructions, hints, checkpoints and a separate instructor solution.",
+  Lab: "Provide runnable starter files as code fences like javascript file=starter.js (simple file names, no paths), setup, ordered instructions, hints, checkpoints and a separate instructor solution.",
   Formative: "Write a formative assessment, feedback prompts, an answer key and rationale.",
   Summative: "Write a summative performance assessment, scoring guide, answer key and rationale.",
   Rubric: "Create a Markdown rubric table with criteria, performance levels and explicit links to learning outcomes.",
@@ -27,6 +31,7 @@ export function Materials(s: Studio) {
   );
   const [format, choose] = useState<keyof typeof formats>("Lab");
   const [request, ask] = useState("");
+  const [refresh, review] = useState<{ old: Entry; next: Entry }>();
   const [active, open] = useState<Entry>();
   const part = choices[index];
   const source = s.book.slice(part);
@@ -48,6 +53,7 @@ export function Materials(s: Studio) {
   }
   return (
     <>
+      <Bank s={s} source={source} />
       <p>Generate a separate resource from one lesson. Its source is tracked when the lesson changes.</p>
       <div className="wkrow">
         <select aria-label="Source lesson" value={index} onChange={(e) => set(+e.target.value)}>
@@ -91,6 +97,25 @@ export function Materials(s: Studio) {
               >
                 {i.name}
               </button>
+              {stale && owner && (
+                <button
+                  className="btn"
+                  disabled={s.guard.dirty}
+                  onClick={() =>
+                    s.run(async () => {
+                      const basis = s.book.slice(owner);
+                      const body = await s.draft(
+                        "Refresh this existing resource only where the source changed. Recheck all answers, citations and examples. Preserve format and private markings. " +
+                          i.name,
+                        JSON.stringify({ currentLesson: basis, resource: i.body }),
+                      );
+                      review({ old: i, next: create("Material", i.name, body, owner.path, basis) });
+                    })
+                  }
+                >
+                  Preview refresh
+                </button>
+              )}
               {stale ? "Source changed · review" : i.source ? "Linked" : "Library"} · {new Date(i.at).toLocaleString()}{" "}
               <button className="btn" onClick={() => download(i.name + ".md", i.body)}>
                 Download
@@ -98,9 +123,51 @@ export function Materials(s: Studio) {
             </article>
           );
         })}
+      {refresh && (
+        <article>
+          <DiffView before={refresh.old.body} after={refresh.next.body} />
+          <button
+            className="btn"
+            onClick={() =>
+              s.run(async () => {
+                await s.save(refresh.next);
+                open(refresh.next);
+                review(undefined);
+              })
+            }
+          >
+            Save refreshed copy
+          </button>
+          <button className="btn" onClick={() => review(undefined)}>
+            Discard
+          </button>
+        </article>
+      )}
       {active && (
         <>
           <h4>{active.name}</h4>
+          <button
+            className="btn"
+            onClick={() =>
+              s.run(async () => {
+                const res = await fetch("/api/slides", {
+                  method: "POST",
+                  headers: { "content-type": "application/json" },
+                  body: JSON.stringify({ markdown: active.body }),
+                });
+                if (!res.ok) throw Error((await res.json()).error);
+                download(active.name + ".pptx", await res.blob());
+              })
+            }
+          >
+            Download PowerPoint
+          </button>
+          <button
+            className="btn"
+            onClick={() => s.run(async () => download(active.name + ".zip", starters(edition(active.body, "Student"))))}
+          >
+            Download starter files
+          </button>
           <Markdown text={active.body} />
           <textarea
             aria-label="Edit resource"
@@ -134,12 +201,13 @@ export function Editions(s: Studio) {
   }, [s.text, mode, selected, s.items]);
   const content = adapt?.basis === stamp(base.body + mode) ? adapt.body : base.body;
   const publish = (body: string, name: string) =>
-    download(name + (mode === "LMS" ? ".zip" : ".md"), mode === "LMS" ? lmsPackage(body) : body);
+    s.run(async () => download(name + (mode === "LMS" ? ".zip" : ".md"), mode === "LMS" ? await lmsPackage(body) : body));
   return (
     <>
       <p>
-        Mark private sections with <code>{"{.instructor}"}</code> or <code>{"{.solution}"}</code>. Use <code>{"{.optional}"}</code> for
-        topics to omit in accelerated delivery. Inspect every preview for unmarked answers and private notes before distribution.
+        Mark private sections with <code>{"{.instructor}"}</code> or <code>{"{.solution}"}</code>. Use{" "}
+        <code>{"{.optional}"}</code> for topics to omit in accelerated delivery. Inspect every preview for unmarked answers and
+        private notes before distribution.
       </p>
       <select aria-label="Edition" value={mode} onChange={(e) => set(e.target.value)}>
         {editions.map((k) => (
@@ -160,9 +228,7 @@ export function Editions(s: Studio) {
             </label>
           </p>
         ))}
-      {mode === "LMS" && (
-        <p>IMS content package with a single text-based HTML page. Images, interactive assets and grade reporting are excluded.</p>
-      )}
+      {mode === "LMS" && <p>IMS content package with local raster images. Import graded QTI items separately from Materials.</p>}
       {base.error ? (
         <p role="alert">{base.error}</p>
       ) : (
@@ -235,8 +301,8 @@ function Timeline({ result }: { result: Result }) {
     <>
       <h4>Execution timeline · {Number(total.toPrecision(5))} s</h4>
       <p>
-        Equal-duration jobs in waves after one dispatch. The last wave can have idle cores. The formula for parallel time models perfectly
-        divisible work.
+        Equal-duration jobs in waves after one dispatch. The last wave can have idle cores. The formula for parallel time models
+        perfectly divisible work.
       </p>
       {Array.from({ length: Math.min(cores, tasks) }, (_, lane) => (
         <div className="wkrow" key={lane}>
@@ -244,7 +310,11 @@ function Timeline({ result }: { result: Result }) {
           <div className="prod-lane">
             <div style={{ width: (100 * delay) / total + "%" }} title={"Dispatch · " + delay + " s"} />
             {Array.from({ length: Math.ceil((tasks - lane) / cores) }, (_, wave) => (
-              <span key={wave} style={{ width: (100 * duration) / total + "%" }} title={"Starts at " + (delay + wave * duration) + " s"}>
+              <span
+                key={wave}
+                style={{ width: (100 * duration) / total + "%" }}
+                title={"Starts at " + (delay + wave * duration) + " s"}
+              >
                 {lane + 1 + wave * cores}
               </span>
             ))}
@@ -310,9 +380,10 @@ export function Experiment(s: Studio) {
   }
   return (
     <>
+      <CodeLab {...s} />
       <p>
-        Run arithmetic and unit-aware YAML formulas in a dedicated worker. Sweep a parameter, then click a bar to try that value. The
-        answer key follows the formulas.
+        Run arithmetic and unit-aware YAML formulas in a dedicated worker. Sweep a parameter, then click a bar to try that value.
+        The answer key follows the formulas.
       </p>
       <textarea aria-label="Experiment program" rows={7} value={program} onChange={(e) => code(e.target.value)} />
       <button className="btn" onClick={() => code(sample)}>
@@ -368,11 +439,16 @@ export function Experiment(s: Studio) {
           <p>
             <button
               className="btn"
-              onClick={() => s.run(() => s.save(create("Experiment", r.output, JSON.stringify({ program, input, output, expected }))))}
+              onClick={() =>
+                s.run(() => s.save(create("Experiment", r.output, JSON.stringify({ program, input, output, expected }))))
+              }
             >
               Save experiment
             </button>
-            <button className="btn" onClick={() => download("answer-key.md", r.values.map(([k, v]) => "- " + k + " = " + v).join("\n"))}>
+            <button
+              className="btn"
+              onClick={() => download("answer-key.md", r.values.map(([k, v]) => "- " + k + " = " + v).join("\n"))}
+            >
               Download key
             </button>
             <button className="btn btn-primary" onClick={() => s.run(async () => previewExperiment())}>

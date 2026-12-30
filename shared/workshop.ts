@@ -17,6 +17,7 @@ const key = z.string().regex(/^[\w-]{1,120}$/);
 export const stages = ["Teaching", "Practice", "Formative", "Summative"] as const;
 export type Stage = (typeof stages)[number];
 const linkSchema = z.object({
+  lessonId:z.string().max(500).optional(),sectionId:z.string().max(500).optional(),
   outcome: z.string().max(4000),
   owner: key,
   lesson: z.string().max(1000),

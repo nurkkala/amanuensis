@@ -1,3 +1,4 @@
+import {Consequences} from "./Consequences";
 import { FocusGraph, GraphDetails } from "./FocusGraph";
 import { useEffect, useMemo, useState } from "react";
 import type { WorkshopProps } from "./Workshop";
@@ -300,6 +301,7 @@ export function Changes(props: WorkshopProps) {
           </button>
         </div>
       )}
+      <Consequences s={props} before={checkpoint?.chapters??[]} now={[{id,order:state.order,markdown:state.savedText!,links:state.links},...state.members]}/>
       {checkpoint && !edits.length && <p>No tracked changes since the checkpoint.</p>}
       {edits.map(({ before, after, reasons, impacts }) => (
         <article key={(after ?? before)!.key}>

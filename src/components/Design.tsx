@@ -1,6 +1,7 @@
+import { Teaching } from "./Teaching";
 import { useMemo, useState } from "react";
 import { type Studio, create, Preview } from "./Production";
-import { minutes, moveLesson, partition, stamp, type Part } from "../lib/production";
+import { anchorHeadings, minutes, moveLesson, partition, stamp, type Part } from "../lib/production";
 import { chapterFromMarkdown, coverage } from "../lib/coverage";
 import { course, simulate, type Course } from "../lib/course";
 import { FocusGraph } from "./FocusGraph";
@@ -66,8 +67,8 @@ export function Canvas(s: Studio) {
   return (
     <>
       <p>
-        Drag a lesson onto another to place it before that lesson, or select it and use Move here. Estimates use 175 words/minute plus
-        activity time. Set explicit limits with a line such as “Duration: 45 min”.
+        Drag a lesson onto another to place it before that lesson, or select it and use Move here. Estimates use 175 words/minute
+        plus activity time. Set explicit limits with a line such as “Duration: 45 min”.
       </p>
       <div className="wkrow">
         <label>
@@ -77,6 +78,17 @@ export function Canvas(s: Studio) {
           {book.lessons.length} lessons · {book.lessons.reduce((n, p) => n + minutes(book, p).all, 0)} min
         </strong>
       </div>
+      <button
+        className="btn"
+        onClick={() => {
+          const next = anchorHeadings(book);
+          s.guard.dirty = next !== s.text;
+          set(next);
+        }}
+      >
+        Preview persistent heading IDs
+      </button>
+      <p>Apply IDs before confirming outcome links so they can follow renamed and moved sections.</p>
       <div className="prod-grid">
         {book.units.map((u) => (
           <section
@@ -229,9 +241,10 @@ export function Debug(s: Studio) {
   return (
     <>
       <p>
-        These are review leads. Choose a repair strategy to open an editable plan request. The plan shows affected passages before you
-        apply it.
+        These are review leads. Choose a repair strategy to open an editable plan request. The plan shows affected passages before
+        you apply it.
       </p>
+      <Teaching s={s} model={model} />
       {problem && (
         <article>
           {problem}
@@ -252,7 +265,9 @@ export function Debug(s: Studio) {
             <button
               className="btn"
               onClick={() =>
-                s.plan("Resolve this issue by changing teaching order or redistributing tasks. Update downstream references. " + msg)
+                s.plan(
+                  "Resolve this issue by changing teaching order or redistributing tasks. Update downstream references. " + msg,
+                )
               }
             >
               Restructure
@@ -285,13 +300,15 @@ export function Atlas(s: Studio) {
   }
   const terms = [...(model?.definitions.keys() ?? [])].filter((t) => t.includes(query.toLowerCase())).sort();
   const key = terms.includes(term) ? term : terms[0];
-  const hits = key ? (model?.steps.filter((p) => p.defines.has(key) || p.mentions.includes(key) || p.requires.includes(key)) ?? []) : [];
+  const hits = key
+    ? (model?.steps.filter((p) => p.defines.has(key) || p.mentions.includes(key) || p.requires.includes(key)) ?? [])
+    : [];
   const definitions = new Set(hits.map((p) => p.defines.get(key)).filter(Boolean));
   return (
     <>
       <p>
-        Index the local manuscript library, including unsaved text here. The index stays in this window. Compare different definitions
-        before assuming they disagree.
+        Index the local manuscript library, including unsaved text here. The index stays in this window. Compare different
+        definitions before assuming they disagree.
       </p>
       <button className="btn btn-primary" onClick={() => s.run(load)}>
         Index library

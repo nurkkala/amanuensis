@@ -49,7 +49,9 @@ export function memory(id: unknown) {
   if (typeof id !== "string" || !docExists(id)) return "";
   const saved = records(id);
   return (["Global", "Project", "Document"] as const)
-    .flatMap((scope) => saved[scope]?.items.filter((i) => i.kind === "Rule" && !i.disabled).map((i) => scope + " · " + i.body) ?? [])
+    .flatMap(
+      (scope) => saved[scope]?.items.filter((i) => i.kind === "Rule" && !i.disabled).map((i) => scope + " · " + i.body) ?? [],
+    )
     .join("\n")
     .slice(-8000);
 }
@@ -89,3 +91,45 @@ production.post(
     return { markdown: text };
   }, "Manuscript tools"),
 );
+
+const decision = z.enum(["Open", "Resolved", "Deferred", "Dismissed"]);
+const decisionMap = z.record(z.string().regex(/^[\da-z]{1,12}$/), decision);
+export function reviewDecisions(id: string, action?: unknown) {
+  if (!docExists(id)) throw Error("Unknown manuscript.");
+  const file = path.join(sidecarDir(id), "decisions.json");
+  const values = decisionMap.parse(JSON.parse(read(file) ?? "{}"));
+  if (action) {
+    const { key, status } = z.strictObject({ key: z.string().regex(/^[\da-z]{1,12}$/), status: decision }).parse(action);
+    values[key] = status;
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileAtomic(file, JSON.stringify(values));
+  }
+  return values;
+}
+production.get(
+  "/decisions/:id",
+  json(async (req) => reviewDecisions(String(req.params.id))),
+);
+production.post(
+  "/decisions/:id",
+  json(async (req) => reviewDecisions(String(req.params.id), req.body)),
+);
+
+import { findPandoc, run } from "../export/tools.js";
+import { tmpdir } from "node:os";
+production.post("/slides", async (req, res) => {
+  try {
+    const { markdown } = z.strictObject({ markdown: z.string().min(1).max(1500000) }).parse(req.body);
+    const tool = await findPandoc();
+    if (!tool || tool.tooOld) throw Error("Install Pandoc 3 or newer for PowerPoint.");
+    const output = await run(
+      tool.file,
+      ["--sandbox", "--from=markdown-raw_html-raw_tex-yaml_metadata_block", "--to=pptx", "--output=-"],
+      { cwd: tmpdir(), input: markdown, timeoutMs: 30000 },
+    );
+    if (output.code !== 0 || !output.stdout.length) throw Error("Could not create slides. Check the slide Markdown.");
+    res.type("application/vnd.openxmlformats-officedocument.presentationml.presentation").send(output.stdout);
+  } catch (e) {
+    res.status(400).json({ error: String(e) });
+  }
+});

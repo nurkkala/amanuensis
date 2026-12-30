@@ -52,6 +52,7 @@
     "marked": "^18.4.4",
     "mermaid": "^13.0.0",
     "pdfjs-dist": "^6.5.438",
+    "quickjs-emscripten": "^0.32.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "yaml": "^2.9.1",

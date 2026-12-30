@@ -11,7 +11,7 @@ function read(file: string) {
   if (!lstatSync(file).isFile()) throw Error("Expected a regular file.");
   return readFileSync(file, "utf8");
 }
-function membership(id: string) {
+export function membership(id: string) {
   const file = path.join(sidecarDir(id), "project.json");
   return existsSync(file) ? z.object({ project: z.string(), order: z.int() }).parse(JSON.parse(read(file))) : { project: "", order: 0 };
 }

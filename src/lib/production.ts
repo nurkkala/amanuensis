@@ -66,12 +66,29 @@ export function partition(markdown: string) {
     units: parts.filter((p) => p.kind === levelsAboveOutcomes()[0]),
   };
 }
+export function anchorHeadings(book: ReturnType<typeof partition>) {
+  return book.wrap(
+    book.parts
+      .map((p) =>
+        !p.depth
+          ? p.text
+          : p.text.replace(/^( {0,3}#{1,6} +)(.+)$/m, (line, lead, text) => {
+              const h = headingAttrs(text);
+              if (parseAttrs(h.attrs).id) return line;
+              const tag = "#am-" + crypto.randomUUID();
+              return lead + h.text + " " + (h.attrs ? h.attrs.replace("{", "{" + tag + " ") : "{" + tag + "}");
+            }),
+      )
+      .join(""),
+  );
+}
 export type Book = ReturnType<typeof partition>;
 export const stamp = (s: string) => hash(s.trim());
 export function validatePlan(plan: Plan, book: Book) {
   const seen = new Set<number>();
   for (const change of plan.edits) {
-    if (!book.parts[change.index] || seen.has(change.index)) throw Error("The plan has a missing or repeated section. Regenerate it.");
+    if (!book.parts[change.index] || seen.has(change.index))
+      throw Error("The plan has a missing or repeated section. Regenerate it.");
     seen.add(change.index);
   }
   return plan;
