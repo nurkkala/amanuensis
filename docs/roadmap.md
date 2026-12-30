@@ -107,3 +107,26 @@ The [writing desk](user-guide.md#the-writing-desk) is the default. The conversat
 - The desk can surface late prerequisites and differing definitions. Dismissals persist. Repeated short wording changes contribute to reviewable editorial preferences. Resume reopens the most recent thread.
 - Assessment coverage, learning pathways and change impact are available through conversation or task search. Dependencies are possible effects for review. Teaching and assessment links require confirmation.
 - Keep Classic available during evaluation. Test longer conversations, additional providers, screen readers and target LMS imports. Review the quality of teaching suggestions with instructors before treating the curriculum tools as validated.
+
+## Fourteen writing desk additions
+
+These are available on the writing desk. Enter the phrases in quotes in **Ask Amanuensis**. The [user guide](user-guide.md#the-writing-desk) covers the controls. The [Theory of Operation](thop/README.md) explains how each tool uses the manuscript.
+
+| # | Capability | Try it |
+|---|---|---|
+| 1 | Session continuity | Edit an explanation, reopen the document and look for **Last visit**. |
+| 2 | Proactive editing | Compare a specific disagreement or missing prerequisite in the current passage. |
+| 3 | Coordinated revisions | Ask to move an example into a lesson and update the affected exercises. Refine the proposed plan. |
+| 4 | Teaching conventions | Review a recurring edit and choose whether to save a rule. |
+| 5 | Cognitive load heatmap | “Concept load” shows the terms still awaiting practice. |
+| 6 | Curriculum debugger | “Curriculum debugger” checks cycles, unused concepts, evidence and order. |
+| 7 | What-if planning | “What-if planning” lets you drag a lesson and inspect the resulting warnings. |
+| 8 | Student simulation | “Simulate this lab” previews the student reading and asks a model to attempt the task. |
+| 9 | Assessment quality | “Assessment quality” compares reasoning, content and criteria. |
+| 10 | Live calculations | “Live calculations” recalculates linked lines, chart values and the answer key. |
+| 11 | Contradictions | “Contradictions” compares local wording and offers a model review with checked quotations. |
+| 12 | Evidence propagation | “Evidence propagation” traces numerical changes and possible conclusions since a checkpoint. |
+| 13 | Manuscript history | “Replay history” follows a section or phrase across saved versions. |
+| 14 | Editorial roundtable | “Editorial roundtable” convenes reviewers, lets one question another and records your decision. |
+
+Start with [the five course checks](user-guide.md#test-a-lesson-before-teaching-it) on a copy of Relational Database Design. A useful next evaluation is to compare the findings with what actual learners do in the lab.

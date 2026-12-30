@@ -28,3 +28,19 @@ test("a coordinated request waits for approval and accepts feedback on a plan", 
   expect(JSON.stringify(calls[1])).toContain("previousPlan");
   await expect(page.locator(".ProseMirror").first()).toContainText("Keys are unique.");
 });
+
+test("returning to a document remembers the last passage locally", async ({ request, page }) => {
+  const { id } = await (await request.post("/api/docs", { data: { title: "Return", mode: "technical" } })).json();
+  await request.put("/api/docs/" + id, {
+    data: { markdown: "# Intro\n\nAn introduction.\n\n# Second\n\nA longer explanation." },
+  });
+  await page.goto("/?doc=" + id);
+  const doc = page.locator(".ProseMirror").first();
+  await doc.getByText("A longer explanation.").click();
+  await expect(page.locator(".companion h2").first()).toContainText("Second");
+  await page.reload();
+  await doc.getByText("An introduction.").click();
+  await expect(page.locator(".desk-thought")).toContainText("Last visit");
+  await page.getByRole("button", { name: /Return to passage/ }).click();
+  await expect(page.locator(".companion h2").first()).toContainText("Second");
+});

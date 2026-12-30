@@ -196,7 +196,7 @@ export default function Companion({ editor, id, send, stop }: Props) {
   const [threadId, begin] = useState("");
   const [privateOpened, openPrivate] = useState(false);
 
-  const [snapshot, update] = useState("");
+  const [snapshot, update] = useState(() => sync.id === id ? currentMarkdown() : "");
   const log = useRef<HTMLDivElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   const curriculum = meta.mode === "curriculum";
@@ -260,7 +260,7 @@ export default function Companion({ editor, id, send, stop }: Props) {
     return buildAtlas(steps, false, recurring);
   }, [steps]);
   const here = steps.find((s) => s.heading === heading);
-  const resume = useContinuity(id, steps, here);
+  const resume = useContinuity(id, steps, heading);
   const choices = useStore(app, (s) => s.accepted);
   const recurring = useMemo(() => conventions(choices, messages)[0], [choices, messages]);
   const [returned, finishResume] = useState(false);

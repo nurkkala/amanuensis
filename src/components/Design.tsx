@@ -16,7 +16,12 @@ function graph(s: Studio, text: string) {
 }
 function gaps(model: Course) {
   return simulate(model, model.steps.length - 1, "").challenges.map(
-    (g) => g.step.title + " uses “" + g.term + "” " + (g.definition ? "before " + g.definition.title : "without a definition"),
+    (g) =>
+      g.step.title +
+      " uses “" +
+      g.term +
+      "” " +
+      (g.definition ? "before " + g.definition.title : "without a definition"),
   );
 }
 export function Canvas(s: Studio) {
@@ -29,15 +34,15 @@ export function Canvas(s: Studio) {
   const [drag, grab] = useState(-1);
   const selected = book.parts[picked];
   const issues = gaps(model);
-  const original=useMemo(()=>gaps(graph(s,s.text).model),[s]);
-  const [past,remember]=useState<string[]>([]);
-  function move(dest: Part, before?: Part, source?:Part) {
+  const original = useMemo(() => gaps(graph(s, s.text).model), [s]);
+  const [past, remember] = useState<string[]>([]);
+  function move(dest: Part, before?: Part, source?: Part) {
     try {
-      const active = source??book.parts[drag >= 0 ? drag : picked];
+      const active = source ?? book.parts[drag >= 0 ? drag : picked];
       if (!active) return;
       const moved = moveLesson(book, active, dest, before);
       s.guard.dirty = moved !== s.text;
-      if(moved!==text)remember([...past.slice(-19),text]);
+      if (moved !== text) remember([...past.slice(-19), text]);
       set(moved);
       pick(-1);
       grab(-1);
@@ -70,17 +75,32 @@ export function Canvas(s: Studio) {
     : [];
   return (
     <>
-      <SequenceGraph id={s.id} book={book} move={move} original={original} issues={issues} undo={past.length?()=>{
-        const prev=past.at(-1)!;
-        remember(past.slice(0,-1));set(prev);pick(-1);s.guard.dirty=prev!==s.text;
-      }:undefined}/>
+      <SequenceGraph
+        id={s.id}
+        book={book}
+        move={move}
+        original={original}
+        issues={issues}
+        undo={
+          past.length
+            ? () => {
+                const prev = past.at(-1)!;
+                remember(past.slice(0, -1));
+                set(prev);
+                pick(-1);
+                s.guard.dirty = prev !== s.text;
+              }
+            : undefined
+        }
+      />
       <p>
-        Drag a lesson onto another to place it before that lesson, or select it and use Move here. Estimates use 175 words/minute
-        plus activity time. Set explicit limits with a line such as “Duration: 45 min”.
+        Drag a lesson onto another to place it before that lesson, or select it and use Move here. Estimates use 175
+        words/minute plus activity time. Set explicit limits with a line such as “Duration: 45 min”.
       </p>
       <div className="wkrow">
         <label>
-          Lesson budget <input type="number" min="1" value={budget} onChange={(e) => limit(Math.max(1, +e.target.value))} /> min
+          Lesson budget{" "}
+          <input type="number" min="1" value={budget} onChange={(e) => limit(Math.max(1, +e.target.value))} /> min
         </label>
         <strong>
           {book.lessons.length} lessons · {book.lessons.reduce((n, p) => n + minutes(book, p).all, 0)} min
@@ -133,7 +153,9 @@ export function Canvas(s: Studio) {
                   </button>
                   <small>
                     {timing.all} min{" "}
-                    {timing.estimate > (timing.explicit ? timing.all : budget) || timing.all > budget ? " · Over budget" : ""}
+                    {timing.estimate > (timing.explicit ? timing.all : budget) || timing.all > budget
+                      ? " · Over budget"
+                      : ""}
                     {!hasOutcomes ? " · Missing outcomes" : ""}
                   </small>
                   {selected && selected !== l && (
@@ -200,7 +222,8 @@ export function Canvas(s: Studio) {
         className="btn"
         onClick={() => {
           s.guard.dirty = false;
-          remember([]);set(s.text);
+          remember([]);
+          set(s.text);
           pick(-1);
         }}
       >
@@ -214,7 +237,8 @@ export function Canvas(s: Studio) {
             className="btn"
             onClick={() => {
               s.guard.dirty = false;
-              remember([]);set(i.body);
+              remember([]);
+              set(i.body);
               pick(-1);
             }}
           >
@@ -229,7 +253,7 @@ export function Debug(s: Studio) {
   const { model, map } = useMemo(() => graph(s, s.text), [s]);
   const rows = map.rows.filter((r) => r.outcome.chapter.id === s.id);
   const diagnostics = [
-    ...faults(model).map(({step,message})=>step.section+" · "+message),
+    ...faults(model).map(({ step, message }) => step.section + " · " + message),
     ...gaps(model),
     ...rows.flatMap((r) =>
       [...r.warnings, ...(r.gaps.length ? ["No confirmed " + r.gaps.join(", ")] : [])].map(
@@ -250,8 +274,8 @@ export function Debug(s: Studio) {
   return (
     <>
       <p>
-        These are review leads. Choose a repair strategy to open an editable plan request. The plan shows affected passages before
-        you apply it.
+        These are review leads. Choose a repair strategy to open an editable plan request. The plan shows affected
+        passages before you apply it.
       </p>
       <Teaching s={s} model={model} />
       {problem && (
@@ -267,7 +291,9 @@ export function Debug(s: Studio) {
           <div className="wkrow">
             <button
               className="btn"
-              onClick={() => s.plan("Address this issue in place with the smallest local clarification or activity. " + msg)}
+              onClick={() =>
+                s.plan("Address this issue in place with the smallest local clarification or activity. " + msg)
+              }
             >
               Local repair
             </button>
@@ -275,7 +301,8 @@ export function Debug(s: Studio) {
               className="btn"
               onClick={() =>
                 s.plan(
-                  "Resolve this issue by changing teaching order or redistributing tasks. Update downstream references. " + msg,
+                  "Resolve this issue by changing teaching order or redistributing tasks. Update downstream references. " +
+                    msg,
                 )
               }
             >

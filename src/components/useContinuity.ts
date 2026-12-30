@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { bookmark, nextPassage, type Bookmark } from "../lib/continuity";
-import type { Step } from "../lib/course";
+import { course, type Step } from "../lib/course";
+import { sync, currentMarkdown } from "../lib/saving";
 import { z } from "zod";
 
 const schema = z.object({
@@ -9,7 +10,7 @@ const schema = z.object({
   changes: z.array(z.string()),
   marks: z.record(z.string(), z.string()),
 });
-export function useContinuity(id: string, steps: Step[], here?: Step) {
+export function useContinuity(id: string, steps: Step[], heading: number) {
   const key = "am-spot-" + id;
   const [prior] = useState(() => {
     try {
@@ -20,24 +21,37 @@ export function useContinuity(id: string, steps: Step[], here?: Step) {
   });
   const latest = useRef<Bookmark | undefined>(undefined);
   useEffect(() => {
-    if (!steps.length) return;
+    const here = steps.find((s) => s.heading === heading);
     // Keep only positions and fingerprints. Track edits made during this visit separately.
-    const next = bookmark(steps, here, latest.current ?? (prior && { ...prior, changes: [] }));
-    latest.current = next;
+    const last = latest.current ?? (prior && { ...prior, changes: [] });
+    if (steps.length) latest.current = bookmark(steps, here, last);
+    function leaving() {
+      // A tab can close during the debounce interval after an edit.
+      if (sync.id === id) {
+        const fresh = course([{ id, markdown: currentMarkdown(), order: 0, links: [] }]).steps;
+        if (fresh.length)
+          latest.current = bookmark(
+            fresh,
+            fresh.find((s) => s.heading === heading),
+            latest.current ?? last,
+          );
+      }
+      save();
+    }
     function save() {
       try {
-        localStorage.setItem(key, JSON.stringify(next));
+        if (latest.current) localStorage.setItem(key, JSON.stringify(latest.current));
       } catch {
         /* Reading remains available without storage. */
       }
     }
     const timer = setTimeout(save, 800);
-    window.addEventListener("pagehide", save);
+    window.addEventListener("pagehide", leaving);
     return () => {
       clearTimeout(timer);
-      window.removeEventListener("pagehide", save);
+      window.removeEventListener("pagehide", leaving);
     };
-  }, [steps, here, key, prior]);
+  }, [steps, heading, key, prior, id]);
   useEffect(
     () => () => {
       try {

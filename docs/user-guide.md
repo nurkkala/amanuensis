@@ -6,7 +6,7 @@ The editor and document store run on your machine. **Claude and Codex send promp
 
 [Private curriculum planning and cloud approval](#private-curriculum-planning-and-cloud-approval)
 
-**[Start with the writing desk](#the-writing-desk)** · [Inspect model activity](#activity) · [Theory of Operation](thop/README.md)
+**[Start with the writing desk](#the-writing-desk)** · [Test a lesson](#test-a-lesson-before-teaching-it) · [New tools](roadmap.md#fourteen-writing-desk-additions) · [Inspect model activity](#activity) · [Theory of Operation](thop/README.md)
 
 The writing desk opens by default. **Classic** in the toolbar opens the older interface for the same manuscript. Instructions that mention the Write, Explore, Review or Publish sidebar tabs, Trace, or Evidence map describe Classic. In the writing desk, use **Find a task** (⌘⇧P) to reach individual tools by name.
 
@@ -143,11 +143,21 @@ Open the sample and type any of these requests in **Ask Amanuensis**. Opening a 
 
 1. Ask for **concept load**. Select a dark tile to see the terms students have encountered and which ones still await practice. Look for a short exercise that could clear several of them. A higher score is a reason to read the passage again.
 2. Open the **curriculum debugger**. Follow circular prerequisites through the named passages. Check for unused definitions, assessments scheduled before practice, and outcomes with teaching but no confirmed assessment. Check existing links before adding content.
-3. Try **what-if planning**. Drag *Give every fact a home* onto *Two artists, one name* to put it first. Check the new warnings about grain and primary keys. Drag onto **Drop at end** to append to a unit. Alternatively, select a lesson card and use **Move here**. **Undo move** reverses the last move. **Reset layout** returns to the manuscript. **Save layout** keeps a local alternative. Applying the preview changes the manuscript.
+3. Try **what-if planning**. Drag *Give every fact a home* onto *Two artists, one name* to put it first. Check the new warnings about grain and primary keys. Select either lesson to isolate its arrows and read the terms below the graph. Drag onto **Drop at end** to append to a unit. Alternatively, select a lesson card and use **Move here**. **Undo move** reverses the last move. **Reset layout** returns to the manuscript. **Save layout** keeps a local alternative. Applying the preview changes the manuscript.
 4. Open **assessment quality** and compare the first exit ticket with the outcome asking students to defend a key. A check mark means you confirmed the link. Switching outcomes here only changes the comparison. Read the verbs, topic words and scoring cues. Could a learner earn full credit without defending the choice? **Request a second reading** asks a model to test that possibility.
 5. Ask **simulate this lab**. Choose *Resolve the packing slip*, describe your learner and inspect the student reading. Earlier chapters and the current chapter through the task can include outcomes written in the manuscript. Check for private text and unmarked answers. **Try lab** sends the reading and profile to the selected model. It asks for a step-by-step attempt and the first unsupported instruction. Verify any claimed blocker against the reading before planning a clarification.
 
+In this preview the dashed arrow points up because students now need grain and primary keys before the lesson that introduces them. The third warning comes from a mention of “candidate key”. The graph draws declared prerequisites. The warning list also includes inferred uses.
+
+![Reordering the first two gallery lessons creates three warnings and an upward red arrow.](images/lesson-order-preview.png)
+
 ## Saving, history and trash
+
+### Replay a passage
+
+Type **replay history** beside your manuscript. Choose a section to follow it with its children. A persistent heading ID lets the replay follow renames. Without one, a renamed heading can appear to disappear. For an idea that moves across sections, enter a phrase such as “primary key”. The search matches literal wording, ignoring capitalization.
+
+Use **Earlier**, **Later**, the slider or **Play history**. The comparison below each passage shows what changed since the previous distinct version. Replay starts with up to 30 saved versions plus the current draft. Include older versions as needed. To restore an entire document, use History.
 
 ### Saving
 
@@ -754,13 +764,19 @@ Use **Why these connections?** for the source of each link. **Check introduction
 
 To make a connection explicit, put `Foreign key means a reference to a key in another table.` or `Foreign key: a reference to a key in another table.` on its own line. Add `Requires: primary key, cardinality` to a section that needs those concepts. Atlas recognizes simple plurals and selected bold definitions. It skips fenced code. Search and graph navigation use no model. If definitions differ, **Compare definitions** sends the selected definitions, titles and manuscript context to the configured writer under the usual release controls.
 
+Type **live calculations** to open Experiments. Try a program with `tasks: 2` and `total: tasks * 6` on separate lines. In your manuscript, use `Try {{tasks}} jobs.` in an exercise, `Result = {{total}}` in the answer key and `{{total|number}}` for a numeric chart value. Move the slider to four tasks. **Live manuscript** shows the updated lines, including the result of 24. Ordinary code stays literal. **Reset sweep** returns to the program. **Use this value** updates the program in the tool. Only applying the manuscript preview saves those variables to the document.
+
 **Experiments** runs the variable language in a dedicated browser worker with a timeout. It supports arithmetic expressions, named variables and units. The separate **Programming lab** runs synchronous JavaScript in a QuickJS WebAssembly worker. Implement `solve`, enter JSON test cases with primitive inputs and expected answers and click **Run tests**. No host APIs are provided. The worker limits runtime and memory. Save your code and cases with **Save lab**. Python and shell scripts are unsupported. Select an input and output, sweep values, select **Use this value**, and compare the answer key with the expected value in base units. The processor example illustrates equal-duration jobs scheduled in waves. Its timeline includes idle capacity in the final wave. Its formula assumes divisible work. These estimates can differ. **Save experiment** stores the program and settings. **Preview manuscript variables** proposes replacing the variable block and shows how dependent passages recalculate.
 
 #### Review
 
+Type **contradictions** for a local list of conflicting numbers and opposed statements. **Compare meanings** asks a model to look for conflicts that use different terminology. This includes the whole manuscript and its context. The desk hides pairs whose excerpts fail to match the specified passages uniquely. Read both excerpts and check whether they apply under the same conditions. A quotation can be accurate while the interpretation is wrong.
+
 **Debug** checks for missing or late prerequisites, unlinked activities, outcome gaps, changed links, timing concerns and calculation errors. A topic mentioned in an introduction can produce a warning. Choose **Local repair** or **Restructure** and edit the proposed request before sending it. Correct invalid formulas in Variables. Expand **Concept load** to review unfamiliar term density, prerequisite depth and spikes. Preview an inferred requirement or request a refresher. **Reverse outline** pairs intent notes and learning outcomes with paragraph openings. Ask for comparison by instructional function or evaluate two repair strategies before drafting a plan.
 
 **Profiles** lets you create a reader, select several readers, choose a stopping point and compare simulated attempts. Inspect the student text before sending. Each attempt uses the profile, task, earlier chapters in project order and student text up to the stopping point. It omits the normal outline and editorial context. Model responses can still draw on pretrained knowledge. Treat them as hypotheses for classroom testing. Completed comparisons are saved with this manuscript. The optional carry-forward setting includes up to four prior responses by the same profile at earlier stops whose student text still matches. Simulated mistakes can persist until a later explanation addresses them.
+
+Type **editorial roundtable** to open Debate. Choose the reading, select roles and optionally give each a different model. Even a section discussion includes manuscript context. One reviewer’s words can reach another provider. Check each external request. After the opening discussion choose a challenger and respondent, then **Hear both sides**. These two calls are separate from the opening round. Write your own conclusion and choose **Save decision locally**. The decision joins the transcript without another model request. If you subsequently submit the transcript for more discussion or revisions, it can include that decision.
 
 **Debate** requests independent critiques from the chosen reviewers. Each then responds to the first round. A moderator groups related arguments and distinguishes differences in emphasis from disagreement. Enter a challenge and choose **Ask** beside an individual reviewer to continue a saved discussion. With two reviewers this takes five model calls. A follow-up challenge can include the prior discussion. Reviewers receive manuscript text. The moderator receives the discussion. Choose **Prepare revisions** to convert a decision record into a request for a plan.
 
@@ -772,7 +788,7 @@ The LMS download is an IMS content package containing a manifest and one sanitiz
 
 **Persistence.** Back up the Markdown and the hidden `documents/.amanuensis/` directory together. Each manuscript's plans, profiles, materials, experiments, layouts, editions, discussions and document rules are stored in its `production.json`. Also back up `data/editorial.json` and `data/projects/` for global and project rules. **Download records** exports a private JSON copy including instructor material and rules. Private units are excluded from that download and remain in the local sidecar. Keep it separate from student downloads. If another tab has saved a newer version, copy your pending edits, reopen Trace and reconcile the changes.
 
-**Changes** compares the current course with a saved checkpoint. It matches changed numeric table cells by section, column headers and unique first-column labels. Inspect occurrences of the old value across chapters, including statements of conclusions. Preview individual corrections in the current manuscript. This is a text match. It cannot establish causation or infer arbitrary mathematical relationships. Use Variables for derived values. The figure refresh queue opens tracked diagrams with changed or missing sources in Figure Studio. After revising a figure, use **Compare with the saved figure** to see both versions before applying the change.
+**Changes** compares the current course with a saved checkpoint. It matches changed numeric table cells by section, column headers and unique first-column labels. Ask for **evidence propagation**. Follow **Repeats** arrows to occurrences of the old value and **May affect** arrows to likely conclusions. These include comparisons naming the row and conclusions following a match. Tick individual matches in the current manuscript and choose **Preview selected corrections** to check them together. Rewrite conclusions by hand. This search uses text cues. It cannot establish causation or infer arbitrary mathematical relationships. Use Variables for derived values. The figure refresh queue opens tracked diagrams with changed or missing sources in Figure Studio. After revising a figure, use **Compare with the saved figure** to see both versions before applying the change.
 
 ### Choose a review tool
 

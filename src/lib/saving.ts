@@ -280,7 +280,16 @@ export async function openDocument(editor: Editor, id: string): Promise<boolean>
     lastNotes = notesText(editor);
   }
   safety.set({ recovery: drafts[0] ?? null });
-  editor.commands.focus("start");
+  // showFresh already positioned the cursor. A deferred Tiptap focus can steal
+  // the first keystrokes from a question typed while the document opens.
+  const target = document.activeElement;
+  requestAnimationFrame(() => {
+    if (turn !== opening || editor.isDestroyed || sync.id !== id) return;
+    const active = document.activeElement;
+    if (active !== document.body && (active !== target || active?.matches("textarea,input,select,[contenteditable]"))) return;
+    editor.view.focus();
+    editor.commands.scrollIntoView();
+  });
   watcher.attach(editor);
   return true;
 }

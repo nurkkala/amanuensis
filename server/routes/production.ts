@@ -2,7 +2,7 @@ import { Router } from "express";
 import { existsSync, lstatSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
-import { journal, saveEntry, generation, planSchema, type Scope, type Records, type Journal } from "../../shared/production.js";
+import { journal, saveEntry, generation, planSchema, claimSchema, type Scope, type Records, type Journal } from "../../shared/production.js";
 import { docExists, sidecarDir, revision } from "../docs.js";
 import { writeFileAtomic } from "../fs-safe.js";
 import { DATA_DIR, backendFor } from "../settings.js";
@@ -101,6 +101,10 @@ production.post(
       effort: "high" as const,
       web: false,
     };
+    if (operation === "claims") {
+      const result = await writer.generateJson({ ...options, name: "claim_pairs", schema: claimSchema });
+      return claimSchema.parse(result.data);
+    }
     if (operation === "plan") {
       const result = await writer.generateJson({ ...options, name: "revision_plan", schema: planSchema });
       return planSchema.parse(result.data);

@@ -83,6 +83,11 @@ export function localTask(text: string) {
     .toLowerCase()
     .replace(/^(?:please )?(?:(?:show|open|view|check|trace|map|graph|visualize)(?: me)? (?:the |my )?)?/, "")
     .replace(/[.?!]+$/, "");
+  if (/^(?:replay(?: (?:passage |lesson )?history)?|manuscript time travel|time travel)$/.test(query)) return "Replay";
+  if (/^(?:contradictions?|contradiction detection|find contradictions|conflicting claims)$/.test(query))return "Contradictions";
+  if (/^(?:experiments|live calculations|living computational documents?)$/.test(query))return "Experiments";
+  if (/^(?:evidence propagation|table changes|changed numbers)$/.test(query))return "Changes";
+  if (/^(?:(?:editorial )?round ?table|debate)$/.test(query))return "Debate";
   if (/^(?:concept load|(?:cognitive load ?)?heat ?map|cognitive load)$/.test(query)) return "Concept load";
   if (/^(?:assessment quality(?: analysis)?|assess this assessment)$/.test(query)) return "Assessment quality";
   if (/^(?:(?:simulate|try|attempt) (?:a |this |the )?(?:lab|exercise)|(?:adversarial )?student simulation)$/.test(query)) return "Try a lab";

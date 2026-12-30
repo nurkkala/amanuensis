@@ -1,8 +1,40 @@
 import { useMemo, useState } from "react";
-import { Background, Controls, MarkerType, ReactFlow, type Node, type Edge } from "@xyflow/react";
+import {
+  Background,
+  Controls,
+  MarkerType,
+  ReactFlow,
+  Handle,
+  Position,
+  type NodeProps,
+  type Node,
+  type Edge,
+} from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import type { Book, Part } from "../lib/production";
 import { sequence } from "../lib/curriculumReview";
+
+function LessonNode({ data }: NodeProps) {
+  return (
+    <>
+      {String(data.label)}
+      {Object.values(Position).map((side) => (
+        <span key={side}>
+          {(["source", "target"] as const).map((type) => (
+            <Handle
+              key={type}
+              type={type}
+              position={side}
+              id={type + side}
+              style={{ opacity: 0, pointerEvents: "none" }}
+            />
+          ))}
+        </span>
+      ))}
+    </>
+  );
+}
+const nodeTypes = { lesson: LessonNode };
 
 export function SequenceGraph({
   id,
@@ -20,9 +52,13 @@ export function SequenceGraph({
   undo?: () => void;
 }) {
   const [attempt, reset] = useState(0);
+  const [focus, pick] = useState<Part>();
   const routes = useMemo(() => sequence(book, id), [book, id]);
   if (!book.units.length || !book.lessons.length) return null;
+  const selected = focus && book.lessons.includes(focus) ? focus : undefined;
+  const visible = selected ? routes.filter((r) => r.from === selected || r.to === selected) : routes;
   const nodes: Node[] = [];
+  const column = new Map<number, number>();
   const targets: { unit: Part; before?: Part; x: number; y: number }[] = [];
   for (const [col, unit] of book.units.entries()) {
     const lessons = book.lessons.filter((l) => l.index > unit.index && l.index < unit.end);
@@ -38,15 +74,22 @@ export function SequenceGraph({
     for (let i = 0; i <= lessons.length; i++) {
       const before = lessons[i],
         y = 82 + i * 106;
+      if (before) column.set(before.index, col);
       targets.push({ unit, before, x, y });
       nodes.push({
+        type: before ? "lesson" : "default",
         id: before ? String(before.index) : "end" + unit.index,
         position: { x, y },
         data: { label: before?.title ?? "Drop at end" },
         draggable: !!before,
         style: {
           width: 228,
-          fontSize: 14,
+          fontSize: 16,
+          padding: 10,
+          textAlign: "center",
+          border: "1px solid var(--line-2)",
+          borderRadius: 8,
+          outline: before && before === selected ? "4px solid #d58420" : undefined,
           borderStyle: before ? "solid" : "dashed",
           background: "var(--paper)",
           color: "var(--ink)",
@@ -54,15 +97,21 @@ export function SequenceGraph({
       });
     }
   }
-  const edges: Edge[] = routes.map(({ from, to, terms }) => {
+  const edges: Edge[] = visible.map(({ from, to, terms }) => {
     const late = from.index > to.index;
+    const across = column.get(to.index)! - column.get(from.index)!;
+    const out = across > 0 ? Position.Right : across < 0 ? Position.Left : late ? Position.Top : Position.Bottom;
+    const into = across > 0 ? Position.Left : across < 0 ? Position.Right : late ? Position.Bottom : Position.Top;
     const color = late ? "#bd432f" : "#277675";
     return {
       id: from.index + "-" + to.index,
       source: String(from.index),
+      sourceHandle: "source" + out,
+      targetHandle: "target" + into,
+      type: Math.abs(across) > 1 ? "smoothstep" : "default",
       target: String(to.index),
-      label: [...terms].join(", "),
-      style: { stroke: color, strokeWidth: 2, strokeDasharray: late ? "6 3" : undefined },
+      ariaLabel: from.title + " → " + to.title + " · " + [...terms].join(", "),
+      style: { stroke: color, strokeWidth: late ? 3 : 2, strokeDasharray: late ? "6 3" : undefined },
       markerEnd: { type: MarkerType.ArrowClosed, color },
     };
   });
@@ -73,18 +122,35 @@ export function SequenceGraph({
       <h4>Try a different order</h4>
       <p>
         Drag a lesson onto its new neighbor to insert it before that lesson. Arrows run from a definition to a lesson
-        requiring it. Dashed red arrows point back to earlier uses. Only the preview changes.
+        requiring it. Dashed red arrows point back to earlier uses. Select a lesson to isolate its connections.
       </p>
-      <div style={{ height: 405 }}>
+      <label>
+        Connections{" "}
+        <select value={selected?.index ?? -1} onChange={(e) => pick(book.parts[+e.target.value])}>
+          <option value={-1}>All lessons</option>
+          {book.lessons.map((l) => (
+            <option key={l.index} value={l.index}>
+              {l.title}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div style={{ height: 355, paddingInline: 8 }}>
         <ReactFlow
-          key={JSON.stringify([attempt, nodes.map((n) => [n.id, n.data.label instanceof Object ? "" : n.data.label])])}
+          key={JSON.stringify([attempt, selected?.index, book.lessons.map((l) => [l.index, l.path])])}
+          onNodeClick={(_, node) => {
+            const p = book.parts[Number(node.id)];
+            if (p) pick(p === selected ? undefined : p);
+          }}
+          onPaneClick={() => pick(undefined)}
+          nodeTypes={nodeTypes}
           defaultNodes={nodes}
           edges={edges}
           nodesConnectable={false}
           deleteKeyCode={null}
           fitView
           minZoom={0.15}
-          fitViewOptions={{ padding: 0.1, maxZoom: 1.12 }}
+          fitViewOptions={{ padding: 0.16, maxZoom: 1.12 }}
           zoomOnScroll={false}
           preventScrolling={false}
           onNodeDragStop={(_, node) => {
@@ -96,7 +162,7 @@ export function SequenceGraph({
             reset((a) => a + 1);
           }}
         >
-          <Controls showInteractive={false} />
+          <Controls orientation="horizontal" position="bottom-center" showInteractive={false} />
           <Background />
         </ReactFlow>
       </div>
@@ -116,9 +182,9 @@ export function SequenceGraph({
           <p key={"-" + w}>Cleared · {w}</p>
         ))}
       </div>
-      <details>
-        <summary>Lesson dependencies · {routes.length}</summary>
-        {routes.map(({ from, to, terms }) => (
+      <details key={selected?.index ?? -1} open={!!selected}>
+        <summary>Lesson dependencies · {visible.length}</summary>
+        {visible.map(({ from, to, terms }) => (
           <p key={from.index + "-" + to.index}>
             {from.title} → {to.title} · {[...terms].join(", ")}
             {from.index > to.index && " · Used too early"}

@@ -32,6 +32,11 @@ def sequence(name,roles,events):
 
 packages=[("shared","shared","Defines file formats, request shapes, and curriculum rules."),("server","server","Checks permissions and revisions, calls models, and writes files."),("editor","src/editor","Translates Markdown and tracks passages through edits."),("desk","src/components","Presents selections, model replies, diagrams, and decisions.")]
 def draw():
+    picture("propagation",252,"An input drives a calculation. A changed measurement prompts a separate review.",
+      text(380,28,"Calculated values",True)+box(120,68,"4 tasks")+line(212,68,286,68)+box(380,68,"tasks × 6")+line(472,68,547,68)+box(640,68,"24 units")+
+      text(380,139,"Possible consequences",True)+box(120,184,"10 ms → 30 ms")+line(212,184,286,184)+box(380,184,"Old value in text")+line(472,184,547,184,True)+box(640,184,"Conclusion")+
+      text(380,233,"The author reviews the match and decides whether the conclusion still holds."))
+
     picture("trial",211,"Only earlier student reading and the selected task enter the simulation.",
       box(120,45,"Earlier reading")+box(380,45,"Chosen task")+box(640,45,"Later sections")+
       line(120,69,240,115)+line(380,69,320,115)+box(278,140,"Student edition",202)+

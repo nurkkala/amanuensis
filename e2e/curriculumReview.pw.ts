@@ -43,13 +43,30 @@ test("dragging a lesson changes warnings only in the what-if preview", async ({ 
   await input.press("Enter");
   const graph = page.getByLabel("Lesson sequence", { exact: true });
   const nodes = graph.locator(".react-flow__node");
-  await expect(graph.locator(".react-flow__edge").first()).toBeVisible();
+  // Vertical SVG paths have zero bounding-box width even when painted.
+  const arrow = graph.locator(".react-flow__edge-path").first();
+  await expect(arrow).toHaveAttribute("marker-end", /url/);
+  await expect.poll(() => arrow.evaluate((p) => (p as SVGPathElement).getTotalLength())).toBeGreaterThan(5);
+  await expect(arrow).toHaveCSS("stroke", "rgb(39, 118, 117)");
   const one = nodes.filter({ hasText: "Two artists, one name" }),
     two = nodes.filter({ hasText: "Give every fact a home" });
+  await graph.getByRole("combobox").selectOption({ label: "Give every fact a home" });
+  await expect(graph.locator("details")).toContainText("grain, primary key");
+  await graph.getByRole("combobox").selectOption({ label: "All lessons" });
   await graph.scrollIntoViewIfNeeded();
-  await two.dragTo(one,{steps:15});
+  await two.dragTo(one, { steps: 15 });
   await expect(graph.getByText("Undo move")).toBeVisible();
   await expect(graph).toContainText("New ·");
+  const reversed = graph.locator(".react-flow__edge[aria-label*='grain, primary key'] .react-flow__edge-path");
+  await expect(reversed).toHaveCSS("stroke", "rgb(189, 67, 47)");
+  await expect
+    .poll(() =>
+      reversed.evaluate((el) => {
+        const p = el as SVGPathElement;
+        return p.getPointAtLength(p.getTotalLength()).y - p.getPointAtLength(0).y;
+      }),
+    )
+    .toBeLessThan(0);
   await graph.getByText("Undo move").click();
   await expect(graph).toContainText("0 new");
 });

@@ -1,4 +1,5 @@
-import { Heatmap,Quality,LabTrial } from "./CurriculumReview";
+import { Replay, Contradictions } from "./ReviewHistory";
+import { Heatmap, Quality, LabTrial } from "./CurriculumReview";
 import { conventions } from "../lib/continuity";
 import { ProjectEdits } from "./ProjectEdits";
 import { useEffect, useMemo, useState } from "react";
@@ -18,9 +19,13 @@ import { Profiles, Debate } from "./Readers";
 import "../styles/production.css";
 
 export const tools = [
+  "Replay",
+  "Contradictions",
   "Revisions",
   "Memory",
-  "Concept load","Try a lab","Assessment quality",
+  "Concept load",
+  "Try a lab",
+  "Assessment quality",
   "Debug",
   "Canvas",
   "Materials",
@@ -118,7 +123,23 @@ export function Production(props: WorkshopProps & { tool: Tool }) {
   }
   const Body = task
     ? Revisions
-    : { "Concept load":Heatmap,"Try a lab":LabTrial,"Assessment quality":Quality, Revisions, Memory, Debug, Canvas, Materials, Editions, Experiments: Experiment, Profiles, Atlas, Debate }[tool];
+    : {
+        Replay,
+        Contradictions,
+        "Concept load": Heatmap,
+        "Try a lab": LabTrial,
+        "Assessment quality": Quality,
+        Revisions,
+        Memory,
+        Debug,
+        Canvas,
+        Materials,
+        Editions,
+        Experiments: Experiment,
+        Profiles,
+        Atlas,
+        Debate,
+      }[tool];
   return (
     <div className="production">
       <div className="wkrow">
@@ -145,7 +166,7 @@ export function Production(props: WorkshopProps & { tool: Tool }) {
         >
           Download records
         </button>
-        {(task || tool !== "Experiments") && (
+        {(task || (tool !== "Experiments" && tool !== "Replay")) && (
           <ModelPicker
             role="writer"
             value={backend}

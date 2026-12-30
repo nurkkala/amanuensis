@@ -1,3 +1,4 @@
+import { liveDocument } from "../lib/liveDocument";
 import { Bank } from "./Bank";
 import { starters } from "../lib/resources";
 import { CodeLab } from "./CodeLab";
@@ -7,7 +8,7 @@ import { stringify, parse } from "yaml";
 import { variablesOf, computeDocument } from "../../shared/quantities";
 import { edition, editions, publishedEdition, stamp } from "../lib/production";
 import { type Studio, create, download, Preview } from "./Production";
-import { readFrontMatter, writeFrontMatter } from "../lib/frontmatter";
+
 import { lmsPackage } from "../lib/editions";
 import type { Entry } from "../../shared/production";
 import { Markdown } from "./common";
@@ -19,7 +20,8 @@ const formats = {
   Slides: "Create a Markdown slide deck separated by horizontal rules. Include demonstrations and speaker notes.",
   "Instructor guide": "Include timing, facilitation, prompts, misconceptions and interventions.",
   "Student handout": "Provide exercises, key terms and a reference sheet without solutions.",
-  "Question bank": "Give varied questions tagged by difficulty, cognitive level and learning outcome. Separate the answer key.",
+  "Question bank":
+    "Give varied questions tagged by difficulty, cognitive level and learning outcome. Separate the answer key.",
 };
 export function Materials(s: Studio) {
   const choices = s.book.lessons.length ? s.book.lessons : s.book.parts;
@@ -63,7 +65,11 @@ export function Materials(s: Studio) {
             </option>
           ))}
         </select>
-        <select aria-label="Material type" value={format} onChange={(e) => choose(e.target.value as keyof typeof formats)}>
+        <select
+          aria-label="Material type"
+          value={format}
+          onChange={(e) => choose(e.target.value as keyof typeof formats)}
+        >
           {Object.keys(formats).map((k) => (
             <option key={k}>{k}</option>
           ))}
@@ -201,13 +207,15 @@ export function Editions(s: Studio) {
   }, [s.text, mode, selected, s.items]);
   const content = adapt?.basis === stamp(base.body + mode) ? adapt.body : base.body;
   const publish = (body: string, name: string) =>
-    s.run(async () => download(name + (mode === "LMS" ? ".zip" : ".md"), mode === "LMS" ? await lmsPackage(body) : body));
+    s.run(async () =>
+      download(name + (mode === "LMS" ? ".zip" : ".md"), mode === "LMS" ? await lmsPackage(body) : body),
+    );
   return (
     <>
       <p>
         Mark private sections with <code>{"{.instructor}"}</code> or <code>{"{.solution}"}</code>. Use{" "}
-        <code>{"{.optional}"}</code> for topics to omit in accelerated delivery. Inspect every preview for unmarked answers and
-        private notes before distribution.
+        <code>{"{.optional}"}</code> for topics to omit in accelerated delivery. Inspect every preview for unmarked
+        answers and private notes before distribution.
       </p>
       <select aria-label="Edition" value={mode} onChange={(e) => set(e.target.value)}>
         {editions.map((k) => (
@@ -228,7 +236,9 @@ export function Editions(s: Studio) {
             </label>
           </p>
         ))}
-      {mode === "LMS" && <p>IMS content package with local raster images. Import graded QTI items separately from Materials.</p>}
+      {mode === "LMS" && (
+        <p>IMS content package with local raster images. Import graded QTI items separately from Materials.</p>
+      )}
       {base.error ? (
         <p role="alert">{base.error}</p>
       ) : (
@@ -252,7 +262,10 @@ export function Editions(s: Studio) {
               Adapt filtered text with AI
             </button>
           )}
-          <button className="btn" onClick={() => s.run(() => s.save(create("Edition", mode, content, undefined, s.text)))}>
+          <button
+            className="btn"
+            onClick={() => s.run(() => s.save(create("Edition", mode, content, undefined, s.text)))}
+          >
             Save edition
           </button>
           <button className="btn btn-primary" onClick={() => publish(content, mode)}>
@@ -301,8 +314,8 @@ function Timeline({ result }: { result: Result }) {
     <>
       <h4>Execution timeline · {Number(total.toPrecision(5))} s</h4>
       <p>
-        Equal-duration jobs in waves after one dispatch. The last wave can have idle cores. The formula for parallel time models
-        perfectly divisible work.
+        Equal-duration jobs in waves after one dispatch. The last wave can have idle cores. The formula for parallel
+        time models perfectly divisible work.
       </p>
       {Array.from({ length: Math.min(cores, tasks) }, (_, lane) => (
         <div className="wkrow" key={lane}>
@@ -327,13 +340,14 @@ function Timeline({ result }: { result: Result }) {
 type Result = {
   program?: string;
   error?: string;
+  baseIndex:number;
   keys: string[];
   inputs: string[];
   input: string;
   output: string;
   unit: string;
   values: string[][];
-  points: { x: number; y: number; label: string }[];
+  points: { x: number; y: number; label: string; values: string[][] }[];
   check: boolean | null;
 };
 const sample =
@@ -346,7 +360,7 @@ export function Experiment(s: Studio) {
       return sample;
     }
   });
-  const [index, cursor] = useState(4);
+  const [sweep, cursor] = useState<number | null>(null);
   const [input, x] = useState(""),
     [output, y] = useState(""),
     [expected, expect] = useState(""),
@@ -372,29 +386,48 @@ export function Experiment(s: Studio) {
   }, [program, input, output, expected]);
   const r = result?.error || result?.program !== program ? undefined : result;
   const max = Math.max(1e-12, ...(r?.points.map((p) => Math.abs(p.y)) ?? []));
-  function previewExperiment() {
-    const { source, body } = readFrontMatter(s.text);
-    const next = writeFrontMatter(source, new Map([["variables", parse(program)]]), body);
-    computeDocument(next);
-    show(next);
+  const index = sweep ?? r?.baseIndex ?? 0;
+  const live = useMemo(() => {
+    if (!r) return;
+    const point = sweep === null ? undefined : r.points[sweep];
+    const active = point ? stringify({ ...parse(program), [r.input]: point.x + r.unit }) : program;
+    const values = point?.values ?? r.values;
+    const check = expected.trim() ? values.find(([key]) => key === r.output)?.[1] === expected.trim() : null;
+    try {
+      return { active, values, check, ...liveDocument(s.text, parse(active)) };
+    } catch (error) {
+      return { active, values, check, error: String(error), next: undefined, uses: undefined };
+    }
+  }, [s.text, program, sweep, r, expected]);
+  function change(text: string) {
+    cursor(null);
+    code(text);
+    show("");
   }
   return (
     <>
       <CodeLab {...s} />
       <p>
-        Run arithmetic and unit-aware YAML formulas in a dedicated worker. Sweep a parameter, then click a bar to try that value.
-        The answer key follows the formulas.
+        Run arithmetic and unit-aware YAML formulas in a dedicated worker. Sweep a parameter, then click a bar to try
+        that value. The answer key follows the formulas.
       </p>
-      <textarea aria-label="Experiment program" rows={7} value={program} onChange={(e) => code(e.target.value)} />
-      <button className="btn" onClick={() => code(sample)}>
+      <textarea aria-label="Experiment program" rows={7} value={program} onChange={(e) => change(e.target.value)} />
+      <button className="btn" onClick={() => change(sample)}>
         Try processor example
       </button>
       {result?.error && <p role="alert">{result.error}</p>}
-      {r && (
+      {r && live && (
         <>
           <div className="wkrow">
             Vary{" "}
-            <select aria-label="Input" value={r.input} onChange={(e) => x(e.target.value)}>
+            <select
+              aria-label="Input"
+              value={r.input}
+              onChange={(e) => {
+                cursor(null);
+                x(e.target.value);
+              }}
+            >
               {r.inputs.map((k) => (
                 <option key={k}>{k}</option>
               ))}
@@ -411,7 +444,11 @@ export function Experiment(s: Studio) {
               <button
                 key={i}
                 title={p.x + " → " + p.label}
-                onClick={() => code(stringify({ ...parse(program), [r.input]: p.x + r.unit }))}
+                aria-pressed={sweep === i}
+                onClick={() => {
+                  show("");
+                  cursor(i);
+                }}
               >
                 <span>{p.label}</span>
                 <i style={{ height: (110 * Math.abs(p.y)) / max }} />
@@ -420,38 +457,81 @@ export function Experiment(s: Studio) {
             ))}
           </div>
           <label>
-            Sweep {r.input} <input type="range" min={0} max={9} value={index} onChange={(e) => cursor(+e.target.value)} />
+            Sweep {r.input}{" "}
+            <input
+              type="range"
+              min={0}
+              max={9}
+              value={index}
+              onChange={(e) => {
+                show("");
+                cursor(+e.target.value);
+              }}
+            />
           </label>
           <strong>
-            {r.points[index].x}
-            {r.unit} → {r.points[index].label}
+            {live.values.find(([k]) => k === r.input)?.[1]} → {live.values.find(([k]) => k === r.output)?.[1]}
           </strong>
-          <button className="btn" onClick={() => code(stringify({ ...parse(program), [r.input]: r.points[index].x + r.unit }))}>
-            Use this value
-          </button>
-          <Timeline result={r} />
+          {sweep !== null && (
+            <>
+              <button className="btn" onClick={() => change(live.active)}>
+                Use this value
+              </button>
+              <button
+                className="btn"
+                onClick={() => {
+                  cursor(null);
+                  show("");
+                }}
+              >
+                Reset sweep
+              </button>
+            </>
+          )}
+          {live.error && <p role="alert">{live.error}</p>}
+          {live.uses?.length ? (
+            <article aria-live="polite">
+              <h4>Live manuscript · {live.uses.length} lines</h4>
+              {live.uses.map((u, i) => (
+                <p key={i}>
+                  <small>{u.section}</small>
+                  <br />
+                  {u.line}
+                </p>
+              ))}
+            </article>
+          ) : (
+            <p>
+              Use placeholders such as {"{{" + r.output + "}}"} in examples, charts and answer keys to see them here.
+            </p>
+          )}
+          <Timeline result={{ ...r, values: live.values }} />
           <h4>Answer key</h4>
-          <pre>{r.values.map(([k, v]) => k + " = " + v).join("\n")}</pre>
+          <pre>{live.values.map(([k, v]) => k + " = " + v).join("\n")}</pre>
           <label>
             Expected {r.output} <input value={expected} onChange={(e) => expect(e.target.value)} />
           </label>{" "}
-          {r.check === null ? "Use the displayed base units." : r.check ? "Matches" : "Does not match"}
+          {live.check === null ? "Use the displayed base units." : live.check ? "Matches" : "Does not match"}
           <p>
             <button
               className="btn"
               onClick={() =>
-                s.run(() => s.save(create("Experiment", r.output, JSON.stringify({ program, input, output, expected }))))
+                s.run(() =>
+                  s.save(
+                    create("Experiment", r.output, JSON.stringify({ program: live.active, input, output, expected })),
+                  ),
+                )
               }
             >
               Save experiment
             </button>
             <button
               className="btn"
-              onClick={() => download("answer-key.md", r.values.map(([k, v]) => "- " + k + " = " + v).join("\n"))}
+              onClick={() => download("answer-key.md", live.values.map(([k, v]) => "- " + k + " = " + v).join("\n"))}
             >
               Download key
             </button>
-            <button className="btn btn-primary" onClick={() => s.run(async () => previewExperiment())}>
+            <button className="btn btn-primary" disabled={!live.next} onClick={() => show(live.next!)}>
               Preview manuscript variables
             </button>
           </p>
@@ -471,7 +551,7 @@ export function Experiment(s: Studio) {
             className="btn"
             onClick={() => {
               const v = JSON.parse(i.body);
-              code(v.program);
+              change(v.program);
               x(v.input);
               y(v.output);
               expect(v.expected);

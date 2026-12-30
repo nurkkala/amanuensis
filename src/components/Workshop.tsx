@@ -42,8 +42,8 @@ type Props = {
 import { Production, type Tool } from "./Production";
 const groups = {
   Write: ["Revisions", "Materials", "Memory", "Branches"],
-  Explore: ["Canvas", "Atlas", "Experiments", "Variables", "Reading"],
-  Review: ["Concept load","Try a lab","Assessment quality","Debug", "Outcomes", "Profiles", "Learner", "Debate", "Reviewers", "Changes"],
+  Explore: ["Replay","Canvas", "Atlas", "Experiments", "Variables", "Reading"],
+  Review: ["Contradictions","Concept load","Try a lab","Assessment quality","Debug", "Outcomes", "Profiles", "Learner", "Debate", "Reviewers", "Changes"],
   Publish: ["Editions", "Project", "Notes"],
 } as const;
 const tabs = Object.values(groups).flat();

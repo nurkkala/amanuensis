@@ -7,7 +7,7 @@ How a sentence becomes a saved edit, a claim about a course, or part of a model 
 |---|---|
 | Reader | Authors who want to know what happens to their work, and engineers who change the application |
 | As of | December 30, 2026 |
-| Basis | Writing desk and curriculum review on main, application source, the database course, and automated checks |
+| Basis | Writing desk, curriculum and manuscript tools on main, application source, the database course, and automated checks |
 | Companion | [User guide](../user-guide.md) |
 
 ## At a glance
@@ -116,7 +116,7 @@ See [src/lib/coverage.ts · checkLinks](../../src/lib/coverage.ts), [src/lib/cou
 
 ## Testing the teaching sequence
 
-The author can move *Give every fact a home* before *Two artists, one name* in a working copy. React Flow reports a drop. The canvas moves the lesson and all its descendants, parses the resulting copy again and compares the prerequisite warnings with the original. A dashed red arrow points from a later definition to an earlier requirement. The graph draws explicit dependencies within this document. Warnings also consider mentions and project chapters. Applying the reviewed changes uses the same save path as other edits.
+The author can move *Give every fact a home* before *Two artists, one name* in a working copy. React Flow reports a drop. The canvas moves the lesson and all its descendants, parses the resulting copy again and compares the prerequisite warnings with the original. A dashed red arrow points from a later definition to an earlier requirement. Selecting a lesson filters the arrows and lists the terms on each remaining connection. The graph draws explicit dependencies within this document. Warnings also consider mentions and project chapters. Applying the reviewed changes uses the same save path as other edits.
 
 The debugger follows each explicit requirement to a unique definition. Reaching a section already on the current search path closes a cycle. The debugger reports competing definitions separately. It also checks whether terms reappear outside their definitions and whether confirmed practice precedes an assessment. A missing link can mean the author has yet to confirm existing material.
 
@@ -134,6 +134,22 @@ The assessment comparison uses the highest recognized English action verb on eac
 The lab simulation takes the student edition of earlier chapters and a prefix ending with the selected task and its children. It removes marked instructor material, comments and recognized solution blocks. The request uses the learner prompt, omits document context and disables web access. The author can inspect the reading before sending. This limits the supplied evidence. A model can still draw on prior training, and an unmarked answer can survive filtering.
 
 See [src/lib/curriculumReview.ts](../../src/lib/curriculumReview.ts), [src/components/SequenceGraph.tsx](../../src/components/SequenceGraph.tsx), [src/components/CurriculumReview.tsx](../../src/components/CurriculumReview.tsx) and [server/routes/production.ts](../../server/routes/production.ts).
+
+## Following evidence across a manuscript
+
+The experiment worker evaluates a limited arithmetic language and computes ten trials. Selecting one trial updates the answer key and the timing diagram from the same values. The browser substitutes variables into a temporary copy, then lists the lines that differ from their templates. Chart fences accept substitutions. Ordinary code fences leave the examples intact. Applying a trial writes the variable definitions and preserves the expressions for the next calculation.
+
+![Formulas determine a result. A changed table cell gives the author a reason to reread an argument.](diagrams/propagation.svg)
+
+The table comparison reads a [checkpoint](#glossary) and the current project. It pairs numeric cells using the document, heading path, headers, first column and column position. It excludes repeated identities. It searches prose for the old value and follows likely conclusions using row names, measurement labels and nearby comparison language. The author can choose exact matches in the current manuscript. Applying corrections in descending order of character position keeps earlier offsets valid. Overlapping choices block the preview. A conclusion stays unchanged unless the author edits it.
+
+For claims with different wording, an optional model request supplies numbered passages. The server checks the shape of the reply. The browser accepts a pair only when both excerpts occur exactly once in their respective passages and differ from one another. It drops repeated pairs. This checks quotation fidelity and leaves the interpretation to the author.
+
+Replay reads local versions in batches, starting with the newest 30. It looks for a stable heading identifier, falls back to a unique compatible path, or finds paragraphs matching a phrase. The browser collapses consecutive identical results and shows the remaining passages in chronological order. Playback never calls the restore route.
+
+The editorial roundtable requests one separate critique per role, then one response per role and a moderator summary. A directed challenge adds a question and an answer. Each call passes through the usual provider checks. The manuscript context still accompanies a scoped reading. Sharing critiques across roles can cross provider boundaries. A local author decision appends to the saved discussion. Sending that discussion again can include the decision.
+
+See [src/lib/liveDocument.ts](../../src/lib/liveDocument.ts), [src/lib/numerical.ts](../../src/lib/numerical.ts), [src/lib/replay.ts](../../src/lib/replay.ts), [src/components/ReviewHistory.tsx](../../src/components/ReviewHistory.tsx) and [src/components/Readers.tsx](../../src/components/Readers.tsx).
 
 ## Publication and recovery
 

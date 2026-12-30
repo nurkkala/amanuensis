@@ -35,8 +35,11 @@ export const planSchema = z.object({
   edits: z.array(z.object({ index: z.number(), reason: z.string(), replacement: z.string() })),
 });
 export type Plan = z.infer<typeof planSchema>;
+export const claimSchema = z.object({
+  pairs:z.array(z.object({first:z.number().int(),second:z.number().int(),left:z.string(),right:z.string(),reason:z.string()}))
+});
 export const generation = z.object({
-  operation: z.enum(["plan", "draft", "attempt", "debate"]),
+  operation: z.enum(["plan", "draft", "attempt", "debate", "claims"]),
   backend: z.string().optional(),
   instruction: z.string().min(1).max(30000),
   source: z.string().max(800000),

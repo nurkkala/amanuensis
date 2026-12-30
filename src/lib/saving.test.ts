@@ -53,6 +53,20 @@ it("never saves a new, empty editor over the document that the last one had open
   expect(disk.text).toContain("Words to keep. And an edit.");
 });
 
+it("does not take focus from a question started while a document opens", async () => {
+  const editor = mount();
+  const question = document.createElement("textarea");
+  document.body.appendChild(question);
+  try {
+    await openDocument(editor, "doc");
+    question.focus();
+    await new Promise(requestAnimationFrame);
+    expect(document.activeElement).toBe(question);
+  } finally {
+    question.remove();
+  }
+});
+
 describe("editing the Markdown itself", () => {
   const start = async (text: string) => {
     disk.text = text;

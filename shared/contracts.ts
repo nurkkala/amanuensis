@@ -1,5 +1,5 @@
 import { ElsewhereSchema, NoteReplySchema, PartsSchema } from "./rewrite.js";
-import { generation, planSchema } from "./production.js";
+import { generation, planSchema, claimSchema } from "./production.js";
 import { OutlineSchema, OutlineGapsSchema, RestructureSchema } from "./schemas.js";
 import { z } from "zod";
 import { AlignmentSchema, DocReviewSchema, FactCheckSchema, ResearchSchema, ReviewSchema, WRITING_MODES } from "./schemas.js";
@@ -54,7 +54,7 @@ export const contracts = new Map<string, [z.ZodType, z.ZodType]>([
   ],
   ["/api/alignment", [manuscript, AlignmentSchema.loose()]],
   ["/api/docs", [z.object({ title: text, mode: text, purpose: text, level: text }).partial(), z.object({ id: text })]],
-  ["/api/compose", [generation.extend({ context }), z.union([planSchema, z.object({ markdown: text })])]],
+  ["/api/compose", [generation.extend({ context }), z.union([planSchema, claimSchema, z.object({ markdown: text })])]],
   [
     "/api/note/reply",
     [

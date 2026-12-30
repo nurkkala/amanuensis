@@ -60,14 +60,23 @@ test("fresh sample courses have independent coverage and a student-only SQLite k
   await page.locator(".workshop").getByRole("button", { name: "Learner", exact: true }).click();
   await expect(page.getByLabel("Stop after section")).toContainText("Opening Scene");
   const another = await (await request.post("/api/samples/gallery", { data: {} })).json();
-  expect(another.id).toBe(id + "-2");
+  // Earlier tests may already have created copies in this isolated library.
+  const copy = Number(id.match(/-(\d+)$/)?.[1] ?? 1);
+  expect(another.id).toBe("relational-database-design-" + (copy + 1));
   for (const doc of [id, another.id]) {
     const desk = await (await request.post("/api/workshop/" + doc, { data: { op: "inspect" } })).json();
     expect(desk.links).toHaveLength(48);
     expect(desk.checkpoint).toBeTruthy();
   }
   const kit = unzipSync(await (await request.get("/api/samples/gallery/kit")).body());
-  expect(Object.keys(kit).sort()).toEqual(["course.md", "gallery.sql", "gallery.sqlite", "tour.sql", "tour.txt", "workbook.sql"]);
+  expect(Object.keys(kit).sort()).toEqual([
+    "course.md",
+    "gallery.sql",
+    "gallery.sqlite",
+    "tour.sql",
+    "tour.txt",
+    "workbook.sql",
+  ]);
   const student = strFromU8(kit["course.md"]);
   expect(student).not.toMatch(/Instructor notes|instructor\/loan|\{\{totalHours\}\}/);
   expect(student).toContain("Prologue: Two prints called Low Tide");
@@ -82,7 +91,9 @@ test("fresh sample courses have independent coverage and a student-only SQLite k
 });
 
 test("Preview and its printable document use dotted activity numbers", async ({ page, request }) => {
-  const { id } = await (await request.post("/api/docs", { data: { title: "Activity numbers", mode: "curriculum" } })).json();
+  const { id } = await (
+    await request.post("/api/docs", { data: { title: "Activity numbers", mode: "curriculum" } })
+  ).json();
   const markdown =
     "---\ntitle: Activity numbers\nmode: curriculum\ncurriculum-level: course\n---\n\n# Unit content {.unit}\n\n## Keys {.lesson}\n\n### Identify {.exercise}\n\n### Build {.lab}\n\n### Check {.assessment .formative}\n\n### Submit {.assessment .summative}";
   await request.put("/api/docs/" + id, { data: { markdown } });
@@ -107,7 +118,15 @@ test("the immediate parts of a curriculum document start at H1", async ({ reques
     ["unit", "lesson"],
     ["lesson", "topic"],
   ]) {
-    const context = { title: "Design", mode: "curriculum", level, purpose: "", audience: "", styleNotes: "", outline: [] };
+    const context = {
+      title: "Design",
+      mode: "curriculum",
+      level,
+      purpose: "",
+      audience: "",
+      styleNotes: "",
+      outline: [],
+    };
     const response = await request.post("/api/outline", { data: { context, action: "propose", markdown: "" } });
     expect(response.ok()).toBeTruthy();
     const { sections } = await response.json();
