@@ -53,6 +53,8 @@ The screen has three parts:
 - **The editor** in the middle, with the document's title, its kind of writing and its purpose and audience at the top.
 - **Amanuensis panel** on the right, with tabs: **Margin** (suggestions and fact-checks), **Outline**, **Checks** (problems across the whole document), **Research**, **Chat** and **Sources** (your library and references).
 
+**To change the width of a column**, drag the line between it and the editor. Double-click the line to go back to the usual width. Behind the scenes has a width of its own. The widths are remembered in this browser.
+
 The status bar at the bottom shows the word count, whether the document is saved, and whether Amanuensis is watching.
 
 ---

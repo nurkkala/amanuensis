@@ -2,6 +2,7 @@ import { UsageDialog, UsageMeter } from "./components/Usage";
 import { ModelWarning } from "./components/ModelWarning";
 import { useEffect, useState } from "react";
 import { Assistant } from "./components/Assistant";
+import { ColumnGrip, columns, columnStyle } from "./components/Columns";
 import { Backstage } from "./components/Backstage";
 import { DialogHost, Icon } from "./components/common";
 import { askAmanuensis, EditorPane, saveNow } from "./components/EditorPane";
@@ -27,6 +28,7 @@ export function App() {
   const preview = useStore(app, (s) => s.preview) && !!docId;
   const backstage = useStore(traceStore, (s) => s.open);
   const [panel, setPanel] = useState(true);
+  const widths = useStore(columns, (s) => s);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -111,9 +113,11 @@ export function App() {
   const showBackstage = backstage && !focus;
   const showPanel = (panel && !focus && !preview && docId) || showBackstage;
   return (
-    <div className={`app ${showSidebar ? "with-sidebar" : ""} ${showPanel ? "with-panel" : ""} ${showBackstage ? "with-backstage" : ""} ${focus ? "focus" : ""}`}>
+    <div className={`app ${showSidebar ? "with-sidebar" : ""} ${showPanel ? "with-panel" : ""} ${showBackstage ? "with-backstage" : ""} ${focus ? "focus" : ""}`} style={columnStyle(widths)}>
       {showSidebar && <Sidebar />}
       <main className="main">
+        {showSidebar && <ColumnGrip side="left" column="side" label="Width of the document list" />}
+        {showPanel && <ColumnGrip key={showBackstage ? "back" : "panel"} side="right" column={showBackstage ? "back" : "panel"} label="Width of the side panel" />}
         <TopBar panel={panel} setPanel={setPanel} />
         <div className={`stage ${preview ? "previewing" : ""}`}>
           <EditorPane />
@@ -173,27 +177,27 @@ function TopBar({ panel, setPanel }: { panel: boolean; setPanel: (v: boolean) =>
             <Icon name="history" />
           </button>
           <ExportButton />
-          <button className="icon-btn" onClick={download} title="Download Markdown">
+          <button className="icon-btn if-room" onClick={download} title="Download Markdown">
             <Icon name="download" />
           </button>
-          <button className="icon-btn" onClick={printDocument} title="Print or save as PDF">
+          <button className="icon-btn if-ample" onClick={printDocument} title="Print or save as PDF">
             <Icon name="print" />
           </button>
           {!preview && (<>
-          <button className="icon-btn" onClick={() => void reviewDocument()} title="Review the whole document">
+          <button className="icon-btn if-ample" onClick={() => void reviewDocument()} title="Review the whole document">
             <Icon name="sparkle" />
           </button>
-          <button className="icon-btn" onClick={() => void checkDocument()} title="Check the whole document for contradictions, inconsistencies and slips">
+          <button className="icon-btn if-ample" onClick={() => void checkDocument()} title="Check the whole document for contradictions, inconsistencies and slips">
             <Icon name="check" />
           </button>
           </>)}
         </>
       )}
       <BackstageButton />
-      <button className={`icon-btn ${focus ? "on" : ""}`} onClick={() => app.set({ focus: !focus })} title="Focus mode (⌘.)">
+      <button className={`icon-btn if-ample ${focus ? "on" : ""}`} onClick={() => app.set({ focus: !focus })} title="Focus mode (⌘.)">
         <Icon name="focus" />
       </button>
-      <button className="icon-btn" onClick={() => app.set({ theme: theme === "dark" ? "light" : "dark" })} title="Light / dark">
+      <button className="icon-btn if-room" onClick={() => app.set({ theme: theme === "dark" ? "light" : "dark" })} title="Light / dark">
         <Icon name={theme === "dark" ? "sun" : "moon"} />
       </button>
       <button className="icon-btn" onClick={() => app.set({ settingsOpen: true })} title="Settings (⌘,)">
