@@ -147,7 +147,33 @@ describe("prefixes such as “Unit 2:”", () => {
   });
 });
 
-it("scopes independent activity counters to the parent without consuming topic numbers",()=>{
- const md="## U {.unit}\n\n### A {.lesson}\n\n#### Alpha {.lab}\n\n#### Beta {.exercise}\n\n#### Q {.assessment .formative}\n\n#### S {.summative}\n\n#### Gamma {.lab}\n\n#### Topic {.topic}\n\n##### Nested {.lab}\n\n### B {.lesson}\n\n#### Delta {.lab}";
- expect(numbers(md,true)).toEqual(["Unit 1","U1·Lesson 1","U1 L1 Lab 1","U1 L1 Exercise 1","U1 L1 Form 1","U1 L1 Sum 1","U1 L1 Lab 2","U1·L1·Topic 1","U1 L1 T1 Lab 1","U1·Lesson 2","U1 L2 Lab 1"]);
+it("scopes independent activity counters to the parent without consuming topic numbers", () => {
+  const md =
+    "## U {.unit}\n\n### A {.lesson}\n\n#### Alpha {.lab}\n\n#### Beta {.exercise}\n\n#### Q {.assessment .formative}\n\n#### S {.summative}\n\n#### Gamma {.lab}\n\n#### Topic {.topic}\n\n##### Nested {.lab}\n\n### B {.lesson}\n\n#### Delta {.lab}";
+  expect([...numberHeadings(open(md).state.doc, parts(true), "published").values()]).toEqual([
+    "Unit 1",
+    "Lesson 1.1",
+    "Lab 1.1.1",
+    "Exercise 1.1.1",
+    "Form 1.1.1",
+    "Sum 1.1.1",
+    "Lab 1.1.2",
+    "Topic 1.1.1",
+    "Lab 1.1.1.1",
+    "Lesson 1.2",
+    "Lab 1.2.1",
+  ]);
+  expect(numbers(md, true)).toEqual([
+    "Unit 1",
+    "U1·Lesson 1",
+    "U1 L1 Lab 1",
+    "U1 L1 Exercise 1",
+    "U1 L1 Form 1",
+    "U1 L1 Sum 1",
+    "U1 L1 Lab 2",
+    "U1·L1·Topic 1",
+    "U1 L1 T1 Lab 1",
+    "U1·Lesson 2",
+    "U1 L2 Lab 1",
+  ]);
 });

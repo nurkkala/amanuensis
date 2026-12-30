@@ -2143,6 +2143,9 @@ select.input {
 /* ───────────── print: just the document */
 
 @media print {
+  .prose [data-print-prefix]::before {
+    content: attr(data-print-prefix);
+  }
   .preview,
   .markdown-view,
   .col-grip,

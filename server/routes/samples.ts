@@ -2,9 +2,7 @@ import { readFileSync } from "node:fs";
 import { Router } from "express";
 import { strToU8, zipSync, type Zippable } from "fflate";
 import { chapterFromMarkdown, extract, linkFor } from "../../src/lib/coverage.js";
-import { edition } from "../../src/lib/production.js";
-import { levelsBelow } from "../../shared/curriculum.js";
-import { nameHeadings } from "../export/pipeline.js";
+import { publishedEdition } from "../../src/lib/production.js";
 import { createMarkdownDoc } from "../docs.js";
 import { json } from "../http-helpers.js";
 import { workshop } from "./workshop.js";
@@ -42,7 +40,7 @@ samples.get("/samples/gallery/kit", (_req, res) => {
   for (const name of ["gallery.sql", "gallery.sqlite", "workbook.sql", "tour.sql", "tour.txt"]) {
     files[name] = readFileSync(new URL(name, root));
   }
-  const student = nameHeadings(edition(source(), "Student"), levelsBelow("course"))
+  const student = publishedEdition(source(), "Student")
     .replace(/^(#+ .+?) \{#[^{}]+\}$/gm, "$1")
     .replace(/ \[@[\w-]+\]/g, "")
     .replace(/^```\{\.mermaid .*\}$/gm, "```mermaid");

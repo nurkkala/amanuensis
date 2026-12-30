@@ -52,7 +52,7 @@ export function OutlineTab() {
   const minLevel = Math.min(...all.map((s) => s.level), 6);
   const curriculum = mode === "curriculum";
   const parts = partLevels({ mode, level: whole });
-  const numbers = numberHeadings(editor.state.doc, parts);
+  const numbers = numberHeadings(editor.state.doc, parts, "published");
   const keepKey = `am-prefixes-${docId}`;
   const prefixes = curriculum && localStorage.getItem(keepKey) !== "1" ? prefixed(editor.state.doc) : [];
   const planned = all.filter((s) => s.words === 0).length;
@@ -331,7 +331,7 @@ function SectionRow(props: {
   canOut: boolean;
   canIn: boolean;
   onTick: (range: boolean) => void;
-  /** As beside its heading: "2.1", or "U2·Lesson 1". */
+  /** Published heading label, such as "Lesson 2.1". */
   number: string;
   /** Show what each section is for. */
   notes: boolean;

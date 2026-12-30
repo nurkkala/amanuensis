@@ -1,5 +1,6 @@
 import { marked } from "marked";
-import { levelsAboveOutcomes, levelOf, outcomesLevel } from "../../shared/curriculum";
+import { nameHeadings } from "./publishedHeadings";
+import { partLevels, levelsAboveOutcomes, levelOf, outcomesLevel } from "../../shared/curriculum";
 import { headingAttrs } from "../editor/markdown/lexer";
 import { parseAttrs } from "./pandoc";
 import { readFrontMatter, writeFrontMatter } from "./frontmatter";
@@ -169,4 +170,11 @@ export function edition(markdown: string, mode: string) {
     })
     .join("")
     .trim();
+}
+
+/** Filter the edition before numbering so omitted sections leave no gaps. */
+export function publishedEdition(markdown: string, mode: string) {
+  const { data } = readFrontMatter(markdown);
+  const parts = partLevels({ mode: String(data.mode ?? ""), level: String(data["curriculum-level"] ?? "") });
+  return nameHeadings(edition(markdown, mode), parts);
 }

@@ -353,17 +353,26 @@ withPandoc("computational manuscript",()=>{
  });
 });
 
-describe("activity numbering",()=>{
- const body="## Threads {.unit}\n\n### Trace {.lesson}\n\n#### Jobs {.lab}\n\n#### Exit ticket {.assessment .formative}\n\n#### Final {.assessment .summative}\n\n#### Timing {.topic}\n\n##### Batch {.exercise}";
- const expected=["U1 L1 Lab 1: Jobs","U1 L1 Form 1: Exit ticket","U1 L1 Sum 1: Final","Topic 1.1.1: Timing","U1 L1 T1 Exercise 1: Batch"];
- it("uses compact activity labels in Markdown",()=>{
- const output=nameHeadings(body,["unit","lesson","topic"]);
- for(const label of expected)expect(output).toContain(label);
- });
- it.skipIf(!pandoc||pandoc.tooOld)("matches the editor in HTML",async()=>{
- const output=(await text("---\nmode: curriculum\ncurriculum-level: course\n---\n\n"+body)).replace(/<[^>]*>/g,"").replace(/\s+/g," ");
- for(const label of expected)expect(output).toContain(label);
- });
+describe("activity numbering", () => {
+  const body =
+    "## Threads {.unit}\n\n### Trace {.lesson}\n\n#### Jobs {.lab}\n\n#### Exit ticket {.assessment .formative}\n\n#### Final {.assessment .summative}\n\n#### Timing {.topic}\n\n##### Batch {.exercise}";
+  const expected = [
+    "Lab 1.1.1: Jobs",
+    "Form 1.1.1: Exit ticket",
+    "Sum 1.1.1: Final",
+    "Topic 1.1.1: Timing",
+    "Exercise 1.1.1.1: Batch",
+  ];
+  it("uses hierarchical activity labels in Markdown", () => {
+    const output = nameHeadings(body, ["unit", "lesson", "topic"]);
+    for (const label of expected) expect(output).toContain(label);
+  });
+  it.skipIf(!pandoc || pandoc.tooOld)("matches published numbering in HTML", async () => {
+    const output = (await text("---\nmode: curriculum\ncurriculum-level: course\n---\n\n" + body))
+      .replace(/<[^>]*>/g, "")
+      .replace(/\s+/g, " ");
+    for (const label of expected) expect(output).toContain(label);
+  });
 });
 
 describe("section roles", () => {

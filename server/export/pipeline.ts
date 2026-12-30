@@ -1,4 +1,3 @@
-import {rolePrefix} from "../../shared/sectionRoles.js";
 // From a saved document to a finished file.
 //
 //   1. Pandoc reads the Markdown, sandboxed, into its document tree (JSON).
@@ -8,12 +7,13 @@ import {rolePrefix} from "../../shared/sectionRoles.js";
 //
 // Pandoc never sees the document's front matter, folder or image paths, so nothing in a
 // document can make it read other files, use the network, or run a filter.
-import {parseAttrs} from "../../src/lib/pandoc.js";
+import { nameHeadings } from "../../src/lib/publishedHeadings.js";
+export { nameHeadings };
 import { computeDocument } from "../../shared/quantities.js";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { numberParts, partLevels, partPrefix, withoutPrefix, type Level } from "../../shared/curriculum.js";
+import { partLevels, type Level } from "../../shared/curriculum.js";
 import type { ExportFormat, ExportOptions, ExportWarning, PdfEngine } from "../../shared/export.js";
 import { addDiagrams, endsWithReferencesHeading, hasCitations, imageSources, makeSafe, nameParts, naturalWidth, placeImages, promoteHeadings, alignColumns, type Block, type MetaValue, type PandocDoc, type PlacedImage } from "./ast.js";
 import { metaInlines, metaList, metaNocite, metaParagraphs, splitDocument, type FrontMatter } from "./frontmatter.js";
@@ -384,36 +384,6 @@ async function makePdf(engine: PdfEngine, input: string, dir: string, signal?: A
 }
 
 /** The document itself, with its images beside it when it has any. */
-/** The same as nameParts, in the Markdown itself. */
-export function nameHeadings(body: string, parts: Level[] | null): string {
-  const lines = body.split("\n");
-  const heads: { kv:[string,string][]; classes:string[];line: number; level: number; unnumbered: boolean; title: string; at: number }[] = [];
-  let fence = "";
-  let comment = false;
-  lines.forEach((l, line) => {
-    const mark = /^ {0,3}(`{3,}|~{3,})/.exec(l)?.[1];
-    if (fence) {
-      if (mark && mark[0] === fence[0] && mark.length >= fence.length && !l.trim().slice(mark.length).trim()) fence = "";
-      return;
-    }
-    if (mark && !comment) return void (fence = mark);
-    const inside = comment;
-    comment = l.lastIndexOf("<!--") > l.lastIndexOf("-->") || (comment && !l.includes("-->"));
-    const m = inside ? null : /^( {0,3}(#{1,6})[ \t]+)(\S.*)$/.exec(l);
-    if (m) {
-      const attrs = parseAttrs(m[3].match(/\{[^{}]*\}\s*#*\s*$/)?.[0].replace(/\s*#*\s*$/,""));
-      heads.push({ ...attrs, line, level: m[2].length, unnumbered: attrs.classes.includes("unnumbered"), title: m[3], at: m[1].length });
-    }
-  });
-  const numbers = parts ? numberParts(heads, parts) : [];
-  heads.forEach((h,i) => {
-    const n = numbers[i];
-    const prefix = rolePrefix(h,h.title) || (n?.activity || !withoutPrefix(h.title) ? partPrefix(n) : "");
-    if (prefix) lines[h.line] = lines[h.line].slice(0, h.at) + prefix + h.title;
-  });
-  return lines.join("\n");
-}
-
 async function exportMarkdown(job: ExportJob, body: string, parts: Level[] | null | false, named: (ext: string) => string, warnings: ExportWarning[]): Promise<Omit<Exported, "warnings">> {
   const front = job.markdown.slice(0, job.markdown.length - body.length);
   const text = parts === false ? body : nameHeadings(body, parts);

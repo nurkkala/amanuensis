@@ -115,20 +115,24 @@ export function levelLetters(): Map<string, string> {
 /** The levels that headings stand for in a curriculum document, from the top; null for other kinds of writing. */
 export const partLevels = (meta: { mode: string; level?: string }): Level[] | null => (meta.mode === "curriculum" ? levelsBelow(docLevel(meta.level)) : null);
 
-export const describePart=(label:string)=>label.replace(/\bForm (?=\d+$)/,"Formative assessment ").replace(/\bSum (?=\d+$)/,"Summative assessment ");
-export const activities=["lab","exercise","practice"] as const;
-export function activityOf(classes:string[],title=""){
- const purpose=assessmentOf(classes);
- if(purpose)return purpose==="unspecified"?"Assessment":purpose==="formative"?"Form":"Sum";
- const kind=activities.find(k=>classes.includes(k)&&!isLevel(k));
- if(kind==="lab"||kind==="practice"&&/^lab\b/i.test(title))return "Lab";
- if(kind==="exercise")return "Exercise";
- if(kind==="practice")return "Practice";
- return null;
+export const describePart = (label: string) =>
+  label
+    .replace(/\bForm (?=\d+(?:\.\d+)*$)/, "Formative assessment ")
+    .replace(/\bSum (?=\d+(?:\.\d+)*$)/, "Summative assessment ");
+export const activities = ["lab", "exercise", "practice"] as const;
+export function activityOf(classes: string[], title = "") {
+  const purpose = assessmentOf(classes);
+  if (purpose) return purpose === "unspecified" ? "Assessment" : purpose === "formative" ? "Form" : "Sum";
+  const kind = activities.find((k) => classes.includes(k) && !isLevel(k));
+  if (kind === "lab" || (kind === "practice" && /^lab\b/i.test(title))) return "Lab";
+  if (kind === "exercise") return "Exercise";
+  if (kind === "practice") return "Practice";
+  return null;
 }
 
 export interface PartNumber {
-  activity?:string;
+  /** The activity name only. Its independent counter is the last component of path. */
+  activity?: string;
   /** Its number within each part it's in, and in the last one: [1, 2] for the second lesson of the first unit. */
   path: number[];
   /** What it is, by how deep it's nested; null below the last level. */
@@ -136,30 +140,49 @@ export interface PartNumber {
 }
 
 /** Each parent owns its structural counter and separate counters for activities. */
-export function numberParts(heads: { level:number;unnumbered:boolean;classes?:string[];title?:string }[],parts:Level[]):(PartNumber|null)[]{
- const frame=(level:number,path:number[],inside=false)=>({level,path,count:0,activities:new Map<string,number>(),inside});
- const open=[frame(0,[])];
- const letters=levelLetters();
- return heads.map(h=>{
- while(open.length>1&&open.at(-1)!.level>=h.level)open.pop();
- const above=open.at(-1)!;
- const activity=activityOf(h.classes??[],h.title);
- if(activity){
- const next=(above.activities.get(activity)??0)+1;
- above.activities.set(activity,next);
- open.push(frame(h.level,above.path,true));
- if(h.unnumbered)return null;
- const parents=above.path.map((x,i)=>(letters.get(parts[i])??"")+x);
- return {path:above.path,level:null,activity:[...parents,activity,next].join(" ")};
- }
- if(h.unnumbered||above.inside)return null;
- const path=[...above.path,++above.count];
- open.push(frame(h.level,path));
- return {path,level:parts[path.length-1]??null};
- });
+export function numberParts(
+  heads: { level: number; unnumbered: boolean; classes?: string[]; title?: string }[],
+  parts: Level[],
+): (PartNumber | null)[] {
+  const frame = (level: number, path: number[], inside = false) => ({
+    level,
+    path,
+    count: 0,
+    activities: new Map<string, number>(),
+    inside,
+  });
+  const open = [frame(0, [])];
+  return heads.map((h) => {
+    while (open.length > 1 && open.at(-1)!.level >= h.level) open.pop();
+    const above = open.at(-1)!;
+    const activity = activityOf(h.classes ?? [], h.title);
+    if (activity) {
+      const next = (above.activities.get(activity) ?? 0) + 1;
+      above.activities.set(activity, next);
+      const path = [...above.path, next];
+      open.push(frame(h.level, path, true));
+      return h.unnumbered ? null : { path, level: null, activity };
+    }
+    if (h.unnumbered || above.inside) return null;
+    const path = [...above.path, ++above.count];
+    open.push(frame(h.level, path));
+    return { path, level: parts[path.length - 1] ?? null };
+  });
 }
 
-export const partPrefix=(n:PartNumber|null):string=>n?.activity?n.activity+": ":n?.level?levelName(n.level)+" "+n.path.join(".")+": ":"";
+/** The public label uses the complete path, including the activity's own counter. */
+export function partLabel(n: PartNumber | null): string {
+  if (!n) return "";
+  const kind = n.activity ?? (n.level ? levelName(n.level) : "");
+  return kind ? kind + " " + n.path.join(".") : "";
+}
+
+export function partPrefix(n: PartNumber | null, title = ""): string {
+  if (!n || (!n.activity && withoutPrefix(title))) return "";
+  const label = partLabel(n);
+  if (title.startsWith(label + ": ")) return "";
+  return label ? label + ": " : "";
+}
 
 /** What an AI may call a section: the levels by name, the kinds of assessment, or none of them. */
 export const kindWords = (): string[] => [...levels().slice(1).map(levelWord), ...activities.filter(k=>!isLevel(k)), "formative", "summative", "none"];

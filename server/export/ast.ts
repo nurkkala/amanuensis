@@ -3,7 +3,7 @@ import {rolePrefix, validRole} from "../../shared/sectionRoles.js";
 // everything in the document is checked before anything is made from it.
 import type { ExportWarning } from "../../shared/export.js";
 import { diagramKey } from "../../shared/export.js";
-import { numberParts, partPrefix, withoutPrefix, type Level } from "../../shared/curriculum.js";
+import { numberParts, partPrefix, type Level } from "../../shared/curriculum.js";
 import { figureLanguage } from "../../shared/figures.js";
 import type { Picture } from "./images.js";
 import { sanitiseSvg, svgSize } from "./svg.js";
@@ -162,7 +162,7 @@ export function nameParts(blocks: Block[], parts: Level[] | null): Block[] {
     const title = plainText(h.c[2]);
     const [,classes,kv] = h.c[1] as Attr;
     const role = rolePrefix({classes,kv}, title);
-    return [h, role.trim() || (!numbers[i]?.activity && withoutPrefix(title) ? "" : partPrefix(numbers[i]).trim())];
+    return [h, role.trim() || partPrefix(numbers[i], title).trim()];
   }));
   return blocks.map((b) => (prefix.get(b) ? { t: "Header", c: [b.c[0], b.c[1], [...prefix.get(b)!.split(" ").flatMap((w) => [{ t: "Str", c: w }, { t: "Space" }]), ...b.c[2]]] } : b));
 }

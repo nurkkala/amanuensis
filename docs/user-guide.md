@@ -714,14 +714,16 @@ Open **Write → Trace**. Each graph starts with the selected item on the left. 
 
 In Outline, mark the activity type and assessment purpose. In Markdown, use a title such as `#### Reconstruct a schedule {.lab}`. The editor, outline and published output supply the number. Leave the number out of the title.
 
-| Heading attributes | First label in Unit 1, Lesson 1 |
-|---|---|
-| `{.lab}` | U1 L1 Lab 1 |
-| `{.exercise}` | U1 L1 Exercise 1 |
-| `{.assessment .formative}` | U1 L1 Form 1 |
-| `{.assessment .summative}` | U1 L1 Sum 1 |
+| Heading attributes | Write | Outline, Preview, print and export |
+|---|---|---|
+| `{.lab}` | U1 L1 Lab 1 | Lab 1.1.1 |
+| `{.exercise}` | U1 L1 Exercise 1 | Exercise 1.1.1 |
+| `{.practice}` | U1 L1 Practice 1 | Practice 1.1.1 |
+| `{.assessment}` | U1 L1 Assessment 1 | Assessment 1.1.1 |
+| `{.assessment .formative}` | U1 L1 Form 1 | Form 1.1.1 |
+| `{.assessment .summative}` | U1 L1 Sum 1 | Sum 1.1.1 |
 
-Each kind starts at 1 within its parent. Nest a lab under the first topic to get **U1 L1 T1 Lab 1**. Activities leave the topic sequence intact. Use `{.unnumbered}` for a manually numbered heading.
+Each kind starts at 1 within its parent. Nest a lab under the first topic to get **U1 L1 T1 Lab 1** in Write and **Lab 1.1.1.1** in the finished document. Activities leave the topic sequence intact. Use `{.unnumbered}` for a manually numbered heading.
 
 ### Walk through a course
 

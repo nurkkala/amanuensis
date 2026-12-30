@@ -4,7 +4,7 @@ import type { Node as PMNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { describePart, type Level } from "../../shared/curriculum";
-import { numberHeadings } from "../lib/numbering";
+import { headingLabels } from "../lib/numbering";
 import { sectionHint, sectionTone } from "../../shared/sectionRoles";
 import { parseAttrs, type PandocAttrs } from "../lib/pandoc";
 import { pickSection } from "./picks";
@@ -42,14 +42,19 @@ function pill(editor: Editor, label: string, attrs: PandocAttrs) {
 }
 
 function decorate(editor: Editor, doc: PMNode) {
-  const pills = [...numberHeadings(doc, parts)].map(([pos, label]) => {
-    const raw = doc.nodeAt(pos)!.attrs.pandocAttrs;
-    return Decoration.widget(pos + 1, pill(editor, label, parseAttrs(raw)), {
-      side: -1,
-      key: JSON.stringify([label, raw]),
-      ignoreSelection: true,
-    });
-  });
+  const pills: Decoration[] = [];
+  for (const { pos, write, print } of headingLabels(doc, parts)) {
+    const node = doc.nodeAt(pos)!;
+    const raw = node.attrs.pandocAttrs;
+    pills.push(
+      Decoration.widget(pos + 1, pill(editor, write, parseAttrs(raw)), {
+        side: -1,
+        key: JSON.stringify([write, raw]),
+        ignoreSelection: true,
+      }),
+    );
+    if (print) pills.push(Decoration.node(pos, pos + node.nodeSize, { "data-print-prefix": print }));
+  }
   return DecorationSet.create(doc, pills);
 }
 

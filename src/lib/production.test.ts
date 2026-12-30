@@ -1,5 +1,5 @@
 import { it, expect } from "vitest";
-import { partition, moveLesson, edition, revised, minutes } from "./production";
+import { partition, moveLesson, edition, publishedEdition, revised, minutes } from "./production";
 const content =
   "---\ntitle: Course\n---\n\n## A {.unit}\n\n### Start {.lesson}\n\nDuration: 10 min\n\n#### Try {.lab}\n\nDo it.\n\n#### Answers {.instructor}\n\nSecret.\n\n##### Notes\n\nPrivate\n\n## B {.unit}\n\n### Finish {.lesson}\n\nFinal.\n";
 it("keeps the full hierarchy, front matter and activities during moves", () => {
@@ -40,4 +40,12 @@ it("keeps instructor solutions out of derivative versions and handles optional s
   expect(edition(md, "Accelerated")).not.toMatch(/42|further|Secret/);
   expect(edition(md, "Self-paced")).toContain("Before you continue");
   expect(edition(md, "Student")).toContain("Go further.");
+});
+
+it("numbers the remaining activities in a published course edition", () => {
+  const md =
+    "---\nmode: curriculum\ncurriculum-level: course\n---\n\n## Intro {.unit}\n\n### One {.lesson}\n\n#### Hidden {.lab .instructor}\n\n#### Try {.lab}\n\n#### Check {.assessment}";
+  expect(publishedEdition(md, "Student")).toContain("Lab 1.1.1: Try");
+  expect(publishedEdition(md, "Instructor")).toContain("Lab 1.1.2: Try");
+  expect(publishedEdition(md, "LMS")).toContain("Assessment 1.1.1: Check");
 });

@@ -10,6 +10,12 @@ test("fresh sample courses have independent coverage and a student-only SQLite k
   for (const label of ["U1 L1 Lab 1", "U1 L1 Form 1", "U4 L2 Sum 1"]) {
     await expect(page.locator(".section-pill span", { hasText: label })).toBeVisible();
   }
+  const exercise = page.locator(".ProseMirror h4").filter({ hasText: "A proposed shortcut" });
+  await expect(exercise.locator(".section-pill")).toHaveText("U1 L1 Exercise 1");
+  await page.emulateMedia({ media: "print" });
+  await expect(exercise.locator(".section-pill")).toBeHidden();
+  expect(await exercise.evaluate((el) => getComputedStyle(el, "::before").content)).toContain("Exercise 1.1.1:");
+  await page.emulateMedia({ media: "screen" });
   const pills = page.locator(".ProseMirror .section-pill");
   await expect(pills.first()).toHaveText("Prologue");
   await expect(pills.nth(1)).toHaveText("Orientation");
@@ -55,9 +61,27 @@ test("fresh sample courses have independent coverage and a student-only SQLite k
   const student = strFromU8(kit["course.md"]);
   expect(student).not.toMatch(/Instructor notes|instructor\/loan|\{\{totalHours\}\}/);
   expect(student).toContain("Prologue: Two prints called Low Tide");
-  expect(student).toContain("U1 L1 Lab 1");
-  expect(student).toContain("U4 L2 Sum 1");
+  expect(student).toContain("Lab 1.1.1: Resolve the packing slip");
+  expect(student).toContain("Exercise 1.1.1: A proposed shortcut");
+  expect(student).toContain("Sum 4.2.1:");
   expect(student.match(/^### /gm)).toHaveLength(8);
   expect(student.match(/^erDiagram/gm)).toHaveLength(3);
   expect(strFromU8(kit["gallery.sqlite"].slice(0, 15))).toBe("SQLite format 3");
+});
+
+test("Preview and its printable document use dotted activity numbers", async ({ page, request }) => {
+  const { id } = await (await request.post("/api/docs", { data: { title: "Activity numbers", mode: "curriculum" } })).json();
+  const markdown =
+    "---\ntitle: Activity numbers\nmode: curriculum\ncurriculum-level: course\n---\n\n## Unit content {.unit}\n\n### Keys {.lesson}\n\n#### Identify {.exercise}\n\n#### Build {.lab}\n\n#### Check {.assessment .formative}\n\n#### Submit {.assessment .summative}";
+  await request.put("/api/docs/" + id, { data: { markdown } });
+  await page.addInitScript((id) => localStorage.setItem("am-doc", id), id);
+  await page.goto("/");
+  await expect(page.locator(".section-pill").last()).toHaveText("U1 L1 Sum 1");
+  await page.getByRole("tab", { name: "Preview" }).click();
+  const body = page.frameLocator('iframe[title="The finished document"]').locator("body");
+  for (const label of ["Exercise 1.1.1: Identify", "Lab 1.1.1: Build", "Form 1.1.1: Check", "Sum 1.1.1: Submit"])
+    await expect(body).toContainText(label);
+  await expect(body).not.toContainText("U1 L1");
+  await page.emulateMedia({ media: "print" });
+  await expect(body).toContainText("Exercise 1.1.1: Identify");
 });

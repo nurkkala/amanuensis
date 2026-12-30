@@ -5,7 +5,7 @@ import { DiffView } from "./DiffView";
 import { useEffect, useMemo, useState } from "react";
 import { stringify, parse } from "yaml";
 import { variablesOf, computeDocument } from "../../shared/quantities";
-import { edition, editions, stamp } from "../lib/production";
+import { edition, editions, publishedEdition, stamp } from "../lib/production";
 import { type Studio, create, download, Preview } from "./Production";
 import { readFrontMatter, writeFrontMatter } from "../lib/frontmatter";
 import { lmsPackage } from "../lib/editions";
@@ -192,7 +192,7 @@ export function Editions(s: Studio) {
   const [adapt, setAdapt] = useState<{ basis: string; body: string }>();
   const base = useMemo(() => {
     try {
-      let result = edition(s.text, mode);
+      let result = publishedEdition(s.text, mode);
       for (const item of s.items.filter((i) => selected.includes(i.id))) result += "\n\n" + edition(item.body, mode);
       return { body: result };
     } catch (e) {
