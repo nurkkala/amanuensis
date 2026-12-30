@@ -157,6 +157,8 @@ Click a picture for its size buttons: **Small**, **Medium**, **Full** and **Natu
 
 ### Captions and numbers
 
+**To delete a figure**, point at it (click it, if it's a picture) and choose **Delete** in the toolbar on it. One that can't be drawn has **Delete figure** beside the message that says why. Or click the bar in the left margin beside any figure and press Delete. ⌘Z brings it back, with its caption.
+
 Click **Add a caption** under a picture or diagram and type. Press Enter to finish. Captions can hold Markdown, such as `*italics*` and `$x^2$`; those of drawn figures and code are plain text.
 
 For a table, put the cursor in it and click **Add a caption** below it, or type `: ` at the start of the line under it. For code, put the cursor in the block to see **Add a caption** above it. For an equation, click it and tick **Number this equation**.
@@ -398,6 +400,7 @@ The **Outline** tab shows the document's sections as a live tree. For each secti
 
 - **Click** a title to go there; **double-click** to rename it.
 - **Tick the box** beside a section to select it with everything in it. Tick as many as you like, neighbors or not, and ⇧-click to tick everything between. A box with a dash means only some of the section's parts are selected. The bar above the list then offers:
+  - **‹** and **›** to change their level.
   - **Ask…** to say what you want done with them together, such as "make these consistent".
   - **Combine** to make one section of 2 or more. The result takes the place of the first, and the others go.
   - **Delete**, which removes them and everything in them (⌘Z undoes it).
@@ -405,7 +408,10 @@ The **Outline** tab shows the document's sections as a live tree. For each secti
 - **Click a number** to select that one section in the editor, with its toolbar.
 - **Click a note** (or "Add a note on its purpose") to edit it. Clear **Show purpose statements** at the top to hide the notes and see only the titles.
 - **Drag** a section to reorder it. Its text and subsections move with it, and if it is ticked, so do the other ticked sections. Drop it on the line at the bottom to move it to the end.
-- Hover over a section for three actions:
+- **Change a section's level** with **‹** (out) and **›** (in), which appear when you hover over it. Its subsections go with it, and in curriculum material the names follow: a lesson moved out becomes a unit.
+  - **›** makes it part of the section before it.
+  - **‹** makes it a neighbor of the section it was in. Any sections that came after it there become part of it, so drag it to the end first if you don't want that.
+- Hover over a section for more actions:
   - **✦ Draft** writes the section from its note and the sections around it, as a proposal you accept or discard. If the section already has text, the draft continues it.
   - **＋ Break into subsections** proposes subsections for it.
   - **Delete** removes the section and everything in it (⌘Z undoes it).

@@ -2684,7 +2684,18 @@ button.al-cell {
   padding-inline: 7px;
 }
 .outline-chosen .icon-btn {
-  width: 22px;
+  width: 20px;
+}
+.outline [aria-label="Out one level"],
+.outline [aria-label="In one level"] {
+  font-size: 19px;
+  line-height: 1;
+  color: var(--ink);
+}
+.outline-actions .icon-btn:disabled,
+.outline-chosen .icon-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
 }
 .outline-tick {
   flex: none;
@@ -2707,6 +2718,7 @@ button.al-cell {
   z-index: 3;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 5px;
   padding: 7px 6px 7px 10px;
   white-space: nowrap;
@@ -2754,12 +2766,17 @@ button.al-cell {
   display: none;
   gap: 0;
 }
+/* In place of the length, or there is no room for the title. */
 .outline-row:hover .outline-actions,
-.outline-row.current .outline-actions {
+.outline-row:focus-within .outline-actions {
   display: inline-flex;
 }
+.outline-row:hover .outline-words,
+.outline-row:focus-within .outline-words {
+  display: none;
+}
 .outline-actions .icon-btn {
-  width: 24px;
+  width: 20px;
   height: 24px;
 }
 .outline-intent {

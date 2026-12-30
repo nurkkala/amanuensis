@@ -7,7 +7,7 @@ import { annoState, dispatchAnno } from "../editor/annotations";
 import { trimNext } from "../editor/textmap";
 import { picked, pickedRuns, pickSection, sectionBlocks, tickBlocks } from "../editor/picks";
 import { open as openEditor } from "../editor/markdown/testing";
-import { deleteRuns, moveRuns } from "./outline";
+import { canShift, deleteRuns, moveRuns, sections, shiftSections } from "./outline";
 import { acceptProposal, closeProposal, combineSections, editProposal, findElsewhere, keepElsewhere, replyToNote, showVersion } from "./amanuensis";
 import { api } from "./api";
 import { app, editorRef } from "./app";
@@ -165,6 +165,48 @@ describe("sections ticked in the outline", () => {
     editor.commands.undo();
     deleteRuns(runs, "2 sections");
     expect(text(editor)).toBe("# B Two. # D Four.");
+  });
+});
+
+describe("changing the level of sections", () => {
+  const DOC = "## A {.unit}\n\n### B {.lesson}\n\nText.\n\n#### C {#c .topic}\n\n### D {.lesson}\n\n### E {.assessment .formative}\n\n## F {.unit}";
+  let editor: ReturnType<typeof openEditor>;
+  const heads = () => editor.getMarkdown().split("\n").filter((l) => l.startsWith("#"));
+  const at = (title: string) => sections(editor.state.doc).find((s) => s.title === title)!.pos;
+  const can = (title: string) => ([-1, 1] as const).map((d) => canShift(sections(editor.state.doc), at(title), d));
+  beforeEach(() => {
+    editor = openEditor(DOC);
+    editorRef.current = editor;
+    app.set({ meta: { ...app.get().meta, mode: "curriculum", level: "course" } });
+  });
+  afterEach(() => {
+    editor.destroy();
+    editorRef.current = null;
+    app.set({ meta: { ...app.get().meta, mode: "general" } });
+  });
+  it("takes the subsections along, and the marks follow, in one step", () => {
+    shiftSections([at("B")], -1);
+    expect(heads()).toEqual(["## A {.unit}", "## B {.unit}", "### C {#c .lesson}", "### D {.lesson}", "### E {.assessment .formative}", "## F {.unit}"]);
+    editor.commands.undo();
+    expect(heads()).toEqual(DOC.split("\n").filter((l) => l.startsWith("#")));
+    shiftSections([at("F")], 1);
+    expect(heads().at(-1)).toBe("### F {.lesson}");
+  });
+  it("shifts several, which stay ticked", () => {
+    const { doc } = editor.state;
+    tickBlocks(editor, [...sectionBlocks(doc, at("D")), ...sectionBlocks(doc, at("E"))]);
+    shiftSections([at("D"), at("E")], 1);
+    expect(heads().slice(3, 5)).toEqual(["#### D {.topic}", "#### E {.assessment .formative}"]);
+    expect(picked(editor.state).picks).toHaveLength(2);
+    shiftSections([at("D"), at("E")], -1);
+    shiftSections([at("D"), at("E")], -1);
+    expect(heads().slice(3, 5)).toEqual(["## D {.unit}", "## E {.assessment .formative}"]);
+  });
+  it("only goes where the outline allows", () => {
+    expect([can("A"), can("B"), can("D"), can("F")]).toEqual([[false, false], [true, false], [true, true], [false, true]]);
+    shiftSections([at("A")], -1);
+    shiftSections([at("B")], 1);
+    expect(heads()[1]).toBe("### B {.lesson}");
   });
 });
 

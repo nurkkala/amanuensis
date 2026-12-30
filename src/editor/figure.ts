@@ -433,6 +433,7 @@ class FigureArea {
   private turn = 0;
   private theme = figureTheme.get().theme;
   private unsubscribe: () => void;
+  private remove: () => void;
   private width = "";
   private natural = 0;
 
@@ -446,8 +447,13 @@ class FigureArea {
       const pos = getPos();
       if (pos !== undefined) figureHandlers.edit(editor, pos);
     };
+    this.remove = () => {
+      const pos = getPos();
+      const node = pos === undefined ? null : editor.state.doc.nodeAt(pos);
+      if (pos !== undefined && node) editor.chain().deleteRange({ from: pos, to: pos + node.nodeSize }).focus(undefined, { scrollIntoView: false }).run();
+    };
     const bar = el("div", "fig-bar");
-    bar.append(button("Edit", "Change this figure", edit), ...sizeButtons(resize));
+    bar.append(button("Edit", "Change this figure", edit), ...sizeButtons(resize), button("Delete", "Remove the figure. ⌘Z brings it back.", this.remove));
     this.dom.contentEditable = "false";
     this.img.draggable = false;
     this.img.addEventListener("click", edit);
@@ -493,6 +499,8 @@ class FigureArea {
       if (turn !== this.turn) return;
       const at = err instanceof FigureError && err.line ? `Line ${err.line}: ` : "";
       this.problem.textContent = `${at}${(err as Error).message}`;
+      // With nothing drawn there is no toolbar to delete it from.
+      if (this.box.hidden) this.problem.append(" ", button("Delete figure", "Remove the figure. ⌘Z brings it back.", this.remove));
       this.dom.classList.add("fig-stale");
     }
   }

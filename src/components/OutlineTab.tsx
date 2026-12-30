@@ -4,6 +4,7 @@ import { type Author, type OutlineGaps, type PlannedSection, type Restructure } 
 import { app, editorRef } from "../lib/app";
 import {
   acceptAddition,
+  canShift,
   acceptMove,
   acceptSections,
   closePlan,
@@ -24,6 +25,7 @@ import {
   otherWords, applyLevelName,
   setIntent,
   setKind,
+  shiftSections,
   suggestOrder,
   type SectionInfo,
 } from "../lib/outline";
@@ -151,7 +153,7 @@ export function OutlineTab() {
 
       {plan && <PlanCard />}
 
-      {chosen.length > 0 && <ChosenBar chosen={chosen} />}
+      {chosen.length > 0 && <ChosenBar chosen={chosen} all={all} />}
 
       {all.length > 0 && (
         <ol className="outline-tree" onDragOver={(e) => e.preventDefault()}>
@@ -161,6 +163,8 @@ export function OutlineTab() {
               s={s}
               ticked={ticked(s) ? true : partly(s) ? "partly" : false}
               onTick={(range) => tick(i, range)}
+              canOut={canShift(all, s.pos, -1)}
+              canIn={canShift(all, s.pos, 1)}
               number={numbers.get(s.pos) ?? ""}
               notes={notes}
               curriculum={curriculum}
@@ -183,7 +187,7 @@ export function OutlineTab() {
           </li>
         </ol>
       )}
-      {all.length > 0 && <p className="muted small pad-x">Tick sections to work on several at once; ⇧-click ticks everything between. Drag sections to reorder them; their text moves with them.{notes && " Click a note to say what a section is for: it stays hidden from readers."}</p>}
+      {all.length > 0 && <p className="muted small pad-x">Tick sections to work on several at once; ⇧-click ticks everything between. Drag sections to reorder them; their text moves with them. ‹ and › change their level.{notes && " Click a note to say what a section is for: it stays hidden from readers."}</p>}
     </div>
   );
 }
@@ -196,13 +200,18 @@ function ownBlocks(doc: Parameters<typeof sectionBlocks>[0], pos: number): numbe
 }
 
 /** What can be done with the ticked sections. */
-function ChosenBar({ chosen }: { chosen: SectionInfo[] }) {
+function ChosenBar({ chosen, all }: { chosen: SectionInfo[]; all: SectionInfo[] }) {
   const editor = editorRef.current!;
   const n = chosen.length;
   const what = n === 1 ? `“${chosen[0].title}”` : `${n} sections`;
   return (
     <div className="outline-chosen" role="toolbar" aria-label="Selected sections">
       <span className="grow">{n} selected</span>
+      {([-1, 1] as const).map((dir) => (
+        <button key={dir} className="icon-btn subtle" title={dir < 0 ? "Out one level, with their subsections" : "In one level: make them part of the section before"} aria-label={dir < 0 ? "Out one level" : "In one level"} disabled={!chosen.some((s) => canShift(all, s.pos, dir))} onClick={() => shiftSections(chosen.map((s) => s.pos), dir)}>
+          {dir < 0 ? "‹" : "›"}
+        </button>
+      ))}
       <button className="btn btn-small" onClick={() => void askAmanuensis(editor)} title="Say what to do with them, together">
         Ask…
       </button>
@@ -342,6 +351,8 @@ function StartOutline({ initial }: { initial: string }) {
 function SectionRow(props: {
   s: SectionInfo;
   ticked: boolean | "partly";
+  canOut: boolean;
+  canIn: boolean;
   onTick: (range: boolean) => void;
   /** As beside its heading: "2.1", or "U2·Lesson 1". */
   number: string;
@@ -404,6 +415,12 @@ function SectionRow(props: {
         )}
         <span className={`outline-words ${s.words === 0 ? "planned" : ""}`}>{s.words === 0 ? "to write" : `${s.words} w`}</span>
         <span className="outline-actions">
+          <button className="icon-btn subtle" title={"Out one level, with its subsections\nThe sections after it in the same part become part of it"} aria-label="Out one level" disabled={!props.canOut} onClick={() => shiftSections([s.pos], -1)}>
+            ‹
+          </button>
+          <button className="icon-btn subtle" title="In one level: make it part of the section before it" aria-label="In one level" disabled={!props.canIn} onClick={() => shiftSections([s.pos], 1)}>
+            ›
+          </button>
           {props.curriculum && <KindPick s={s} />}
           <button className="icon-btn subtle" title="Draft this section from its note" onClick={() => void draftSection(s.pos)}>
             <Icon name="sparkle" size={13} />

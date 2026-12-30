@@ -2,8 +2,9 @@
 // sync. A planned section is a heading with a hidden intent note and nothing else yet.
 import type { Editor, JSONContent } from "@tiptap/core";
 import { Fragment, type Node as PMNode } from "@tiptap/pm/model";
-import { assessmentOf, betterWord, docLevel, isLevel, kindFromWord, kindWord, levelName, levelOf, levels, outcomesLevel, PURPOSES, topLevel, withoutPrefix, type Level } from "../../shared/curriculum";
+import { assessmentOf, betterWord, docLevel, isLevel, kindFromWord, kindWord, levelName, levelOf, levels, numberParts, outcomesLevel, partLevels, PURPOSES, topLevel, withoutPrefix, type Level } from "../../shared/curriculum";
 import type { Outline, OutlineAction, OutlineGaps, OutlineOp, PlannedSection, Restructure } from "../../shared/schemas";
+import { picked, tickBlocks } from "../editor/picks";
 import { propose } from "./amanuensis";
 import { api } from "./api";
 import { app, bumpActivity, docContext, editorRef, toast } from "./app";
@@ -142,6 +143,51 @@ export function setKind(headingPos: number, kind: string) {
 }
 const kindClasses = (): string[] => [...levels(), ...PURPOSES, "assessment"];
 const classesFor = (kind = ""): string[] => ((PURPOSES as readonly string[]).includes(kind) ? ["assessment", kind] : isLevel(kind) && kind !== topLevel() ? [kind] : []);
+
+type Heads = { pos: number; level: number }[];
+/** How many levels a section can go in (1) or out (-1) from where it is; 0 if it can't. `levels` are those of `heads`, in order. */
+function step(levels: number[], at: number, dir: 1 | -1): number {
+  const own = levels[at];
+  if (dir === 1) {
+    let deepest = own;
+    for (let i = at + 1; i < levels.length && levels[i] > own; i++) deepest = Math.max(deepest, levels[i]);
+    // It goes under the section before it, so there has to be one at its level or below.
+    return at > 0 && levels[at - 1] >= own && deepest < 6 ? 1 : 0;
+  }
+  for (let i = at - 1; i >= 0; i--) if (levels[i] < own) return levels[i] - own; // to be a neighbor of the section it's in
+  return 0;
+}
+export const canShift = (all: Heads, pos: number, dir: 1 | -1) => step(all.map((s) => s.level), all.findIndex((s) => s.pos === pos), dir) !== 0;
+
+/** Make sections, with everything under them, part of the section before (1) or a neighbor of the one they're in (-1). */
+export function shiftSections(positions: number[], dir: 1 | -1) {
+  const editor = ed();
+  const { doc, tr } = editor.state;
+  const all = sections(doc);
+  const now = all.map((s) => s.level);
+  for (const pos of positions) {
+    const at = all.findIndex((s) => s.pos === pos);
+    const by = at < 0 ? 0 : step(now, at, dir);
+    if (by) for (let i = at; i < all.length && all[i].pos < all[at].end; i++) now[i] += by;
+  }
+  if (all.every((s, i) => s.level === now[i])) return;
+  const parts = partLevels(app.get().meta);
+  const attrs = all.map((s) => parseAttrs(doc.nodeAt(s.pos)!.attrs.pandocAttrs));
+  const partsAt = (level: (i: number) => number) => parts && numberParts(all.map((_, i) => ({ level: level(i), unnumbered: attrs[i].classes.includes("unnumbered") })), parts);
+  const [before, after] = [partsAt((i) => all[i].level), partsAt((i) => now[i])];
+  all.forEach((s, i) => {
+    if (s.level === now[i]) return;
+    tr.setNodeAttribute(s.pos, "level", now[i]);
+    // {.lesson} goes with the level. A mark that said something else stays: the author chose it.
+    const was = before?.[i]?.level;
+    if (!was || !attrs[i].classes.includes(was)) return;
+    const is = after?.[i]?.level;
+    tr.setNodeAttribute(s.pos, "pandocAttrs", formatAttrs({ ...attrs[i], classes: attrs[i].classes.flatMap((c) => (c !== was ? [c] : is ? [is] : [])) }));
+  });
+  const { picks } = picked(editor.state);
+  editor.view.dispatch(tr);
+  if (picks.length) tickBlocks(editor, picks); // still ticked, to go further
+}
 
 /** Titles that call a level by another word, such as "Module 1: Pods" where that's a unit. */
 export function otherWords(all: SectionInfo[]): { word: string; name: string; count: number }[] {
