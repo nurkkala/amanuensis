@@ -784,6 +784,66 @@ select.input {
   font-size: 1em;
   font-style: italic;
 }
+.prose > :is(h1, h2, h3, h4, h5, h6) {
+  position: relative;
+}
+/* In the margin, so that the words of headings and text line up. */
+/* Room in the margin for 2.1.3, or U1.L2 Topic 3; the text stays as wide as it is. */
+.page.numbers {
+  max-width: 796px;
+  padding-left: 80px;
+  padding-right: 64px;
+}
+.page.long-numbers {
+  max-width: 836px;
+  padding-left: 140px;
+  padding-right: 44px;
+}
+/* No room for a margin: the number goes before the title. */
+.page.narrow {
+  padding-left: 40px;
+  padding-right: 40px;
+}
+.long-numbers .level-label {
+  display: none;
+}
+.section-pill {
+  display: flex;
+  align-items: center;
+  position: absolute;
+  top: 0;
+  right: calc(100% + 9px);
+  height: 1lh;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  line-height: inherit;
+  cursor: pointer;
+  user-select: none;
+}
+.narrow .section-pill {
+  display: inline-flex;
+  position: static;
+  margin-right: 10px;
+  vertical-align: top;
+}
+.section-pill span {
+  padding: 1px 8px;
+  border-radius: 99px;
+  font: 600 15.75px/1.4 var(--sans);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  white-space: nowrap;
+  color: var(--ink-3);
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.section-pill:hover span,
+.section-pill:focus-visible span,
+.picked .section-pill span {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
 .prose > :first-child {
   margin-top: 0;
 }
@@ -1135,6 +1195,7 @@ select.input {
   position: relative;
 }
 .bubble-dropdown {
+  width: max-content;
   position: absolute;
   right: 0;
   top: 32px;
@@ -1147,6 +1208,7 @@ select.input {
   box-shadow: var(--shadow-lg);
 }
 .bubble-dropdown button {
+  white-space: nowrap;
   justify-content: flex-start;
 }
 
@@ -2089,6 +2151,7 @@ select.input {
   .col-grip {
     display: none;
   }
+  .page.narrow,
   .page {
     padding: 24px 22px 40vh;
   }
@@ -2121,6 +2184,7 @@ select.input {
   .doc-meta,
   .doc-more,
   .bubble,
+  .section-pill,
   .proposal,
   .anno-pop,
   .toast {
@@ -2132,7 +2196,7 @@ select.input {
   .page-scroll {
     overflow: visible;
   }
-  .page {
+  .page.page {
     max-width: none;
     padding: 0;
   }
@@ -2550,6 +2614,13 @@ button.al-cell {
   flex-direction: column;
   gap: 6px;
 }
+.outline-notes-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
 .outline-start textarea {
   margin-top: 8px;
 }
@@ -2863,35 +2934,30 @@ button.al-cell {
   line-height: 1.5;
   white-space: nowrap;
   color: var(--ink-2);
-  background: var(--desk);
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  font-variant-numeric: tabular-nums;
 }
-.kind-chip select {
+button.kind-chip {
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+}
+button.kind-chip:hover {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.kind-pick {
+  position: relative;
+}
+.kind-pick select {
   position: absolute;
   inset: 0;
   width: 100%;
   opacity: 0;
   cursor: pointer;
 }
-.kind-chip:focus-within {
+.kind-pick:focus-within {
   outline: 2px solid var(--accent);
-}
-.kind-none {
-  color: var(--ink-3);
-  background: none;
-  opacity: 0;
-}
-.outline-row:hover .kind-none,
-.kind-none:focus-within {
-  opacity: 1;
-}
-.kind-formative,
-.kind-summative {
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-}
-.kind-misplaced {
-  color: var(--c-correct);
-  background: color-mix(in srgb, var(--c-correct) 14%, transparent);
 }
 .plan-kind {
   border: 0;

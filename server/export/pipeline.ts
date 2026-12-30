@@ -10,8 +10,9 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { numberParts, partLevels, partPrefix, withoutPrefix, type Level } from "../../shared/curriculum.js";
 import type { ExportFormat, ExportOptions, ExportWarning, PdfEngine } from "../../shared/export.js";
-import { addDiagrams, endsWithReferencesHeading, hasCitations, imageSources, makeSafe, naturalWidth, placeImages, promoteHeadings, alignColumns, type Block, type MetaValue, type PandocDoc, type PlacedImage } from "./ast.js";
+import { addDiagrams, endsWithReferencesHeading, hasCitations, imageSources, makeSafe, nameParts, naturalWidth, placeImages, promoteHeadings, alignColumns, type Block, type MetaValue, type PandocDoc, type PlacedImage } from "./ast.js";
 import { metaInlines, metaList, metaNocite, metaParagraphs, splitDocument, type FrontMatter } from "./frontmatter.js";
 import { finishHtml } from "./html.js";
 import { fetchImage, MIME, readDataImage, readLocalImage, toPng, type ImageType } from "./images.js";
@@ -253,8 +254,11 @@ export function choosePdfEngine(wanted: ExportOptions["engine"], available: PdfE
 }
 
 export async function exportDocument(job: ExportJob): Promise<Exported> {
-  const { options: opts } = job;
   const { front, body } = splitDocument(job.markdown);
+  const levels = partLevels(front);
+  // Curriculum material has the names of its parts where other documents have section numbers.
+  const opts = levels ? { ...job.options, numbered: false } : job.options;
+  const parts = levels && opts.partNames ? levels : null;
   const warnings: ExportWarning[] = [];
   if (front.broken) warnings.push({ kind: "other", message: "The document's front matter isn't valid YAML, so its title and references couldn't be read." });
   const { ext, mime } = OUTPUT[opts.format];
@@ -266,7 +270,7 @@ export async function exportDocument(job: ExportJob): Promise<Exported> {
 
   const dir = await mkdtemp(path.join(os.tmpdir(), "amanuensis-export-"));
   try {
-    if (opts.format === "markdown") return { ...(await exportMarkdown(job, body, named, warnings)), warnings: tidyWarnings(warnings) };
+    if (opts.format === "markdown") return { ...(await exportMarkdown(job, body, parts, named, warnings)), warnings: tidyWarnings(warnings) };
 
     const engine = opts.format === "pdf" ? choosePdfEngine(opts.engine, findEngines()) : null;
     if (opts.format === "pdf" && !engine) throw new Error("Making a PDF needs one of these installed: Google Chrome, Microsoft Edge, Typst, or a LaTeX system such as Tectonic. Install one and try again, or export to Word and save as PDF from there.");
@@ -284,7 +288,8 @@ export async function exportDocument(job: ExportJob): Promise<Exported> {
     // 2. Make safe
     const safe = makeSafe(JSON.parse(read.stdout.toString()) as PandocDoc, opts.notes);
     warnings.push(...safe.warnings);
-    const blocks = promoteHeadings(safe.doc.blocks);
+    const whole = promoteHeadings(safe.doc.blocks);
+    const blocks = parts ? nameParts(whole, parts) : whole;
     if (blocks.length === 0) warnings.push({ kind: "other", message: "The document is empty." });
 
     const write = async (target: Target, pdf: boolean, browser = target === "html") => {
@@ -375,9 +380,35 @@ async function makePdf(engine: PdfEngine, input: string, dir: string, signal?: A
 }
 
 /** The document itself, with its images beside it when it has any. */
-async function exportMarkdown(job: ExportJob, body: string, named: (ext: string) => string, warnings: ExportWarning[]): Promise<Omit<Exported, "warnings">> {
+/** The same as nameParts, in the Markdown itself. */
+export function nameHeadings(body: string, parts: Level[]): string {
+  const lines = body.split("\n");
+  const heads: { line: number; level: number; unnumbered: boolean; title: string; at: number }[] = [];
+  let fence = "";
+  let comment = false;
+  lines.forEach((l, line) => {
+    const mark = /^ {0,3}(`{3,}|~{3,})/.exec(l)?.[1];
+    if (fence) {
+      if (mark && mark[0] === fence[0] && mark.length >= fence.length && !l.trim().slice(mark.length).trim()) fence = "";
+      return;
+    }
+    if (mark && !comment) return void (fence = mark);
+    const inside = comment;
+    comment = l.lastIndexOf("<!--") > l.lastIndexOf("-->") || (comment && !l.includes("-->"));
+    const m = inside ? null : /^( {0,3}(#{1,6})[ \t]+)(\S.*)$/.exec(l);
+    if (m) heads.push({ line, level: m[2].length, unnumbered: /\{(?:[^{}]*\s)?(?:-|\.unnumbered)(?:\s[^{}]*)?\}\s*#*\s*$/.test(m[3]), title: m[3], at: m[1].length });
+  });
+  numberParts(heads, parts).forEach((n, i) => {
+    const h = heads[i];
+    if (!withoutPrefix(h.title)) lines[h.line] = lines[h.line].slice(0, h.at) + partPrefix(n) + h.title;
+  });
+  return lines.join("\n");
+}
+
+async function exportMarkdown(job: ExportJob, body: string, parts: Level[] | null, named: (ext: string) => string, warnings: ExportWarning[]): Promise<Omit<Exported, "warnings">> {
   const front = job.markdown.slice(0, job.markdown.length - body.length);
-  const markdown = front + (job.options.notes ? body : stripNotes(body));
+  const text = parts ? nameHeadings(body, parts) : body;
+  const markdown = front + (job.options.notes ? text : stripNotes(text));
   const files = new Map<string, Buffer>();
   for (const m of body.matchAll(/!\[[^\]]*\]\(\s*<?(assets\/[^)\s>]+)/g)) {
     if (files.has(m[1])) continue;
@@ -406,6 +437,7 @@ export function inspect(markdown: string) {
   }
   return {
     front,
+    curriculum: front.mode === "curriculum",
     citations: front.nocite.length > 0 || /(^|[\s[;(-])@(?!(?:fig|tbl|eq|sec|lst):)[\w][\w:./-]*/m.test(text.replace(/`[^`\n]*`/g, "")) ,
     sectionNotes: [...text.matchAll(/<!--\s*intent:\s*[^\s-]/g)].length,
     remoteImageHosts: [...hosts],

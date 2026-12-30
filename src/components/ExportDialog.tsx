@@ -1,3 +1,4 @@
+import { levelName, outcomesLevel } from "../../shared/curriculum";
 import { useEffect, useRef, useState } from "react";
 import type { ExportFormat, ExportInfo, ExportLook, ExportOptions, ExportResult } from "../../shared/export";
 import { app } from "../lib/app";
@@ -223,11 +224,19 @@ function ExportBody({ docId, close }: { docId: string; close: () => void }) {
                 <input type="checkbox" checked={opts.toc} onChange={(e) => set({ toc: e.target.checked })} />
                 Table of contents
               </label>
-              <label className="toggle">
-                <input type="checkbox" checked={opts.numbered} onChange={(e) => set({ numbered: e.target.checked })} />
-                Numbered sections
-              </label>
+              {!info.document.curriculum && (
+                <label className="toggle">
+                  <input type="checkbox" checked={opts.numbered} onChange={(e) => set({ numbered: e.target.checked })} />
+                  Numbered sections
+                </label>
+              )}
             </>
+          )}
+          {info.document.curriculum && (
+            <label className="toggle" title={`Such as “${levelName(outcomesLevel())} 1.2: ” in front of each heading`}>
+              <input type="checkbox" checked={opts.partNames} onChange={(e) => set({ partNames: e.target.checked })} />
+              Names and numbers of parts
+            </label>
           )}
           <label className="toggle" title="The hidden notes on what each section is for">
             <input type="checkbox" checked={opts.notes} onChange={(e) => set({ notes: e.target.checked })} />

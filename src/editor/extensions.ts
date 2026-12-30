@@ -20,6 +20,7 @@ import { ImagePaste } from "./imagePaste";
 import { atomSource, PandocMarkdown } from "./markdown/manager";
 import { FootnoteDef, FootnoteRef, InlineImage, PandocAttributes, PandocInput, RawBlock, RawInline, Written } from "./markdown/nodes";
 import { Picks } from "./picks";
+import { Pills } from "./pills";
 import { SectionNote } from "./sectionNote";
 import { SlashCommands } from "./slash";
 
@@ -91,6 +92,7 @@ export function buildExtensions(): Extensions {
     Annotations,
     SlashCommands,
     Picks,
+    Pills,
     PandocAttributes,
     RawBlock,
     RawInline,

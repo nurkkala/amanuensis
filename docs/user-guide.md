@@ -51,7 +51,7 @@ The screen has three parts:
 
 - **Documents** on the left (show or hide with ⌘\\).
 - **The editor** in the middle, with the document's title, its kind of writing and its purpose and audience at the top.
-- **Amanuensis panel** on the right, with tabs: **Margin** (suggestions and fact-checks), **Outline**, **Checks** (problems across the whole document), **Research**, **Chat** and **Sources** (your library and references).
+- **Amanuensis panel** on the right, with tabs: **Review** (suggestions and fact-checks), **Outline**, **Checks** (problems across the whole document), **Research**, **Chat** and **Sources** (your library and references).
 
 **To change the width of a column**, drag the line between it and the editor. Double-click the line to go back to the usual width. Behind the scenes has a width of its own. The widths are remembered in this browser.
 
@@ -131,6 +131,7 @@ Amanuensis answers only its own page on this computer; other websites open in yo
 The editor works like a good word processor, and it saves Markdown underneath.
 
 - **Markdown shortcuts** as you type: `## ` for a heading, `- ` for a list, `1. ` for a numbered list, `> ` for a quotation, ` ``` ` for a code block, `[ ] ` for a checklist.
+- **Section numbers**: each heading has a small numbered label to its left, such as **2.1**. Click it to select the whole section. See [Section numbers](#section-numbers).
 - **Select whole paragraphs without dragging**: point at a paragraph and click the bar in the margin to its left. ⇧-click another paragraph's bar to select everything between; ⌘-click to add or remove one. See [Working on several paragraphs](#working-on-several-paragraphs).
 - **Formatting**: select text for a toolbar with bold, italic, code, link and math, plus Amanuensis actions.
 - **The slash menu**: type `/` at the start of a line or after a space to insert headings, lists, code, tables, equations, citations, images, dividers and section notes, or to call Amanuensis. Keep typing to filter; Enter to choose.
@@ -307,7 +308,7 @@ Fields Amanuensis doesn't use, such as `author`, `bibliography` or `tags`, stay 
 
 When you pause after finishing a paragraph, Amanuensis reads it and may leave:
 
-- **Suggestions**, underlined in the text and listed in the **Margin** tab: clarity, correctness, concision, terminology, structure, evidence and more. Each card explains why. **Make this change** applies the change; **Dismiss** removes it, and Amanuensis won't suggest the same thing again. Hover over a card to see the passage it refers to; click underlined text to see its card. **Reply** lets you disagree, ask why, or ask for other wording: Amanuensis answers on the card, and may change its suggestion or agree to withdraw it. The conversation is kept with the document's other notes.
+- **Suggestions**, underlined in the text and listed in the **Review** tab: clarity, correctness, concision, terminology, structure, evidence and more. Each card explains why. **Make this change** applies the change; **Dismiss** removes it, and Amanuensis won't suggest the same thing again. Hover over a card to see the passage it refers to; click underlined text to see its card. **Reply** lets you disagree, ask why, or ask for other wording: Amanuensis answers on the card, and may change its suggestion or agree to withdraw it. The conversation is kept with the document's other notes.
 - **Factual claims**, checked against the web automatically. Each gets a verdict (Supported, Partly supported, Disputed, Refuted or Unverifiable), sources with short quotes, and suggested wording where needed. **Use this wording** replaces the claim; **Cite** next to a source adds it to your references and inserts a citation. A page is listed once, with every passage quoted from it, so the number of entries is the number of separate pages. Once a source is cited, its entry shrinks to one line marked **✓ Cited**; click that to see the passages again. ⌘Z, or deleting the citation, brings the whole entry back. Citing a source again in the same spot adds nothing; elsewhere in the document, it gets the same number.
 
 The bottom of every card says which AI produced it, for example "Suggested by Claude Code CLI · claude-opus-5-6". A claim found by one AI and checked by another names both. Research, document reviews, alignment checks and outline proposals are labeled the same way.
@@ -322,7 +323,7 @@ The watching mode is in the status bar; click it to cycle through:
 - **Watching actively**: reviews every changed paragraph after each pause, even mid-sentence, and checks more claims. Uses the most AI time.
 - **Watching off**: nothing runs unless you ask.
 
-You can always ask directly: **Review paragraph** in the Margin tab (⌘⇧↵), or select text and choose **Check** to fact-check it (⌘⇧F).
+You can always ask directly: **Review paragraph** in the Review tab (⌘⇧↵), or select text and choose **Check** to fact-check it (⌘⇧F).
 
 ---
 
@@ -358,7 +359,7 @@ Point at any paragraph, list, table or figure and a bar appears in the left marg
 
 Neighboring paragraphs become an ordinary selection, with the usual toolbar. Paragraphs that aren't neighbors are shaded and get a toolbar of their own: **Improve**, **Ask…** (⌘K) and, under **More**, the other rewrites. Amanuensis reads them together and shows a new version of each, with **Replace** and **Ignore** beside it. The text between them isn't touched. **Copy** and **Delete** work on all of them too, and Esc lets them go.
 
-**Review document** (the sparkle in the top bar, or the Margin tab) reads the whole document as an expert reviewer would and lists its strengths and prioritized issues in the Research tab.
+**Review document** (the sparkle in the top bar, or the Review tab) reads the whole document as an expert reviewer would and lists its strengths and prioritized issues in the Research tab.
 
 ---
 
@@ -366,12 +367,27 @@ Neighboring paragraphs become an ordinary selection, with the usual toolbar. Par
 
 The outline is simply your document's headings. A section you've planned but not written is a heading with a short **section note** saying what it's for. You can outline before you write, while you write, or long after.
 
+### Section numbers
+
+Every heading has a label to its left with its number: **1**, **1.1**, **1.1.1** and so on. The numbers follow the headings, so they change when you add, move or remove a section.
+
+In curriculum material the label names the part: **Unit 2**, **U2 Lesson 1** for that unit's first lesson, and **U2.L1 Topic 3** for that lesson's third topic. The name comes from how deep the heading is, whatever its title says, so every heading right under a unit is a lesson. Headings below your last level get a number alone. If two of your [levels](#change-the-levels) start with the same letter, the short form uses as many letters as it needs to tell them apart.
+
+**Click a label** to select the whole section, with its subsections, figures and notes. The toolbar appears with everything it offers for selected text, and **More** adds **Draft from its purpose** and **Break into subsections**. Click again, or anywhere in the text, to let go. ⇧-click another label to select everything between; ⌘-click to add or remove a section. Delete removes a selected section and everything in it (⌘Z undoes it).
+
+**Titles don't need “Unit 2:” in front**: the label says it, and [exports](#exporting) add it. If some have it, the Outline tab offers to remove them all; ⌘Z puts them back. References in the text, such as “see Lesson 1.3”, stay as you wrote them.
+
+**Numbers you keep in titles**, such as “Lesson 1.3: Volumes” or “2.4 Methods”, are checked against the outline. If one doesn't match where its section is, for instance after you've moved it, the Outline tab offers **Fix the numbers**. That corrects the titles and the references to them in the text, and ⌘Z undoes it. “Lesson 2” in the second unit is fine if lessons are counted within each unit, or straight through from first to last.
+
+The labels aren't in your file. When you [export](#exporting) curriculum material, each heading gets its name and number (“Lesson 2.1: Volumes”). For other documents, turn on **Numbered sections** in the export. A heading marked `{-}` has no number and shows **§**.
+
 ### The Outline tab
 
-The **Outline** tab shows the document's sections as a live tree. For each section you see its title, its note, and its length ("to write" for empty sections). The section the cursor is in is highlighted.
+The **Outline** tab shows the document's sections as a live tree. For each section you see its [number](#section-numbers), its title, its note, and its length ("to write" for empty sections). The section the cursor is in is highlighted.
 
 - **Click** a title to go there; **double-click** to rename it.
-- **Click a note** (or "Add a note on its purpose") to edit it.
+- **Click a number** to select the whole section in the editor. In curriculum material, clicking it changes what the section is.
+- **Click a note** (or "Add a note on its purpose") to edit it. Clear **Show purpose statements** at the top to hide the notes and see only the titles.
 - **Drag** a section to reorder it. Its text and subsections move with it. Drop it on the line at the bottom to move it to the end.
 - Hover over a section for three actions:
   - **✦ Draft** writes the section from its note and the sections around it, as a proposal you accept or discard. If the section already has text, the draft continues it.
@@ -453,7 +469,7 @@ Most conventions and all preferred terms are checked in the Checks tab as you wr
 
 ### Learning from your choices
 
-When you dismiss the same kind of suggestion three times, Amanuensis offers a rule in the Margin tab: “You keep dismissing suggestions about the passive voice. Stop making them?” Choose **Add rule**, **Only in this document** or **No**. It does the same when you accept the same change of wording three times. Nothing is added unless you say so.
+When you dismiss the same kind of suggestion three times, Amanuensis offers a rule in the Review tab: “You keep dismissing suggestions about the passive voice. Stop making them?” Choose **Add rule**, **Only in this document** or **No**. It does the same when you accept the same change of wording three times. Nothing is added unless you say so.
 
 To do this it keeps a count for each kind of suggestion and each short word swap, on your machine only. See and delete them under **What Amanuensis has noticed** in the style guide for every document.
 
@@ -484,9 +500,7 @@ Curriculum material is a hierarchy: a **curriculum** has **courses**, a course h
 
 One document can hold any part of it. Say which with **This is a…** under the title, or when you create the document.
 
-In the **Outline** tab, a label beside each section says what it is, such as **Unit 2** or **Lesson 3**. Click the label to change it; for a section without one, point at the row and click **＋**. The numbers follow the order of the sections. A label in red marks a part in the wrong place, such as a unit inside a lesson.
-
-Amanuensis labels the sections it proposes. Titles you've written like “Unit 2: Networking” are recognized without a label. Labels are saved as Pandoc classes on the heading (`## Networking {.unit}`), and readers don't see them in exports.
+The [number](#section-numbers) beside each heading shows its level by depth. Amanuensis also keeps track of what each part is, to know which sections need outcomes and what an assessment covers. It marks the sections it proposes, and recognizes titles like “Unit 2: Networking”. To change what a section is taken for, such as an assessment, point at it in the **Outline** tab and click the flask. The marks are saved as Pandoc classes on the heading (`## Networking {.unit}`), and readers don't see them in exports.
 
 If headings use another word for a level, such as “Module 2: Networking” where your levels say Unit, the Outline tab points it out. **Change to Unit** changes the headings and the references to them in the text (“see Module 2”), and ⌘Z undoes it. If you'd rather keep “Module”, choose **Edit levels…** and rename the level, or **Leave it**.
 
@@ -521,7 +535,7 @@ The heading is marked with its purpose (`{.assessment .formative}`), which shows
 
 ### Check alignment
 
-**Check alignment** (`/alignment`, or the button in the Margin tab) lists each lesson's outcomes in the Research tab, and shows where each is taught, practiced, assessed formatively and assessed summatively.
+**Check alignment** (`/alignment`, or the button in the Review tab) lists each lesson's outcomes in the Research tab, and shows where each is taught, practiced, assessed formatively and assessed summatively.
 
 - ✓ means it's covered; click it to go there. ✕ means it's missing. The summative assessment may be in the lesson's unit or course.
 - An outcome that isn't measurable (“understand…”, “know about…”) comes with a better wording and a **Use this** button.
@@ -712,6 +726,7 @@ Exporting uses [Pandoc](https://pandoc.org/installing.html) 3 or newer, a free c
 - **Look**: **Clean report**, **Academic manuscript** (Times, 12 pt, widely spaced) or **Training handout** (sans serif, colored headings and tables). For Word, **Use your own Word template…** takes any `.docx` and uses its styles, margins, headers and footers.
 - **Citation style** (when the document has citations): APA, IEEE, Chicago, Nature, Vancouver, ACM, Harvard or MLA. **Add a style…** takes a `.csl` file; [zotero.org/styles](https://www.zotero.org/styles) has thousands. The reference list goes at the end, under a “References” heading unless you've written one there.
 - **Title at the top**, with an **Author** (separate several with `;`) and a **Date**.
+- **Names and numbers of parts** (curriculum material) puts “Unit 2: ” or “Lesson 2.1: ” in front of each heading. It's on unless you turn it off.
 - **Table of contents** and **Numbered sections**. Word fills in the table of contents when you open the file: choose Yes when it offers to update the fields.
 - **Include purpose notes** shows the hidden notes on what each section is for. It's off unless you turn it on.
 - **Download images from the web** appears when the document links to images on other sites. Turn it off and they're shown as links instead.

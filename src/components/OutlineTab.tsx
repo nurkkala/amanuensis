@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useState } from "react";
-import { docLevel, levelName, levels, levelsBelow, levelWord, topLevel, withArticle, type Level } from "../../shared/curriculum";
+import { docLevel, levelName, levels, levelsBelow, partLevels, topLevel, withArticle, type Level } from "../../shared/curriculum";
 import { type Author, type OutlineGaps, type PlannedSection, type Restructure } from "../../shared/schemas";
 import { app, editorRef } from "../lib/app";
 import {
@@ -19,7 +19,7 @@ import {
   renameSection,
   reviseProposal,
   sections,
-  partNames, otherWords, applyLevelName,
+  otherWords, applyLevelName,
   setIntent,
   setKind,
   suggestOrder,
@@ -28,6 +28,8 @@ import {
 import { useStore } from "../lib/store";
 import { AuthorLine } from "./cards";
 import { confirmDialog, Icon, Spinner } from "./common";
+import { dropPrefixes, fixNumbers, numberHeadings, prefixed, typedNumbers, wrongNumbers, type TypedNumber } from "../lib/numbering";
+import { pickSection } from "../editor/picks";
 
 /** Re-render whenever the document or the cursor changes. */
 function useEditorTick() {
@@ -50,16 +52,23 @@ export function OutlineTab() {
   const plan = useStore(outlineStore, (s) => s.plan);
   const purpose = useStore(app, (s) => s.meta.purpose);
   const mode = useStore(app, (s) => s.meta.mode);
+  const whole = useStore(app, (s) => s.meta.level);
+  const docId = useStore(app, (s) => s.docId);
+  const [, redraw] = useReducer((x: number) => x + 1, 0);
   useStore(app, (s) => s.settings?.curriculum); // the levels may be renamed
   const [dragPos, setDragPos] = useState<number | null>(null);
   const [dropPos, setDropPos] = useState<number | "end" | null>(null);
+  const [notes, setNotes] = useState(() => localStorage.getItem("am-outline-notes") !== "0");
   if (!editor) return null;
   const all = sections(editor.state.doc);
   const cursor = editor.state.selection.from;
   const current = [...all].reverse().find((s) => s.pos <= cursor);
   const minLevel = Math.min(...all.map((s) => s.level), 6);
   const curriculum = mode === "curriculum";
-  const names = curriculum ? partNames(all) : null;
+  const parts = partLevels({ mode, level: whole });
+  const numbers = numberHeadings(editor.state.doc, parts);
+  const keepKey = `am-prefixes-${docId}`;
+  const prefixes = curriculum && localStorage.getItem(keepKey) !== "1" ? prefixed(editor.state.doc) : [];
   const planned = all.filter((s) => s.words === 0).length;
 
   const drop = (target: number | "end") => {
@@ -89,10 +98,28 @@ export function OutlineTab() {
               Rethink
             </button>
           </div>
+          <label className="outline-notes-toggle">
+            <input
+              type="checkbox"
+              checked={notes}
+              onChange={(e) => {
+                setNotes(e.target.checked);
+                localStorage.setItem("am-outline-notes", e.target.checked ? "1" : "0");
+              }}
+            />
+            Show purpose statements
+          </label>
         </div>
       )}
 
-      {curriculum && otherWords(all).map((o) => <OtherWord key={o.word} {...o} />)}
+      {prefixes.length > 0 ? (
+        <Prefixes found={prefixes} keep={() => (localStorage.setItem(keepKey, "1"), redraw())} />
+      ) : (
+        <>
+          {curriculum && otherWords(all).map((o) => <OtherWord key={o.word} {...o} />)}
+          <WrongNumbers wrong={wrongNumbers(typedNumbers(editor.state.doc, parts))} parts={parts} />
+        </>
+      )}
 
       {plan && <PlanCard />}
 
@@ -102,7 +129,9 @@ export function OutlineTab() {
             <SectionRow
               key={s.pos}
               s={s}
-              part={names ? (names.get(s.pos) ?? null) : undefined}
+              number={numbers.get(s.pos) ?? ""}
+              notes={notes}
+              curriculum={curriculum}
               indent={s.level - minLevel}
               current={current?.pos === s.pos}
               dragging={dragPos === s.pos}
@@ -122,7 +151,66 @@ export function OutlineTab() {
           </li>
         </ol>
       )}
-      {all.length > 0 && <p className="muted small pad-x">Drag sections to reorder them; their text moves with them. Click a note to say what a section is for: it stays hidden from readers.</p>}
+      {all.length > 0 && <p className="muted small pad-x">Drag sections to reorder them; their text moves with them.{notes && " Click a note to say what a section is for: it stays hidden from readers."}</p>}
+    </div>
+  );
+}
+
+/** Numbers typed into titles that don't match where the headings are, for instance after a section has moved. */
+function WrongNumbers({ wrong, parts }: { wrong: TypedNumber[]; parts: Level[] | null }) {
+  const key = `am-numbers-${useStore(app, (s) => s.docId)}`;
+  const now = wrong.map((t) => `${t.word} ${t.typed}>${t.right}`).join("|");
+  const [kept, setKept] = useState(() => localStorage.getItem(key));
+  if (!wrong.length || kept === now) return null;
+  const [first, ...rest] = wrong;
+  return (
+    <div className="card">
+      <p className="card-text">
+        {wrong.length === 1 ? "The number in 1 title doesn't" : `The numbers in ${wrong.length} titles don't`} match the outline. “{`${first.word} ${first.typed}`.trim()}” should be {first.right}
+        {rest.length > 0 && `, and ${rest.length} more ${rest.length === 1 ? "is" : "are"} off`}.
+      </p>
+      <div className="card-actions">
+        <button
+          className="btn btn-small btn-primary"
+          title="Also changes references in the text, such as “see Lesson 1.3”. Undo with ⌘Z."
+          onClick={() => {
+            const { state, view } = editorRef.current!;
+            view.dispatch(fixNumbers(state.tr, parts));
+          }}
+        >
+          Fix the numbers
+        </button>
+        <button className="btn btn-small btn-ghost" onClick={() => (localStorage.setItem(key, now), setKept(now))}>
+          Leave {wrong.length === 1 ? "it" : "them"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Titles say "Unit 2:" where the label beside them says U2. */
+function Prefixes({ found, keep }: { found: { prefix: string; title: string }[]; keep: () => void }) {
+  const n = found.length;
+  return (
+    <div className="card">
+      <p className="card-text">
+        {n === 1 ? "1 title begins" : `${n} titles begin`} with a level and number, such as “{found[0].prefix.trim()}”. The labels beside the headings already show those.
+      </p>
+      <div className="card-actions">
+        <button
+          className="btn btn-small btn-primary"
+          title={`“${found[0].prefix}${found[0].title}” becomes “${found[0].title}”. Undo with ⌘Z.`}
+          onClick={() => {
+            const { state, view } = editorRef.current!;
+            view.dispatch(dropPrefixes(state.tr));
+          }}
+        >
+          Remove {n === 1 ? "it" : "them"}
+        </button>
+        <button className="btn btn-small btn-ghost" onClick={keep}>
+          Leave {n === 1 ? "it" : "them"}
+        </button>
+      </div>
     </div>
   );
 }
@@ -182,8 +270,11 @@ function StartOutline({ initial }: { initial: string }) {
 
 function SectionRow(props: {
   s: SectionInfo;
-  /** Its name in the curriculum ("Unit 2"); undefined for other kinds of writing. */
-  part?: { name: string; misplaced: Level | null } | null;
+  /** As beside its heading: "2.1", or "U2 Lesson 1". */
+  number: string;
+  /** Show what each section is for. */
+  notes: boolean;
+  curriculum: boolean;
   indent: number;
   current: boolean;
   dragging: boolean;
@@ -213,7 +304,9 @@ function SectionRow(props: {
         <span className="outline-grip" aria-hidden>
           ⋮⋮
         </span>
-        {props.part !== undefined && <KindPick s={s} part={props.part} />}
+        <button className="kind-chip" title="Select this whole section" onClick={() => (jumpToSection(s.pos), pickSection(editorRef.current!, s.pos, { shift: false, add: false }))}>
+          {props.number}
+        </button>
         {renaming ? (
           <input
             className="input input-small grow"
@@ -232,6 +325,7 @@ function SectionRow(props: {
         )}
         <span className={`outline-words ${s.words === 0 ? "planned" : ""}`}>{s.words === 0 ? "to write" : `${s.words} w`}</span>
         <span className="outline-actions">
+          {props.curriculum && <KindPick s={s} />}
           <button className="icon-btn subtle" title="Draft this section from its note" onClick={() => void draftSection(s.pos)}>
             <Icon name="sparkle" size={13} />
           </button>
@@ -249,7 +343,7 @@ function SectionRow(props: {
           </button>
         </span>
       </div>
-      {noting ? (
+      {!props.notes ? null : noting ? (
         <textarea
           className="input input-small outline-note-edit"
           autoFocus
@@ -276,14 +370,13 @@ const kindLabel = (k: string) => OTHER_KINDS[k] ?? levelName(k);
 const sectionKinds = () => [...levels().slice(1), ...Object.keys(OTHER_KINDS)];
 
 /** What a section of curriculum material is; choosing changes it. */
-function KindPick({ s, part }: { s: SectionInfo; part: { name: string; misplaced: Level | null } | null }) {
+function KindPick({ s }: { s: SectionInfo }) {
   const whole = docLevel(useStore(app, (x) => x.meta.level));
   const value = s.kind ?? (s.assessment === "unspecified" ? "formative" : s.assessment) ?? "none";
-  const text = part?.name ?? (s.assessment ? { formative: "Formative", summative: "Summative", unspecified: "Assessment" }[s.assessment] : "");
   const options = levels().filter((l) => l !== topLevel() && (levelsBelow(whole).includes(l) || l === s.kind));
   return (
-    <span className={`kind-chip kind-${value} ${part?.misplaced ? "kind-misplaced" : ""}`} title={part?.misplaced ? `${withArticle(levelWord(s.kind!)).replace(/^a/, "A")} can't sit inside ${withArticle(levelWord(part.misplaced))}. Move it, or change what it is.` : "What this section is. Click to change it."}>
-      {text || "＋"}
+    <span className="icon-btn subtle kind-pick" title={`${kindLabel(value)}. Click to change what Amanuensis takes this section for, such as an assessment.`}>
+      <Icon name="flask" size={13} />
       <select aria-label={`What “${s.title}” is`} value={value} onChange={(e) => setKind(s.pos, e.target.value)}>
         {[...options, "formative", "summative", "none"].map((k) => (
           <option key={k} value={k}>

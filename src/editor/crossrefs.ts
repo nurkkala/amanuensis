@@ -176,6 +176,12 @@ export const labelHandlers = {
   edit: (_editor: Editor, _pos: number) => {},
 };
 
+/** Do they only say what level a part is? The number beside the heading shows that in curriculum material. */
+const onlyLevel = (source: string) => {
+  const { id, classes, kv } = parseAttrs(source);
+  return !id && !kv.length && classes.length === 1 && isLevel(classes[0]);
+};
+
 /** A heading's attributes as the editor shows them: "Unit" for {.unit}, or the source if they say more. */
 export function attrsInWords(source: string): string {
   const { id, classes, kv } = parseAttrs(source);
@@ -222,7 +228,7 @@ function decorate(editor: Editor, state: EditorState, index: CrossRefIndex): Dec
       const attrs = node.attrs.pandocAttrs as string | null;
       if (!attrs) continue;
       const title = t.duplicate ? "Something else already has this label. Click to change it." : "Click to change this label";
-      const make = widget(`label-chip heading-label${t.duplicate ? " label-duplicate" : ""}`, attrsInWords(attrs), title, (at) => labelHandlers.edit(editor, editor.state.doc.resolve(at).before()));
+      const make = widget(`label-chip heading-label${t.duplicate ? " label-duplicate" : ""}${onlyLevel(attrs) ? " level-label" : ""}`, attrsInWords(attrs), title, (at) => labelHandlers.edit(editor, editor.state.doc.resolve(at).before()));
       out.push(Decoration.widget(end - 1, make, { side: 1, key: `label:${attrs}:${!!t.duplicate}`, ignoreSelection: true }));
     } else if (t.node === "table") {
       if ($from.pos > t.pos && $from.pos < end) out.push(Decoration.widget(end, widget("add-caption", "Add a caption", "Number this table and say what it shows", (at) => addTableCaption(editor, at)), { side: -1, key: "add-caption" }));

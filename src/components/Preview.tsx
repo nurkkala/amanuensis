@@ -14,6 +14,13 @@ export function printDocument() {
   (frame.current?.contentWindow ?? window).print();
 }
 
+/** A heading's own words, without the buttons the editor puts beside them. */
+const wordsIn = (h: Element) => {
+  const copy = h.cloneNode(true) as Element;
+  copy.querySelectorAll("button").forEach((b) => b.remove());
+  return said(copy.textContent);
+};
+
 const said = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim();
 
 /** The heading being read in the editor, and which of those with the same words it is. */
@@ -22,7 +29,7 @@ function headingInView(): { text: string; nth: number } | null {
   const scroller = dom?.closest(".page-scroll");
   if (!dom || !scroller || scroller.scrollTop < 40) return null;
   const line = scroller.getBoundingClientRect().top + 120;
-  const above = [...dom.querySelectorAll("h1,h2,h3,h4,h5,h6")].filter((h) => h.getBoundingClientRect().top <= line).map((h) => said(h.textContent));
+  const above = [...dom.querySelectorAll("h1,h2,h3,h4,h5,h6")].filter((h) => h.getBoundingClientRect().top <= line).map(wordsIn);
   const text = above.at(-1);
   return text ? { text, nth: above.filter((t) => t === text).length - 1 } : null;
 }

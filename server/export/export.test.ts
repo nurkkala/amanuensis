@@ -3,12 +3,13 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync
 import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { partLevels } from "../../shared/curriculum.js";
 import { diagramKey, ExportOptionsSchema, type ExportOptions } from "../../shared/export.js";
 import { splitDocument, toCsl } from "./frontmatter.js";
 import { setMath } from "./html.js";
 import { fetchImage, identify, isPrivateAddress, readLocalImage } from "./images.js";
 import { ASSETS, checkStyle, checkTemplate, listStyles, styleFile } from "./library.js";
-import { choosePdfEngine, exportDocument, fileName, inspect, readArgs, READER, stripNotes, writeArgs } from "./pipeline.js";
+import { choosePdfEngine, exportDocument, fileName, inspect, nameHeadings, readArgs, READER, stripNotes, writeArgs } from "./pipeline.js";
 import { sanitiseSvg, svgSize } from "./svg.js";
 import { chromeArgs, findPandoc } from "./tools.js";
 import { readWarnings } from "./warnings.js";
@@ -316,5 +317,24 @@ withPandoc("exports", () => {
     expect(readdirSync(own)).toEqual([]);
     vi.unstubAllEnvs();
     rmSync(own, { recursive: true });
+  });
+});
+
+describe("the parts of curriculum material", () => {
+  const body = "## Pods {.unit}\n\nSee [volumes](#volumes) and [@sec:volumes].\n\n### *Why* pods\n\n### Volumes {.lesson}\n\n#### Claims\n\n##### Deeper\n\n```md\n## Not a heading\n```\n\n<!--\n## Nor this\n-->\n\n### Lesson 9: Kept\n\n## Notes {-}\n\n## Nets\n";
+  const doc = (mode: string) => `---\ntitle: T\nmode: ${mode}\n---\n${body}`;
+  const named = ["Unit 1: Pods", "Lesson 1.1: Why pods", "Lesson 1.2: Volumes", "Topic 1.2.1: Claims", "Deeper", "Lesson 9: Kept", "Notes", "Unit 2: Nets"];
+  it("are named in Markdown, leaving code and comments alone", () => {
+    const md = nameHeadings(body, partLevels({ mode: "curriculum" })!);
+    expect([...md.matchAll(/^#+ (.*)$/gm)].map((m) => m[1])).toEqual(["Unit 1: Pods {.unit}", "Lesson 1.1: *Why* pods", "Lesson 1.2: Volumes {.lesson}", "Topic 1.2.1: Claims", "Deeper", "Not a heading", "Nor this", "Lesson 9: Kept", "Notes {-}", "Unit 2: Nets"]);
+  });
+  it.skipIf(!pandoc || pandoc.tooOld)("are named in finished files, and links to them still work", async () => {
+    const heads = (html: string) => [...html.matchAll(/<h[1-6][^>]*>([\s\S]*?)<\/h[1-6]>/g)].map((m) => m[1].replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim());
+    const html = await text(doc("curriculum"), { numbered: true, titleBlock: false });
+    expect(heads(html)).toEqual(named);
+    expect(html).toContain('id="volumes"');
+    expect(html).toContain('href="#volumes"');
+    expect(heads(await text(doc("curriculum"), { partNames: false, titleBlock: false }))[1]).toBe("Why pods");
+    expect(heads(await text(doc("general"), { titleBlock: false }))[1]).toBe("Why pods");
   });
 });

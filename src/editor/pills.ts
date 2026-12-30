@@ -1,0 +1,58 @@
+// The numbered pill to the left of each heading. Clicking it selects the whole section.
+import { Extension, type Editor } from "@tiptap/core";
+import type { Node as PMNode } from "@tiptap/pm/model";
+import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { Decoration, DecorationSet } from "@tiptap/pm/view";
+import type { Level } from "../../shared/curriculum";
+import { numberHeadings } from "../lib/numbering";
+import { pickSection } from "./picks";
+
+const key = new PluginKey<DecorationSet>("amanuensis-pills");
+let parts: Level[] | null = null;
+
+/** Number the headings again, when the kind of writing or the levels change. `levels`: see partLevels. */
+export function refreshPills(editor: Editor, levels: Level[] | null) {
+  parts = levels;
+  if (!editor.isDestroyed) editor.view.dispatch(editor.state.tr.setMeta(key, true).setMeta("addToHistory", false));
+}
+
+function pill(editor: Editor, label: string) {
+  return (_view: unknown, getPos: () => number | undefined) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.tabIndex = -1;
+    b.className = "section-pill";
+    b.appendChild(document.createElement("span")).textContent = label;
+    b.title = "Click to select this whole section\n⇧-click to select up to here\n⌘-click to add or remove it";
+    b.setAttribute("aria-label", `Select section ${label}`);
+    b.contentEditable = "false";
+    b.addEventListener("mousedown", (e) => e.preventDefault());
+    b.addEventListener("click", (e) => {
+      const at = getPos();
+      if (at !== undefined) pickSection(editor, editor.state.doc.resolve(at).before(1), { shift: e.shiftKey, add: e.metaKey || e.ctrlKey });
+    });
+    return b;
+  };
+}
+
+function decorate(editor: Editor, doc: PMNode) {
+  const pills = [...numberHeadings(doc, parts)].map(([pos, label]) => Decoration.widget(pos + 1, pill(editor, label), { side: -1, key: `pill:${label}`, ignoreSelection: true }));
+  return DecorationSet.create(doc, pills);
+}
+
+export const Pills = Extension.create({
+  name: "pills",
+  addProseMirrorPlugins() {
+    const { editor } = this;
+    return [
+      new Plugin<DecorationSet>({
+        key,
+        state: {
+          init: (_config, state) => decorate(editor, state.doc),
+          apply: (tr, prev, _old, state) => (tr.docChanged || tr.getMeta(key) ? decorate(editor, state.doc) : prev),
+        },
+        props: { decorations: (state) => key.getState(state) },
+      }),
+    ];
+  },
+});

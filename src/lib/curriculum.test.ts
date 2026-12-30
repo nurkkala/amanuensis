@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it } from "vitest";
-import { ASSESSMENT_TYPES, assessmentInstruction, assessmentOf, betterWord, DEFAULT_HIERARCHY, docLevel, hierarchyProblem, kindFromWord, levelOf, markAssessment, newLevelId, plural, setHierarchy, withArticle, withLastingIds } from "../../shared/curriculum";
+import { levelName, ASSESSMENT_TYPES, assessmentInstruction, assessmentOf, betterWord, DEFAULT_HIERARCHY, docLevel, hierarchyProblem, kindFromWord, levelOf, markAssessment, newLevelId, plural, setHierarchy, withArticle, withLastingIds } from "../../shared/curriculum";
 import { curriculumGapsSchema, curriculumOutlineSchema } from "../../shared/schemas";
 import { curriculumGuide, persona } from "../../server/prompts";
 import { attrsInWords } from "../editor/crossrefs";
@@ -9,7 +9,7 @@ import { open as openEditor } from "../editor/markdown/testing";
 import { editorRef } from "./app";
 import { joinFrontMatter, splitFrontMatter } from "./doc";
 import { restore } from "./docstate";
-import { applyLevelName, insertSections, lessonAt, otherWords, outcomesOf, partNames, sections, setKind } from "./outline";
+import { applyLevelName, insertSections, lessonAt, otherWords, outcomesOf, sections, setKind } from "./outline";
 
 const editors: Editor[] = [];
 const open = (md: string) => {
@@ -60,15 +60,6 @@ describe("levels", () => {
     expect(levelOf("Unit 4", ["lesson"])).toBe("lesson");
     for (const t of ["Lesson plan", "Course overview", "Topics", "Unit a test", "Unit tests", "Lessons learned"]) expect(levelOf(t, []), t).toBeNull();
     expect(levelOf("Unit 2: Practical", ["assessment", "summative"])).toBeNull();
-  });
-  it("are numbered within the part above, and flagged when out of place", () => {
-    const e = open(COURSE);
-    const all = sections(e.state.doc);
-    const names = partNames(all);
-    expect(all.map((s) => names.get(s.pos)?.name ?? s.assessment ?? "-")).toEqual(["Unit 1", "Lesson 1", "Topic 1", "Lesson 2", "-", "summative", "Unit 2", "Lesson 1"]);
-    expect([...names.values()].every((n) => !n.misplaced)).toBe(true);
-    const bad = sections(open("## A {.lesson}\n\n### B {.unit}\n").state.doc);
-    expect(partNames(bad).get(bad[1].pos)!.misplaced).toBe("lesson");
   });
   it("change only their own heading, keeping its label and other classes", () => {
     const md = "## One {#sec:one .wide .unit}\n\n*  odd   spacing\n\n## Two\n";
@@ -168,8 +159,7 @@ describe("levels chosen by the author", () => {
   it("keep the parts of documents labeled before", () => {
     setHierarchy(mine);
     const all = sections(open("## A {.unit}\n\n### B {.week}\n\n#### C {.lesson}\n\n#### D {.topic}\n").state.doc);
-    const names = partNames(all);
-    expect(all.map((s) => names.get(s.pos)?.name ?? "-")).toEqual(["Module 1", "Week 1", "Session 1", "-"]);
+    expect(all.map((s) => (s.kind ? levelName(s.kind) : "-"))).toEqual(["Module", "Week", "Session", "-"]);
     expect(levelOf("Module 2: Pods", [])).toBe("unit");
     expect(levelOf("Unit 2: Pods", [])).toBe("unit");
     expect(levelOf("Week 2", [])).toBe("week");

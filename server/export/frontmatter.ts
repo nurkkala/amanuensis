@@ -15,6 +15,9 @@ export interface FrontMatter {
   keywords: string[];
   lang: string;
   nocite: string[];
+  /** The kind of writing, and the level of a curriculum document. */
+  mode: string;
+  level: string;
   /** CSL JSON, ready for --bibliography. */
   references: Record<string, unknown>[];
   /** The front matter couldn't be read as YAML. */
@@ -25,7 +28,7 @@ const text = (v: unknown): string => (typeof v === "string" ? v.trim() : typeof 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 export function splitDocument(markdown: string): { front: FrontMatter; body: string } {
-  const front: FrontMatter = { title: "", subtitle: "", authors: [], date: "", abstract: "", keywords: [], lang: "", nocite: [], references: [], broken: false };
+  const front: FrontMatter = { title: "", subtitle: "", authors: [], date: "", abstract: "", keywords: [], lang: "", nocite: [], mode: "", level: "", references: [], broken: false };
   const m = markdown.match(FRONT);
   if (!m) return { front, body: markdown };
   let raw: Record<string, unknown> = {};
@@ -39,6 +42,8 @@ export function splitDocument(markdown: string): { front: FrontMatter; body: str
   front.subtitle = text(raw.subtitle);
   front.authors = (Array.isArray(raw.author) ? raw.author : [raw.author]).map((a) => text(isObject(a) ? a.name : a)).filter(Boolean);
   front.date = text(raw.date);
+  front.mode = text(raw.mode);
+  front.level = text(raw["curriculum-level"]);
   front.abstract = text(raw.abstract);
   front.keywords = (Array.isArray(raw.keywords) ? raw.keywords : text(raw.keywords).split(",")).map(text).filter(Boolean);
   front.lang = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(text(raw.lang)) ? text(raw.lang) : "";

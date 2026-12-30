@@ -14,7 +14,8 @@ import { askAmanuensis } from "./EditorPane";
 import { ModelPicker } from "./ModelPicker";
 import { Changes, read } from "./PassageChange";
 
-const pickable = (n: PMNode | null | undefined) => !!n && n.type.name !== "sectionNote" && !(n.isTextblock && !n.content.size);
+// A heading has its number to click, which selects the section.
+const pickable = (n: PMNode | null | undefined) => !!n && n.type.name !== "sectionNote" && n.type.name !== "heading" && !(n.isTextblock && !n.content.size);
 
 export function ParagraphPicker({ editor, pageRef }: { editor: Editor; pageRef: RefObject<HTMLDivElement | null> }) {
   const [at, setAt] = useState<{ index: number; top: number; height: number; left: number } | null>(null);

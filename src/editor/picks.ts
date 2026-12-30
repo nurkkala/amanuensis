@@ -12,8 +12,10 @@ interface PickState {
   anchor: number;
   /** They aren't covered by the ordinary selection. */
   apart: boolean;
+  /** A section picked by its number, whole: it can end with a figure or a note, which text can't be selected into. */
+  section: { from: number; to: number } | null;
 }
-const NONE: PickState = { picks: [], anchor: -1, apart: false };
+const NONE: PickState = { picks: [], anchor: -1, apart: false, section: null };
 const key = new PluginKey<PickState>("amanuensis-picks");
 
 export interface Block {
@@ -29,6 +31,9 @@ function blocksAt(doc: PMNode, indices: number[]): Block[] {
   doc.forEach((node, from, index) => want.has(index) && out.push({ index, node, from, to: from + node.nodeSize }));
   return out;
 }
+
+/** The section that was picked by its number, if one is. */
+export const pickedSection = (state: EditorState) => key.getState(state)?.section ?? null;
 
 /** What is picked, and which of it only this knows about because it isn't in one piece. */
 export function picked(state: EditorState): { picks: number[]; apart: Block[]; anchor: number } {
@@ -53,7 +58,7 @@ export function setPicks(editor: Editor, indices: number[], anchor = -1) {
   const at = blocks.find((b) => b.index === anchor) ?? blocks[blocks.length - 1];
   const { tr } = state;
   tr.setSelection(whole ?? TextSelection.near(state.doc.resolve(at ? Math.min(at.from + 1, state.doc.content.size) : state.selection.to), -1));
-  view.dispatch(tr.setMeta(key, { picks, anchor, apart: picks.length > 0 && !whole }));
+  view.dispatch(tr.setMeta(key, { picks, anchor, apart: picks.length > 0 && !whole, section: null }));
   view.focus();
 }
 
@@ -77,9 +82,45 @@ export function clickPick(editor: Editor, index: number, how: { shift: boolean; 
   setPicks(editor, picks.length === 1 && picks[0] === index ? [] : [index], index);
 }
 
+/** The blocks of the section with its heading at `pos`, subsections included. */
+export function sectionBlocks(doc: PMNode, pos: number): number[] {
+  const first = doc.resolve(pos).index(0);
+  const level = doc.child(first).attrs.level as number;
+  let end = first + 1;
+  while (end < doc.childCount && !(doc.child(end).type.name === "heading" && (doc.child(end).attrs.level as number) <= level)) end++;
+  return Array.from({ length: end - first }, (_, i) => first + i);
+}
+
+/** A click on a section's number: the section on its own, with ⇧ everything up to it, or with ⌘ to add it or take it away. */
+export function pickSection(editor: Editor, pos: number, how: { shift: boolean; add: boolean }) {
+  const { state, view } = editor;
+  const own = sectionBlocks(state.doc, pos);
+  const { picks, anchor } = picked(state);
+  if (how.add && picks.length) {
+    const there = own.every((i) => picks.includes(i));
+    return setPicks(editor, there ? picks.filter((i) => !own.includes(i)) : [...picks, ...own], own[0]);
+  }
+  if (how.shift && picks.length) {
+    const from = anchor >= 0 ? anchor : picks[0];
+    const [a, b] = [Math.min(from, own[0]), Math.max(from, own[own.length - 1])];
+    return setPicks(editor, Array.from({ length: b - a + 1 }, (_, i) => a + i), from);
+  }
+  // A second click lets it go.
+  if (pickedSection(state)?.from === pos) return setPicks(editor, [], own[0]);
+  const last = blocksAt(state.doc, own).at(-1)!;
+  const start = state.doc.resolve(pos + 1);
+  const end = TextSelection.findFrom(state.doc.resolve(last.to), -1, true);
+  const tr = state.tr.setSelection(end && end.to > start.pos ? TextSelection.create(state.doc, start.pos, end.to) : TextSelection.create(state.doc, start.pos));
+  view.dispatch(tr.setMeta(key, { picks: own, anchor: own[0], apart: false, section: { from: pos, to: last.to } }));
+  view.focus();
+}
+
+/** The picked blocks that need more than the ordinary selection to copy or delete. */
+const wholeBlocks = (state: EditorState): Block[] => (pickedSection(state) ? blocksAt(state.doc, picked(state).picks) : picked(state).apart);
+
 export function deletePicked(editor: Editor) {
   const { tr } = editor.state;
-  for (const b of picked(editor.state).apart.reverse()) tr.delete(b.from, b.to);
+  for (const b of wholeBlocks(editor.state).reverse()) tr.delete(b.from, b.to);
   editor.view.dispatch(tr);
   editor.view.focus();
 }
@@ -90,7 +131,7 @@ export const Picks = Extension.create({
   addProseMirrorPlugins() {
     const { editor } = this;
     const copy = (e: ClipboardEvent, cut: boolean) => {
-      const { apart } = picked(editor.state);
+      const apart = wholeBlocks(editor.state);
       if (!apart.length || !e.clipboardData) return false;
       const { dom, text } = editor.view.serializeForClipboard(new Slice(Fragment.fromArray(apart.map((b) => b.node)), 0, 0));
       e.clipboardData.setData("text/html", dom.innerHTML);
@@ -108,11 +149,11 @@ export const Picks = Extension.create({
         },
         props: {
           decorations: (state) => {
-            const { apart } = picked(state);
+            const apart = wholeBlocks(state);
             return apart.length ? DecorationSet.create(state.doc, apart.map((b) => Decoration.node(b.from, b.to, { class: "picked" }))) : null;
           },
           handleKeyDown: (_view, e) => {
-            if (!picked(editor.state).apart.length) return false;
+            if (!wholeBlocks(editor.state).length) return false;
             if (e.key === "Escape") setPicks(editor, []);
             else if (e.key === "Backspace" || e.key === "Delete") deletePicked(editor);
             else return false;

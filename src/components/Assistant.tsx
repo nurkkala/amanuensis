@@ -43,7 +43,7 @@ function useEditorTick(): Editor | null {
 }
 
 const TABS: { id: Tab; label: string; icon: string }[] = [
-  { id: "margin", label: "Margin", icon: "margin" },
+  { id: "margin", label: "Review", icon: "margin" },
   { id: "outline", label: "Outline", icon: "outline" },
   { id: "checks", label: "Checks", icon: "check" },
   { id: "research", label: "Research", icon: "flask" },

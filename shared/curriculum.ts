@@ -98,6 +98,45 @@ export function levelsAboveOutcomes(): Level[] {
   return between.length ? between : [all[0]];
 }
 
+/** The letters that stand for each level: the first of its name, or as many as tell it from the others. */
+export function levelLetters(): Map<string, string> {
+  const names = now.levels.slice(1).map((l) => [l.id, l.name]);
+  const short = (name: string, n: number) => name.slice(0, n).toLowerCase();
+  return new Map(
+    names.map(([id, name]) => {
+      let n = 1;
+      while (n < name.length && names.some(([other, x]) => other !== id && short(x, n) === short(name, n))) n++;
+      return [id, name[0].toUpperCase() + name.slice(1, n).toLowerCase()];
+    }),
+  );
+}
+
+/** The levels that headings stand for in a curriculum document, from the top; null for other kinds of writing. */
+export const partLevels = (meta: { mode: string; level?: string }): Level[] | null => (meta.mode === "curriculum" ? levelsBelow(docLevel(meta.level)) : null);
+
+export interface PartNumber {
+  /** Its number within each part it's in, and in the last one: [1, 2] for the second lesson of the first unit. */
+  path: number[];
+  /** What it is, by how deep it's nested; null below the last level. */
+  level: Level | null;
+}
+
+/** Number headings by how deep they are nested, whatever their titles say. Null for those marked {-}. */
+export function numberParts(heads: { level: number; unnumbered: boolean }[], parts: Level[]): (PartNumber | null)[] {
+  const open: { level: number; path: number[]; count: number }[] = [{ level: 0, path: [], count: 0 }];
+  return heads.map((h) => {
+    while (open.length > 1 && open[open.length - 1].level >= h.level) open.pop();
+    const above = open[open.length - 1];
+    if (h.unnumbered) return null; // what's under it counts in the part around it
+    const path = [...above.path, ++above.count];
+    open.push({ level: h.level, path, count: 0 });
+    return { path, level: parts[path.length - 1] ?? null };
+  });
+}
+
+/** What goes in front of a part's title in an export: "Lesson 1.2: ". */
+export const partPrefix = (n: PartNumber | null): string => (n?.level ? `${levelName(n.level)} ${n.path.join(".")}: ` : "");
+
 /** What an AI may call a section: the levels by name, the kinds of assessment, or none of them. */
 export const kindWords = (): string[] => [...levels().slice(1).map(levelWord), "formative", "summative", "none"];
 export const kindWord = (kind: string): string => (isLevel(kind) ? levelWord(kind) : kind);
@@ -110,10 +149,20 @@ function levelSaid(word: string): Level | null {
   const id = now.levels.find((l) => fold(l.name) === w)?.id ?? (isLevel(w) ? w : w === "module" && isLevel("unit") ? "unit" : null);
   return id === topLevel() ? null : id;
 }
+/** The words a title can start with to say its level. */
+export const titleWords = (): string[] => [...now.levels.flatMap((l) => [l.name, l.id]), "module"].sort((a, b) => b.length - a.length);
 const titleWord = (title: string): string | null => {
-  titleLevel ??= new RegExp(`^(${[...now.levels.flatMap((l) => [l.name, l.id]), "module"].sort((a, b) => b.length - a.length).join("|")})\\s+(?:\\d+(?:\\.\\d+)*|[ivx]+|[a-z])(?![\\p{L}\\p{N}_])(?=\\s*(?:[:.\\-–—]|$))`, "iu");
+  titleLevel ??= new RegExp(`^(${titleWords().join("|")})\\s+(?:\\d+(?:\\.\\d+)*|[ivx]+|[a-z])(?![\\p{L}\\p{N}_])(?=\\s*(?:[:.\\-–—]|$))`, "iu");
   return titleLevel.exec(title.trim())?.[1] ?? null;
 };
+
+/** The title without "Unit 2:" in front, or null if it has none or says nothing else. */
+export function withoutPrefix(title: string): string | null {
+  const word = titleWord(title);
+  if (!word || !levelSaid(word)) return null;
+  const rest = title.trim().slice(word.length).replace(/^\s+[\p{L}\p{N}.]*[\p{L}\p{N}]\s*[:.\-–—]*\s*/u, "");
+  return rest || null;
+}
 
 /** A heading's level: marked with a class such as {.unit}, or told by a title such as "Unit 2: Pods". */
 export function levelOf(title: string, classes: string[]): Level | null {

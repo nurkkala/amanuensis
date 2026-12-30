@@ -2,7 +2,7 @@
 // sync. A planned section is a heading with a hidden intent note and nothing else yet.
 import type { Editor, JSONContent } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
-import { assessmentOf, betterWord, docLevel, isLevel, kindFromWord, kindWord, levelName, levelOf, levels, outcomesLevel, PURPOSES, topLevel, type Level } from "../../shared/curriculum";
+import { assessmentOf, betterWord, docLevel, isLevel, kindFromWord, kindWord, levelName, levelOf, levels, outcomesLevel, PURPOSES, topLevel, withoutPrefix, type Level } from "../../shared/curriculum";
 import type { Outline, OutlineAction, OutlineGaps, OutlineOp, PlannedSection, Restructure } from "../../shared/schemas";
 import { propose } from "./amanuensis";
 import { api } from "./api";
@@ -187,23 +187,6 @@ export function applyLevelName(word: string) {
   editor.view.dispatch(tr);
 }
 
-/** What each part is called, counted within the part above it: "Unit 2", "Lesson 3". */
-export function partNames(all: SectionInfo[]): Map<number, { name: string; misplaced: Level | null }> {
-  const out = new Map<number, { name: string; misplaced: Level | null }>();
-  const open: { level: number; kind: Level | null; counts: Map<Level, number> }[] = [{ level: 0, kind: null, counts: new Map() }];
-  for (const s of all) {
-    while (open.length > 1 && open[open.length - 1].level >= s.level) open.pop();
-    const above = [...open].reverse().find((o) => o.kind) ?? open[0];
-    if (s.kind) {
-      const n = (above.counts.get(s.kind) ?? 0) + 1;
-      above.counts.set(s.kind, n);
-      out.set(s.pos, { name: `${levelName(s.kind)} ${n}`, misplaced: above.kind && levels().indexOf(above.kind) >= levels().indexOf(s.kind) ? above.kind : null });
-    }
-    open.push({ level: s.level, kind: s.kind, counts: new Map() });
-  }
-  return out;
-}
-
 /** The part of the curriculum a position is in, or the document itself. */
 export function partAt(doc: PMNode, pos: number): { level: Level; section: SectionInfo | null } {
   const s = [...sections(doc)].reverse().find((x) => x.kind && x.pos <= pos && x.end >= pos);
@@ -264,9 +247,15 @@ export function deleteSection(sectionPos: number) {
   editor.view.dispatch(editor.state.tr.delete(s.pos, s.end));
 }
 
+/** Without # marks or, in curriculum material, "Unit 2:": the label beside the heading says that. */
+function plainTitle(title: string): string {
+  const text = title.replace(/^#+\s*/, "");
+  return (app.get().meta.mode === "curriculum" && withoutPrefix(text)) || text;
+}
+
 function sectionNodes(items: PlannedSection[]): JSONContent[] {
   return items.flatMap((it) => [
-    { type: "heading", attrs: { level: Math.min(6, Math.max(1, it.level)), pandocAttrs: formatAttrs({ id: "", classes: classesFor(it.kind), kv: [] }) }, content: [{ type: "text", text: it.title.replace(/^#+\s*/, "") }] },
+    { type: "heading", attrs: { level: Math.min(6, Math.max(1, it.level)), pandocAttrs: formatAttrs({ id: "", classes: classesFor(it.kind), kv: [] }) }, content: [{ type: "text", text: plainTitle(it.title) }] },
     ...(it.intent.trim() ? [{ type: "sectionNote", attrs: { text: it.intent.trim() } }] : []),
   ]);
 }

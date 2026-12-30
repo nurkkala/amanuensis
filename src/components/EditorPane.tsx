@@ -1,7 +1,7 @@
 import { ProposalElsewhere, ProposalFollowUp, ProposalModel, ProposalText, ProposalWarnings } from "./ProposalParts";
 import "../lib/curriculum";
 import "./AssessmentDialog";
-import { docLevel, levelName, levels, levelsAboveOutcomes, levelWord, outcomesLevel, withArticle } from "../../shared/curriculum";
+import { docLevel, levelName, levels, levelsAboveOutcomes, levelWord, outcomesLevel, partLevels, withArticle } from "../../shared/curriculum";
 import type { Editor } from "@tiptap/core";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
@@ -12,7 +12,7 @@ import { annoState, dispatchAnno } from "../editor/annotations";
 import { citationHandlers, numberCitations } from "../editor/citation";
 import { buildExtensions, mathHandlers } from "../editor/extensions";
 import { sectionNoteHandlers } from "../editor/sectionNote";
-import { expandSection, onDocLoaded, proposeOutline, sections, setIntent } from "../lib/outline";
+import { draftSection, expandSection, onDocLoaded, proposeOutline, sections, setIntent } from "../lib/outline";
 import { slashActions, slashState } from "../editor/slash";
 import { acceptProposal, checkAlignment, checkSelection, closeProposal, PRESETS, presetsFor, propose, researchSelection, runPreset, watcher } from "../lib/amanuensis";
 import { app, editorRef, reportError, toast } from "../lib/app";
@@ -29,7 +29,8 @@ import { figureIn } from "../lib/codeinfo";
 import { crossRefIndex, idOf, isLabel, jumpToLabel } from "../editor/crossrefs";
 import { cleanLabel, makeLabel } from "../lib/crossref";
 import { parseCitation } from "../lib/pandoc";
-import { picked } from "../editor/picks";
+import { picked, pickedSection } from "../editor/picks";
+import { refreshPills } from "../editor/pills";
 import { ParagraphPicker, rewritePicked } from "./ParagraphPicker";
 import { Icon, MathPreview, openDialog, promptText, Spinner } from "./common";
 
@@ -92,6 +93,24 @@ export function EditorPane() {
       });
   }, [editor, docId]);
 
+  // The numbers beside the headings follow the kind of writing and the curriculum's levels.
+  const curriculum = useStore(app, (s) => s.meta.mode === "curriculum");
+  const whole = useStore(app, (s) => s.meta.level);
+  const chosenLevels = useStore(app, (s) => s.settings?.curriculum);
+  useEffect(() => {
+    if (editor) refreshPills(editor, partLevels(app.get().meta));
+  }, [editor, curriculum, whole, chosenLevels]);
+
+  // The column can be narrow in a wide window, so the window's width won't tell.
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const column = pageRef.current?.parentElement;
+    if (!column) return;
+    const seen = new ResizeObserver(() => setNarrow(column.clientWidth < 760));
+    seen.observe(column);
+    return () => seen.disconnect();
+  }, [editor, docId]);
+
   useEffect(() => watchWindow(), []);
 
   // Save when the document's metadata changes too.
@@ -113,7 +132,7 @@ export function EditorPane() {
 
   return (
     <div className="page-scroll">
-      <div className="page" ref={pageRef}>
+      <div className={`page ${curriculum ? "long-numbers" : "numbers"} ${narrow ? "narrow" : ""}`} ref={pageRef}>
         <SafetyBars />
         <DocHeader editor={editor} />
         <EditorContent editor={editor} className="editor" />
@@ -242,18 +261,27 @@ function SelectionBar({ editor }: { editor: Editor }) {
       code: editor.isActive("code"),
       link: editor.isActive("link"),
       highlight: editor.isActive("highlight"),
+      section: pickedSection(editor.state)?.from ?? null,
     }),
   });
   const [more, setMore] = useState(false);
   const mode = useStore(app, (s) => s.meta.mode);
   const run = (id: string) => void runPreset(id);
+  useEffect(() => setMore(false), [state.section]);
   return (
     <BubbleMenu
       editor={editor}
       options={{ placement: "top", offset: 8 }}
+      // A section can be longer than the window: stay by its heading.
+      getReferencedVirtualElement={() => {
+        const section = pickedSection(editor.state);
+        const heading = section && editor.view.nodeDOM(section.from);
+        return heading instanceof HTMLElement ? { getBoundingClientRect: () => heading.getBoundingClientRect() } : null;
+      }}
       shouldShow={({ editor, state }) => {
         const { empty } = state.selection;
         if (empty || !editor.isEditable) return false;
+        if (pickedSection(state)) return true;
         if (editor.isActive("codeBlock") || editor.isActive("rawBlock") || editor.isActive("blockMath") || editor.isActive("inlineMath") || editor.isActive("image")) return false;
         return true;
       }}
@@ -300,6 +328,13 @@ function SelectionBar({ editor }: { editor: Editor }) {
         </button>
         {more && (
           <div className="bubble-dropdown" onMouseLeave={() => setMore(false)}>
+            {state.section !== null && (
+              <>
+                <button onClick={() => (setMore(false), void draftSection(state.section!))}>Draft from its purpose</button>
+                <button onClick={() => (setMore(false), void expandSection(state.section!))}>Break into subsections</button>
+                <div className="dropdown-sep" />
+              </>
+            )}
             {presetsFor(mode, (p) => p.needsSelection && p.id !== "improve").map((p) => (
               <button key={p.id} onClick={() => (setMore(false), run(p.id))}>
                 {p.label}

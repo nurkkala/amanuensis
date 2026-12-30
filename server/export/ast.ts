@@ -2,6 +2,7 @@
 // everything in the document is checked before anything is made from it.
 import type { ExportWarning } from "../../shared/export.js";
 import { diagramKey } from "../../shared/export.js";
+import { numberParts, partPrefix, withoutPrefix, type Level } from "../../shared/curriculum.js";
 import { figureLanguage } from "../../shared/figures.js";
 import type { Picture } from "./images.js";
 import { sanitiseSvg, svgSize } from "./svg.js";
@@ -150,6 +151,14 @@ export function promoteHeadings(blocks: Block[]): Block[] {
   });
   if (top <= 1 || top > 6) return blocks;
   return transform(blocks, (n) => (n.t === "Header" ? { t: "Header", c: [n.c[0] - top + 1, n.c[1], n.c[2]] } : n));
+}
+
+/** "Lesson 1.2: " in front of each heading that stands for a level, unless its title says so already. Links to it still work. */
+export function nameParts(blocks: Block[], parts: Level[]): Block[] {
+  const heads = blocks.filter((b) => b.t === "Header");
+  const numbers = numberParts(heads.map((h) => ({ level: h.c[0], unnumbered: h.c[1][1].includes("unnumbered") })), parts);
+  const prefix = new Map(heads.map((h, i) => [h, withoutPrefix(plainText(h.c[2])) ? "" : partPrefix(numbers[i]).trim()]));
+  return blocks.map((b) => (prefix.get(b) ? { t: "Header", c: [b.c[0], b.c[1], [...prefix.get(b)!.split(" ").flatMap((w) => [{ t: "Str", c: w }, { t: "Space" }]), ...b.c[2]]] } : b));
 }
 
 /** Typst centres table columns that don't say otherwise. */

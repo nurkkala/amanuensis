@@ -22,6 +22,8 @@ export const ExportOptionsSchema = z.object({
   paper: z.enum(["letter", "a4"]).catch("letter"),
   toc: z.boolean().catch(false),
   numbered: z.boolean().catch(false),
+  /** Curriculum material: "Lesson 1.2: " in front of the headings, in place of section numbers. */
+  partNames: z.boolean().catch(true),
   titleBlock: z.boolean().catch(true),
   author: z.string().max(500).catch(""),
   date: z.string().max(100).catch(""),
@@ -49,6 +51,7 @@ export interface ExportInfo {
   options: ExportOptions;
   document: {
     citations: boolean;
+    curriculum: boolean;
     sectionNotes: number;
     /** Hosts of images on the web. */
     remoteImageHosts: string[];
