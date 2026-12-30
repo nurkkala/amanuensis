@@ -292,6 +292,12 @@ Choose **Markdown** at the top of the page (⌘/) to see the file itself and edi
 
 - What you type is saved exactly as you type it, with the same autosave.
 - When you go back to **Write**, ⌘Z there undoes everything you changed in the Markdown at once.
+- Headings, emphasis, links, citations, math and the front matter are in color, and `{…}` attributes and hidden notes are fainter than your words.
+- Code blocks are colored and indented as their own language, such as Python, SQL or JavaScript, when the first line names it (```` ```python ````).
+- **Point at a heading and click the arrow** in the left margin to fold its section away, and again to open it.
+- **⌘F** finds and replaces. ⌘G goes to the next match.
+- ⌘B and ⌘I put `**` and `*` around the selected words, or take them off. Enter in a list starts the next item.
+- ⌥-drag selects a column, ⌘-click adds another cursor, and ⌘D selects the next place with the same words.
 - Tab indents the line or the selected lines, and ⇧Tab moves them back. Press Esc, then Tab, to move to the buttons.
 - The panel and Amanuensis's suggestions work on the formatted document, so they wait until you go back.
 

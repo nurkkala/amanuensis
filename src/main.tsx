@@ -17,6 +17,7 @@ import "./styles/authoring.css";
 import "./styles/studio.css";
 import "./styles/rewrite.css";
 import "./styles/usage.css";
+import "./styles/source.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

@@ -1,0 +1,193 @@
+/* The Markdown view: CodeMirror in the app's own colors. */
+.markdown-source {
+  flex: 1;
+  min-height: 0;
+}
+.markdown-source .cm-editor {
+  height: 100%;
+  background: none;
+  color: var(--ink);
+  outline: none;
+}
+.markdown-source .cm-scroller {
+  font: 13.5px/1.65 var(--mono);
+  /* --> is three characters here, whatever the font would draw. */
+  font-variant-ligatures: none;
+}
+.markdown-source .cm-content {
+  max-width: 860px;
+  padding: 28px 24px 40vh 0;
+  caret-color: var(--ink);
+}
+.markdown-source .cm-line {
+  padding: 0 4px;
+}
+/* Narrow margins in a small window, and the text in the middle of a large one. */
+.markdown-source .cm-gutters {
+  padding-left: max(8px, (100cqw - 940px) / 2);
+  border: 0;
+  background: var(--paper);
+  color: color-mix(in srgb, var(--ink-3) 65%, transparent);
+  font-size: 11px;
+}
+.markdown-view {
+  container-type: inline-size;
+}
+.markdown-source .cm-lineNumbers .cm-gutterElement {
+  min-width: 34px;
+  padding: 0 2px 0 0;
+  line-height: 22.275px;
+}
+.markdown-source .cm-foldGutter .cm-gutterElement {
+  width: 20px;
+  text-align: center;
+  font-size: 15px;
+  line-height: 20px;
+  cursor: pointer;
+  opacity: 0;
+}
+.markdown-source .cm-gutters:hover .cm-foldGutter .cm-gutterElement,
+.markdown-source .cm-foldGutter .cm-gutterElement:has([title="Unfold line"]) {
+  opacity: 1;
+}
+.markdown-source .cm-foldPlaceholder {
+  margin: 0 4px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 99px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.markdown-source .cm-activeLine {
+  background: color-mix(in srgb, var(--ink) 3.5%, transparent);
+}
+.markdown-source .cm-activeLineGutter {
+  background: none;
+  color: var(--ink-2);
+}
+.markdown-source .cm-cursor {
+  border-left: 2px solid var(--accent);
+}
+.markdown-source .cm-editor .cm-selectionBackground,
+.markdown-source .cm-editor.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground {
+  background: color-mix(in srgb, var(--accent) 26%, transparent);
+}
+.markdown-source .cm-selectionMatch {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.md-h {
+  color: var(--accent);
+  font-weight: 700;
+}
+.md-h1 {
+  font-size: 1.25em;
+}
+.md-h2 {
+  font-size: 1.12em;
+}
+.md-strong {
+  font-weight: 700;
+}
+.md-em {
+  font-style: italic;
+}
+.md-strike {
+  text-decoration: line-through;
+}
+.md-link {
+  color: var(--accent);
+}
+.md-code,
+.md-string {
+  color: var(--c-style);
+}
+.md-number {
+  color: var(--c-evidence);
+}
+.md-name {
+  color: var(--accent);
+}
+.md-quote {
+  color: var(--ink-2);
+}
+.md-key,
+.md-cite,
+.md-cite span {
+  color: var(--c-idea);
+}
+.md-keyword,
+.md-math {
+  color: var(--c-structure);
+}
+.md-faint,
+.md-attrs,
+.md-attrs span {
+  color: var(--ink-3);
+  font-size: 13.5px;
+  font-weight: 400;
+}
+
+.markdown-source .cm-panels {
+  border: 0;
+  background: var(--desk);
+  color: var(--ink);
+}
+.markdown-source .cm-panels-top {
+  border-bottom: 1px solid var(--line);
+}
+.markdown-source .cm-panel.cm-search {
+  padding: 8px 40px 4px max(16px, (100cqw - 940px) / 2);
+  font: 12.5px var(--sans);
+}
+.markdown-source .cm-panel.cm-search label {
+  margin: 0 10px 0 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.markdown-source .cm-panel.cm-search .cm-textfield {
+  width: 260px;
+  margin: 0 8px 6px 0;
+  padding: 4px 8px;
+  border: 1px solid var(--line-2);
+  border-radius: 7px;
+  background: var(--raised);
+  color: var(--ink);
+  font: 13px var(--mono);
+}
+.markdown-source .cm-search .cm-textfield:focus {
+  outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.markdown-source .cm-panel.cm-search .cm-button {
+  margin: 0 6px 6px 0;
+  background-image: none;
+  padding: 4px 10px;
+  border: 1px solid var(--line-2);
+  border-radius: 7px;
+  background: var(--raised);
+  color: var(--ink);
+  font: 12.5px var(--sans);
+  text-transform: capitalize;
+  cursor: pointer;
+}
+.markdown-source .cm-panel.cm-search [name="close"] {
+  top: 8px;
+  right: 14px;
+  color: var(--ink-2);
+  font-size: 22px;
+  cursor: pointer;
+}
+.markdown-source .cm-searchMatch {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--c-evidence) 35%, transparent);
+}
+.markdown-source .cm-searchMatch-selected {
+  background: color-mix(in srgb, var(--c-evidence) 60%, transparent);
+}
+.markdown-source .cm-searchMatch-selected span {
+  color: var(--ink);
+}

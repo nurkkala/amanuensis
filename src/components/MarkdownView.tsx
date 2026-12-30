@@ -1,15 +1,18 @@
 // The document's file as it is, front matter included, to read and to edit.
 import { TextSelection } from "@tiptap/pm/state";
-import { useEffect, useLayoutEffect, useRef, type KeyboardEvent } from "react";
+import { EditorState } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import type { PandocManager } from "../editor/markdown/manager";
+import { showText, sourceExtensions } from "../editor/source";
 import { app, editorRef } from "../lib/app";
 import { closeRaw, currentMarkdown, openRaw, raw, settleRaw, shownRaw, typeRaw } from "../lib/saving";
 import { useStore } from "../lib/store";
 import { SafetyBars } from "./SafetyBars";
 
-const box: { current: HTMLTextAreaElement | null } = { current: null };
+const box: { current: EditorView | null } = { current: null };
 /** Where the view opened. Closed again without moving, the editor stays where it was. */
-let opened: { caret: number; scroll: number } | null = null;
+let opened: { caret: number; top: number } | null = null;
 let startAt = 0;
 
 /** Where each block of the document starts in its file, for the ones asked about. */
@@ -59,14 +62,16 @@ export function showMarkdown() {
 
 /** Back to the editor, at the same place. */
 export function hideMarkdown() {
-  const area = box.current;
+  const source = box.current;
   const editor = editorRef.current;
   if (raw.get().text === null) return;
-  const moved = area && opened && (area.selectionStart !== opened.caret || Math.abs(area.scrollTop - opened.scroll) > 4);
-  let at = area?.selectionStart ?? 0;
-  if (area && moved) {
-    const y = heightBefore(area, at) - area.scrollTop;
-    if (y < 0 || y > area.clientHeight) at = offsetAt(area, area.scrollTop + 40);
+  const caret = source?.state.selection.main.head ?? 0;
+  const moved = source && opened && (caret !== opened.caret || topLine(source) !== opened.top);
+  let at = caret;
+  if (source && moved) {
+    const frame = source.scrollDOM.getBoundingClientRect();
+    const y = source.documentTop + source.lineBlockAt(at).top - frame.top;
+    if (y < 0 || y > frame.height) at = topLine(source, 40);
   }
   closeRaw();
   if (!moved || !editor) return;
@@ -90,56 +95,32 @@ export function hideMarkdown() {
   });
 }
 
-/** How far down the text the line with this offset is. A text box can't say, so a copy of it is measured. */
-function measure(area: HTMLTextAreaElement, work: (top: (offset: number) => number) => number): number {
-  const copy = document.createElement("div");
-  const style = getComputedStyle(area);
-  for (const k of ["font", "letterSpacing", "lineHeight", "padding", "tabSize", "overflowWrap", "boxSizing"] as const) copy.style[k] = style[k];
-  Object.assign(copy.style, { position: "absolute", visibility: "hidden", whiteSpace: "pre-wrap", width: `${area.clientWidth}px`, top: "0", left: "0" });
-  const text = document.createTextNode(`${area.value}\u200b`);
-  copy.append(text);
-  area.parentElement!.append(copy);
-  const top = copy.getBoundingClientRect().top;
-  const range = document.createRange();
-  try {
-    return work((offset) => {
-      range.setStart(text, offset);
-      range.setEnd(text, offset + 1);
-      const rects = range.getClientRects();
-      return (rects[rects.length - 1] ?? range.getBoundingClientRect()).top - top;
-    });
-  } finally {
-    copy.remove();
-  }
-}
-const heightBefore = (area: HTMLTextAreaElement, offset: number) => measure(area, (top) => top(offset));
-const offsetAt = (area: HTMLTextAreaElement, y: number) =>
-  measure(area, (top) => {
-    let low = 0;
-    let high = area.value.length;
-    while (low < high) {
-      const mid = Math.floor((low + high) / 2);
-      if (top(mid) < y) low = mid + 1;
-      else high = mid;
-    }
-    return low;
-  });
+/** Where the first line in view starts, or the one `below` it by some pixels. */
+const topLine = (view: EditorView, below = 0) => view.lineBlockAtHeight(view.scrollDOM.getBoundingClientRect().top + below - view.documentTop).from;
 
 export function MarkdownView() {
   const text = shownRaw(useStore(raw, (s) => s.text) ?? "");
-  const area = useRef<HTMLTextAreaElement>(null);
-  const last = useRef(text);
+  const holder = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
-    const el = area.current!;
-    box.current = el;
-    el.focus({ preventScroll: true });
-    el.setSelectionRange(startAt, startAt);
-    el.scrollTop = startAt ? Math.max(0, heightBefore(el, startAt) - 80) : 0;
-    opened = { caret: startAt, scroll: el.scrollTop };
+    const at = Math.min(startAt, text.length);
+    const view = new EditorView({
+      parent: holder.current!,
+      state: EditorState.create({ doc: text, selection: { anchor: at }, extensions: sourceExtensions(typeRaw, () => document.querySelector<HTMLElement>(".view-tabs .on")?.focus()) }),
+      scrollTo: at ? EditorView.scrollIntoView(at, { y: "start", yMargin: 80 }) : undefined,
+    });
+    box.current = view;
+    opened = null;
+    view.focus();
+    // Once it has scrolled there.
+    const frame = requestAnimationFrame(() => view.requestMeasure({ read: () => void (opened = { caret: at, top: topLine(view) }) }));
     return () => {
+      cancelAnimationFrame(frame);
       box.current = null;
+      view.destroy();
     };
+    // The view is made once; later text comes in below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Printing prints the editor.
@@ -148,46 +129,15 @@ export function MarkdownView() {
     return () => window.removeEventListener("beforeprint", settleRaw);
   }, []);
 
-  // New text from elsewhere: keep the cursor where it was in the words.
+  // New text from elsewhere. What was typed here is already there.
   useLayoutEffect(() => {
-    const el = area.current!;
-    const was = last.current;
-    last.current = text;
-    if (el.value === text) return;
-    const { selectionStart, scrollTop } = el;
-    el.value = text;
-    let same = 0;
-    while (same < selectionStart && was[same] === text[same]) same++;
-    const caret = same < selectionStart ? Math.max(same, selectionStart + text.length - was.length) : selectionStart;
-    el.setSelectionRange(caret, caret);
-    el.scrollTop = scrollTop;
+    if (box.current) showText(box.current, text);
   }, [text]);
-
-  const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Escape") return void document.querySelector<HTMLElement>(".view-tabs .on")?.focus();
-    if (e.key !== "Tab" || e.metaKey || e.ctrlKey || e.altKey) return;
-    e.preventDefault();
-    const el = e.currentTarget;
-    const { selectionStart: from, selectionEnd: to, value } = el;
-    // execCommand is what keeps the text box's own undo working.
-    if (from === to && !e.shiftKey) return void document.execCommand("insertText", false, "  ");
-    const start = value.lastIndexOf("\n", from - 1) + 1;
-    const end = to > from && value[to - 1] === "\n" ? to - 1 : to;
-    const lines = value.slice(start, end);
-    const next = e.shiftKey ? lines.replace(/^( {1,2}|\t)/gm, "") : lines.replace(/^(?=.)/gm, "  ");
-    if (next === lines) return;
-    el.setSelectionRange(start, end);
-    document.execCommand(next ? "insertText" : "delete", false, next);
-    if (from === to) {
-      const at = Math.max(start, from + next.length - lines.length);
-      el.setSelectionRange(at, at);
-    } else el.setSelectionRange(start, start + next.length);
-  };
 
   return (
     <div className="markdown-view" role="tabpanel" aria-label="Markdown">
       <SafetyBars />
-      <textarea ref={area} defaultValue={text} spellCheck={false} autoCapitalize="off" autoCorrect="off" aria-label="The document as Markdown" onChange={(e) => ((last.current = e.target.value), typeRaw(e.target.value))} onKeyDown={onKeyDown} />
+      <div className="markdown-source" ref={holder} />
     </div>
   );
 }
