@@ -29,7 +29,20 @@ let placing = false;
 export const isPlacing = () => placing;
 let draftKept = true;
 
+/**
+ * The file's text while it's edited as Markdown, or null. It is what gets saved, exactly as typed;
+ * the editor, out of sight, takes it over in one step when that ends or when it's needed.
+ */
+export const raw = createStore<{ text: string | null }>({ text: null });
+/** The raw text that the editor has. */
+let settled = "";
+
 export const currentMarkdown = () => {
+  const { text } = raw.get();
+  if (text !== null) return text;
+  return editorText();
+};
+const editorText = () => {
   const editor = editorRef.current;
   return editor ? joinFrontMatter(app.get().meta, editor.getMarkdown()) : "";
 };
@@ -90,6 +103,57 @@ function showFresh(editor: Editor, markdown: string) {
     editor.view.updateState(EditorState.create({ schema, doc, plugins }));
     dispatchAnno(editor, { type: "clear" });
   });
+  raw.set({ text: null });
+}
+
+// ------------------------------------------------------------------ editing the Markdown itself
+
+export function openRaw() {
+  if (!sync.id || raw.get().text !== null) return;
+  settled = editorText();
+  sync.reread(() => raw.set({ text: settled }));
+}
+
+/** Typed into the raw view, which knows nothing of byte order marks and Windows line endings. */
+export function typeRaw(value: string) {
+  const was = raw.get().text;
+  if (was === null) return;
+  const crlf = /\r\n/.test(was) && !/(^|[^\r])\n/.test(was);
+  raw.set({ text: `${was.startsWith("\ufeff") ? "\ufeff" : ""}${crlf ? value.replace(/\n/g, "\r\n") : value}` });
+  sync.edited();
+}
+export const shownRaw = (text: string) => text.replace(/^\ufeff/, "").replace(/\r\n/g, "\n");
+
+/** Give the editor what has been typed as Markdown, for whatever reads the document from there. */
+export function settleRaw() {
+  const { text } = raw.get();
+  if (text !== null && text !== settled) showInPlace(text, true);
+}
+
+export function closeRaw() {
+  if (raw.get().text === null) return;
+  sync.reread(() => {
+    settleRaw();
+    raw.set({ text: null });
+  });
+}
+
+/** The document was changed in the editor or its settings, by the author or by something that was still under way. */
+export function edited() {
+  if (placing) return;
+  const { text } = raw.get();
+  if (text !== null) {
+    // Both can't be kept in one text: what's typed as Markdown wins, and the other goes in the history.
+    const now = editorText();
+    if (now === settled) return;
+    if (text === settled) raw.set({ text: now });
+    else if (sync.id) {
+      void safetyApi.keep(sync.id, "ai", now).catch(() => {});
+      toast("Something changed the document while you edited its Markdown. Your text stays; the other version is in History.");
+    }
+    settled = now;
+  }
+  sync.edited();
 }
 
 /**
@@ -105,6 +169,10 @@ function showInPlace(markdown: string, undoable: boolean) {
   const old = state.doc;
   const was = flatten(old);
   const notes = saveAnnos(annoState(editor).annos, was);
+  if (raw.get().text !== null) {
+    settled = markdown;
+    raw.set({ text: markdown });
+  }
   place(() => {
     app.set({ meta });
     const tr = change(state, next);
@@ -168,6 +236,7 @@ export function releaseDocument() {
   notesFor = null;
   opening++;
   sync.stop();
+  raw.set({ text: null });
 }
 
 /** Load a document into the editor. False if another was asked for meanwhile. */
@@ -219,6 +288,7 @@ export async function closeDocument() {
   await flushNotes();
   notesFor = null;
   sync.stop();
+  raw.set({ text: null });
   safety.set({ recovery: null });
 }
 

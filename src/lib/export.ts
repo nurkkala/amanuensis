@@ -1,6 +1,6 @@
 import { figureLanguage } from "../../shared/figures";
 import { diagramKey, type ExportInfo, type ExportOptions, type ExportResult, type LibraryItem } from "../../shared/export";
-import { saveNow } from "../components/EditorPane";
+import { saveNow, settleRaw } from "./saving";
 import { app, editorRef } from "./app";
 import { setNumberSections } from "../editor/crossrefs";
 
@@ -41,6 +41,7 @@ async function drawDiagrams(): Promise<Record<string, string>> {
 
 /** Exports work from the saved file, so save any edits first. */
 export async function saveBeforeExport() {
+  settleRaw(); // figures are drawn from the editor
   if (app.get().saveState === "saved") return;
   await saveNow();
   if (app.get().saveState === "error") throw new Error("Your latest edits couldn't be saved, so nothing was exported.");

@@ -2,14 +2,12 @@ import type { TraceEntry } from "../../shared/schemas";
 import { createStore } from "./store";
 
 export const traceStore = createStore<{
-  open: boolean;
   expanded: boolean;
   follow: boolean;
   entries: TraceEntry[];
   selectedId: string | null;
   connected: boolean;
 }>({
-  open: localStorage.getItem("am-backstage") === "1",
   expanded: false,
   follow: true,
   entries: [],
@@ -43,12 +41,6 @@ export function connectTrace() {
     if (msg.type === "upsert") upsert(msg.entry);
     else traceStore.set({ entries: [], selectedId: null });
   };
-}
-
-export function setBackstage(open: boolean) {
-  localStorage.setItem("am-backstage", open ? "1" : "0");
-  traceStore.set({ open, expanded: open ? traceStore.get().expanded : false });
-  if (open) connectTrace();
 }
 
 export async function clearTrace() {

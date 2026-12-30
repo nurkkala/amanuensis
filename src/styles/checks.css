@@ -133,11 +133,11 @@
   }
 }
 
-/* Six tabs fit the panel only without their icons */
+/* Seven tabs fit the panel only without their icons, and in a narrow one take a second line */
 .assistant .tabs {
   gap: 0;
   padding: 8px 4px 0;
-  overflow-x: auto;
+  flex-wrap: wrap;
   scrollbar-width: none;
 }
 .assistant .tabs button {

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { TraceEntry } from "../../shared/schemas";
 import { useStore } from "../lib/store";
-import { clearTrace, connectTrace, setBackstage, traceStore } from "../lib/trace";
+import { clearTrace, connectTrace, traceStore } from "../lib/trace";
 import { Icon, Spinner } from "./common";
 
 const STEP_LABEL: Record<string, string> = {
@@ -36,6 +36,7 @@ function useNow(active: boolean) {
 export function Backstage() {
   const { entries, selectedId, follow, expanded, connected } = useStore(traceStore, (s) => s);
   useEffect(() => connectTrace(), []);
+  useEffect(() => () => traceStore.set({ expanded: false }), []);
   const running = entries.some((e) => e.status === "running");
   const now = useNow(running);
   const [filter, setFilter] = useState("");
@@ -57,10 +58,10 @@ export function Backstage() {
   const calls = entries.filter((e) => e.kind === "model").length;
 
   return (
-    <aside className={`backstage ${expanded ? "expanded" : ""}`} aria-label="Behind the scenes">
+    <section className={`backstage ${expanded ? "expanded" : ""}`} aria-label="Activity">
       <div className="bs-head">
         <Icon name="pulse" size={16} />
-        <h2>Behind the scenes</h2>
+        <h2>Activity</h2>
         <span className={`bs-live ${connected ? "on" : ""}`}>{connected ? "live" : "offline"}</span>
         <span className="grow" />
         <label className="toggle small" title="Jump to each new exchange as it starts">
@@ -69,11 +70,8 @@ export function Backstage() {
         <button className="icon-btn" title="Clear" onClick={() => void clearTrace()}>
           <Icon name="trash" size={15} />
         </button>
-        <button className="icon-btn" title={expanded ? "Dock" : "Expand"} onClick={() => traceStore.set({ expanded: !expanded })}>
-          <Icon name="focus" size={15} />
-        </button>
-        <button className="icon-btn" title="Close (⌘⌥B)" onClick={() => setBackstage(false)}>
-          <Icon name="x" size={15} />
+        <button className="icon-btn" title={expanded ? "Back to the panel" : "Fill the window"} onClick={() => traceStore.set({ expanded: !expanded })}>
+          <Icon name={expanded ? "x" : "focus"} size={15} />
         </button>
       </div>
       <div className="bs-summary small muted">
@@ -111,7 +109,7 @@ export function Backstage() {
         </div>
         <div className="bs-detail">{selected ? <Detail e={selected} now={now} /> : <div className="muted pad">Select an exchange to see it in full.</div>}</div>
       </div>
-    </aside>
+    </section>
   );
 }
 

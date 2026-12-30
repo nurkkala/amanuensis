@@ -270,7 +270,7 @@ function StartOutline({ initial }: { initial: string }) {
 
 function SectionRow(props: {
   s: SectionInfo;
-  /** As beside its heading: "2.1", or "U2 Lesson 1". */
+  /** As beside its heading: "2.1", or "U2·Lesson 1". */
   number: string;
   /** Show what each section is for. */
   notes: boolean;

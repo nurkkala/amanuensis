@@ -61,9 +61,9 @@ Settings are stored in `data/settings.json`, which is git-ignored and only reada
 
 The status bar shows how much of each subscription is used and today's tokens; clicking it opens a dashboard by day, model and kind of work. Claude Code sends its limits with each answer. Codex is asked through `codex app-server`, which uses no allowance. Subscription work also shows what it would have cost at API prices: Claude Code's own figure, or the list prices in `server/prices.ts` for Codex (update them there when OpenAI changes them). Counts are appended to `data/usage.jsonl`, with no prompts, answers or document names.
 
-## Behind the scenes
+## Activity
 
-Click the pulse icon in the top bar (⌘⌥B) to watch every exchange between Amanuensis and its models and tools as it happens. Exchanges are grouped by what you did (a paragraph review, a fact-check, a rewrite). Each one shows:
+Open the **Activity** tab of the right-hand panel (⌘⌥B) to watch every exchange between Amanuensis and its models and tools as it happens. Exchanges are grouped by what you did (a paragraph review, a fact-check, a rewrite). Each one shows:
 
 - the exact command line (`claude -p …`, `codex exec …`) or HTTP request,
 - the system prompt, the prompt sent on stdin, and the JSON Schema the answer must match,
@@ -95,7 +95,7 @@ Images are in `documents/assets/`. History, notes, chat and each document's libr
 | ⌘S | Save now (it also autosaves) |
 | ⌘. | Focus mode |
 | ⌘\ | Show or hide documents |
-| ⌘⌥B | Behind the scenes |
+| ⌘⌥B | Activity |
 
 ## Tests
 

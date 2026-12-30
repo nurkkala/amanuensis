@@ -25,7 +25,7 @@ Everything runs on your own machine. The AI comes from subscriptions you already
 17. [Chat](#chat)
 18. [Previewing](#previewing)
 19. [Exporting](#exporting)
-20. [Behind the scenes](#behind-the-scenes)
+20. [Activity](#activity)
 21. [Tokens, cost and limits](#tokens-cost-and-limits)
 22. [Settings and AI backends](#settings-and-ai-backends)
 23. [Keyboard shortcuts](#keyboard-shortcuts)
@@ -51,9 +51,11 @@ The screen has three parts:
 
 - **Documents** on the left (show or hide with ⌘\\).
 - **The editor** in the middle, with the document's title, its kind of writing and its purpose and audience at the top.
-- **Amanuensis panel** on the right, with tabs: **Review** (suggestions and fact-checks), **Outline**, **Checks** (problems across the whole document), **Research**, **Chat** and **Sources** (your library and references).
+- **Amanuensis panel** on the right, with tabs: **Review** (suggestions and fact-checks), **Outline**, **Checks** (problems across the whole document), **Research**, **Chat**, **Sources** (your library and references), and [**Activity**](#activity) (every exchange with the models).
 
-**To change the width of a column**, drag the line between it and the editor. Double-click the line to go back to the usual width. Behind the scenes has a width of its own. The widths are remembered in this browser.
+**To change the width of a column**, drag the line between it and the editor. Double-click the line to go back to the usual width. The widths are remembered in this browser.
+
+The bar above the page has, on the left, the document list button and three views of the document: **Write**, [**Markdown**](#the-markdown-view) and [**Preview**](#previewing). On the right are [History](#history), [Export](#exporting), focus mode, [Settings](#settings-and-ai-backends) and the panel button.
 
 The status bar at the bottom shows the word count, whether the document is saved, and whether Amanuensis is watching.
 
@@ -131,7 +133,7 @@ Amanuensis answers only its own page on this computer; other websites open in yo
 The editor works like a good word processor, and it saves Markdown underneath.
 
 - **Markdown shortcuts** as you type: `## ` for a heading, `- ` for a list, `1. ` for a numbered list, `> ` for a quotation, ` ``` ` for a code block, `[ ] ` for a checklist.
-- **Section numbers**: each heading has a small numbered label to its left, such as **2.1**. Click it to select the whole section. See [Section numbers](#section-numbers).
+- **Section numbers**: each heading starts with a small numbered label, such as **2·1**. Click it to select the whole section. See [Section numbers](#section-numbers).
 - **Select whole paragraphs without dragging**: point at a paragraph and click the bar in the margin to its left. ⇧-click another paragraph's bar to select everything between; ⌘-click to add or remove one. See [Working on several paragraphs](#working-on-several-paragraphs).
 - **Formatting**: select text for a toolbar with bold, italic, code, link and math, plus Amanuensis actions.
 - **The slash menu**: type `/` at the start of a line or after a space to insert headings, lists, code, tables, equations, citations, images, dividers and section notes, or to call Amanuensis. Keep typing to filter; Enter to choose.
@@ -139,7 +141,7 @@ The editor works like a good word processor, and it saves Markdown underneath.
 - **Code blocks** are syntax-highlighted.
 - **Citations**: `/citation` inserts a reference from the document's reference list; it shows as a number like [1]. Citations next to each other join into one, like [1, 2]. See [References and citations](#references-and-citations).
 - **Preview** shows the finished document: see [Previewing](#previewing).
-- **Focus mode** (⌘.) hides everything but the page. **Dark mode** is the moon icon in the top bar.
+- **Focus mode** (⌘.) hides everything but the page. **Dark mode** is under **Appearance** in Settings.
 
 ---
 
@@ -282,6 +284,15 @@ See [@fig:rig; @fig:flow], [@tbl:delays], [@eq:delay] and [@sec:methods].
 
 Amanuensis opens Markdown and Pandoc files and saves only what you change. A paragraph, list or table you haven't touched is written back exactly as it was, including its line breaks and spacing. When you do edit a block, Amanuensis keeps its style (bullet characters, `_` or `*`, code fences, wrapped lines) and doesn't add backslashes to prices, `snake_case`, `&` or `[ ]`.
 
+### The Markdown view
+
+Choose **Markdown** at the top of the page (⌘/) to see the file itself and edit it: the front matter, the hidden purpose notes, the figures' source, everything. It opens at the place you were writing, and **Write** takes you back to the place you've moved to.
+
+- What you type is saved exactly as you type it, with the same autosave.
+- When you go back to **Write**, ⌘Z there undoes everything you changed in the Markdown at once.
+- Tab indents the line or the selected lines, and ⇧Tab moves them back. Press Esc, then Tab, to move to the buttons.
+- The panel and Amanuensis's suggestions work on the formatted document, so they wait until you go back.
+
 ### Citations
 
 Every Pandoc form works: `[@key]`, `[see @key, p. 4; @other]`, `[-@key]` to leave out the author, and `@key` in a sentence. Type one and it becomes a citation when you close the bracket. Click a citation to edit it. A citation in red has no matching entry in your references.
@@ -300,7 +311,7 @@ Anything else (HTML, comments, LaTeX, `:::` blocks, definition lists, grid table
 
 ### Front matter
 
-Fields Amanuensis doesn't use, such as `author`, `bibliography` or `tags`, stay in the file with their order and comments. So do extra details of your references, such as the journal or DOI. If the front matter isn't valid YAML, Amanuensis tells you under the title and leaves it as it is; changes to the title, settings and references aren't saved until you correct it in a text editor.
+Fields Amanuensis doesn't use, such as `author`, `bibliography` or `tags`, stay in the file with their order and comments. So do extra details of your references, such as the journal or DOI. If the front matter isn't valid YAML, Amanuensis tells you under the title and leaves it as it is; changes to the title, settings and references aren't saved until you correct it in the [Markdown view](#the-markdown-view).
 
 ---
 
@@ -359,7 +370,7 @@ Point at any paragraph, list, table or figure and a bar appears in the left marg
 
 Neighboring paragraphs become an ordinary selection, with the usual toolbar. Paragraphs that aren't neighbors are shaded and get a toolbar of their own: **Improve**, **Ask…** (⌘K) and, under **More**, the other rewrites. Amanuensis reads them together and shows a new version of each, with **Replace** and **Ignore** beside it. The text between them isn't touched. **Copy** and **Delete** work on all of them too, and Esc lets them go.
 
-**Review document** (the sparkle in the top bar, or the Review tab) reads the whole document as an expert reviewer would and lists its strengths and prioritized issues in the Research tab.
+**Review document** (in the Review tab) reads the whole document as an expert reviewer would and lists its strengths and prioritized issues in the Research tab.
 
 ---
 
@@ -369,9 +380,9 @@ The outline is simply your document's headings. A section you've planned but not
 
 ### Section numbers
 
-Every heading has a label to its left with its number: **1**, **1.1**, **1.1.1** and so on. The numbers follow the headings, so they change when you add, move or remove a section.
+Every heading starts with a label that has its number: **1**, **1·1**, **1·1·1** and so on. The numbers follow the headings, so they change when you add, move or remove a section.
 
-In curriculum material the label names the part: **Unit 2**, **U2 Lesson 1** for that unit's first lesson, and **U2.L1 Topic 3** for that lesson's third topic. The name comes from how deep the heading is, whatever its title says, so every heading right under a unit is a lesson. Headings below your last level get a number alone. If two of your [levels](#change-the-levels) start with the same letter, the short form uses as many letters as it needs to tell them apart.
+In curriculum material the label names the part: **Unit 2**, **U2·Lesson 1** for that unit's first lesson, and **U2·L1·Topic 3** for that lesson's third topic. The name comes from how deep the heading is, whatever its title says, so every heading right under a unit is a lesson. Headings below your last level get a number alone. If two of your [levels](#change-the-levels) start with the same letter, the short form uses as many letters as it needs to tell them apart.
 
 **Click a label** to select the whole section, with its subsections, figures and notes. The toolbar appears with everything it offers for selected text, and **More** adds **Draft from its purpose** and **Break into subsections**. Click again, or anywhere in the text, to let go. ⇧-click another label to select everything between; ⌘-click to add or remove a section. Delete removes a selected section and everything in it (⌘Z undoes it).
 
@@ -434,7 +445,7 @@ Some problems only show when you compare one part of a document with another. Th
 
 Long sentences, long paragraphs, empty sections and unexplained acronyms are listed under **Minor notes**. Code, math, links and quotations are left alone. Creative writing gets only a few of these checks.
 
-**Check document** (the tick in the top bar, the button in the Checks tab, or `/consistency`) also asks the Writer to compare the sections. It looks for:
+**Check document** (the button in the Checks tab, or `/consistency`) also asks the Writer to compare the sections. It looks for:
 
 - contradictions: two places that give different numbers, dates, rules or definitions;
 - promises in the text that no section keeps, and conclusions the document doesn't support;
@@ -699,7 +710,7 @@ The editor shows headings, figures and equations as you write. To see the docume
 
 - **Look** and **Citation style** are the choices that [Export](#exporting) offers. What you pick here is remembered for the document and used there too.
 - Preview opens at the section you were reading, and saves your latest edits first.
-- **Print** prints the preview while you're looking at it. **Export…** makes a file.
+- **Print…** prints what you see. **Export…** makes a file.
 - If something can't be shown as written, such as a citation with no reference, a line at the top says so.
 
 A preview is the page that Export makes under **Web page**. Word and PDF files have the same content, divided into pages. Like exporting, it needs [Pandoc](https://pandoc.org/installing.html).
@@ -752,15 +763,15 @@ Only images in the document's own images folder can go into an export. Scripts a
 
 ---
 
-## Behind the scenes
+## Activity
 
-The **pulse** icon (a zigzag line) in the top bar (⌘⌥B) opens a view of every exchange between Amanuensis and its AI models and tools, as it happens. It's useful for understanding what Amanuensis is doing, why something is slow, or what exactly it asked.
+The **Activity** tab of the panel (⌘⌥B) shows every exchange between Amanuensis and its AI models and tools, as it happens. It's useful for understanding what Amanuensis is doing, why something is slow, or what exactly it asked.
 
 - Exchanges are grouped by what you did: a paragraph review, a fact-check, a rewrite, an outline proposal.
 - For each you can see the exact command that was run, the instructions and prompt sent to the model, the format its answer had to follow, its raw output (streaming in while it works), the final result, how long it took and how many tokens it used.
 - For local models it also shows the web searches and page reads that Amanuensis did on the model's behalf.
-- A badge on the icon shows how many requests are in progress.
-- **Follow** jumps to each new exchange; **Expand** makes the view full-screen; **Clear** empties it.
+- A number on the tab shows how many requests are in progress.
+- **Follow** jumps to each new exchange; the corners icon makes the view fill the window; **Clear** empties it.
 
 The last 400 exchanges are kept in memory only, never on disk.
 
@@ -814,7 +825,7 @@ Amanuensis never uses pay-per-token APIs. If your shell has `ANTHROPIC_API_KEY` 
 
 **Local models and the web.** Ollama and local servers can't browse, so Amanuensis researches for them: the model suggests search queries, Amanuensis searches and reads the top pages, and the model works only from those excerpts. Sources it never saw are dropped. Choose the search service under **Search**: Wikipedia (the default, no key needed; scholarly papers are searched too when the topic calls for it), SearXNG (self-hosted), Brave Search or Tavily (these need a key).
 
-**Local models and speed.** With Gemma 4 12B on a Mac, a paragraph review takes about 6 seconds, and a fact-check (with three web pages of evidence) or an alignment check about 16. Behind the scenes shows where the time goes.
+**Local models and speed.** With Gemma 4 12B on a Mac, a paragraph review takes about 6 seconds, and a fact-check (with three web pages of evidence) or an alignment check about 16. The Activity tab shows where the time goes.
 
 **Letting a local model think.** Some local models (Gemma 4, Qwen 3) can reason before they answer. That is off by default: in testing it made Gemma 3–10 times slower for the same answers, and on long fact-checks it could reason in circles for minutes without answering. To try it, turn on **Let the model think** in the Ollama backend's settings.
 
@@ -843,9 +854,10 @@ Settings are saved in `data/settings.json`, readable only by you. Keys are maske
 | Esc | Close the open proposal |
 | ⌘S | Save now |
 | ⌘. | Focus mode |
+| ⌘/ | Markdown view, and back to writing |
 | ⌘⌥P | Preview, and back to writing |
 | ⌘\\ | Show or hide documents |
-| ⌘⌥B | Behind the scenes |
+| ⌘⌥B | Activity, and back to the tab before it |
 | ⌘, | Settings |
 
 On Windows and Linux, use Ctrl in place of ⌘.
@@ -881,7 +893,7 @@ pandoc documents/my-doc.md --citeproc -o my-doc.docx
 
 Alongside your documents, the folder holds `assets/` (images), `.amanuensis/` (history, notes, libraries) and `.trash/`. Back them up together.
 
-In the top bar, **Print** gives a clean printout without the interface or section notes.
+**Print…** in [Preview](#previewing) prints the finished document. Printing from your browser (⌘P) while you write gives a clean printout without the interface or section notes.
 
 ---
 
@@ -901,6 +913,6 @@ In the top bar, **Print** gives a clean printout without the interface or sectio
 
 **Suggestions stopped appearing.** Check the status bar: watching may be off. Also check that the paragraph reads as finished; in "on pauses" mode, half-written sentences are left alone.
 
-**Something is slow or fails.** Open Behind the scenes (⌘⌥B) to see the exact request, the model's raw output and any error.
+**Something is slow or fails.** Open the Activity tab (⌘⌥B) to see the exact request, the model's raw output and any error.
 
 **A document changed unexpectedly.** ⌘Z undoes edits while the document is open, and [History](#history) has earlier versions. Deleted documents are in the **Trash**.

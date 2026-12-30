@@ -7,6 +7,8 @@ import { appendToParagraph, checkAlignment, cite, insertAfter, jumpTo, researchS
 import { stream } from "../lib/api";
 import { chatFigures, chatParts, proseOf, replaceFigure } from "../lib/chatParts";
 import type { Alignment } from "../../shared/schemas";
+import { traceStore } from "../lib/trace";
+import { Backstage } from "./Backstage";
 import { app, backendLabel, docContext, editorRef, rememberSources, type ChatMessage, type ResearchItem, type Tab } from "../lib/app";
 import { uid, useStore } from "../lib/store";
 import { redrawFromChat } from "../lib/studio/open";
@@ -49,6 +51,7 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: "research", label: "Research", icon: "flask" },
   { id: "chat", label: "Chat", icon: "chat" },
   { id: "sources", label: "Sources", icon: "book" },
+  { id: "scenes", label: "Activity", icon: "pulse" },
 ];
 
 export function Assistant() {
@@ -56,19 +59,24 @@ export function Assistant() {
   const editor = useEditorTick();
   const annos = editor ? annoState(editor).annos : [];
   const researchCount = useStore(app, (s) => s.research.filter((r) => r.status === "running").length);
+  const calls = useStore(traceStore, (s) => s.entries.filter((e) => e.status === "running").length);
   return (
     <aside className="assistant">
       <nav className="tabs" role="tablist">
         {TABS.map((t) => (
-          <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? "on" : ""} onClick={() => app.set({ tab: t.id })}>
+          <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? "on" : ""} title={t.id === "scenes" ? "Every exchange with the models, as it happens (⌘⌥B)" : undefined} onClick={() => app.set({ tab: t.id })}>
             <Icon name={t.icon} size={15} />
             {t.label}
             {t.id === "margin" && annos.length > 0 && <span className="count">{annos.length}</span>}
             {t.id === "checks" && <CheckCount />}
+            {t.id === "scenes" && calls > 0 && <span className="count">{calls}</span>}
             {t.id === "research" && researchCount > 0 && <Spinner />}
           </button>
         ))}
       </nav>
+      {tab === "scenes" ? (
+        <Backstage />
+      ) : (
       <div className="tab-body">
         {tab === "margin" && <Margin annos={annos} />}
         {tab === "outline" && <OutlineTab />}
@@ -77,6 +85,7 @@ export function Assistant() {
         {tab === "chat" && <ChatTab />}
         {tab === "sources" && <SourcesTab />}
       </div>
+      )}
     </aside>
   );
 }

@@ -12,20 +12,22 @@ Range.prototype.getBoundingClientRect = () => nowhere;
 Range.prototype.getClientRects = () => [nowhere] as unknown as DOMRectList;
 afterEach(() => setHierarchy());
 
+/** Without the thin spaces around the dots. */
+const tight = (label: string | null) => (label ?? "").replaceAll("\u2009", "");
 const parts = (curriculum: boolean, level = "course") => partLevels({ mode: curriculum ? "curriculum" : "general", level });
-const numbers = (md: string, curriculum = false, level?: string) => [...numberHeadings(open(md).state.doc, parts(curriculum, level)).values()];
+const numbers = (md: string, curriculum = false, level?: string) => [...numberHeadings(open(md).state.doc, parts(curriculum, level)).values()].map(tight);
 
 describe("section numbers", () => {
   it("are those an export gives", () => {
     const md = "## A\n\n### B\n\n### C\n\n#### D\n\n## E {-}\n\n## F\n\n#### G\n";
-    expect(numbers(md)).toEqual(["1", "1.1", "1.2", "1.2.1", "§", "2", "2.0.1"]);
-    expect(buildIndex(open(md).state.doc, true).targets.map((t) => t.number ?? "§")).toEqual(numbers(md));
+    expect(numbers(md)).toEqual(["1", "1·1", "1·2", "1·2·1", "§", "2", "2·0·1"]);
+    expect(buildIndex(open(md).state.doc, true).targets.map((t) => t.number?.replaceAll(".", "·") ?? "§")).toEqual(numbers(md));
   });
   it("name the level in curriculum material, by depth alone", () => {
     const md = "## Overview\n\n## Unit 1: A\n\n### Goals\n\n### L {.lesson}\n\n#### T\n\n##### Deeper\n\n#### Quiz {.assessment .formative}\n\n### M {.unit}\n\n## Unlisted {-}\n\n#### Under it\n";
-    expect(numbers(md, true)).toEqual(["Unit 1", "Unit 2", "U2 Lesson 1", "U2 Lesson 2", "U2.L2 Topic 1", "U2.L2.T1.1", "U2.L2 Topic 2", "U2 Lesson 3", "§", "Unit 3"]);
-    expect(numbers("## A\n\n### B\n\n#### C\n", true, "unit")).toEqual(["Lesson 1", "L1 Topic 1", "L1.T1.1"]);
-    expect(numbers("# A\n\n## B\n\n### C\n", true, "curriculum")).toEqual(["Course 1", "C1 Unit 1", "C1.U1 Lesson 1"]);
+    expect(numbers(md, true)).toEqual(["Unit 1", "Unit 2", "U2·Lesson 1", "U2·Lesson 2", "U2·L2·Topic 1", "U2·L2·T1·1", "U2·L2·Topic 2", "U2·Lesson 3", "§", "Unit 3"]);
+    expect(numbers("## A\n\n### B\n\n#### C\n", true, "unit")).toEqual(["Lesson 1", "L1·Topic 1", "L1·T1·1"]);
+    expect(numbers("# A\n\n## B\n\n### C\n", true, "curriculum")).toEqual(["Course 1", "C1·Unit 1", "C1·U1·Lesson 1"]);
   });
   it("use enough letters to tell the kinds apart", () => {
     setHierarchy({ levels: [...DEFAULT_HIERARCHY.levels.slice(0, 4), { id: "lab", name: "Lab" }, { id: "activity", name: "Activity" }], outcomes: "lesson" });
@@ -39,10 +41,10 @@ describe("a section's pill", () => {
   it("follows the headings, and stays out of the file", () => {
     const e = open(MD);
     refreshPills(e, null);
-    expect(pills(e).map((b) => b.textContent)).toEqual(["1", "1.1", "2"]);
+    expect(pills(e).map((b) => tight(b.textContent))).toEqual(["1", "1·1", "2"]);
     expect(e.getMarkdown()).toBe(MD);
     refreshPills(e, parts(true));
-    expect(pills(e).map((b) => b.textContent)).toEqual(["Unit 1", "U1 Lesson 1", "Unit 2"]);
+    expect(pills(e).map((b) => tight(b.textContent))).toEqual(["Unit 1", "U1·Lesson 1", "Unit 2"]);
     refreshPills(e, null);
   });
   it("selects the section with its subsections, to the last block", () => {

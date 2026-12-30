@@ -25,6 +25,23 @@ const ROLE_INFO: Record<Role, { name: string; blurb: string }> = {
   figures: { name: "Figures", blurb: "Draws and changes diagrams and illustrations, and designs charts." },
 };
 
+/** Takes effect at once, and only in this browser. */
+function Appearance() {
+  const theme = useStore(app, (s) => s.theme);
+  return (
+    <section className="appearance">
+      <h3>Appearance</h3>
+      <div className="segmented" role="radiogroup" aria-label="Appearance">
+        {(["light", "dark"] as const).map((t) => (
+          <button key={t} role="radio" aria-checked={theme === t} className={theme === t ? "on" : ""} onClick={() => app.set({ theme: t })}>
+            {t === "light" ? "Light" : "Dark"}
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export function SettingsDialog() {
   const open = useStore(app, (s) => s.settingsOpen);
   const saved = useStore(app, (s) => s.settings);
@@ -90,6 +107,7 @@ export function SettingsDialog() {
           </button>
         </div>
         <div className="modal-body settings-body">
+          <Appearance />
           <section>
             <h3>Who does what</h3>
             <p className="muted small">Give each job to any backend: for example, a local Ollama model watching, and Claude doing the research.</p>

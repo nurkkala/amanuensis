@@ -9,11 +9,6 @@ import { LOOKS, openExport } from "./ExportDialog";
 
 const frame: { current: HTMLIFrameElement | null } = { current: null };
 
-/** Print what is on show: the preview, or the text in the editor. */
-export function printDocument() {
-  (frame.current?.contentWindow ?? window).print();
-}
-
 /** A heading's own words, without the buttons the editor puts beside them. */
 const wordsIn = (h: Element) => {
   const copy = h.cloneNode(true) as Element;
@@ -147,6 +142,9 @@ export function Preview({ docId }: { docId: string }) {
         )}
         {busy && <Spinner />}
         <span className="grow" />
+        <button className="btn btn-small" onClick={() => frame.current?.contentWindow?.print()} disabled={!page}>
+          Print…
+        </button>
         <button className="btn btn-small" onClick={() => void openExport(docId)}>
           Export…
         </button>

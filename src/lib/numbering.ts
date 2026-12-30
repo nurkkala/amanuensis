@@ -1,4 +1,4 @@
-// The number beside each heading: 2.1.3, or in curriculum material with the names of the levels: U2 Lesson 1.
+// The number in front of each heading: 2·1·3, or in curriculum material with the names of the levels: U2·Lesson 1.
 import type { Node as PMNode } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
 import { assessmentOf, isLevel, levelLetters, levelName, levelOf, numberParts, titleWords, withoutPrefix, type Level, type PartNumber } from "../../shared/curriculum";
@@ -6,18 +6,20 @@ import { formatAttrs, parseAttrs } from "./pandoc";
 
 /** What a heading shows when it has no number of its own. */
 export const PLAIN = "§";
+/** Between the parts of a label, with a thin space on each side. */
+const DOT = "\u2009·\u2009";
 
 /** Labels by the position before each heading at the top of the document. `parts`: see partLevels. */
 export function numberHeadings(doc: PMNode, parts: Level[] | null): Map<number, string> {
   const heads = headings(doc);
-  if (!parts) return byLevel(heads);
+  if (!parts) return new Map([...byLevel(heads)].map(([pos, n]) => [pos, n.replaceAll(".", DOT)]));
   const letters = levelLetters();
   const label = (n: PartNumber | null) => {
     if (!n) return PLAIN;
-    const above = n.path.slice(0, -1).map((x, i) => `${letters.get(parts[i] ?? "") ?? ""}${x}`).join(".");
+    const above = n.path.slice(0, -1).map((x, i) => `${letters.get(parts[i] ?? "") ?? ""}${x}`).join(DOT);
     const own = n.path[n.path.length - 1];
-    if (!n.level) return above ? `${above}.${own}` : String(own);
-    return `${above && `${above} `}${levelName(n.level)} ${own}`;
+    if (!n.level) return above ? above + DOT + own : String(own);
+    return `${above && above + DOT}${levelName(n.level)} ${own}`;
   };
   return new Map(numberParts(heads, parts).map((n, i) => [heads[i].pos, label(n)]));
 }

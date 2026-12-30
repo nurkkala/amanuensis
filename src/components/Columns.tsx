@@ -2,13 +2,13 @@
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { createStore, useStore } from "../lib/store";
 
-type Column = "side" | "panel" | "back";
+type Column = "side" | "panel";
 /** Chosen widths in pixels. A column without one has its usual width, which depends on the window. */
 type Widths = Partial<Record<Column, number>>;
 
 // The same minimums are in styles.css.
-const LEAST: Record<Column, number> = { side: 180, panel: 320, back: 420 };
-const MOST: Record<Column, number> = { side: 480, panel: 1400, back: 1800 };
+const LEAST: Record<Column, number> = { side: 180, panel: 320 };
+const MOST: Record<Column, number> = { side: 480, panel: 1400 };
 /** Room to leave for the page. A small window can still squeeze it further. */
 const PAGE = 560;
 const KEY = "am-columns";

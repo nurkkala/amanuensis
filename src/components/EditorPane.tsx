@@ -16,7 +16,7 @@ import { draftSection, expandSection, onDocLoaded, proposeOutline, sections, set
 import { slashActions, slashState } from "../editor/slash";
 import { acceptProposal, checkAlignment, checkSelection, closeProposal, PRESETS, presetsFor, propose, researchSelection, runPreset, watcher } from "../lib/amanuensis";
 import { app, editorRef, reportError, toast } from "../lib/app";
-import { isPlacing, onEditorTransaction, onShown, openDocument, releaseDocument, sync, watchWindow } from "../lib/saving";
+import { edited, isPlacing, onEditorTransaction, onShown, openDocument, raw, releaseDocument, sync, watchWindow } from "../lib/saving";
 import { useStore } from "../lib/store";
 import { ClaimCard, SuggestionCard } from "./cards";
 import { pickReference } from "./ReferencePicker";
@@ -57,7 +57,7 @@ export function EditorPane() {
     editorProps: { attributes: { class: "prose", spellcheck: "true" } },
     onUpdate: ({ editor }) => {
       if (isPlacing()) return;
-      sync.edited();
+      edited();
       watcher.onEdit();
       afterChange(editor);
     },
@@ -101,16 +101,6 @@ export function EditorPane() {
     if (editor) refreshPills(editor, partLevels(app.get().meta));
   }, [editor, curriculum, whole, chosenLevels]);
 
-  // The column can be narrow in a wide window, so the window's width won't tell.
-  const [narrow, setNarrow] = useState(false);
-  useEffect(() => {
-    const column = pageRef.current?.parentElement;
-    if (!column) return;
-    const seen = new ResizeObserver(() => setNarrow(column.clientWidth < 760));
-    seen.observe(column);
-    return () => seen.disconnect();
-  }, [editor, docId]);
-
   useEffect(() => watchWindow(), []);
 
   // Save when the document's metadata changes too.
@@ -121,7 +111,7 @@ export function EditorPane() {
       if (meta !== prev) {
         const refsChanged = meta.references !== prev.references;
         prev = meta;
-        if (!isPlacing()) sync.edited();
+        edited();
         if (refsChanged && editorRef.current) numberCitations(editorRef.current.view.dom, meta.references, crossRefIndex(editorRef.current.state));
       }
     });
@@ -132,7 +122,7 @@ export function EditorPane() {
 
   return (
     <div className="page-scroll">
-      <div className={`page ${curriculum ? "long-numbers" : "numbers"} ${narrow ? "narrow" : ""}`} ref={pageRef}>
+      <div className={`page ${curriculum ? "of-parts" : ""}`} ref={pageRef}>
         <SafetyBars />
         <DocHeader editor={editor} />
         <EditorContent editor={editor} className="editor" />
@@ -215,7 +205,7 @@ function DocHeader({ editor }: { editor: Editor }) {
       </div>
       {meta.source?.error && (
         <p className="front-matter-error" role="status">
-          This file's front matter isn't valid YAML ({meta.source.error}). Amanuensis keeps it as it is, so changes to the title, purpose, audience, style notes and references won't be saved until it is corrected.
+          This file's front matter isn't valid YAML ({meta.source.error}). Amanuensis keeps it as it is, so changes to the title, purpose, audience, style notes and references won't be saved until it is corrected. You can do that in the Markdown view (⌘/).
         </p>
       )}
       {more && (
@@ -460,7 +450,7 @@ function ProposalCard({ editor, pageRef }: { editor: Editor; pageRef: React.RefO
   useEffect(() => {
     if (!p) return;
     const onKey = (e: KeyboardEvent) => {
-      if (app.get().preview) return;
+      if (app.get().preview || raw.get().text !== null) return;
       if (e.key === "Escape") closeProposal();
       if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && p.status === "done") {
         e.preventDefault();

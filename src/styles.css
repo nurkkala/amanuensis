@@ -197,16 +197,8 @@ a {
   container-type: inline-size;
 }
 @container (max-width: 610px) {
-  .topbar .if-room {
-    display: none;
-  }
   .statusbar .usage-meter,
   .statusbar .watch-toggle .muted {
-    display: none;
-  }
-}
-@container (max-width: 510px) {
-  .topbar .if-ample {
     display: none;
   }
 }
@@ -231,6 +223,39 @@ a {
   display: flex;
   flex-direction: column;
   background: var(--paper);
+}
+.appearance {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.appearance h3 {
+  margin: 0;
+}
+.markdown-view {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+}
+.markdown-view .safety-bar {
+  margin: 12px auto 0;
+  width: min(100% - 48px, 860px);
+}
+.markdown-view textarea {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  padding: 28px max(24px, (100% - 860px) / 2) 40vh;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: none;
+  color: var(--ink);
+  font: 13.5px/1.65 var(--mono);
+  tab-size: 4;
+  overflow-wrap: break-word;
 }
 .preview-bar {
   display: flex;
@@ -788,61 +813,35 @@ select.input {
   position: relative;
 }
 /* In the margin, so that the words of headings and text line up. */
-/* Room in the margin for 2.1.3, or U1.L2 Topic 3; the text stays as wide as it is. */
-.page.numbers {
-  max-width: 796px;
-  padding-left: 80px;
-  padding-right: 64px;
-}
-.page.long-numbers {
-  max-width: 836px;
-  padding-left: 140px;
-  padding-right: 44px;
-}
-/* No room for a margin: the number goes before the title. */
-.page.narrow {
-  padding-left: 40px;
-  padding-right: 40px;
-}
-.long-numbers .level-label {
+.of-parts .level-label {
   display: none;
 }
 .section-pill {
-  display: flex;
-  align-items: center;
-  position: absolute;
-  top: 0;
-  right: calc(100% + 9px);
-  height: 1lh;
+  margin: 0 0.5em 0 0;
   padding: 0;
   border: 0;
   background: none;
-  font: inherit;
-  line-height: inherit;
+  vertical-align: 0.12em;
+  line-height: 1;
   cursor: pointer;
   user-select: none;
 }
-.narrow .section-pill {
-  display: inline-flex;
-  position: static;
-  margin-right: 10px;
-  vertical-align: top;
-}
 .section-pill span {
+  display: inline-block;
   padding: 1px 8px;
   border-radius: 99px;
-  font: 600 15.75px/1.4 var(--sans);
+  font: 650 15.75px/1.4 var(--sans);
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0;
   white-space: nowrap;
-  color: var(--ink-3);
-  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, var(--paper));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
 }
 .section-pill:hover span,
 .section-pill:focus-visible span,
 .picked .section-pill span {
-  color: var(--accent);
-  background: var(--accent-soft);
+  color: var(--accent-ink);
+  background: var(--accent);
 }
 .prose > :first-child {
   margin-top: 0;
@@ -2151,7 +2150,6 @@ select.input {
   .col-grip {
     display: none;
   }
-  .page.narrow,
   .page {
     padding: 24px 22px 40vh;
   }
@@ -2167,6 +2165,7 @@ select.input {
 
 @media print {
   .preview,
+  .markdown-view,
   .col-grip,
   .view-tabs {
     display: none !important;
@@ -2217,39 +2216,17 @@ select.input {
   }
 }
 
-/* ───────────── behind the scenes */
-
-.app.with-backstage {
-  grid-template-columns: minmax(400px, 1fr) minmax(420px, var(--back-w, max(520px, 44vw)));
-}
-.app.with-sidebar.with-backstage {
-  grid-template-columns: minmax(180px, var(--side-w, 252px)) minmax(400px, 1fr) minmax(420px, var(--back-w, max(520px, 44vw)));
-}
-
-.bs-btn {
-  position: relative;
-}
-.bs-badge {
-  position: absolute;
-  top: 3px;
-  right: 2px;
-  min-width: 15px;
-  height: 15px;
-  padding: 0 4px;
-  border-radius: 8px;
-  background: var(--accent);
-  color: var(--accent-ink);
-  font: 650 10px/15px var(--sans);
-}
+/* ───────────── activity */
 
 .backstage {
   display: flex;
   flex-direction: column;
+  flex: 1;
   min-height: 0;
-  background: var(--desk);
-  border-left: 1px solid var(--line);
+  container-type: inline-size;
 }
 .backstage.expanded {
+  background: var(--desk);
   position: fixed;
   inset: 24px 24px 24px 24px;
   z-index: 90;
@@ -2384,6 +2361,12 @@ select.input {
 .bs-meta {
   font-size: 11.5px;
   white-space: nowrap;
+}
+@container (max-width: 470px) {
+  .bs-head .bs-live,
+  .bs-meta {
+    display: none;
+  }
 }
 .bs-dur {
   text-align: right;
@@ -2933,8 +2916,8 @@ button.al-cell {
   font-weight: 650;
   line-height: 1.5;
   white-space: nowrap;
-  color: var(--ink-2);
-  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
   font-variant-numeric: tabular-nums;
 }
 button.kind-chip {
@@ -2943,8 +2926,8 @@ button.kind-chip {
   cursor: pointer;
 }
 button.kind-chip:hover {
-  color: var(--accent);
-  background: var(--accent-soft);
+  color: var(--accent-ink);
+  background: var(--accent);
 }
 .kind-pick {
   position: relative;
@@ -2984,4 +2967,13 @@ button.kind-chip:hover {
 }
 .model-other {
   margin-top: 6px;
+}
+
+.bs-head h2 {
+  white-space: nowrap;
+}
+@container (max-width: 380px) {
+  .bs-head > svg {
+    display: none;
+  }
 }

@@ -10,7 +10,7 @@ import type { Accepted } from "./settled";
 import { backendName } from "./models";
 import { createStore } from "./store";
 
-export type Tab = "margin" | "outline" | "checks" | "research" | "chat" | "sources";
+export type Tab = "margin" | "outline" | "checks" | "research" | "chat" | "sources" | "scenes";
 
 export interface ResearchItem {
   id: string;

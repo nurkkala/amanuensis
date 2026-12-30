@@ -1,24 +1,24 @@
 import { UsageDialog, UsageMeter } from "./components/Usage";
 import { ModelWarning } from "./components/ModelWarning";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Assistant } from "./components/Assistant";
 import { ColumnGrip, columns, columnStyle } from "./components/Columns";
-import { Backstage } from "./components/Backstage";
 import { DialogHost, Icon } from "./components/common";
 import { askAmanuensis, EditorPane, saveNow } from "./components/EditorPane";
 import { openHistory } from "./components/HistoryDialog";
-import { Preview, printDocument } from "./components/Preview";
+import { Preview } from "./components/Preview";
 import { StudioHost } from "./components/FigureStudio";
+import { hideMarkdown, MarkdownView, showMarkdown } from "./components/MarkdownView";
 import { ExportButton } from "./components/ExportDialog";
 import { SettingsDialog } from "./components/Settings";
 import { Sidebar } from "./components/Sidebar";
-import { checkSelection, PRESETS, propose, researchSelection, reviewDocument, reviewParagraphAtCursor } from "./lib/amanuensis";
-import { checkDocument, checkStore } from "./lib/checkup";
+import { checkSelection, PRESETS, propose, researchSelection, reviewParagraphAtCursor } from "./lib/amanuensis";
+import { checkStore } from "./lib/checkup";
 import { api } from "./lib/api";
-import { app, backendLabel, editorRef, reportError } from "./lib/app";
-import { joinFrontMatter } from "./lib/doc";
+import { app, backendLabel, editorRef, reportError, type Tab } from "./lib/app";
 import { useStore } from "./lib/store";
-import { connectTrace, setBackstage, traceStore } from "./lib/trace";
+import { raw } from "./lib/saving";
+import { connectTrace } from "./lib/trace";
 
 export function App() {
   const theme = useStore(app, (s) => s.theme);
@@ -26,7 +26,9 @@ export function App() {
   const sidebar = useStore(app, (s) => s.sidebar);
   const docId = useStore(app, (s) => s.docId);
   const preview = useStore(app, (s) => s.preview) && !!docId;
-  const backstage = useStore(traceStore, (s) => s.open);
+  const markdown = useStore(raw, (s) => s.text !== null) && !!docId;
+  const tab = useStore(app, (s) => s.tab);
+  const writing = !preview && !markdown;
   const [panel, setPanel] = useState(true);
   const widths = useStore(columns, (s) => s);
 
@@ -48,7 +50,7 @@ export function App() {
         if (pick) app.set({ docId: pick.id });
       })
       .catch(reportError);
-    connectTrace(); // keeps the Behind the scenes button's count of calls in progress current
+    connectTrace(); // keeps the count of calls in progress current
   }, []);
 
   useEffect(() => {
@@ -57,16 +59,21 @@ export function App() {
       if (!mod) return;
       if (e.altKey && e.code === "KeyB") {
         e.preventDefault();
-        setBackstage(!traceStore.get().open);
+        toScenes.current();
         return;
       }
       if (e.altKey && e.code === "KeyP") {
         e.preventDefault();
-        if (app.get().docId) app.set((s) => ({ preview: !s.preview }));
+        if (app.get().docId) showView(app.get().preview ? "write" : "preview");
+        return;
+      }
+      if (e.key === "/" && !e.altKey && !e.shiftKey) {
+        e.preventDefault();
+        if (app.get().docId) showView(raw.get().text !== null ? "write" : "markdown");
         return;
       }
       // Nothing is written while the editor is out of sight.
-      const editor = app.get().preview ? null : editorRef.current;
+      const editor = app.get().preview || raw.get().text !== null ? null : editorRef.current;
       const k = e.key.toLowerCase();
       if (k === "s") {
         e.preventDefault();
@@ -102,6 +109,21 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // To the Activity tab, and back to the one before it.
+  const before = useRef<Tab>("margin");
+  useEffect(() => {
+    if (tab !== "scenes") before.current = tab;
+  }, [tab]);
+  const showPanel = panel && !focus && writing && !!docId;
+  const toScenes = useRef(() => {});
+  toScenes.current = () => {
+    if (!docId) return;
+    if (showPanel && tab === "scenes") return app.set({ tab: before.current });
+    showView("write");
+    setPanel(true);
+    app.set({ focus: false, tab: "scenes" });
+  };
+
   // Another document opens for writing.
   useEffect(() => app.set({ preview: false }), [docId]);
 
@@ -110,22 +132,21 @@ export function App() {
   }, [sidebar]);
 
   const showSidebar = sidebar && !focus;
-  const showBackstage = backstage && !focus;
-  const showPanel = (panel && !focus && !preview && docId) || showBackstage;
   return (
-    <div className={`app ${showSidebar ? "with-sidebar" : ""} ${showPanel ? "with-panel" : ""} ${showBackstage ? "with-backstage" : ""} ${focus ? "focus" : ""}`} style={columnStyle(widths)}>
+    <div className={`app ${showSidebar ? "with-sidebar" : ""} ${showPanel ? "with-panel" : ""} ${focus ? "focus" : ""}`} style={columnStyle(widths)}>
       {showSidebar && <Sidebar />}
       <main className="main">
         {showSidebar && <ColumnGrip side="left" column="side" label="Width of the document list" />}
-        {showPanel && <ColumnGrip key={showBackstage ? "back" : "panel"} side="right" column={showBackstage ? "back" : "panel"} label="Width of the side panel" />}
+        {showPanel && <ColumnGrip side="right" column="panel" label="Width of the side panel" />}
         <TopBar panel={panel} setPanel={setPanel} />
-        <div className={`stage ${preview ? "previewing" : ""}`}>
+        <div className={`stage ${writing ? "" : "previewing"}`}>
           <EditorPane />
           {preview && <Preview docId={docId!} />}
+          {markdown && <MarkdownView />}
         </div>
-        <StatusBar showRepeats={() => (setBackstage(false), setPanel(true), app.set({ focus: false, preview: false, tab: "checks" }))} />
+        <StatusBar showRepeats={() => (showView("write"), setPanel(true), app.set({ focus: false, tab: "checks" }))} />
       </main>
-      {showBackstage ? <Backstage /> : showPanel && <Assistant />}
+      {showPanel && <Assistant />}
       <SettingsDialog />
       <UsageDialog />
       <StudioHost />
@@ -135,23 +156,26 @@ export function App() {
   );
 }
 
+type View = "write" | "markdown" | "preview";
+const VIEWS: { id: View; label: string; title: string }[] = [
+  { id: "write", label: "Write", title: "Write in the formatted document" },
+  { id: "markdown", label: "Markdown", title: "See and edit the file itself (⌘/)" },
+  { id: "preview", label: "Preview", title: "See the finished document (⌘⌥P)" },
+];
+
+function showView(view: View) {
+  if (view === "markdown") return showMarkdown();
+  hideMarkdown();
+  app.set({ preview: view === "preview" });
+}
+
 function TopBar({ panel, setPanel }: { panel: boolean; setPanel: (v: boolean) => void }) {
-  const theme = useStore(app, (s) => s.theme);
   const focus = useStore(app, (s) => s.focus);
   const sidebar = useStore(app, (s) => s.sidebar);
   const docId = useStore(app, (s) => s.docId);
   const preview = useStore(app, (s) => s.preview);
-  const download = () => {
-    const editor = editorRef.current;
-    if (!editor) return;
-    const { meta } = app.get();
-    const blob = new Blob([joinFrontMatter(meta, editor.getMarkdown())], { type: "text/markdown" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `${docId ?? "document"}.md`;
-    a.click();
-    URL.revokeObjectURL(a.href);
-  };
+  const markdown = useStore(raw, (s) => s.text !== null);
+  const view: View = markdown ? "markdown" : preview ? "preview" : "write";
   return (
     <div className="topbar">
       {!focus && (
@@ -161,12 +185,11 @@ function TopBar({ panel, setPanel }: { panel: boolean; setPanel: (v: boolean) =>
       )}
       {docId && (
         <div className="segmented view-tabs" role="tablist" aria-label="View">
-          <button role="tab" aria-selected={!preview} className={preview ? "" : "on"} onClick={() => app.set({ preview: false })} title={preview ? "Back to writing (⌘⌥P)" : undefined}>
-            Write
-          </button>
-          <button role="tab" aria-selected={preview} className={preview ? "on" : ""} onClick={() => app.set({ preview: true })} title="See the finished document (⌘⌥P)">
-            Preview
-          </button>
+          {VIEWS.map((v) => (
+            <button key={v.id} role="tab" aria-selected={view === v.id} className={view === v.id ? "on" : ""} title={v.title} onClick={() => showView(v.id)}>
+              {v.label}
+            </button>
+          ))}
         </div>
       )}
       {docId && <SaveMark key={docId} />}
@@ -177,49 +200,20 @@ function TopBar({ panel, setPanel }: { panel: boolean; setPanel: (v: boolean) =>
             <Icon name="history" />
           </button>
           <ExportButton />
-          <button className="icon-btn if-room" onClick={download} title="Download Markdown">
-            <Icon name="download" />
-          </button>
-          <button className="icon-btn if-ample" onClick={printDocument} title="Print or save as PDF">
-            <Icon name="print" />
-          </button>
-          {!preview && (<>
-          <button className="icon-btn if-ample" onClick={() => void reviewDocument()} title="Review the whole document">
-            <Icon name="sparkle" />
-          </button>
-          <button className="icon-btn if-ample" onClick={() => void checkDocument()} title="Check the whole document for contradictions, inconsistencies and slips">
-            <Icon name="check" />
-          </button>
-          </>)}
         </>
       )}
-      <BackstageButton />
-      <button className={`icon-btn if-ample ${focus ? "on" : ""}`} onClick={() => app.set({ focus: !focus })} title="Focus mode (⌘.)">
+      <button className={`icon-btn ${focus ? "on" : ""}`} onClick={() => app.set({ focus: !focus })} title="Focus mode (⌘.)">
         <Icon name="focus" />
-      </button>
-      <button className="icon-btn if-room" onClick={() => app.set({ theme: theme === "dark" ? "light" : "dark" })} title="Light / dark">
-        <Icon name={theme === "dark" ? "sun" : "moon"} />
       </button>
       <button className="icon-btn" onClick={() => app.set({ settingsOpen: true })} title="Settings (⌘,)">
         <Icon name="gear" />
       </button>
-      {!focus && !preview && docId && (
+      {!focus && view === "write" && docId && (
         <button className={`icon-btn ${panel ? "on" : ""}`} onClick={() => setPanel(!panel)} title="Amanuensis panel">
           <Icon name="panel" />
         </button>
       )}
     </div>
-  );
-}
-
-function BackstageButton() {
-  const open = useStore(traceStore, (s) => s.open);
-  const running = useStore(traceStore, (s) => s.entries.filter((e) => e.status === "running").length);
-  return (
-    <button className={`icon-btn bs-btn ${open ? "on" : ""}`} onClick={() => setBackstage(!open)} title="Behind the scenes: see every exchange with the models (⌘⌥B)">
-      <Icon name="pulse" />
-      {running > 0 && <span className="bs-badge">{running}</span>}
-    </button>
   );
 }
 
@@ -253,6 +247,7 @@ function StatusBar({ showRepeats }: { showRepeats: () => void }) {
   const settings = useStore(app, (s) => s.settings);
   const docId = useStore(app, (s) => s.docId);
   const repeated = useStore(checkStore, (s) => s.repeated);
+  const markdown = useStore(raw, (s) => s.text !== null);
   if (!docId) return null;
   const busy = activity.reviewing + activity.checking + activity.researching;
   const cycle = () => {
@@ -263,7 +258,7 @@ function StatusBar({ showRepeats }: { showRepeats: () => void }) {
   };
   return (
     <div className="statusbar">
-      <span>{words.toLocaleString()} words</span>
+      {!markdown && <span>{words.toLocaleString()} words</span>}
       <span className={`save save-${save}`}>{save === "saved" ? "Saved" : save === "saving" ? "Saving…" : save === "dirty" ? "Edited" : save === "conflict" ? "Not saved: changed elsewhere" : "Not saved, trying again"}</span>
       <span className="grow" />
       <ModelWarning />

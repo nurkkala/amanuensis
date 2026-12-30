@@ -101,6 +101,14 @@ export class DocSync {
     this.schedule(AUTOSAVE);
   }
 
+  /** Read the document in another form, where the same text may be written a little differently. That alone is no edit. */
+  reread(work: () => void) {
+    const clean = this.id !== null && !this.dirty();
+    work();
+    if (clean) this.baseline = this.deps.content();
+    else if (this.dirty()) this.edited();
+  }
+
   private schedule(ms: number) {
     clearTimeout(this.timer);
     if (!this.paused) this.timer = setTimeout(() => void this.run(), ms);
