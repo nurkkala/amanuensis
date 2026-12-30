@@ -139,7 +139,7 @@ function Margin({ annos }: { annos: Annotation[] }) {
       )}
       {shown.length === 0 && (
         <div className="hint-box">
-          <Icon name="quill" size={22} />
+          <Icon name="nib" size={22} />
           <p>
             {mode === "off"
               ? "Watching is off. Use Review paragraph, or turn watching on in Settings."

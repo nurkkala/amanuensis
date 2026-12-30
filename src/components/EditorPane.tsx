@@ -131,7 +131,7 @@ function afterChange(editor: Editor) {
 function EmptyState() {
   return (
     <div className="empty">
-      <Icon name="quill" size={40} />
+      <Icon name="nib" size={40} />
       <h1>Amanuensis</h1>
       <p>A writing desk with a scholar at your elbow.</p>
     </div>
@@ -433,7 +433,7 @@ function ProposalCard({ editor, pageRef }: { editor: Editor; pageRef: React.RefO
   return (
     <div className="proposal" style={pos}>
       <div className="proposal-head">
-        <Icon name="quill" size={15} />
+        <Icon name="nib" size={15} />
         <span className="proposal-label">{p.label}</span>
         <span className="muted small proposal-instr">{p.label === "Ask" || p.again ? p.instruction : ""}</span>
         <span className="grow" />

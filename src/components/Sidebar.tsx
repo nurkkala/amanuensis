@@ -56,7 +56,7 @@ export function Sidebar() {
   return (
     <aside className="sidebar">
       <div className="brand">
-        <Icon name="quill" size={20} />
+        <Icon name="nib" size={20} />
         <span>Amanuensis</span>
       </div>
       <button className="btn btn-primary new-doc" onClick={create}>

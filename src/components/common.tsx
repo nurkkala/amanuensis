@@ -7,7 +7,6 @@ import { createStore, useStore } from "../lib/store";
 // ------------------------------------------------------------------ icons
 
 const paths: Record<string, string> = {
-  quill: "M20 4c-6 1-11 6-13 12l-2 4 4-2c6-2 11-7 12-13l-1-1Zm-13 12 5-5",
   plus: "M12 5v14M5 12h14",
   search: "m21 21-4.3-4.3M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14Z",
   check: "m5 12 5 5L20 7",
@@ -42,7 +41,16 @@ const paths: Record<string, string> = {
   refresh: "M20 11a8 8 0 0 0-14.7-4.3L4 8M4 4v4h4M4 13a8 8 0 0 0 14.7 4.3L20 16m0 4v-4h-4",
 };
 
+/** Amanuensis's own mark: the nib of a fountain pen. The browser tab's icon in index.html is the same shape. */
+const NIB = "M7.6 1.5h8.8l.8 4.2c1.5 2.3 2.3 4.4 2.3 6.4 0 3.6-3 7-7.5 10.9-4.5-3.9-7.5-7.3-7.5-10.9 0-2 .8-4.1 2.3-6.4zM11.3 13.9v6.2h1.4v-6.2a2.3 2.3 0 1 0-1.4 0z";
+
 export function Icon({ name, size = 16, className }: { name: keyof typeof paths | string; size?: number; className?: string }) {
+  if (name === "nib")
+    return (
+      <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="currentColor" fillRule="evenodd" aria-hidden>
+        <path d={NIB} />
+      </svg>
+    );
   return (
     <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d={paths[name] ?? ""} />
