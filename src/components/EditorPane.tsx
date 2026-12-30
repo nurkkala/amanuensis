@@ -6,6 +6,7 @@ import type { Editor } from "@tiptap/core";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { WRITING_MODES, type WritingMode } from "../../shared/schemas";
 import { SafetyBars } from "./SafetyBars";
 import { annoState, dispatchAnno } from "../editor/annotations";
@@ -460,11 +461,33 @@ function ProposalCard({ editor, pageRef }: { editor: Editor; pageRef: React.RefO
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [p]);
+  // The card opens at the end of the selection, which can be screens away: go to it, and point to it whenever it's out of sight.
+  const card = useRef<HTMLDivElement>(null);
+  const [away, setAway] = useState<"up" | "down" | null>(null);
+  const show = () => card.current?.scrollIntoView({ block: card.current.offsetHeight < window.innerHeight * 0.7 ? "center" : "start", behavior: "smooth" });
+  const opened = !!pos;
+  useEffect(() => {
+    const el = card.current;
+    if (!el) return setAway(null);
+    const scroller = el.closest(".page-scroll");
+    if (scroller && el.getBoundingClientRect().top > scroller.getBoundingClientRect().bottom - 120) show();
+    const seen = new IntersectionObserver(([e]) => setAway(e.isIntersecting ? null : e.boundingClientRect.top < (e.rootBounds?.top ?? 0) ? "up" : "down"), { root: scroller, rootMargin: "-40px 0px" });
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, [p?.id, opened]);
   const theme = useStore(app, (s) => s.theme);
   if (!p || !pos) return null;
   const figure = p.status === "done" ? figureIn(p.text) : null;
   return (
-    <div className="proposal" style={pos}>
+    <>
+    {away && createPortal(
+      <button className="proposal-away" onClick={show}>
+        {p.status === "streaming" ? <Spinner /> : <Icon name="nib" size={14} />}
+        {p.status === "streaming" ? "Writing…" : p.status === "error" ? "That didn't work" : "The new text is ready"} <span>{away === "up" ? "↑" : "↓"} Show</span>
+      </button>,
+      pageRef.current!.closest(".page-scroll")!.parentElement!,
+    )}
+    <div className="proposal" style={pos} ref={card}>
       <div className="proposal-head">
         <Icon name="nib" size={15} />
         <span className="proposal-label">{p.label}</span>
@@ -501,6 +524,7 @@ function ProposalCard({ editor, pageRef }: { editor: Editor; pageRef: React.RefO
         <span className="muted small">⌘↵ accept · esc discard</span>
       </div>
     </div>
+    </>
   );
 }
 

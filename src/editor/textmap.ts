@@ -135,6 +135,19 @@ export function trimOverlap(text: string, inBefore: string, inAfter: string): st
   return t || text;
 }
 
+/** Models rewriting whole blocks sometimes go on into the ones that follow. Take off blocks at the end that already come next. */
+export function trimNext(text: string, after: string): string {
+  // The two are written differently: one as Markdown, the other as plain text.
+  const plain = (s: string) => s.replace(/\s*\{[^{}]*\}\s*$/, "").replace(/^\s*(#{1,6}|[-*+]|\d+\.)\s+/gm, "").replace(/[*_`\\]/g, "").replace(/\s+/g, " ").trim();
+  const split = (s: string) => s.trim().split(/\n\s*\n/);
+  const mine = split(text);
+  const next = split(after).map(plain);
+  for (let k = Math.min(mine.length - 1, next.length); k > 0; k--) {
+    if (mine.slice(-k).every((b, i) => plain(b) && plain(b) === next[i])) return mine.slice(0, -k).join("\n\n").trimEnd();
+  }
+  return text;
+}
+
 export function textBefore(doc: PMNode, pos: number, maxChars = 1500): string {
   const parts: string[] = [];
   let total = 0;

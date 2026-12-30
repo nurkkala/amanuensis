@@ -3,7 +3,7 @@
 import type { Editor } from "@tiptap/core";
 import type { FactCheck, Source, WritingMode } from "../../shared/schemas";
 import { annoState, dispatchAnno, textAt, type Annotation } from "../editor/annotations";
-import { allBlocks, blockText, locate, reviewableBlocks, surroundings, textBefore, trimOverlap, type BlockText } from "../editor/textmap";
+import { allBlocks, blockText, locate, reviewableBlocks, surroundings, textBefore, trimNext, trimOverlap, type BlockText } from "../editor/textmap";
 import { api, stream } from "./api";
 import { app, bumpActivity, docContext, editorRef, rememberSources, reportError, toast, type ResearchItem } from "./app";
 import { isLibraryUrl } from "../../shared/library";
@@ -500,7 +500,8 @@ export async function propose(instruction: string, label: string, opts: { replac
     );
     raw = raw.trim();
     // Only an in-place edit of part of a paragraph can collide with the words around it.
-    const text = replace && selection ? trimOverlap(raw, around.inBefore, around.inAfter) : raw;
+    const joined = replace && selection ? trimOverlap(raw, around.inBefore, around.inAfter) : raw;
+    const text = replace && selection && !around.inAfter.trim() ? trimNext(joined, around.after) : joined;
     return { text: opts.finish && text ? opts.finish(text) : text, by };
   };
   const refine = async (ask: string) => {

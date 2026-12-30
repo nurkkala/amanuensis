@@ -175,7 +175,7 @@ export function transformPrompt(instruction: string, selection: string, before: 
     selection ? `${label}:\n<selection>\n${selection}\n</selection>` : `There is no selection; the cursor sits between the before and after text.`,
     after ? `Text after (context, do not repeat):\n<after>\n${after}\n</after>` : "",
     `Instruction: ${instruction}`,
-    placement === "replace" && /^(#{1,6} |<!--|```|\||!\[)/m.test(selection) ? "The selected text has headings, hidden notes, figures, code or tables. Unless the instruction is about them, keep every one, exactly as written (with its {…} attributes) and in the same order. Change only the prose between them." : "",
+    placement === "replace" && /^(#{1,6} |<!--|```|\||!\[)/m.test(selection) ? "The selected text has headings, hidden notes, figures, code or tables. Unless the instruction is about them, or asks you to combine, split or reorganize the text, keep every one, exactly as written (with its {…} attributes) and in the same order, and change only the prose between them. When you combine sections, write one heading for the result, and keep each figure, table and piece of code once. Stop where the selected text stops." : "",
   ]
     .filter(Boolean)
     .join("\n\n");

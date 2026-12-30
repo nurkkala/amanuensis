@@ -1284,6 +1284,29 @@ select.input {
   animation: rise 0.16s ease-out;
   overflow: hidden;
 }
+/* Points to the card while it's out of sight. */
+.proposal-away {
+  position: absolute;
+  z-index: 27;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 99px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font: 600 13px var(--sans);
+  box-shadow: var(--shadow-lg);
+  cursor: pointer;
+}
+.proposal-away .spinner {
+  border-color: color-mix(in srgb, currentColor 35%, transparent);
+  border-top-color: currentColor;
+}
 .proposal-head {
   display: flex;
   align-items: center;
@@ -2185,6 +2208,7 @@ select.input {
   .bubble,
   .section-pill,
   .proposal,
+  .proposal-away,
   .anno-pop,
   .toast {
     display: none !important;
@@ -2271,20 +2295,40 @@ select.input {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-rows: minmax(120px, 38%) 1fr;
+  grid-template-rows: var(--list, max(120px, 38%)) 1px minmax(0, 1fr);
 }
 .backstage.expanded .bs-body {
-  grid-template-rows: 1fr;
-  grid-template-columns: 380px 1fr;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: var(--list, 380px) 1px minmax(0, 1fr);
 }
 .bs-list {
   overflow-y: auto;
   padding: 6px 6px 10px;
-  border-bottom: 1px solid var(--line);
 }
-.backstage.expanded .bs-list {
-  border-bottom: 0;
-  border-right: 1px solid var(--line);
+.bs-divider {
+  position: relative;
+  z-index: 1;
+  background: var(--line);
+  cursor: row-resize;
+  touch-action: none;
+}
+.backstage.expanded .bs-divider {
+  cursor: col-resize;
+}
+/* Easier to catch than the line itself. */
+.bs-divider::after {
+  content: "";
+  position: absolute;
+  inset: -5px 0;
+}
+.backstage.expanded .bs-divider::after {
+  inset: 0 -5px;
+}
+.bs-divider:hover,
+.bs-divider:focus-visible,
+.bs-divider.dragging {
+  outline: 1px solid var(--accent);
+  background: var(--accent);
 }
 .bs-group {
   margin-bottom: 6px;

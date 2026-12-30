@@ -4,6 +4,8 @@ import { assertFits, roughTokens } from "../../server/backends/context";
 import { followUpPrompt } from "../../server/prompts/rewrite";
 import type { Annotation } from "../editor/annotations";
 import { annoState, dispatchAnno } from "../editor/annotations";
+import { trimNext } from "../editor/textmap";
+import { picked, pickSection } from "../editor/picks";
 import { open as openEditor } from "../editor/markdown/testing";
 import { acceptProposal, closeProposal, editProposal, findElsewhere, keepElsewhere, replyToNote, showVersion } from "./amanuensis";
 import { api } from "./api";
@@ -85,6 +87,32 @@ describe("a rewrite's card", () => {
     keepElsewhere(0, false);
     acceptProposal("replace");
     expect(editor.getText()).toContain("A node is utilized fully.");
+  });
+});
+
+describe("combining two sections", () => {
+  const DOC = "## Unit {.unit}\n\n### One {.lesson}\n\nFirst.\n\n### Two {.lesson}\n\n<!-- intent: Why. -->\n\nSecond.\n\n### Three {.lesson}\n\nTo *understand* it.";
+  it("takes off what the model went on to copy from the next section", () => {
+    const after = "Three\n\nTo understand it.\n\nMore.";
+    expect(trimNext("### Both {.lesson}\n\nAll.\n\nThree\n\nTo understand it.", after)).toBe("### Both {.lesson}\n\nAll.");
+    expect(trimNext("### Both\n\nAll.\n\n### Three {.lesson}\n\nTo *understand* it.", after)).toBe("### Both\n\nAll.");
+    expect(trimNext("### Both\n\nAll.", after)).toBe("### Both\n\nAll.");
+    expect(trimNext("Three", after)).toBe("Three");
+  });
+  it("replaces both with the one, and leaves the rest alone", () => {
+    const editor = openEditor(DOC);
+    editorRef.current = editor;
+    const at: number[] = [];
+    editor.state.doc.forEach((n, pos) => n.type.name === "heading" && at.push(pos));
+    pickSection(editor, at[1], { shift: false, add: false });
+    pickSection(editor, at[2], { shift: true, add: false });
+    expect(picked(editor.state).apart).toEqual([]);
+    const { from, to } = editor.state.selection;
+    app.set({ proposal: { id: "c", label: "Ask", instruction: "", text: "### Both {.lesson}\n\n<!-- intent: Why. -->\n\nAll.\n\n- a", status: "done", from, to, replace: true, top: 0, left: 0 } });
+    acceptProposal("replace");
+    expect(editor.getMarkdown().trim()).toBe("## Unit {.unit}\n\n### Both {.lesson}\n\n<!-- intent: Why. -->\n\nAll.\n\n- a\n\n### Three {.lesson}\n\nTo *understand* it.");
+    editor.destroy();
+    editorRef.current = null;
   });
 });
 

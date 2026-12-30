@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import type { TraceEntry } from "../../shared/schemas";
 import { useStore } from "../lib/store";
 import { clearTrace, connectTrace, traceStore } from "../lib/trace";
@@ -33,6 +33,70 @@ function useNow(active: boolean) {
   return now;
 }
 
+/** How much of the space the list has, in percent: above the details in the panel, and beside them in the whole window. */
+type Shares = { docked?: number; expanded?: number };
+const SPLIT = "am-activity-split";
+/** Neither part gets smaller than this, in pixels. */
+const LEAST = 90;
+
+function savedShares(): Shares {
+  try {
+    const v = JSON.parse(localStorage.getItem(SPLIT) ?? "{}") as Record<string, unknown>;
+    const share = (x: unknown) => (typeof x === "number" && x > 0 && x < 100 ? x : undefined);
+    return { docked: share(v.docked), expanded: share(v.expanded) };
+  } catch {
+    return {};
+  }
+}
+
+/** The line between the list and the details, to drag. */
+function Divider({ expanded, share, set }: { expanded: boolean; share: number | undefined; set: (share: number | undefined) => void }) {
+  const line = useRef<HTMLDivElement>(null);
+  const [grab, setGrab] = useState<number | null>(null);
+  const box = () => {
+    const body = line.current!.parentElement!.getBoundingClientRect();
+    const own = line.current!.getBoundingClientRect();
+    return expanded ? { start: body.left, size: body.width, now: own.left - body.left } : { start: body.top, size: body.height, now: own.top - body.top };
+  };
+  const at = (e: PointerEvent) => (expanded ? e.clientX : e.clientY);
+  const move = (to: number) => {
+    const { size } = box();
+    const least = Math.min(LEAST, size / 3);
+    set((Math.min(size - least, Math.max(least, to)) / size) * 100);
+  };
+  const onKey = (e: KeyboardEvent) => {
+    const [less, more] = expanded ? ["ArrowLeft", "ArrowRight"] : ["ArrowUp", "ArrowDown"];
+    if ((e.key !== less && e.key !== more) || e.metaKey || e.ctrlKey || e.altKey) return;
+    e.preventDefault();
+    move(box().now + (e.key === more ? 16 : -16));
+  };
+  return (
+    <div
+      ref={line}
+      className={`bs-divider ${grab === null ? "" : "dragging"}`}
+      role="separator"
+      aria-orientation={expanded ? "vertical" : "horizontal"}
+      aria-label="Size of the list"
+      aria-valuenow={Math.round(share ?? (expanded ? 30 : 38))}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      tabIndex={0}
+      title="Drag to resize. Double-click for the usual size."
+      onPointerDown={(e) => {
+        if (e.button) return;
+        e.preventDefault();
+        line.current!.setPointerCapture(e.pointerId);
+        setGrab(at(e) - box().start - box().now);
+      }}
+      onPointerMove={(e) => grab !== null && move(at(e) - box().start - grab)}
+      onPointerUp={() => setGrab(null)}
+      onLostPointerCapture={() => setGrab(null)}
+      onDoubleClick={() => set(undefined)}
+      onKeyDown={onKey}
+    />
+  );
+}
+
 export function Backstage() {
   const { entries, selectedId, follow, expanded, connected } = useStore(traceStore, (s) => s);
   useEffect(() => connectTrace(), []);
@@ -40,6 +104,9 @@ export function Backstage() {
   const running = entries.some((e) => e.status === "running");
   const now = useNow(running);
   const [filter, setFilter] = useState("");
+  const [shares, setShares] = useState(savedShares);
+  const shape = expanded ? "expanded" : "docked";
+  useEffect(() => localStorage.setItem(SPLIT, JSON.stringify(shares)), [shares]);
 
   // Group into activities, newest first.
   const groups = useMemo(() => {
@@ -80,7 +147,7 @@ export function Backstage() {
         <span className="grow" />
         <input className="input input-small bs-filter" placeholder="Filter…" value={filter} onChange={(e) => setFilter(e.target.value)} />
       </div>
-      <div className="bs-body">
+      <div className="bs-body" style={shares[shape] === undefined ? undefined : ({ "--list": `${shares[shape]}%` } as CSSProperties)}>
         <div className="bs-list">
           {groups.length === 0 && (
             <div className="hint-box">
@@ -107,6 +174,7 @@ export function Backstage() {
             </div>
           ))}
         </div>
+        <Divider key={shape} expanded={expanded} share={shares[shape]} set={(share) => setShares((s) => ({ ...s, [shape]: share }))} />
         <div className="bs-detail">{selected ? <Detail e={selected} now={now} /> : <div className="muted pad">Select an exchange to see it in full.</div>}</div>
       </div>
     </section>

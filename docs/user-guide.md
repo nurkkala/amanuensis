@@ -350,7 +350,7 @@ Select text and use the toolbar:
 
 With nothing selected, ⌘K asks it to write something new at the cursor, and ⌘J continues writing from the cursor.
 
-Every request produces a **proposal** next to the text. Nothing changes until you choose: **Replace selection** or **Insert** (⌘↵), **Try again**, **Copy**, or close it (Esc). Rewrites of part of a sentence are joined seamlessly to the words around them.
+Every request produces a **proposal** next to the text. Nothing changes until you choose: **Replace selection** or **Insert** (⌘↵), **Try again**, **Copy**, or close it (Esc). It opens at the end of what you selected, and the page moves there if that is out of sight. If you scroll away, a button at the bottom of the page says when the new text is ready and takes you back to it. To combine sections, click the first one's label, ⇧-click the last one's, and choose **Ask…**. Rewrites of part of a sentence are joined seamlessly to the words around them.
 
 ### Working on a rewrite
 
@@ -771,7 +771,7 @@ The **Activity** tab of the panel (⌘⌥B) shows every exchange between Amanuen
 - For each you can see the exact command that was run, the instructions and prompt sent to the model, the format its answer had to follow, its raw output (streaming in while it works), the final result, how long it took and how many tokens it used.
 - For local models it also shows the web searches and page reads that Amanuensis did on the model's behalf.
 - A number on the tab shows how many requests are in progress.
-- **Follow** jumps to each new exchange; the corners icon makes the view fill the window; **Clear** empties it.
+- **Follow** jumps to each new exchange; the corners icon makes the view fill the window; drag the line between the list and the details to resize them (double-click it for the usual size); **Clear** empties it.
 
 The last 400 exchanges are kept in memory only, never on disk.
 
