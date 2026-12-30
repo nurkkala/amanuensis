@@ -137,6 +137,16 @@ Choose **New sample course** at the bottom of the document sidebar. Amanuensis o
 4. Edit a lab, save and find “checkpoint” with ⌘⇧P. The copy starts with a checkpoint so you can compare your revision immediately.
 5. Choose **SQLite kit** in the sidebar for the original student course and practice files. The ZIP omits instructor notes and solutions. To distribute your own revisions, use the Student edition of your edited document.
 
+### Test a lesson before teaching it
+
+Open the sample and type any of these requests in **Ask Amanuensis**. Opening a tool runs locally. The first four steps work without a model.
+
+1. Ask for **concept load**. Select a dark tile to see the terms students have encountered and which ones still await practice. Look for a short exercise that could clear several of them. A higher score is a reason to read the passage again.
+2. Open the **curriculum debugger**. Follow circular prerequisites through the named passages. Check for unused definitions, assessments scheduled before practice, and outcomes with teaching but no confirmed assessment. Check existing links before adding content.
+3. Try **what-if planning**. Drag *Give every fact a home* onto *Two artists, one name* to put it first. Check the new warnings about grain and primary keys. Drag onto **Drop at end** to append to a unit. Alternatively, select a lesson card and use **Move here**. **Undo move** reverses the last move. **Reset layout** returns to the manuscript. **Save layout** keeps a local alternative. Applying the preview changes the manuscript.
+4. Open **assessment quality** and compare the first exit ticket with the outcome asking students to defend a key. A check mark means you confirmed the link. Switching outcomes here only changes the comparison. Read the verbs, topic words and scoring cues. Could a learner earn full credit without defending the choice? **Request a second reading** asks a model to test that possibility.
+5. Ask **simulate this lab**. Choose *Resolve the packing slip*, describe your learner and inspect the student reading. Earlier chapters and the current chapter through the task can include outcomes written in the manuscript. Check for private text and unmarked answers. **Try lab** sends the reading and profile to the selected model. It asks for a step-by-step attempt and the first unsupported instruction. Verify any claimed blocker against the reading before planning a clarification.
+
 ## Saving, history and trash
 
 ### Saving

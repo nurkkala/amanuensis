@@ -43,7 +43,7 @@ import { Production, type Tool } from "./Production";
 const groups = {
   Write: ["Revisions", "Materials", "Memory", "Branches"],
   Explore: ["Canvas", "Atlas", "Experiments", "Variables", "Reading"],
-  Review: ["Debug", "Outcomes", "Profiles", "Learner", "Debate", "Reviewers", "Changes"],
+  Review: ["Concept load","Try a lab","Assessment quality","Debug", "Outcomes", "Profiles", "Learner", "Debate", "Reviewers", "Changes"],
   Publish: ["Editions", "Project", "Notes"],
 } as const;
 const tabs = Object.values(groups).flat();

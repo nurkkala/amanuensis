@@ -1,3 +1,4 @@
+import { Heatmap,Quality,LabTrial } from "./CurriculumReview";
 import { conventions } from "../lib/continuity";
 import { ProjectEdits } from "./ProjectEdits";
 import { useEffect, useMemo, useState } from "react";
@@ -19,6 +20,7 @@ import "../styles/production.css";
 export const tools = [
   "Revisions",
   "Memory",
+  "Concept load","Try a lab","Assessment quality",
   "Debug",
   "Canvas",
   "Materials",
@@ -116,7 +118,7 @@ export function Production(props: WorkshopProps & { tool: Tool }) {
   }
   const Body = task
     ? Revisions
-    : { Revisions, Memory, Debug, Canvas, Materials, Editions, Experiments: Experiment, Profiles, Atlas, Debate }[tool];
+    : { "Concept load":Heatmap,"Try a lab":LabTrial,"Assessment quality":Quality, Revisions, Memory, Debug, Canvas, Materials, Editions, Experiments: Experiment, Profiles, Atlas, Debate }[tool];
   return (
     <div className="production">
       <div className="wkrow">

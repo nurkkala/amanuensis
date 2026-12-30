@@ -178,3 +178,11 @@
     padding-inline: 10px;
   }
 }
+.load-map {display:grid;grid-template-columns:repeat(auto-fill,minmax(35px,1fr));gap:5px;padding:5px}
+.load-map button {cursor:pointer;border-radius:5px;min-height:34px;background:var(--raised);color:var(--ink);border:1px solid var(--line)}
+.load-map button[data-level="1"] {background:#d5ede7;color:#154c49}
+.load-map button[data-level="2"] {background:#9bd6c8;color:#113e3d}
+.load-map button[data-level="3"] {background:#266f70;color:white}
+.load-map button[data-level="4"] {background:#143d51;color:white}
+.load-map button[aria-pressed=true] {outline:3px solid #d58420;outline-offset:1px}
+.production article pre,.production details pre {white-space:pre-wrap;overflow-wrap:anywhere}

@@ -83,6 +83,11 @@ export function localTask(text: string) {
     .toLowerCase()
     .replace(/^(?:please )?(?:(?:show|open|view|check|trace|map|graph|visualize)(?: me)? (?:the |my )?)?/, "")
     .replace(/[.?!]+$/, "");
+  if (/^(?:concept load|(?:cognitive load ?)?heat ?map|cognitive load)$/.test(query)) return "Concept load";
+  if (/^(?:assessment quality(?: analysis)?|assess this assessment)$/.test(query)) return "Assessment quality";
+  if (/^(?:(?:simulate|try|attempt) (?:a |this |the )?(?:lab|exercise)|(?:adversarial )?student simulation)$/.test(query)) return "Try a lab";
+  if (/^(?:curriculum debugger|debug (?:the |my )?(?:course|curriculum))$/.test(query)) return "Debug";
+  if (/^(?:canvas|what[- ]if(?: curriculum)? planning|lesson sequence)$/.test(query)) return "Canvas";
   if (
     /^(?:assessment coverage|assessment links|unassessed (?:learning )?outcomes|which (?:learning )?outcomes (?:are (?:not |un)assessed|have no evidence)|what does this assessment (?:cover|assess))$/.test(
       query,

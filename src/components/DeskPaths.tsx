@@ -208,6 +208,7 @@ function Explore({ model, before, kind, id, heading, visit }: Props & { model: C
       )}
       {coverage ? (
         <>
+          {root?.chapter.id===id&&<button className="btn btn-small" onClick={()=>trace("Assessment quality",root.heading)}>Check assessment quality</button>}
           {!root && <p>No assessments found. Mark a heading as Form or Sum to get started.</p>}
           {targets.map((r) => (
             <button className="passage-link" key={r.step.key + r.text} onClick={() => preview(r.step, r.text)}>

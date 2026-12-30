@@ -1,3 +1,5 @@
+import { faults } from "../lib/curriculumReview";
+import { SequenceGraph } from "./SequenceGraph";
 import { Teaching } from "./Teaching";
 import { useMemo, useState } from "react";
 import { type Studio, create, Preview } from "./Production";
@@ -27,12 +29,15 @@ export function Canvas(s: Studio) {
   const [drag, grab] = useState(-1);
   const selected = book.parts[picked];
   const issues = gaps(model);
-  function move(dest: Part, before?: Part) {
+  const original=useMemo(()=>gaps(graph(s,s.text).model),[s]);
+  const [past,remember]=useState<string[]>([]);
+  function move(dest: Part, before?: Part, source?:Part) {
     try {
-      const active = book.parts[drag >= 0 ? drag : picked];
+      const active = source??book.parts[drag >= 0 ? drag : picked];
       if (!active) return;
       const moved = moveLesson(book, active, dest, before);
       s.guard.dirty = moved !== s.text;
+      if(moved!==text)remember([...past.slice(-19),text]);
       set(moved);
       pick(-1);
       grab(-1);
@@ -65,6 +70,10 @@ export function Canvas(s: Studio) {
     : [];
   return (
     <>
+      <SequenceGraph id={s.id} book={book} move={move} original={original} issues={issues} undo={past.length?()=>{
+        const prev=past.at(-1)!;
+        remember(past.slice(0,-1));set(prev);pick(-1);s.guard.dirty=prev!==s.text;
+      }:undefined}/>
       <p>
         Drag a lesson onto another to place it before that lesson, or select it and use Move here. Estimates use 175 words/minute
         plus activity time. Set explicit limits with a line such as “Duration: 45 min”.
@@ -191,7 +200,7 @@ export function Canvas(s: Studio) {
         className="btn"
         onClick={() => {
           s.guard.dirty = false;
-          set(s.text);
+          remember([]);set(s.text);
           pick(-1);
         }}
       >
@@ -205,7 +214,7 @@ export function Canvas(s: Studio) {
             className="btn"
             onClick={() => {
               s.guard.dirty = false;
-              set(i.body);
+              remember([]);set(i.body);
               pick(-1);
             }}
           >
@@ -220,6 +229,7 @@ export function Debug(s: Studio) {
   const { model, map } = useMemo(() => graph(s, s.text), [s]);
   const rows = map.rows.filter((r) => r.outcome.chapter.id === s.id);
   const diagnostics = [
+    ...faults(model).map(({step,message})=>step.section+" · "+message),
     ...gaps(model),
     ...rows.flatMap((r) =>
       [...r.warnings, ...(r.gaps.length ? ["No confirmed " + r.gaps.join(", ")] : [])].map(

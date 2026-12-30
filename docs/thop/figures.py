@@ -32,6 +32,12 @@ def sequence(name,roles,events):
 
 packages=[("shared","shared","Defines file formats, request shapes, and curriculum rules."),("server","server","Checks permissions and revisions, calls models, and writes files."),("editor","src/editor","Translates Markdown and tracks passages through edits."),("desk","src/components","Presents selections, model replies, diagrams, and decisions.")]
 def draw():
+    picture("trial",211,"Only earlier student reading and the selected task enter the simulation.",
+      box(120,45,"Earlier reading")+box(380,45,"Chosen task")+box(640,45,"Later sections")+
+      line(120,69,240,115)+line(380,69,320,115)+box(278,140,"Student edition",202)+
+      line(380,140,530,140)+box(630,140,"Model request")+text(456,125,"Inspect first")+
+      text(640,92,"Excluded")+text(278,192,"Omit marked answers and teacher notes"))
+
     svg,_=layered.render([dict(id=i,label=n) for i,n,_ in packages],[("desk","editor"),("editor","shared"),("server","shared")],root_id="packages",aria="Direct dependencies among selected packages")
     Path("diagrams/packages.svg").write_text(svg)
     picture("context",266,"The local service controls access to files and model providers.",

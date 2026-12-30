@@ -7,7 +7,7 @@ How a sentence becomes a saved edit, a claim about a course, or part of a model 
 |---|---|
 | Reader | Authors who want to know what happens to their work, and engineers who change the application |
 | As of | December 30, 2026 |
-| Basis | Writing desk and continuity changes on main, application source, the database course, and automated checks |
+| Basis | Writing desk and curriculum review on main, application source, the database course, and automated checks |
 | Companion | [User guide](../user-guide.md) |
 
 ## At a glance
@@ -113,6 +113,27 @@ The parser walks headings in project order, remembers the enclosing lesson, and 
 The graph groups teaching and practice before the outcome and assessments after it. Expanding reveals individual passages. Selecting a local heading centers it and briefly colors its rendered background yellow. The highlight creates no document edit. Assessment coverage traverses the same relationships from an assessment. Change impact compares a saved [checkpoint](#glossary) to the current project, following old and new dependencies while counting each reachable passage once. A path suggests an inspection, never a conclusion about student performance.
 
 See [src/lib/coverage.ts · checkLinks](../../src/lib/coverage.ts), [src/lib/course.ts · course](../../src/lib/course.ts), [src/lib/deskPaths.ts · pathways](../../src/lib/deskPaths.ts), and [src/components/DeskOverview.tsx](../../src/components/DeskOverview.tsx).
+
+## Testing the teaching sequence
+
+The author can move *Give every fact a home* before *Two artists, one name* in a working copy. React Flow reports a drop. The canvas moves the lesson and all its descendants, parses the resulting copy again and compares the prerequisite warnings with the original. A dashed red arrow points from a later definition to an earlier requirement. The graph draws explicit dependencies within this document. Warnings also consider mentions and project chapters. Applying the reviewed changes uses the same save path as other edits.
+
+The debugger follows each explicit requirement to a unique definition. Reaching a section already on the current search path closes a cycle. The debugger reports competing definitions separately. It also checks whether terms reappear outside their definitions and whether confirmed practice precedes an assessment. A missing link can mean the author has yet to confirm existing material.
+
+**Estimating demand in reading order**
+
+1. Add newly encountered concepts to a waiting set.
+2. Clear a term when a practice activity uses it or shares a confirmed outcome with the passage defining it.
+3. Add the remaining count, the prerequisite depth from earlier definitions, and the rounded number of unfamiliar terms per hundred words. Use at least 25 words in the denominator to limit spikes in short passages.
+4. Scale tile colors to the highest score in this course. Select a tile to inspect its inputs. The values describe the text and cannot predict individual learning.
+
+The assessment comparison uses the highest recognized English action verb on each side, from recall through creation. It checks shared vocabulary and looks for scoring language. A model can separately challenge the comparison by constructing the weakest response that might receive full credit. Neither operation changes the evidence links.
+
+![The learner receives a bounded reading after the author inspects the selection.](diagrams/trial.svg)
+
+The lab simulation takes the student edition of earlier chapters and a prefix ending with the selected task and its children. It removes marked instructor material, comments and recognized solution blocks. The request uses the learner prompt, omits document context and disables web access. The author can inspect the reading before sending. This limits the supplied evidence. A model can still draw on prior training, and an unmarked answer can survive filtering.
+
+See [src/lib/curriculumReview.ts](../../src/lib/curriculumReview.ts), [src/components/SequenceGraph.tsx](../../src/components/SequenceGraph.tsx), [src/components/CurriculumReview.tsx](../../src/components/CurriculumReview.tsx) and [server/routes/production.ts](../../server/routes/production.ts).
 
 ## Publication and recovery
 
