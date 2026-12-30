@@ -235,9 +235,6 @@
 }
 
 /* code blocks: listings, and figures drawn from source */
-.prose .code-fig pre {
-  margin: 0;
-}
 .code-fig:not(.drawn-fig) > .cap {
   max-width: none;
   margin: 0 0 0.45em;
@@ -257,11 +254,11 @@
 .fig-stale .fig-box > img {
   opacity: 0.45;
 }
-.fig-area + pre {
+.fig-area + .code-body {
   margin-top: 0.8em !important;
 }
 /* The source is out of the way until the cursor is in it, but the arrow keys can still reach it. */
-.drawn-fig:not(.fig-active):not(:has(.fig-stale)) > pre {
+.drawn-fig:not(.fig-active):not(:has(.fig-stale)) > .code-body {
   height: 1px;
   margin: 0 !important;
   padding: 0;

@@ -5,7 +5,7 @@ import { EditorView } from "@codemirror/view";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import type { PandocManager } from "../editor/markdown/manager";
 import { showText, sourceExtensions } from "../editor/source";
-import { app, editorRef } from "../lib/app";
+import { app, editorRef, toast } from "../lib/app";
 import { closeRaw, currentMarkdown, openRaw, raw, settleRaw, shownRaw, typeRaw } from "../lib/saving";
 import { useStore } from "../lib/store";
 import { SafetyBars } from "./SafetyBars";
@@ -106,7 +106,7 @@ export function MarkdownView() {
     const at = Math.min(startAt, text.length);
     const view = new EditorView({
       parent: holder.current!,
-      state: EditorState.create({ doc: text, selection: { anchor: at }, extensions: sourceExtensions(typeRaw, () => document.querySelector<HTMLElement>(".view-tabs .on")?.focus()) }),
+      state: EditorState.create({ doc: text, selection: { anchor: at }, extensions: sourceExtensions(typeRaw, () => document.querySelector<HTMLElement>(".view-tabs .on")?.focus(), toast) }),
       scrollTo: at ? EditorView.scrollIntoView(at, { y: "start", yMargin: 80 }) : undefined,
     });
     box.current = view;

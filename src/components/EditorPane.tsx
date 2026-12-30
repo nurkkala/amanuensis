@@ -5,6 +5,7 @@ import { docLevel, levelName, levels, levelsAboveOutcomes, levelWord, outcomesLe
 import type { Editor } from "@tiptap/core";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
+import { imageHandlers } from "../editor/imagePaste";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { WRITING_MODES, type WritingMode } from "../../shared/schemas";
@@ -533,6 +534,7 @@ function ProposalCard({ editor, pageRef }: { editor: Editor; pageRef: React.RefO
 // ------------------------------------------------------------------ dialogs wired to slash commands and math clicks
 
 function wireActions(editor: Editor) {
+  imageHandlers.refused = toast;
   mathHandlers.edit = async (kind, latex, pos) => {
     if (kind === "block") {
       const node = editor.state.doc.nodeAt(pos);

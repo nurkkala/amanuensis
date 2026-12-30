@@ -814,9 +814,9 @@ select.input {
 }
 .section-pill span {
   display: inline-block;
-  padding: 1px 8px;
+  padding: 0.08em 0.55em;
   border-radius: 99px;
-  font: 650 15.75px/1.4 var(--sans);
+  font: 650 clamp(11.5px, 0.52em, 15px) / 1.4 var(--sans);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   color: var(--accent);
@@ -966,36 +966,6 @@ select.input {
   float: left;
   height: 0;
   font-style: italic;
-}
-
-/* syntax colours */
-.hljs-comment,
-.hljs-quote {
-  color: var(--ink-3);
-  font-style: italic;
-}
-.hljs-keyword,
-.hljs-selector-tag,
-.hljs-built_in {
-  color: var(--c-structure);
-}
-.hljs-string,
-.hljs-attr,
-.hljs-template-tag {
-  color: var(--c-style);
-}
-.hljs-number,
-.hljs-literal {
-  color: var(--c-correct);
-}
-.hljs-title,
-.hljs-function .hljs-title,
-.hljs-section {
-  color: var(--c-clarity);
-}
-.hljs-type,
-.hljs-class {
-  color: var(--c-idea);
 }
 
 /* math */

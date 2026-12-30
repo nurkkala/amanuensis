@@ -2,6 +2,7 @@ import { Extension, type Editor, type Range } from "@tiptap/core";
 import { PluginKey } from "@tiptap/pm/state";
 import Suggestion from "@tiptap/suggestion";
 import { createStore } from "../lib/store";
+import { ALL_LANGUAGES, COMMON } from "./codeEditor";
 
 export interface SlashItem {
   id: string;
@@ -43,6 +44,26 @@ export const slashActions = {
   mode: (): string => "general",
 };
 
+/** A code block in place of the slash command. With no language, the list of them opens. */
+function insertCode(editor: Editor, range: Range, language: string) {
+  editor.chain().focus().deleteRange(range).setNode("codeBlock", { language: language || null, info: language || null }).run();
+  if (language) return;
+  requestAnimationFrame(() => {
+    const { $from } = editor.state.selection;
+    const block = $from.parent.type.name === "codeBlock" ? editor.view.nodeDOM($from.before()) : null;
+    if (block instanceof HTMLElement) block.querySelector<HTMLElement>(".code-language")?.click();
+  });
+}
+
+/** `/python` and `/json` put in a block of that language. */
+const codeItems = (q: string): SlashItem[] =>
+  q.length < 2
+    ? []
+    : ALL_LANGUAGES.filter((l) => l.words.some((w) => w === q || (w.startsWith(q) && (q.length > 2 || COMMON.includes(l.name)))))
+        .sort((a, b) => Number(b.words.includes(q)) - Number(a.words.includes(q)) || Number(COMMON.includes(b.name)) - Number(COMMON.includes(a.name)))
+        .slice(0, 4)
+        .map((l) => ({ id: `code-${l.name}`, group: "Insert", title: `${l.label} code`, hint: "Code block", keywords: "", run: (e, r) => insertCode(e, r, l.name) }));
+
 const ITEMS: SlashItem[] = [
   { id: "h1", group: "Write", title: "Heading 1", hint: "Section title", keywords: "title h1", run: (e, r) => e.chain().focus().deleteRange(r).setNode("heading", { level: 1 }).run() },
   { id: "h2", group: "Write", title: "Heading 2", hint: "Subsection", keywords: "h2 subtitle", run: (e, r) => e.chain().focus().deleteRange(r).setNode("heading", { level: 2 }).run() },
@@ -52,7 +73,7 @@ const ITEMS: SlashItem[] = [
   { id: "task", group: "Write", title: "Checklist", hint: "Tasks with checkboxes", keywords: "todo task check", run: (e, r) => e.chain().focus().deleteRange(r).toggleTaskList().run() },
   { id: "note", group: "Write", title: "Section note", hint: "Hidden note on what this section is for", keywords: "intent note purpose comment plan", run: (e, r) => { e.chain().focus().deleteRange(r).run(); slashActions.sectionNote(e); } },
   { id: "quote", group: "Write", title: "Quotation", hint: "Block quote", keywords: "blockquote quote", run: (e, r) => e.chain().focus().deleteRange(r).toggleBlockquote().run() },
-  { id: "code", group: "Insert", title: "Code block", hint: "Syntax-highlighted", keywords: "code snippet program", run: (e, r) => e.chain().focus().deleteRange(r).toggleCodeBlock().run() },
+  { id: "code", group: "Insert", title: "Code block", hint: `Choose from ${ALL_LANGUAGES.length} languages`, keywords: "code snippet program language embed", run: (e, r) => insertCode(e, r, "") },
   { id: "eq", group: "Insert", title: "Equation", hint: "Display math (LaTeX)", keywords: "math latex equation formula katex", run: (e, r) => { e.chain().focus().deleteRange(r).run(); slashActions.equation(e); } },
   { id: "imath", group: "Insert", title: "Inline math", hint: "Type $x^2$ in text", keywords: "math inline latex", run: (e, r) => e.chain().focus().deleteRange(r).insertContent({ type: "inlineMath", attrs: { latex: "x" } }).run() },
   { id: "table", group: "Insert", title: "Table", hint: "3 × 3 with header", keywords: "table grid", run: (e, r) => e.chain().focus().deleteRange(r).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
@@ -82,7 +103,10 @@ function filter(query: string) {
   const mode = slashActions.mode();
   const items = ITEMS.filter((i) => !i.modes || i.modes.includes(mode));
   if (!q) return items;
-  return items.filter((i) => i.title.toLowerCase().includes(q) || i.keywords.includes(q));
+  const found = items.filter((i) => i.title.toLowerCase().includes(q) || i.keywords.includes(q));
+  const last = found.findLastIndex((i) => i.group === "Insert");
+  // Beside the other things to insert, or first if there are none.
+  return [...found.slice(0, last + 1), ...codeItems(q), ...found.slice(last + 1)];
 }
 
 export const SlashCommands = Extension.create({

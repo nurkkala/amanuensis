@@ -138,7 +138,11 @@ The editor works like a good word processor, and it saves Markdown underneath.
 - **Formatting**: select text for a toolbar with bold, italic, code, link and math, plus Amanuensis actions.
 - **The slash menu**: type `/` at the start of a line or after a space to insert headings, lists, code, tables, equations, citations, images, dividers and section notes, or to call Amanuensis. Keep typing to filter; Enter to choose.
 - **Math**: write inline math between dollar signs, like `$E = mc^2$`, or insert a display equation with `/equation`. Click any formula to edit it with a live preview.
-- **Code blocks** are syntax-highlighted.
+- **Code blocks** have an editor of their own, with line numbers, and colors and indentation for their language. Type `/code` and choose a language, or go straight there with `/python`, `/json`, `/html` and so on. ` ```python ` and a space works too.
+  - The list starts with the usual languages and formats for the web. Type to search, or choose **All languages** at the bottom to see the rest.
+  - Point at a block to change its **language**, **Copy** the code or **Delete** the block.
+  - Tab indents and ⇧Tab moves back. The arrow keys take you in and out, and ⌘↵ starts a paragraph under the code.
+  - **Drop a file** of code or data, such as `lab.py` or `config.json`, into the text to put its contents in as a code block, up to 200 KB. The document keeps its own copy, so later changes to the file don't show.
 - **Citations**: `/citation` inserts a reference from the document's reference list; it shows as a number like [1]. Citations next to each other join into one, like [1, 2]. See [References and citations](#references-and-citations).
 - **Preview** shows the finished document: see [Previewing](#previewing).
 - **Focus mode** (⌘.) hides everything but the page. **Dark mode** is under **Appearance** in Settings.
@@ -293,7 +297,7 @@ Choose **Markdown** at the top of the page (⌘/) to see the file itself and edi
 - What you type is saved exactly as you type it, with the same autosave.
 - When you go back to **Write**, ⌘Z there undoes everything you changed in the Markdown at once.
 - Headings, emphasis, links, citations, math and the front matter are in color, and `{…}` attributes and hidden notes are fainter than your words.
-- Code blocks are colored and indented as their own language, such as Python, SQL or JavaScript, when the first line names it (```` ```python ````).
+- Code blocks are colored and indented as their own language, such as Python, SQL or JavaScript, when the first line names it (```` ```python ````). Type ` ``` ` at the start of a line to choose from a list; the block is closed for you. You can also drop a code or data file here.
 - **Point at a heading and click the arrow** in the left margin to fold its section away, and again to open it.
 - **⌘F** finds and replaces. ⌘G goes to the next match.
 - ⌘B and ⌘I put `**` and `*` around the selected words, or take them off. Enter in a list starts the next item.

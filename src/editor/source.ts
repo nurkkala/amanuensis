@@ -1,36 +1,70 @@
 // The editor for the document's file: CodeMirror, set up for Markdown as Pandoc and Amanuensis write it.
+import { autocompletion, type Completion, type CompletionContext, type CompletionResult } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentLess, indentMore } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { yamlFrontmatter } from "@codemirror/lang-yaml";
-import { languages } from "@codemirror/language-data";
-import { foldGutter, foldKeymap, HighlightStyle, indentUnit, LanguageDescription, syntaxHighlighting, syntaxTree } from "@codemirror/language";
+import { foldGutter, foldKeymap, indentUnit, syntaxTree } from "@codemirror/language";
 import { highlightSelectionMatches, search, searchKeymap } from "@codemirror/search";
-import { Annotation, EditorSelection, EditorState, type Extension, type StateCommand } from "@codemirror/state";
+import { Annotation, EditorSelection, EditorState, RangeSetBuilder, type Extension, type StateCommand } from "@codemirror/state";
 import { Decoration, drawSelection, dropCursor, EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers, MatchDecorator, rectangularSelection, ViewPlugin, type DecorationSet, type ViewUpdate } from "@codemirror/view";
-import { tags as t } from "@lezer/highlight";
-
-const colors = HighlightStyle.define([
-  { tag: t.heading1, class: "md-h md-h1" },
-  { tag: t.heading2, class: "md-h md-h2" },
-  { tag: [t.heading3, t.heading4, t.heading5, t.heading6], class: "md-h" },
-  { tag: t.strong, class: "md-strong" },
-  { tag: t.emphasis, class: "md-em" },
-  { tag: t.strikethrough, class: "md-strike" },
-  { tag: [t.link, t.url], class: "md-link" },
-  { tag: t.monospace, class: "md-code" },
-  { tag: t.quote, class: "md-quote" },
-  { tag: [t.comment, t.meta, t.processingInstruction, t.contentSeparator, t.labelName], class: "md-faint" },
-  { tag: [t.propertyName, t.definition(t.propertyName), t.tagName], class: "md-key" },
-  { tag: [t.string, t.attributeValue, t.regexp], class: "md-string" },
-  { tag: [t.keyword, t.operatorKeyword, t.modifier], class: "md-keyword" },
-  { tag: [t.number, t.bool, t.null, t.atom], class: "md-number" },
-  { tag: [t.function(t.variableName), t.function(t.propertyName), t.definition(t.function(t.variableName)), t.className, t.typeName], class: "md-name" },
-]);
+import type { SyntaxNode } from "@lezer/common";
+import { ALL_LANGUAGES, colors, COMMON, difference, fenced, labelOf, languageNamed, languageOfFile } from "./codeEditor";
 
 /** The language after ```, written as `python`, `{.python #lst:mean}` or `{#fig:x .mermaid}`. Each is loaded when it's first needed. */
-function codeLanguage(info: string) {
-  const name = /^\{/.test(info) ? /\.([\w+#-]+)/.exec(info)?.[1] : /^[\w+#-]+/.exec(info)?.[0];
-  return name ? LanguageDescription.matchLanguageName(languages, name, false) : null;
+const codeLanguage = (info: string) => languageNamed(/^\{/.test(info) ? /\.([\w+#-]+)/.exec(info)?.[1] : /^[\w+#-]+/.exec(info)?.[0]);
+
+/** Code in the document stands on a ground of its own. */
+const inCode = Decoration.line({ class: "md-block" });
+function codeLines(view: EditorView): DecorationSet {
+  const lines = new RangeSetBuilder<Decoration>();
+  let done = -1;
+  for (const { from, to } of view.visibleRanges)
+    syntaxTree(view.state).iterate({
+      from,
+      to,
+      enter: (n) => {
+        if (n.name !== "FencedCode") return;
+        for (let at = Math.max(n.from, done + 1); at <= n.to; ) {
+          const line = view.state.doc.lineAt(at);
+          lines.add(line.from, line.from, inCode);
+          done = line.to;
+          at = line.to + 1;
+        }
+        return false;
+      },
+    });
+  return lines.finish();
+}
+const codeBlocks = ViewPlugin.fromClass(
+  class {
+    decorations: DecorationSet;
+    constructor(view: EditorView) {
+      this.decorations = codeLines(view);
+    }
+    update(u: ViewUpdate) {
+      if (u.docChanged || u.viewportChanged || syntaxTree(u.startState) !== syntaxTree(u.state)) this.decorations = codeLines(u.view);
+    }
+  },
+  { decorations: (p) => p.decorations },
+);
+
+/** The languages, after ``` at the start of a line. Choosing one closes the block, too, unless it's there already. */
+function fenceNames(context: CompletionContext): CompletionResult | null {
+  const { state, pos } = context;
+  const line = state.doc.lineAt(pos);
+  const typed = /^(\s*)(`{3,})([\w+#-]*)$/.exec(state.sliceDoc(line.from, pos));
+  if (!typed || pos !== line.to) return null;
+  let node: SyntaxNode | null = syntaxTree(state).resolveInner(line.from + typed[1].length, 1);
+  while (node && node.name !== "FencedCode") node = node.parent;
+  if (node && node.from < line.from) return null; // the end of a block
+  const apply = (view: EditorView, option: Completion, from: number, to: number) => {
+    // An open fence takes in everything after it.
+    const open = !node || node.getChildren("CodeMark").length < 2;
+    const name = option.label;
+    view.dispatch({ changes: { from, to, insert: open ? `${name}\n${typed[1]}\n${typed[1]}${typed[2]}` : name }, selection: { anchor: from + name.length + (open ? 1 + typed[1].length : 0) }, userEvent: "input.complete" });
+  };
+  const options = [...COMMON.map((name, i) => ({ name, label: labelOf(name), boost: 90 - i })), { name: "mermaid", label: "Diagram", boost: 1 }, ...ALL_LANGUAGES.filter((l) => !COMMON.includes(l.name)).map((l) => ({ ...l, boost: 0 }))].map(({ name, label, boost }) => ({ label: name, detail: label, boost, apply }));
+  return { from: pos - typed[3].length, options, validFor: /^[\w+#-]*$/ };
 }
 
 /** What Markdown itself has no names for: {.lesson}, [@smith], [^1] and $x$. Not in code, comments or front matter. */
@@ -41,7 +75,7 @@ const pandoc = new MatchDecorator({
   regexp: PANDOC,
   decorate(add, from, to, match, view) {
     // `{…}` after ``` belongs to the figure or listing, and is where its caption is.
-    for (let n: ReturnType<ReturnType<typeof syntaxTree>["resolveInner"]> | null = syntaxTree(view.state).resolveInner(from, 1); n; n = n.parent) {
+    for (let n: SyntaxNode | null = syntaxTree(view.state).resolveInner(from, 1); n; n = n.parent) {
       if (n.name === "CodeInfo") break;
       if (outside.test(n.name)) return;
     }
@@ -81,7 +115,36 @@ const surround =
 /** Text that came from elsewhere, which the view was shown and didn't write itself. */
 const fromOutside = Annotation.define<boolean>();
 
-export function sourceExtensions(typed: (text: string) => void, leave: () => void): Extension[] {
+/** Files dropped into the source go in as code blocks. Pictures are stored with the document, which the formatted view does. */
+function dropFiles(e: DragEvent, view: EditorView, refused: (why: string) => void): boolean {
+  const files = [...(e.dataTransfer?.files ?? [])];
+  if (!files.length) return false;
+  e.preventDefault();
+  const at = view.posAtCoords({ x: e.clientX, y: e.clientY }, false);
+  void codeFrom(files, refused).then((blocks) => {
+    if (!blocks || !view.dom.isConnected) return;
+    const line = view.state.doc.lineAt(Math.min(at, view.state.doc.length));
+    const insert = line.length ? `\n\n${blocks}\n` : `${blocks}\n`;
+    view.dispatch({ changes: { from: line.to, insert }, selection: { anchor: line.to + insert.length }, scrollIntoView: true, userEvent: "input.drop" });
+  });
+  return true;
+}
+
+const LARGEST = 200_000;
+/** Text files as code blocks. */
+export async function codeFrom(files: File[], refused: (why: string) => void): Promise<string> {
+  const out: string[] = [];
+  for (const f of files) {
+    const text = f.size <= LARGEST && !f.type.startsWith("image/") ? await f.text() : "";
+    if (f.type.startsWith("image/")) refused("Drop pictures in the Write view.");
+    else if (f.size > LARGEST) refused(`${f.name} is too long to put in a document.`);
+    else if (/[\0\ufffd]/.test(text)) refused(`${f.name} isn't a text file.`);
+    else out.push(fenced(languageOfFile(f.name), text));
+  }
+  return out.join("\n\n");
+}
+
+export function sourceExtensions(typed: (text: string) => void, leave: () => void, refused: (why: string) => void = () => {}): Extension[] {
   return [
     // A stray carriage return is part of the file, too.
     EditorState.lineSeparator.of("\n"),
@@ -102,8 +165,11 @@ export function sourceExtensions(typed: (text: string) => void, leave: () => voi
     EditorView.lineWrapping,
     EditorView.contentAttributes.of({ "aria-label": "The document as Markdown", spellcheck: "false", autocapitalize: "off", autocorrect: "off" }),
     yamlFrontmatter({ content: markdown({ base: markdownLanguage, completeHTMLTags: false, codeLanguages: codeLanguage }) }),
-    syntaxHighlighting(colors),
+    colors,
     pandocMarks,
+    codeBlocks,
+    autocompletion({ override: [fenceNames], icons: false }),
+    EditorView.domEventHandlers({ drop: (e, view) => dropFiles(e, view, refused) }),
     keymap.of([
       ...searchKeymap,
       { key: "Mod-b", run: surround("**") },
@@ -123,11 +189,6 @@ export function sourceExtensions(typed: (text: string) => void, leave: () => voi
 
 /** Show other text, changing only what differs, so that the cursor stays where it was in the words. */
 export function showText(view: EditorView, text: string) {
-  const was = view.state.sliceDoc();
-  if (was === text) return;
-  let from = 0;
-  while (from < was.length && from < text.length && was[from] === text[from]) from++;
-  let end = 0;
-  while (end < was.length - from && end < text.length - from && was[was.length - 1 - end] === text[text.length - 1 - end]) end++;
-  view.dispatch({ changes: { from, to: was.length - end, insert: text.slice(from, text.length - end) }, annotations: fromOutside.of(true) });
+  const changes = difference(view.state.sliceDoc(), text);
+  if (changes) view.dispatch({ changes, annotations: fromOutside.of(true) });
 }

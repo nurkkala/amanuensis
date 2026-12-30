@@ -3,7 +3,9 @@ import { undo } from "@codemirror/commands";
 import { EditorState } from "@codemirror/state";
 import { EditorView, runScopeHandlers } from "@codemirror/view";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { showText, sourceExtensions } from "./source";
+import { ALL_LANGUAGES, COMMON, fenced, languageNamed, languageOfFile } from "./codeEditor";
+import { open as openDocument } from "./markdown/testing";
+import { codeFrom, showText, sourceExtensions } from "./source";
 
 const FILE = "---\ntitle: A\n---\n\n# One {.unit}\n\nSee [@smith] and $x^2$, `[@not]`.\n\n<!-- intent: Why {.x} -->\n\n- a\n\tb\rc\n";
 let view: EditorView;
@@ -17,7 +19,7 @@ const select = (words: string) => {
   const at = view.state.sliceDoc().indexOf(words);
   view.dispatch({ selection: { anchor: at, head: at + words.length } });
 };
-afterEach(() => view.destroy());
+afterEach(() => view?.destroy());
 
 describe("the source editor", () => {
   it("gives back the file exactly, odd line endings included", () => {
@@ -70,5 +72,61 @@ describe("the source editor", () => {
     press("Tab");
     expect(view.state.sliceDoc()).toBe("- a\n  - ");
     expect(press("/", true)).toBe(false);
+  });
+});
+
+describe("languages", () => {
+  it("each have one word of their own that finds them again", () => {
+    expect(new Set(ALL_LANGUAGES.map((l) => l.name)).size).toBe(ALL_LANGUAGES.length);
+    for (const l of ALL_LANGUAGES) {
+      expect(l.name).toMatch(/^[\w+#-]+$/);
+      expect(l.words).toContain(languageNamed(l.name)!.name.toLowerCase());
+    }
+    expect(COMMON.filter((name) => !ALL_LANGUAGES.some((l) => l.name === name))).toEqual([]);
+  });
+  it("come from file names, and files go in whole", async () => {
+    expect(["lab.py", "config.json", "run.sh", "Dockerfile", "notes.zzz"].map(languageOfFile)).toEqual(["python", "json", "bash", "dockerfile", ""]);
+    expect(fenced("markdown", "```js\n1\n```\n")).toBe("````markdown\n```js\n1\n```\n````");
+    const refused = vi.fn();
+    const files = [new File(['{"a": 1}\r\n'], "a.json"), new File(["\0\x01"], "b.bin"), new File(["x"], "c.png", { type: "image/png" })];
+    expect(await codeFrom(files, refused)).toBe('```json\n{"a": 1}\n```');
+    expect(refused).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("a code block in the formatted document", () => {
+  const DOC = "Before.\n\n```{.python #lst:f}\ndef f():\n    pass\n```\n\nAfter.";
+  const code = (e: ReturnType<typeof openDocument>) => EditorView.findFromDOM(e.view.dom.querySelector<HTMLElement>(".cm-editor")!)!;
+  it("passes on what is typed, and undoes it with the document", () => {
+    const e = openDocument(DOC);
+    const cm = code(e);
+    cm.dispatch({ changes: [{ from: 4, to: 5, insert: "go" }, { from: 17, insert: "  # x" }] });
+    expect(e.getMarkdown().trim()).toBe(DOC.replace("def f", "def go").replace("pass", "pass  # x"));
+    e.commands.undo();
+    expect(e.getMarkdown().trim()).toBe(DOC);
+    expect(cm.state.sliceDoc()).toBe("def f():\n    pass");
+    e.destroy();
+  });
+  it("follows changes from elsewhere, language included, in the same editor", () => {
+    const e = openDocument(DOC);
+    const cm = code(e);
+    let pos = 0;
+    e.state.doc.forEach((n, at) => n.type.name === "codeBlock" && (pos = at));
+    e.view.dispatch(e.state.tr.insertText("x", pos + 1));
+    expect(cm.state.sliceDoc()).toBe("xdef f():\n    pass");
+    const node = e.state.doc.nodeAt(pos)!;
+    e.view.dispatch(e.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, language: "json", info: "{.json #lst:f}" }));
+    expect(code(e)).toBe(cm);
+    expect(e.getMarkdown()).toContain("```{.json #lst:f}");
+    e.destroy();
+  });
+  it("leaves through its edges", () => {
+    const e = openDocument("```js\n1\n```");
+    const cm = code(e);
+    cm.dispatch({ selection: { anchor: 1 } });
+    runScopeHandlers(cm, new KeyboardEvent("keydown", { key: "ArrowDown" }), "editor");
+    e.view.dispatch(e.state.tr.insertText("Next"));
+    expect(e.getMarkdown().trim()).toBe("```js\n1\n```\n\nNext");
+    e.destroy();
   });
 });

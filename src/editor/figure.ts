@@ -1,9 +1,9 @@
 // How figures look and behave in the editor: pictures, drawn code blocks, and captions edited in place.
 import { InputRule, mergeAttributes, Node, type Editor } from "@tiptap/core";
-import { CodeBlockLowlight } from "@tiptap/extension-code-block-lowlight";
+import CodeBlock from "@tiptap/extension-code-block";
 import Image from "@tiptap/extension-image";
 import type { Node as PMNode } from "@tiptap/pm/model";
-import { NodeSelection, TextSelection } from "@tiptap/pm/state";
+import { NodeSelection, Plugin, Selection, TextSelection } from "@tiptap/pm/state";
 import type { Decoration, NodeView } from "@tiptap/pm/view";
 import { figureLanguage } from "../../shared/figures";
 import { captionHtml } from "../lib/caption";
@@ -13,6 +13,8 @@ import { drawFigure, FigureError, figureTheme, svgUrl } from "../lib/figures";
 import { imageUrl } from "../lib/images";
 import { formatAttrs, parseAttrs, parseCitation } from "../lib/pandoc";
 import { crossRefIndex, labelHandlers, labelTaken, numberSpec, type NumberSpec } from "./crossrefs";
+import { CodeEditor, labelOf } from "./codeEditor";
+import { pickLanguage } from "./languagePicker";
 import { imageAtStart } from "./markdown/lexer";
 import { imageSource } from "./markdown/nodes";
 
@@ -354,7 +356,8 @@ export function captionCode(editor: Editor, node: PMNode, caption: string): Reco
 
 class CodeView implements NodeView {
   dom: HTMLElement;
-  contentDOM = el("code", "");
+  private code: CodeEditor;
+  private tools: { dom: HTMLElement; show: (node: PMNode) => void } | null = null;
   private caption: CaptionField;
   private figure: FigureArea | null = null;
 
@@ -366,12 +369,10 @@ class CodeView implements NodeView {
   ) {
     const { language } = node.attrs;
     this.dom = el("figure", "code-fig");
-    const pre = el("pre", "");
-    if (language) this.contentDOM.className = `language-${language}`;
-    pre.append(this.contentDOM);
+    const pre = el("div", "code-body");
+    this.code = new CodeEditor(node, editor, getPos, pre);
     if (figureLanguage([language])) {
       this.dom.classList.add("drawn-fig");
-      this.contentDOM.spellcheck = false;
       this.figure = new FigureArea(language, editor, getPos, (width) =>
         this.set((n) => {
           const info = readInfo(n.attrs.info, n.attrs.language);
@@ -381,6 +382,10 @@ class CodeView implements NodeView {
       this.dom.append(this.figure.dom);
     }
     this.caption = new CaptionField(editor, getPos, false, (c) => this.set((n) => captionCode(editor, n, c)), () => leaveFigure(editor, getPos));
+    if (!this.figure) {
+      this.tools = codeTools(editor, getPos, (change) => this.set(change));
+      pre.append(this.tools.dom);
+    }
     this.dom.append(...(this.figure ? [pre, this.caption.dom] : [this.caption.dom, pre]));
     this.show(decorations);
   }
@@ -400,26 +405,81 @@ class CodeView implements NodeView {
     // An opening line in a form of its own is left alone.
     this.caption.dom.hidden = !info || (!caption && !info.id && !spec.active);
     this.caption.show(caption, info?.id ?? "", spec);
+    this.tools?.show(this.node);
     this.figure?.show(this.node.textContent, info ? getKv(info, "width") : "", caption);
   }
 
   update(node: PMNode, decorations: readonly Decoration[]) {
-    if (node.type !== this.node.type || node.attrs.language !== this.node.attrs.language) return false;
+    const { language } = node.attrs;
+    // A figure is drawn differently for each language; code only changes its colors.
+    if (node.type !== this.node.type || (language !== this.node.attrs.language && (this.figure || figureLanguage([language])))) return false;
     this.node = node;
+    this.code.update(node);
     this.show(decorations);
     return true;
   }
-  stopEvent(e: Event) {
-    const t = e.target as HTMLElement;
-    return this.caption.dom.contains(t) || !!this.figure?.dom.contains(t);
+  setSelection(anchor: number, head: number) {
+    this.code.select(anchor, head);
   }
-  ignoreMutation(m: MutationRecord | { type: "selection"; target: globalThis.Node }) {
-    return m.type !== "selection" && !this.contentDOM.contains(m.target);
+  selectNode() {
+    this.dom.classList.add("ProseMirror-selectednode");
+  }
+  deselectNode() {
+    this.dom.classList.remove("ProseMirror-selectednode");
+  }
+  stopEvent() {
+    return true;
+  }
+  ignoreMutation() {
+    return true;
   }
   destroy() {
     this.caption.destroy();
     this.figure?.destroy();
+    this.code.destroy();
   }
+}
+
+/** Remove the whole block at a position. */
+function removeBlock(editor: Editor, getPos: GetPos) {
+  const pos = getPos();
+  const node = pos === undefined ? null : editor.state.doc.nodeAt(pos);
+  if (pos !== undefined && node) editor.chain().deleteRange({ from: pos, to: pos + node.nodeSize }).focus(undefined, { scrollIntoView: false }).run();
+}
+
+/** The language of a code block, and what else can be done with it. */
+function codeTools(editor: Editor, getPos: GetPos, set: (change: (node: PMNode) => Record<string, unknown> | null) => void) {
+  const dom = el("div", "code-tools");
+  const setLanguage = (name: string) =>
+    set((n) => {
+      const info = readInfo(n.attrs.info, n.attrs.language);
+      return info && { ...n.attrs, language: name || null, info: writeInfo({ ...info, classes: [...(name ? [name] : []), ...info.classes.slice(1)] }) };
+    });
+  const language = button("", "Choose the language", () => pickLanguage(language, shown ?? "", setLanguage, intoCode), "code-language");
+  const intoCode = () => {
+    const pos = getPos();
+    if (pos !== undefined) editor.chain().setTextSelection(pos + 1).focus(undefined, { scrollIntoView: false }).run();
+  };
+  const copy = button("Copy", "Copy the code", () => {
+    const pos = getPos();
+    const node = pos === undefined ? null : editor.state.doc.nodeAt(pos);
+    if (!node) return;
+    void navigator.clipboard.writeText(node.textContent).then(() => {
+      copy.textContent = "Copied";
+      setTimeout(() => (copy.textContent = "Copy"), 1200);
+    });
+  });
+  dom.append(language, copy, button("Delete", "Remove the code. ⌘Z brings it back.", () => removeBlock(editor, getPos)));
+  let shown: string | null = null;
+  const show = (node: PMNode) => {
+    const now = (node.attrs.language as string | null) ?? "";
+    // An opening line in a form of its own is left alone.
+    language.disabled = !readInfo(node.attrs.info, node.attrs.language);
+    if (now === shown) return;
+    shown = now;
+    language.textContent = `${labelOf(now)} ▾`;
+  };
+  return { dom, show };
 }
 
 /** The drawing above a figure's source. While the source has a mistake, the last good drawing stays. */
@@ -447,11 +507,7 @@ class FigureArea {
       const pos = getPos();
       if (pos !== undefined) figureHandlers.edit(editor, pos);
     };
-    this.remove = () => {
-      const pos = getPos();
-      const node = pos === undefined ? null : editor.state.doc.nodeAt(pos);
-      if (pos !== undefined && node) editor.chain().deleteRange({ from: pos, to: pos + node.nodeSize }).focus(undefined, { scrollIntoView: false }).run();
-    };
+    this.remove = () => removeBlock(editor, getPos);
     const bar = el("div", "fig-bar");
     bar.append(button("Edit", "Change this figure", edit), ...sizeButtons(resize), button("Delete", "Remove the figure. ⌘Z brings it back.", this.remove));
     this.dom.contentEditable = "false";
@@ -512,7 +568,28 @@ class FigureArea {
   }
 }
 
-export const FigureCode = CodeBlockLowlight.extend({
+export const FigureCode = CodeBlock.extend({
+  // The arrow keys go into the code from the text around it.
+  addProseMirrorPlugins() {
+    const enter = (key: string): [dir: 1 | -1, at: "up" | "down" | "left" | "right"] | null =>
+      key === "ArrowUp" ? [-1, "up"] : key === "ArrowDown" ? [1, "down"] : key === "ArrowLeft" ? [-1, "left"] : key === "ArrowRight" ? [1, "right"] : null;
+    return [
+      ...(this.parent?.() ?? []),
+      new Plugin({
+        props: {
+          handleKeyDown: (view, e) => {
+            const way = e.shiftKey || e.metaKey || e.altKey || e.ctrlKey ? null : enter(e.key);
+            const { $head, empty } = view.state.selection;
+            if (!way || !empty || !$head.depth || !view.endOfTextblock(way[1])) return false;
+            const next = Selection.findFrom(view.state.doc.resolve(way[0] < 0 ? $head.before() : $head.after()), way[0]);
+            if (next?.$head.parent.type.name !== "codeBlock") return false;
+            view.dispatch(view.state.tr.setSelection(next).scrollIntoView());
+            return true;
+          },
+        },
+      }),
+    ];
+  },
   addNodeView() {
     return ({ node, editor, getPos, decorations }) => new CodeView(node, editor, getPos, decorations as Decoration[]);
   },

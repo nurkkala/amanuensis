@@ -10,7 +10,6 @@ import TaskList from "@tiptap/extension-task-list";
 import { CharacterCount, Placeholder } from "@tiptap/extensions";
 import StarterKit from "@tiptap/starter-kit";
 import katex from "katex";
-import { common, createLowlight } from "lowlight";
 import { Annotations } from "./annotations";
 import { Citation } from "./citation";
 import { CrossRefs } from "./crossrefs";
@@ -24,9 +23,6 @@ import { Pills } from "./pills";
 import { SectionNote } from "./sectionNote";
 import { SlashCommands } from "./slash";
 
-const lowlight = createLowlight(common);
-lowlight.registerAlias({ xml: ["illustration"], yaml: ["chart"] });
-
 export const mathHandlers = {
   edit: (_kind: "inline" | "block", _latex: string, _pos: number) => {},
 };
@@ -38,7 +34,7 @@ export function buildExtensions(): Extensions {
       code: false,
       link: { openOnClick: false, autolink: true, HTMLAttributes: { rel: "noopener noreferrer", target: "_blank" } },
     }),
-    FigureCode.configure({ lowlight, defaultLanguage: null }),
+    FigureCode.configure({ defaultLanguage: null }),
     // Code can be bold, italic or a link, as in Markdown.
     Code.extend({ excludes: "code" }),
     InlineMath.extend({
