@@ -131,8 +131,15 @@ export function Outcomes({ id, text, desk, run, send, close,heading,outcome }: W
       </details>
     );
   }
+  const anchored=new Map<OutcomeLink,OutcomeLink>();
+  for(const r of rows)for(const c of r.linked){
+    if(c.link.owner!==id||!c.source)continue;
+    const next=linkFor(r.outcome,c.source,c.link.stage);
+    if((!c.link.lessonId&&next.lessonId)||(!c.link.sectionId&&next.sectionId))anchored.set(c.link,next);
+  }
   return (
     <div className="outcomes">
+      {!!anchored.size&&<button className="btn" onClick={()=>update(desk.links.map(l=>anchored.get(l)??l))}>Attach heading IDs to {anchored.size} confirmed links</button>}
       <div className="wkrow">
         <h3>Learning outcomes</h3>
         <span className="grow" />

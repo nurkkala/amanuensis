@@ -33,17 +33,17 @@ The [graph guide](user-guide.md#explore-connections) covers the Reading graph an
 1. **Changes** — Select a changed definition or calculation. Show affected passages one connection at a time, label each reason, and let the author open the passage. Labels identify term matches, requirements, outcome links and indirect effects.
 2. **Outcomes** — Select a single outcome in the matrix. Trace teaching, practice, formative and summative evidence. Show missing stages and links awaiting review.
 3. **Learner** — Start at a lab or assessment. Trace prerequisites back to their introductions and flag terms first defined after this point. Reflect the learner’s prior concepts.
-4. **Variables** — Follow an input one formula at a time to the lines that use it, including computed values inside charts. Future work includes generated answer keys.
+4. **Variables** — Follow an input one formula at a time to the lines that use it, including computed values inside charts. Experiments derives answer keys from formulas.
 
 ## Integrated writing workspace
 
 The [workspace](user-guide.md#the-writing-workspace) connects writing, exploration, review and publication to the same editor selection. The composer supports questions, drafts, edits, merges and scoped reviews. The margin combines local relationships with saved review results. Trace and Evidence map remain available for detailed inspection.
 
-Future improvements include synchronizing queue decisions across browsers, tracking individual findings as passages move and reviewing changes across project files in one proposal. Today, project scope is available for questions and reviews. Merges work within one manuscript.
+Queue decisions synchronize through the local server. Unique unchanged findings can follow moved passages. Project scope supports questions, reviews and multi-file revision proposals. The direct Combine command operates within one manuscript.
 
 ## Authoring tools · December 29, 2026
 
-All ten tools below have working implementations. The [guide](user-guide.md#authoring-and-teaching-tools) describes access, scope and persistence. Revisions apply within one manuscript. Experiments execute a restricted formula language. The LMS export targets IMS content packaging. Live model quality and compatibility with specific LMS installations remain to be evaluated.
+All ten tools below have working implementations. The [guide](user-guide.md#authoring-and-teaching-tools) describes access, scope and persistence. The original Revisions action edits one manuscript, with a separate plan for projects. Experiments supports unit-aware formulas and an isolated JavaScript lab. The LMS export targets IMS content packaging. Live model quality and compatibility with specific LMS installations remain to be evaluated.
 
 | Order | Deliverable | Acceptance |
 |---|---|---|

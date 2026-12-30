@@ -1,3 +1,4 @@
+import {localCandidate} from "../../shared/privacy";
 // Choosing a model for the work at hand, without changing Settings.
 import { backendIdFor, type Author, type BackendConfig, type BackendKind, type BackendStatus, type Role, type Settings } from "../../shared/schemas";
 
@@ -16,7 +17,7 @@ export function authorText(a: Author) {
 function place(b: BackendConfig): string {
   if (b.kind === "demo") return "no AI";
   if (SERVICE[b.kind]) return `sends text to ${SERVICE[b.kind]}`;
-  return /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])([:/]|$)/i.test(b.baseUrl) ? "on this computer" : "on your network";
+  return localCandidate(b) ? "local endpoint · verify control" : "external or unverified";
 }
 
 /** The model a backend will use. */

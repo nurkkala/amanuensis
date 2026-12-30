@@ -8,6 +8,12 @@ export function CodeLab(s: Studio) {
   const [status, say] = useState("");
   const [results, show] = useState<Awaited<ReturnType<typeof runLab>>>([]);
   useEffect(() => () => worker.current?.terminate(), []);
+  function reset() {
+    worker.current?.terminate();
+    worker.current = null;
+    show([]);
+    say("");
+  }
   function run() {
     worker.current?.terminate();
     const w = new Worker(new URL("../lib/codeLab.worker.ts", import.meta.url), { type: "module" });
@@ -43,7 +49,7 @@ export function CodeLab(s: Studio) {
         value={source}
         onChange={(e) => {
           code(e.target.value);
-          show([]);
+          reset();
         }}
       />
       <textarea
@@ -52,7 +58,7 @@ export function CodeLab(s: Studio) {
         value={examples}
         onChange={(e) => {
           test(e.target.value);
-          show([]);
+          reset();
         }}
       />
       <button className="btn" onClick={run}>
@@ -79,7 +85,7 @@ export function CodeLab(s: Studio) {
             onClick={() => {
               code(i.body);
               test(i.source ?? "[]");
-              show([]);
+              reset();
             }}
           >
             {i.name} · {new Date(i.at).toLocaleString()}

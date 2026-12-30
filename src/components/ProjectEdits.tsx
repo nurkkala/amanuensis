@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { planSchema, type Plan } from "../../shared/production";
 import type { Studio } from "./Production";
 import { partition, revised } from "../lib/production";
@@ -20,7 +20,10 @@ export function ProjectEdits({ s, instruction }: { s: Studio; instruction: strin
       .catch(() => {});
     return () => ctl.abort();
   }, [url]);
-  const files = [{ id: s.id, markdown: s.text }, ...s.desk.members].map((d) => ({ ...d, book: partition(d.markdown) }));
+  const files = useMemo(
+    () => [{ id: s.id, markdown: s.text }, ...s.desk.members].map((d) => ({ ...d, book: partition(d.markdown) })),
+    [s.id, s.text, s.desk.members],
+  );
   const sections = files.flatMap((d) => d.book.parts.map((p) => ({ id: d.id, part: p })));
   function show(p: Plan) {
     const indexes = new Set(p.edits.map((e) => e.index));

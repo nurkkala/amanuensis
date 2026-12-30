@@ -185,7 +185,7 @@ export function Workspace({
   const curriculum = meta.mode === "curriculum";
   return (
     <>
-      <div className="desk-content" ref={pane} key={tab}>
+      <div className="desk-content" ref={pane}>
         <header>
           <small>
             {ranges.Selection
@@ -217,7 +217,7 @@ export function Workspace({
             </button>
           ))}
         </div>
-        {tab==="write"&&<PrivateUnit key={id} id={id}/>}
+        <div hidden={tab!=="write"}><PrivateUnit key={id} id={id}/></div>
         {error && <p role="alert">{error}</p>}
         {edited && (
           <button className="desk-link" onClick={() => trace("Changes")}>

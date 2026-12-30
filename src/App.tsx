@@ -1,3 +1,5 @@
+import {access} from "./lib/privacy";
+import {identity,localCandidate} from "../shared/privacy";
 import {Privacy} from "./components/Privacy";
 import { capital, counted, tally } from "../shared/counts";
 import { UsageDialog, UsageMeter } from "./components/Usage";
@@ -263,6 +265,9 @@ function StatusBar({ showRepeats }: { showRepeats: () => void }) {
   const words = useStore(app, (s) => s.words);
   const save = useStore(app, (s) => s.saveState);
   const activity = useStore(app, (s) => s.activity);
+  const trust=useStore(access,s=>s.trust);
+  const watcher=useStore(app,s=>s.settings?.backends.find(b=>b.id===s.settings?.roles.watcher));
+  const blocked=watcher&&watcher.kind!=="demo"&&(!localCandidate(watcher)||identity(watcher)!==trust);
   const mode = useStore(app, (s) => s.settings?.watch.mode);
   const settings = useStore(app, (s) => s.settings);
   const docId = useStore(app, (s) => s.docId);
@@ -296,7 +301,7 @@ function StatusBar({ showRepeats }: { showRepeats: () => void }) {
       <UsageMeter />
       <button className="watch-toggle" onClick={cycle} title="Click to change how actively Amanuensis watches">
         <span className={`pulse ${busy ? "busy" : ""} ${mode === "off" ? "off" : ""}`} />
-        {mode === "off" ? "Watching off" : mode === "active" ? "Watching actively" : "Watching on pauses"}
+        {mode === "off" ? "Watching off" : blocked ? "Watcher paused for privacy" : mode === "active" ? "Watching actively" : "Watching on pauses"}
         <span className="muted"> · {backendLabel("watcher")}</span>
       </button>
     </div>

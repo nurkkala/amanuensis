@@ -337,3 +337,19 @@
 .studio-show {
   margin-top: 10px;
 }
+
+.figure-comparison {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr));
+  min-height: 0;
+  gap: 10px;
+  overflow: auto;
+}
+.figure-comparison section {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 190px;
+  gap: 6px;
+}

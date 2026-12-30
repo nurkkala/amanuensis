@@ -28,12 +28,7 @@
 .privacy-dialog.police::backdrop {
   background: #111b;
   border: clamp(12px, 2.5vw, 44px) solid;
-  border-image: repeating-linear-gradient(
-      135deg,
-      #0a0a0a 0 24px,
-      #ffdc00 24px 48px
-    )
-    28;
+  border-image: repeating-linear-gradient(135deg, #0a0a0a 0 24px, #ffdc00 24px 48px) 28;
 }
 .privacy-dialog.police {
   border: 10px solid #ffda00;
@@ -105,4 +100,44 @@
 }
 .private-unit ol {
   padding-left: 20px;
+}
+
+.private-unit input[type="checkbox"] {
+  width: auto;
+  margin-right: 4px;
+}
+.private-unit p label {
+  display: block;
+}
+
+.release-titles {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 20px;
+  padding: 16px;
+  background: #fff8d3;
+  border-left: 5px solid #101010;
+  align-items: baseline;
+}
+.release-titles dt {
+  font-weight: bold;
+  font-size: 13px;
+}
+.release-titles dd {
+  font-size: 19px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+  margin: 0;
+  unicode-bidi: plaintext;
+}
+.privacy-dialog details {
+  margin-bottom: 18px;
+}
+.privacy-dialog summary {
+  cursor: pointer;
+  text-decoration: underline;
+}
+.model-access {
+  font-weight: 600;
+  font-size: 11px;
 }

@@ -1,3 +1,4 @@
+import { audit } from "./accessibility";
 import { unzipSync, strFromU8 } from "fflate";
 import { readFileSync } from "node:fs";
 import { test, expect } from "@playwright/test";
@@ -58,10 +59,15 @@ test("save, reload and inspect authoring tools", async ({ page, request }) => {
   const zip = unzipSync(readFileSync(await file.path()));
   expect(strFromU8(zip["imsmanifest.xml"])).toContain("index.html");
   expect(strFromU8(zip["index.html"])).not.toContain("Secret content.");
+  const coursePage = await page.context().newPage();
+  await coursePage.setContent(strFromU8(zip["index.html"]));
+  await expect(coursePage.locator("main")).toContainText("Future material");
+  await audit(coursePage, "html");
+  await coursePage.close();
   await click("Experiments");
   await page.getByText("Programming lab · JavaScript").click();
   await click("Run tests");
-  await expect(page.locator(".production")).toContainText("Pass · solve",{timeout:9000});
+  await expect(page.locator(".production")).toContainText("Pass · solve", { timeout: 9000 });
   await expect(page.locator(".prod-bars button")).toHaveCount(10);
   await expect(page.locator(".production")).toContainText("Execution timeline");
   await page.getByLabel("Expected speedup").fill("3.33333");
@@ -92,4 +98,17 @@ test("save, reload and inspect authoring tools", async ({ page, request }) => {
   await click("Apply selected changes");
   await expect(page.locator(".ProseMirror").first()).toContainText("What evidence supports");
   expect(errors).toEqual([]);
+});
+test("PowerPoint download contains native slides", async ({ request }) => {
+  const result = await request.post("/api/slides", {
+    data: { markdown: "# Scheduling\n\n- Work queues\n\n---\n\n# Practice\n\n- Predict the schedule" },
+  });
+  if (result.status() === 400 && (await result.text()).includes("Install Pandoc")) {
+    test.skip();
+    return;
+  }
+  expect(result.ok()).toBeTruthy();
+  const files = unzipSync(await result.body());
+  expect(strFromU8(files["ppt/slides/slide1.xml"])).toContain("Scheduling");
+  expect(strFromU8(files["ppt/slides/slide2.xml"])).toContain("Practice");
 });

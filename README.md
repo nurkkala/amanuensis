@@ -1,5 +1,7 @@
 # Amanuensis
 
+**Model privacy** — Tabs start in **Local only**. Confirm a named local model you control before private work. Claude and Codex are cloud services. See [private unit planning and one-time cloud approval](docs/user-guide.md#private-curriculum-planning-and-cloud-approval) to turn restricted learning outcomes into public research questions.
+
 An AI-assisted writing desk for scientific, technical and engineering documents, and for creative work too. You write in a calm, typographically careful editor. **Amanuensis** reads along, and when you pause after a paragraph it:
 
 - leaves **suggestions** for clarity, correctness, concision, terminology, structure and evidence. They appear underlined in the text and as cards in the margin, and each can be accepted with one click.
@@ -38,7 +40,7 @@ For a single-process build: `npm run build && npm start`, then open http://127.0
 
 ## Choosing an AI backend
 
-Open **Settings** (⌘,) and give each job to any backend:
+Open **Settings** (⌘,) to assign backends. Automatic watching needs Demo or a trusted local model. External prompts require approval.
 
 | Job | What it does |
 | --- | --- |

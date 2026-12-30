@@ -19,11 +19,7 @@ app.use(express.json(), privacy, curriculum);
 const local = { ...backendById("ollama").config, model: "local" };
 app.post("/test", async (req, res) => {
   try {
-    await authorizeModel(
-      req.body.local ? local : backendById("claude-cli").config,
-      "trial",
-      false,
-    );
+    await authorizeModel(req.body.local ? local : backendById("claude-cli").config, "trial", false);
     res.json(true);
   } catch {
     res.status(403).json(false);
@@ -44,41 +40,25 @@ function post(path: string, body: unknown, headers = {}) {
   });
 }
 async function pending(tab = "a"): Promise<Pending | null> {
-  return (
-    await fetch(url + "/privacy/pending", { headers: { "x-tab": tab } })
-  ).json();
+  return (await fetch(url + "/privacy/pending", { headers: { "x-tab": tab } })).json();
 }
 it("fails closed for cloud, unconfirmed loopback, remote services and cloud-tagged Ollama", async () => {
   expect((await post("/test", {})).status).toBe(403);
   expect((await post("/test", { local: true })).status).toBe(403);
-  expect(
-    (await post("/test", { local: true }, { "x-local-model": identity(local) }))
-      .ok,
-  ).toBe(true);
-  expect(
-    localCandidate({ ...local, baseUrl: "http://localhost.example.com" }),
-  ).toBe(false);
+  expect((await post("/test", { local: true }, { "x-local-model": identity(local) })).ok).toBe(true);
+  expect(localCandidate({ ...local, baseUrl: "http://localhost.example.com" })).toBe(false);
   expect(localCandidate({ ...local, model: "foo:cloud" })).toBe(false);
-  expect(() =>
-    checkTitles("- Compute speedup using protected methods", [
-      "Compute speedup using protected methods",
-    ]),
-  ).toThrow();
+  expect(() => checkTitles("- Compute speedup using protected methods", ["Compute speedup using protected methods"])).toThrow();
 });
 it("requires a fresh tab-bound decision and refuses cancellation", async () => {
   const task = post("/test", {}, { "x-cloud": "ask" });
   await vi.waitFor(async () => expect(await pending()).toBeTruthy());
   expect(await pending("b")).toBeNull();
   const id = (await pending())!.id;
-  expect(
-    (await post("/privacy/decision", { id, allow: true }, { "x-tab": "b" }))
-      .status,
-  ).toBe(409);
+  expect((await post("/privacy/decision", { id, allow: true }, { "x-tab": "b" })).status).toBe(409);
   await post("/privacy/decision", { id, allow: false });
   expect((await task).status).toBe(403);
-  expect((await post("/privacy/decision", { id, allow: true })).status).toBe(
-    409,
-  );
+  expect((await post("/privacy/decision", { id, allow: true })).status).toBe(409);
 });
 it("sends only approved titles, even with private outcomes and rules available", async () => {
   const data = {
@@ -98,12 +78,8 @@ it("sends only approved titles, even with private outcomes and rules available",
     item: { name: "SECRET", id: "plan", at: 1, kind: "Private unit", body },
   });
   const { ClaudeCliBackend } = await import("./backends/cli");
-  const spy = vi
-    .spyOn(ClaudeCliBackend.prototype, "generateJson")
-    .mockRejectedValue(Error("mock stopped"));
-  expect((await post(path, { ...data, context: { secret: true } })).ok).toBe(
-    false,
-  );
+  const spy = vi.spyOn(ClaudeCliBackend.prototype, "generateJson").mockRejectedValue(Error("mock stopped"));
+  expect((await post(path, { ...data, context: { secret: true } })).ok).toBe(false);
   expect((await post(path, { ...data, topic: "different" })).ok).toBe(false);
   const request = post(path, data);
   await vi.waitFor(async () => expect(await pending()).toBeTruthy());
@@ -118,4 +94,15 @@ it("sends only approved titles, even with private outcomes and rules available",
     topic: data.topic,
   });
   spy.mockRestore();
+});
+it("keeps private units out of the general record view and blocks confidential names", async () => {
+  const { visibleRecords } = await import("./routes/production");
+  const empty = visibleRecords("one", false);
+  expect(JSON.stringify(empty)).not.toContain("SECRET");
+  const privateCopy = visibleRecords("one", true).Document!;
+  const entry = { kind: "Rule", id: "rule", name: "test", body: "Local", at: 1 };
+  visibleRecords("one", false, { scope: "Document", rev: empty.Document!.rev, item: entry });
+  expect(visibleRecords("one", true).Document!.rev).toBe(privateCopy.rev);
+  expect(() => visibleRecords("one", false, { scope: "Document", rev: null, item: entry })).toThrow(/Newer/);
+  expect(() => checkTitles("Practice on private data", ["Analysis", "Project THISTLE"], "thistle")).toThrow(/private term/i);
 });

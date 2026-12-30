@@ -132,7 +132,7 @@ export function Production(props: WorkshopProps & { tool: Tool }) {
         >
           Download records
         </button>
-        {(task || !["Memory", "Experiments"].includes(tool)) && (
+        {(task || tool !== "Experiments") && (
           <ModelPicker
             role="writer"
             value={backend}

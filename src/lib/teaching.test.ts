@@ -36,3 +36,11 @@ it("packages starter code, validates choices and recomputes graded variants", as
   expect(file).toContain("Speed &amp; time");
   expect(file).toContain("<value>c2</value>");
 });
+it("joins overlapping exact phrase matches without matching paraphrases", async () => {
+  const { commonPhrases } = await import("./wording");
+  const source = "When several tasks finish at once, the workers leave together.";
+  expect(commonPhrases(source, "An observation. WHEN several tasks finish at once the workers leave together.")).toEqual([
+    "when several tasks finish at once the workers leave together",
+  ]);
+  expect(commonPhrases(source, "Simultaneous completion releases workers.")).toEqual([]);
+});

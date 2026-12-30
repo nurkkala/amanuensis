@@ -1,3 +1,4 @@
+import { frontMatterFence } from "../../shared/frontmatter";
 import { marked, type Tokens } from "marked";
 import { computeDocument } from "../../shared/quantities";
 import { partition } from "./production";
@@ -24,6 +25,18 @@ function tables(markdown: string) {
 }
 export function numericalChanges(before: CourseChapter[], now: CourseChapter[]) {
   const results = [];
+  // Parse candidate prose once per chapter and keep exact offsets for the preview.
+  const prose = now.flatMap((doc) => {
+    let offset = frontMatterFence(doc.markdown)?.[0].length ?? 0;
+    return marked.lexer(doc.markdown.slice(offset)).flatMap((token) => {
+      const raw = token.raw;
+      const at = doc.markdown.indexOf(raw, offset);
+      if (at < 0) return [];
+      offset = at + raw.length;
+      if (!["paragraph", "list", "blockquote"].includes(token.type)) return [];
+      return [{ id: doc.id, at, raw }];
+    });
+  });
   for (const file of now) {
     const original = before.find((d) => d.id === file.id);
     if (!original) continue;
@@ -33,18 +46,12 @@ export function numericalChanges(before: CourseChapter[], now: CourseChapter[]) 
       if (!prior || prior.value === cell.value) continue;
       const hits = [];
       const needle = prior.value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      const match = new RegExp("(?<![\\p{L}\\d.])" + needle + "(?![\\p{L}\\d]|\\.\\d)", "u");
-      for (const doc of now) {
-        let offset = 0;
-        for (const token of marked.lexer(doc.markdown)) {
-          const at = doc.markdown.indexOf(token.raw, offset);
-          if (at < 0) continue;
-          offset = at + token.raw.length;
-          if (!["paragraph", "list", "blockquote"].includes(token.type) || !match.test(token.raw)) continue;
-          const start = at + token.raw.search(match);
-          hits.push({ id: doc.id, passage: token.raw.trim(), start, end: start + prior.value.length });
+      const match = new RegExp("(?<![\\p{L}\\d.+-])" + needle + "(?![\\p{L}\\d]|\\.\\d)", "gu");
+      for (const { id, at, raw } of prose)
+        for (const hit of raw.matchAll(match)) {
+          const start = at + hit.index;
+          hits.push({ id, passage: raw.trim(), start, end: start + prior.value.length });
         }
-      }
       results.push({ id: file.id, label: cell.label, from: prior.value, to: cell.value, hits });
     }
   }

@@ -2,7 +2,7 @@ import { Router } from "express";
 import { existsSync, lstatSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
-import { journal, saveEntry, generation, planSchema, type Scope, type Records } from "../../shared/production.js";
+import { journal, saveEntry, generation, planSchema, type Scope, type Records, type Journal } from "../../shared/production.js";
 import { docExists, sidecarDir, revision } from "../docs.js";
 import { writeFileAtomic } from "../fs-safe.js";
 import { DATA_DIR, backendFor } from "../settings.js";
@@ -55,14 +55,35 @@ export function memory(id: unknown) {
     .join("\n")
     .slice(-8000);
 }
+// Keep the private records out of every general-purpose authoring tool and export.
+export function visibleRecords(id: string, privateView: boolean, action?: unknown) {
+  function view(document: Journal) {
+    const items = document.items.filter((i) => (i.kind === "Private unit") === privateView);
+    return { items, rev: items.length ? revision(JSON.stringify(items)) : null };
+  }
+  if (action) {
+    const change = saveEntry.parse(action);
+    if (privateView !== (change.item.kind === "Private unit")) throw Error("Use the corresponding record view.");
+    if (change.scope === "Document") {
+      const current = records(id).Document!;
+      const existing = current.items.find((i) => i.id === change.item.id);
+      if (existing && privateView !== (existing.kind === "Private unit")) throw Error("Record kind mismatch.");
+      if (change.rev !== view(current).rev) throw Error("Newer work exists. Reopen the tool before saving.");
+      action = { ...change, rev: current.rev };
+    }
+  }
+  const all = records(id, action);
+  all.Document = view(all.Document!);
+  return privateView ? { Document: all.Document } : all;
+}
 export const production = Router();
 production.get(
   "/records/:id",
-  json(async (req) => records(String(req.params.id))),
+  json(async (req) => visibleRecords(String(req.params.id), false)),
 );
 production.post(
   "/records/:id",
-  json(async (req) => records(String(req.params.id), req.body)),
+  json(async (req) => visibleRecords(String(req.params.id), false, req.body)),
 );
 production.post(
   "/compose",

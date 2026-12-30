@@ -12,9 +12,9 @@ const settings = (figures?: string) =>
 describe("choosing a model", () => {
   it("starts with the usual one, and says where the text goes", () => {
     expect(modelChoices(settings(), [], "figures").map((c) => [c.id, c.name, c.detail])).toEqual([
-      ["", "Ollama · gemma4:12b", "on this computer"],
+      ["", "Ollama · gemma4:12b", "local endpoint · verify control"],
       ["claude", "Claude Code CLI · default model", "sends text to Claude"],
-      ["lan", "Big box · qwen", "on your network"],
+      ["lan", "Big box · qwen", "external or unverified"],
     ]);
   });
   it("names the model a tool uses by itself", () => {

@@ -159,10 +159,13 @@ export function changes(before: Course, after: Course): Change[] {
     b = edges(after);
   const out: Change[] = [];
   const order = (model: Course) => model.steps.filter((s) => old.has(s.key) && now.has(s.key)).map((s) => s.key);
-  const previous = order(before),
-    next = order(after);
+  const positions = (m: Course) => new Map(order(m).map((key, i) => [key, i]));
+  const previous = positions(before),
+    next = positions(after);
   function associated(c: Course, p: Step) {
-    return JSON.stringify(c.links.filter((l) => l.source === p.chapter.id && l.section === p.section));
+    return JSON.stringify(
+      c.links.filter((l) => l.source === p.chapter.id && (l.sectionId ? l.sectionId === p.sectionId : l.section === p.section)),
+    );
   }
   for (const key of new Set([...old.keys(), ...now.keys()])) {
     const first = old.get(key),
@@ -170,10 +173,11 @@ export function changes(before: Course, after: Course): Change[] {
       reasons: string[] = [];
     if (!first || !last) reasons.push(first ? "Removed" : "Added");
     else {
+      if (first.section !== last.section) reasons.push("Heading or parent changed");
       if (first.text !== last.text) reasons.push("Passage changed");
       if (first.stage !== last.stage) reasons.push("Activity type changed");
       if (first.chapter.audience !== last.chapter.audience) reasons.push("Audience changed");
-      if (first.chapter.order !== last.chapter.order || previous.indexOf(key) !== next.indexOf(key))
+      if (first.chapter.order !== last.chapter.order || previous.get(key) !== next.get(key))
         reasons.push("Reading order changed");
       if (JSON.stringify(first.outcomes) !== JSON.stringify(last.outcomes)) reasons.push("Learning outcomes changed");
       if (associated(before, first) !== associated(after, last)) reasons.push("Outcome links changed");

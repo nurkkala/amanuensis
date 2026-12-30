@@ -40,6 +40,8 @@ export function StudioHost() {
 const CHANGED = "The text this figure was drawn from has changed. Update the figure to match the text as it is now. Keep everything that is still right as it is.";
 
 function Studio({ s }: { s: StudioSession }) {
+  const [compare,toggleComparison]=useState(Boolean(s.update));
+  const before=s.existing?s.versions.at(-1):undefined;
   const [history, setHistory] = useState<History>({ versions: s.versions, at: s.versions.length - 1 });
   const [basis, setBasis] = useState(s.basis);
   const [original, setOriginal] = useState(s.original);
@@ -175,7 +177,11 @@ function Studio({ s }: { s: StudioSession }) {
         {version ? (
           <div className="studio-body">
             <div className="studio-main">
-              <Preview version={version} width={width} busy={busy} stop={stop} />
+              {before&&before!==version&&<label><input type="checkbox" checked={compare} onChange={e=>toggleComparison(e.target.checked)}/> Compare with the saved figure</label>}
+              {before&&before!==version&&compare?<div className="figure-comparison">
+                <section><strong>Saved</strong><Preview version={before} width={s.width} busy="" stop={stop}/></section>
+                <section><strong>Proposed</strong><Preview version={version} width={width} busy={busy} stop={stop}/></section>
+              </div>:<Preview version={version} width={width} busy={busy} stop={stop} />}
               {error && <p className="error-box">{error}</p>}
               {notes.map((n) => (
                 <p key={n} className="studio-note">

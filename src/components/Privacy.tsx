@@ -29,8 +29,7 @@ export function Privacy() {
       } catch {
         if (!stopped) show(null);
       }
-      if (!stopped)
-        timer = window.setTimeout(poll, access.get().active ? 350 : 1500);
+      if (!stopped) timer = window.setTimeout(poll, access.get().active ? 350 : 1500);
     }
     void poll();
     return () => {
@@ -55,71 +54,42 @@ export function Privacy() {
       if (!res.ok && res.status !== 409) throw Error();
       show((old) => (old?.id === pending.id ? null : old));
     } catch {
-      fail(
-        "Could not reach the local server. Unapproved requests expire automatically.",
-      );
+      fail("Could not reach the local server. Unapproved requests expire automatically.");
     }
   }
   return (
     <>
-      <button
-        className={"privacy-switch " + (ask ? "caution" : "")}
-        onClick={() => set(true)}
-      >
+      <button className={"privacy-switch " + (ask ? "caution" : "")} onClick={() => set(true)}>
         {ask ? "⚠ Cloud · ask" : "Local only"}
       </button>
       {open && (
-        <dialog
-          className="privacy-dialog"
-          ref={control}
-          onClose={() => set(false)}
-        >
+        <dialog aria-label="Model access" className="privacy-dialog" ref={control} onClose={() => set(false)}>
           <h2>Model access</h2>
           <p>
-            Local only blocks ordinary cloud prompts and web research. Private
-            unit research has a separate, one-time approval for public headings.
-            Reloading resets access.
+            Local only blocks ordinary cloud prompts and web research. Private unit research has a separate, one-time approval for
+            public headings. Reloading resets access.
           </p>
           <p>
-            Confirm a model only if you control the server and know it runs
-            offline without forwarding prompts. A localhost address alone cannot
-            prove this.
+            Confirm a model only if you control the server and know it runs offline without forwarding prompts. A localhost
+            address alone cannot prove this.
           </p>
-          <button
-            className="btn"
-            onClick={() => access.set({ trust: "", ask: false })}
-          >
+          <button className="btn" onClick={() => access.set({ trust: "", ask: false })}>
             Lock external access and clear trust
           </button>
           {settings?.backends.filter(localCandidate).map((b) => (
             <p key={b.id}>
-              <button
-                className="btn"
-                onClick={() => access.set({ trust: identity(b), ask: false })}
-              >
-                {trust === identity(b) ? "✓ Trusted" : "I control this model"} ·{" "}
-                {b.model} · {b.baseUrl}
+              <button className="btn" onClick={() => access.set({ trust: identity(b), ask: false })}>
+                {trust === identity(b) ? "✓ Trusted" : "I control this model"} · {b.model} · {b.baseUrl}
               </button>
             </p>
           ))}
-          <p>
-            Set a model name and loopback address in Settings to enable local
-            use.
-          </p>
+          <p>Set a model name and loopback address in Settings to enable local use.</p>
           {!settings?.offline && (
-            <button
-              className="btn caution"
-              onClick={() => access.set({ ask: !ask })}
-            >
-              {ask
-                ? "Return to Local only"
-                : "Allow cloud requests with individual approval"}
+            <button className="btn caution" onClick={() => access.set({ ask: !ask })}>
+              {ask ? "Return to Local only" : "Allow cloud requests with individual approval"}
             </button>
           )}
-          <p>
-            Cloud prompts may include manuscript text, notes and style rules.
-            Keep Local only on for proprietary work.
-          </p>
+          <p>Cloud prompts may include manuscript text, notes and style rules. Keep Local only on for proprietary work.</p>
           <button className="btn" onClick={() => control.current?.close()}>
             Done
           </button>
@@ -144,24 +114,31 @@ export function Privacy() {
               : "Review every field for private information."}{" "}
             {pending.web && "Public web services may receive queries."}
           </p>
-          <pre tabIndex={0}>{pending.content}</pre>
+          {pending.headings?.lesson ? (
+            <>
+              <dl className="release-titles">
+                <dt>Lesson</dt>
+                <dd>{pending.headings.lesson}</dd>
+                <dt>Topic</dt>
+                <dd>{pending.headings.topic}</dd>
+              </dl>
+              <details>
+                <summary>Inspect the full model prompt</summary>
+                <pre tabIndex={0}>{pending.content}</pre>
+              </details>
+            </>
+          ) : (
+            <pre tabIndex={0}>{pending.content}</pre>
+          )}
           <label>
-            <input
-              type="checkbox"
-              defaultChecked={false}
-              onChange={(e) => check(e.target.checked ? pending.id : "")}
-            />{" "}
-            I have checked the content and can share it externally.
+            <input type="checkbox" defaultChecked={false} onChange={(e) => check(e.target.checked ? pending.id : "")} /> I have
+            checked the content and can share it externally.
           </label>
           <p>
             <button className="btn" onClick={() => void decide(false)}>
               Cancel
             </button>{" "}
-            <button
-              className="btn caution"
-              disabled={checked !== pending.id}
-              onClick={() => void decide(true)}
-            >
+            <button className="btn caution" disabled={checked !== pending.id} onClick={() => void decide(true)}>
               Send once
             </button>
           </p>

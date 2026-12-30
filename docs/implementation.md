@@ -67,3 +67,31 @@ The worked lesson uses three learning outcomes and twelve links to five distinct
 ## Curriculum workflow
 
 The editor and publication pipeline share activity counters scoped to the parent heading. The Learner walkthrough reuses outcome-link validation so reordered chapters and stale links cannot inflate the displayed coverage. Changes compares saved chapter snapshots and follows dependencies in both versions, including connections lost when a definition disappears. Checkpoint writes verify chapter state and the previous checkpoint revision. Tests cover cross-chapter dependencies, concurrent edits and the browser workflow. See the [Trace guide](user-guide.md#number-labs-and-assessments).
+
+## Private curriculum workflow and December 30 delivery
+
+[Guide and release screenshot](user-guide.md#private-curriculum-planning-and-cloud-approval) · [Current roadmap](roadmap.md#december-30-update)
+
+### Information sent to a model
+
+| Action | Application input | Release control |
+|---|---|---|
+| Plan private unit | Unit learning outcomes and fixed planner instructions | Named loopback model acknowledged in the current tab. No cloud fallback. |
+| Research private topic | Two saved headings and fixed research instructions | A dedicated server route checks membership in the saved plan, repeated wording and blocked terms. The final prompt is checked again at the model boundary. Web-enabled Claude CLI requires a one-use approval. |
+| Write and check exact phrasing | Excerpt and current editor text | The comparison runs in browser memory. No model call. |
+| Ordinary model calls | Prompt, system instructions and context for the requested task | Local trust or an explicit external approval. Automatic watching stays local. |
+| Public searches and scholarly requests | Query or requested URL | Separate external approval. Offline mode rejects these requests. |
+
+Every approval belongs to one tab and the pending server operation. Cancellation, disconnection and timeout reject the operation. A second simultaneous request cannot reuse the first approval. The app does not control external tools after launch. In particular, a server listening on localhost can itself forward requests. Treat inference hosts, CLI configuration, browser extensions and local files as part of the trust boundary.
+
+Private records and general records have separate API views and revision checks. They share the local document journal. Neither that journal nor Activity traces provide encrypted storage. General record downloads exclude private units. Back up the hidden document state with the same safeguards as the proprietary source.
+
+### Authoring and engineering
+
+- Project batches check project membership and compare every target with the proposed base before writing. They save chapter history, attempt rollback on failure and retain a reversible batch in the originating document's sidecar. Concurrent changes block reversal. Use History after abrupt machine or disk failures.
+- Review decisions use per-document server state with a browser fallback. Stable heading IDs retain links to unchanged outcome text and section evidence within chapters. Duplicate and changed content still need review.
+- Shared contracts validate chat, transform, composition, outline, note replies and coordinated rewrite requests. Standalone streaming and binary endpoints retain specialized response handlers.
+- JavaScript labs use QuickJS WebAssembly in a worker with a time limit, memory limits and no host bindings. PowerPoint generation uses sandboxed Pandoc. LMS packages include local raster assets. QTI single-choice items are exported separately.
+- Automated checks exercise a simulated local HTTP model and CLI, cancellation, restricted payloads, private note recovery, project edits and reversal, native slides, archive contents and learner attempts. Browser accessibility checks target the release warning and a sample LMS page. Provider research quality, assistive technology and specific LMS installations require separate evaluation.
+
+December 30 local verification passed TypeScript, ESLint, build, 822 tests in 53 suites, 17 normal browser scenarios and all 18 offline browser scenarios. The normal run skips the offline-only check. The initial JavaScript measured 825,409 bytes compressed against an 870,000-byte limit. The 500-document benchmark completed successfully.
