@@ -23,3 +23,17 @@ export interface NoteTurn {
   role: "user" | "assistant";
   content: string;
 }
+
+/** Several paragraphs that needn't be neighbors, rewritten together. */
+export const PartsSchema = z.object({
+  parts: z.array(
+    z.object({
+      n: z.number().int().describe("The number of the passage this replaces."),
+      text: z.string().describe("The whole passage in its new form, as Markdown. Double every backslash, as JSON requires."),
+    }),
+  ),
+});
+export type RewrittenPart = z.infer<typeof PartsSchema>["parts"][number];
+
+/** Undo what JSON makes of LaTeX whose backslashes weren't doubled: \frac, \beta, \theta, \rho. */
+export const mendLatex = (s: string) => s.replace(/\f/g, "\\f").replace(/[\b]/g, "\\b").replace(/\t(?=[a-z]{2})/g, "\\t").replace(/\r(?=[a-z])/g, "\\r");

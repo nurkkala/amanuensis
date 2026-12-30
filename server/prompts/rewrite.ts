@@ -47,3 +47,13 @@ ${thread.map((t) => `${t.role === "user" ? "Author" : "You"}: ${t.content}`).joi
 
 Answer the author's last message. If they're right, say so and withdraw the note or change it; if you still think it stands, say why, without repeating yourself. If you change it, the new wording replaces exactly the quoted words, so it must fit the sentence around them.`;
 }
+
+export function partsPrompt(instruction: string, parts: { section: string; text: string }[]): string {
+  return `The author picked these ${parts.length} passages from the document. There may be other text between them.
+
+${parts.map((p, i) => `<passage n="${i + 1}"${p.section ? ` section=${JSON.stringify(p.section)}` : ""}>\n${p.text}\n</passage>`).join("\n\n")}
+
+Instruction, for each of them: ${instruction}
+
+Give each passage you change by its number, whole, as Markdown. Each one replaces only itself, so don't move text from one to another, and don't add headings or comments of your own. Leave out a passage that needs no change. Keep $math$, [@citations], links and {#labels} intact unless asked to change them.`;
+}

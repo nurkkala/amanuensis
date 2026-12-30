@@ -29,6 +29,8 @@ import { figureIn } from "../lib/codeinfo";
 import { crossRefIndex, idOf, isLabel, jumpToLabel } from "../editor/crossrefs";
 import { cleanLabel, makeLabel } from "../lib/crossref";
 import { parseCitation } from "../lib/pandoc";
+import { picked } from "../editor/picks";
+import { ParagraphPicker, rewritePicked } from "./ParagraphPicker";
 import { Icon, MathPreview, openDialog, promptText, Spinner } from "./common";
 
 const MODE_LABEL: Record<WritingMode, string> = {
@@ -114,6 +116,7 @@ export function EditorPane() {
         <SafetyBars />
         <DocHeader editor={editor} />
         <EditorContent editor={editor} className="editor" />
+        <ParagraphPicker editor={editor} pageRef={pageRef} />
         <SelectionBar editor={editor} />
         <SlashMenu />
         <AnnoPopover editor={editor} pageRef={pageRef} />
@@ -323,9 +326,10 @@ async function editLink(editor: Editor) {
 }
 
 export async function askAmanuensis(editor: Editor) {
-  const hasSel = !editor.state.selection.empty;
+  const { apart } = picked(editor.state);
+  const hasSel = apart.length > 0 || !editor.state.selection.empty;
   const curriculum = app.get().meta.mode === "curriculum";
-  const instruction = await promptText(hasSel ? "Ask Amanuensis about the selection" : "Ask Amanuensis to write", {
+  const instruction = await promptText(apart.length ? `Ask Amanuensis to rewrite ${apart.length} paragraphs` : hasSel ? "Ask Amanuensis about the selection" : "Ask Amanuensis to write", {
     multiline: true,
     placeholder: hasSel ? "e.g. Rewrite as a numbered procedure" : "e.g. Draft an introduction that motivates the problem",
     chips: curriculum
@@ -336,7 +340,8 @@ export async function askAmanuensis(editor: Editor) {
         ? ["Rewrite as a numbered procedure", "Explain this more intuitively", "Make the argument more rigorous", "Turn this into requirements (SHALL)", "Give it more vivid imagery"]
         : ["Draft an introduction for this document", "Write a summary of the document so far", "Outline the next section", "Write a short worked example", "Write a limitations section"],
   });
-  if (instruction) propose(instruction, "Ask");
+  if (instruction && apart.length) rewritePicked(editor, instruction);
+  else if (instruction) propose(instruction, "Ask");
 }
 
 // ------------------------------------------------------------------ slash menu

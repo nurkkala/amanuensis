@@ -1,9 +1,9 @@
 // Following a rewrite through the document, and discussing a margin note.
 import { Router } from "express";
-import { ElsewhereSchema, NoteReplySchema, type NoteTurn } from "../../shared/rewrite.js";
+import { ElsewhereSchema, mendLatex, NoteReplySchema, PartsSchema, type NoteTurn } from "../../shared/rewrite.js";
 import { ctxOf, json } from "../http-helpers.js";
 import { persona } from "../prompts.js";
-import { elsewherePrompt, noteReplyPrompt } from "../prompts/rewrite.js";
+import { elsewherePrompt, noteReplyPrompt, partsPrompt } from "../prompts/rewrite.js";
 import { backendFor } from "../settings.js";
 
 export const rewriteRoutes = Router();
@@ -24,6 +24,25 @@ rewriteRoutes.post(
     });
     return data;
   }, "Matching changes"),
+);
+
+rewriteRoutes.post(
+  "/rewrite/parts",
+  json(async (req, _res, signal) => {
+    const b = req.body ?? {};
+    const parts = (Array.isArray(b.parts) ? b.parts : []).map((p: { section?: unknown; text?: unknown }) => ({ section: words(p?.section, 300), text: words(p?.text, 40_000) }));
+    if (!parts.length || !words(b.instruction, 8000).trim()) throw new Error("There's nothing to rewrite.");
+    const { data } = await backendFor("writer", b.backend).generateJson({
+      system: persona(ctxOf(req)),
+      prompt: partsPrompt(words(b.instruction, 8000), parts),
+      schema: PartsSchema,
+      name: "rewrite_parts",
+      web: false,
+      effort: "medium",
+      signal,
+    });
+    return { parts: data.parts.map((p) => ({ ...p, text: mendLatex(p.text) })) };
+  }, "Rewrite of several paragraphs"),
 );
 
 rewriteRoutes.post(

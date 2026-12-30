@@ -32,3 +32,13 @@
 .passage-lost { margin: 8px 0 0; padding-left: 9px; border-left: 3px solid var(--warn, #c98a2b); }
 .passage-change.made, .passage-change.ignored { padding: 8px 0; }
 .passage-change.made > .row, .passage-change.ignored > .row { margin-bottom: 0; }
+
+/* The bar beside a paragraph that selects it. */
+.para-pick { position: absolute; z-index: 5; width: 22px; min-height: 22px; padding: 0; border: 0; background: none; cursor: pointer; }
+.para-pick::before { content: ""; position: absolute; top: 3px; bottom: 3px; left: 9px; width: 4px; border-radius: 2px; background: var(--line-2); transition: background 0.12s, width 0.12s, left 0.12s; }
+.para-pick:hover::before { left: 8px; width: 6px; background: var(--accent); }
+.para-pick.on::before { background: var(--accent); }
+.prose .picked { background: var(--accent-soft); box-shadow: 0 0 0 6px var(--accent-soft); border-radius: 2px; }
+.picked-bar { position: absolute; left: 40px; }
+.picked-count { padding: 0 7px; white-space: nowrap; opacity: 0.8; }
+@media print { .para-pick, .picked-bar { display: none; } }

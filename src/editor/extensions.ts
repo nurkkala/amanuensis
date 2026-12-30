@@ -19,6 +19,7 @@ import { FigureFlags } from "./figureFlags";
 import { ImagePaste } from "./imagePaste";
 import { atomSource, PandocMarkdown } from "./markdown/manager";
 import { FootnoteDef, FootnoteRef, InlineImage, PandocAttributes, PandocInput, RawBlock, RawInline, Written } from "./markdown/nodes";
+import { Picks } from "./picks";
 import { SectionNote } from "./sectionNote";
 import { SlashCommands } from "./slash";
 
@@ -89,6 +90,7 @@ export function buildExtensions(): Extensions {
     CharacterCount,
     Annotations,
     SlashCommands,
+    Picks,
     PandocAttributes,
     RawBlock,
     RawInline,

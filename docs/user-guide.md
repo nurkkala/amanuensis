@@ -128,6 +128,7 @@ Amanuensis answers only its own page on this computer; other websites open in yo
 The editor works like a good word processor, and it saves Markdown underneath.
 
 - **Markdown shortcuts** as you type: `## ` for a heading, `- ` for a list, `1. ` for a numbered list, `> ` for a quotation, ` ``` ` for a code block, `[ ] ` for a checklist.
+- **Select whole paragraphs without dragging**: point at a paragraph and click the bar in the margin to its left. ⇧-click another paragraph's bar to select everything between; ⌘-click to add or remove one. See [Working on several paragraphs](#working-on-several-paragraphs).
 - **Formatting**: select text for a toolbar with bold, italic, code, link and math, plus Amanuensis actions.
 - **The slash menu**: type `/` at the start of a line or after a space to insert headings, lists, code, tables, equations, citations, images, dividers and section notes, or to call Amanuensis. Keep typing to filter; Enter to choose.
 - **Math**: write inline math between dollar signs, like `$E = mc^2$`, or insert a display equation with `/equation`. Click any formula to edit it with a live preview.
@@ -342,6 +343,16 @@ Every request produces a **proposal** next to the text. Nothing changes until yo
 - **Missing from this version** appears if the rewrite lost a citation, link, cross-reference, label, footnote, picture or equation. **Put them back** asks for a version that has them. A citation that isn't in your references is pointed out too, since an AI can make one up.
 - **Next request** picks another model for this card: for **Try again**, for changes you ask for, and for matching changes. The card says which model wrote the version you see. The choice ends when you close the card.
 - **Find matching changes elsewhere** reads the rest of the document for places that no longer agree with the rewrite, such as a renamed term or a changed number. Untick any you don't want; the rest are made along with the rewrite when you choose **Replace selection**, and one ⌘Z undoes them all.
+
+### Working on several paragraphs
+
+Point at any paragraph, list, table or figure and a bar appears in the left margin.
+
+- **Click** the bar to select that paragraph.
+- **⇧-click** another to select everything from the first to that one.
+- **⌘-click** to add or remove one, anywhere in the document.
+
+Neighboring paragraphs become an ordinary selection, with the usual toolbar. Paragraphs that aren't neighbors are shaded and get a toolbar of their own: **Improve**, **Ask…** (⌘K) and, under **More**, the other rewrites. Amanuensis reads them together and shows a new version of each, with **Replace** and **Ignore** beside it. The text between them isn't touched. **Copy** and **Delete** work on all of them too, and Esc lets them go.
 
 **Review document** (the sparkle in the top bar, or the Margin tab) reads the whole document as an expert reviewer would and lists its strengths and prioritized issues in the Research tab.
 
@@ -781,6 +792,7 @@ Settings are saved in `data/settings.json`, readable only by you. Keys are maske
 | --- | --- |
 | `/` | Slash menu: blocks, equations, figures, citations, outline, and Amanuensis |
 | ⌘K | Ask Amanuensis (about the selection, or to write at the cursor) |
+| Click, ⇧-click or ⌘-click the bar left of a paragraph | Select one paragraph, a run, or several apart |
 | ⌘J | Continue writing |
 | ⌘⇧↵ | Review the paragraph at the cursor |
 | ⌘⇧E | Research the selection or paragraph |
