@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { hierarchyProblem, type Hierarchy } from "../shared/curriculum.js";
 import type { BackendConfig, Settings } from "../shared/schemas.js";
 
 const line = (max: number) => z.string().max(max).regex(/^[^\0\r\n]*$/, "must be a single line");
@@ -28,6 +29,9 @@ const SettingsShape = z.looseObject({
   backends: z.array(Backend).min(1).max(50).refine((b) => new Set(b.map((x) => x.id)).size === b.length, "two backends share an id"),
   roles: z.looseObject({ watcher: z.string(), researcher: z.string(), writer: z.string(), figures: z.string().optional() }),
   watch: z.looseObject({ mode: z.enum(["off", "pauses", "active"]), delayMs: z.number().min(200).max(120_000), autoFactCheck: z.boolean() }),
+  curriculum: z
+    .object({ levels: z.array(z.object({ id: z.string(), name: line(60).transform((s) => s.trim()) })), outcomes: z.string() })
+    .optional(),
   search: z.looseObject({ provider: z.enum(["wikipedia", "searxng", "brave", "tavily", "none"]), baseUrl: webAddress.default(""), apiKey: line(2000).default("") }),
 });
 
@@ -38,5 +42,16 @@ function check<T>(shape: z.ZodType, value: unknown): T {
   throw new Error(`Those settings can't be used: ${path.join(".") || "settings"} ${message}.`);
 }
 
-export const checkSettings = (value: unknown) => check<Settings>(SettingsShape, value);
+export function checkSettings(value: unknown): Settings {
+  const settings = check<Settings>(SettingsShape, value);
+  const problem = settings.curriculum && hierarchyProblem(settings.curriculum);
+  if (problem) throw new Error(`Those levels can't be used. ${problem}`);
+  return settings;
+}
+
+/** The saved levels, if they can still be used. */
+export function savedHierarchy(value: unknown): Hierarchy | undefined {
+  const r = SettingsShape.shape.curriculum.safeParse(value);
+  return r.success && r.data && !hierarchyProblem(r.data) ? r.data : undefined;
+}
 export const checkBackend = (value: unknown) => check<BackendConfig>(Backend, value);

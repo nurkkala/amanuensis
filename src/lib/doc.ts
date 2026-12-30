@@ -1,5 +1,5 @@
 import type { CslItem } from "../../shared/csl";
-import { isLevel, type Level } from "../../shared/curriculum";
+import type { Level } from "../../shared/curriculum";
 import type { Source, WritingMode } from "../../shared/schemas";
 import { readFrontMatter, writeFrontMatter, type FrontMatterSource } from "./frontmatter";
 import { referenceFromCsl, referenceToCsl } from "./reference";
@@ -45,7 +45,8 @@ function metaFrom(raw: Record<string, unknown>): DocMeta {
   meta.purpose = text(raw.purpose);
   meta.audience = text(raw.audience);
   meta.styleNotes = text(raw["style-notes"]);
-  if (isLevel(raw["curriculum-level"])) meta.level = raw["curriculum-level"];
+  // Kept even if it isn't a level now: Settings may not have loaded, or may change back.
+  if (/^[a-z][a-z0-9-]*$/.test(text(raw["curriculum-level"]))) meta.level = text(raw["curriculum-level"]);
   if (Array.isArray(raw.references)) meta.references = raw.references.filter((r) => r && typeof r === "object").map((r) => referenceFromCsl(r as CslItem));
   return meta;
 }

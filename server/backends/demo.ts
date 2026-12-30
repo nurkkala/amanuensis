@@ -1,5 +1,6 @@
 // A no-AI backend that returns plausible canned results, so the interface can be
 // tried (and tested) without any model or credentials.
+import { isLevel, levelWord, outcomesLevel } from "../../shared/curriculum.js";
 import type { BackendConfig, StreamEvent } from "../../shared/schemas.js";
 import type { Backend, JsonRequest, JsonResult, StreamRequest } from "./types.js";
 
@@ -11,6 +12,8 @@ const WORDY: [RegExp, string, string][] = [
   [/\bdue to the fact that\b/i, "because", "Shorter and clearer."],
   [/\ba number of\b/i, "several", "Vague quantity; give the number if you know it."],
 ];
+
+const demoKind = (id: string) => (isLevel(id) ? levelWord(id) : id === "lesson" ? levelWord(outcomesLevel()) : "none");
 
 export class DemoBackend implements Backend {
   nativeWeb = true;
@@ -129,10 +132,10 @@ export class DemoBackend implements Backend {
       case "outline_revise":
         data = req.prompt.includes('"kind"')
           ? { note: "Demo mode: an example outline.", sections: [
-              { level: 2, kind: "unit", title: "First unit", intent: "Introduce the ideas the rest builds on." },
-              { level: 3, kind: "lesson", title: "First lesson", intent: "Get one idea working from start to finish." },
+              { level: 2, kind: demoKind("unit"), title: "First unit", intent: "Introduce the ideas the rest builds on." },
+              { level: 3, kind: demoKind("lesson"), title: "First lesson", intent: "Get one idea working from start to finish." },
               { level: 4, kind: "none", title: "Learning outcomes", intent: "Say what learners will be able to do." },
-              { level: 4, kind: "topic", title: "Key idea", intent: "Explain it with a worked example." },
+              { level: 4, kind: demoKind("topic"), title: "Key idea", intent: "Explain it with a worked example." },
               { level: 4, kind: "formative", title: "Exit ticket", intent: "See whether the idea landed." },
               { level: 3, kind: "summative", title: "Unit practical", intent: "Show the lesson's outcomes on a realistic task." },
             ] }

@@ -1,6 +1,6 @@
 import { useEffect, useReducer, useState } from "react";
-import { DEFAULT_LEVEL, LEVEL_NAME, LEVELS, levelsBelow, type Level } from "../../shared/curriculum";
-import { SECTION_KINDS, type Author, type OutlineGaps, type PlannedSection, type Restructure } from "../../shared/schemas";
+import { docLevel, levelName, levels, levelsBelow, levelWord, topLevel, withArticle, type Level } from "../../shared/curriculum";
+import { type Author, type OutlineGaps, type PlannedSection, type Restructure } from "../../shared/schemas";
 import { app, editorRef } from "../lib/app";
 import {
   acceptAddition,
@@ -19,7 +19,7 @@ import {
   renameSection,
   reviseProposal,
   sections,
-  partNames,
+  partNames, otherWords, applyLevelName,
   setIntent,
   setKind,
   suggestOrder,
@@ -50,6 +50,7 @@ export function OutlineTab() {
   const plan = useStore(outlineStore, (s) => s.plan);
   const purpose = useStore(app, (s) => s.meta.purpose);
   const mode = useStore(app, (s) => s.meta.mode);
+  useStore(app, (s) => s.settings?.curriculum); // the levels may be renamed
   const [dragPos, setDragPos] = useState<number | null>(null);
   const [dropPos, setDropPos] = useState<number | "end" | null>(null);
   if (!editor) return null;
@@ -91,6 +92,8 @@ export function OutlineTab() {
         </div>
       )}
 
+      {curriculum && otherWords(all).map((o) => <OtherWord key={o.word} {...o} />)}
+
       {plan && <PlanCard />}
 
       {all.length > 0 && (
@@ -120,6 +123,31 @@ export function OutlineTab() {
         </ol>
       )}
       {all.length > 0 && <p className="muted small pad-x">Drag sections to reorder them; their text moves with them. Click a note to say what a section is for: it stays hidden from readers.</p>}
+    </div>
+  );
+}
+
+/** The headings say "Module" where the levels say "Unit": offer to bring the two together. */
+function OtherWord({ word, name, count }: { word: string; name: string; count: number }) {
+  const key = `am-word-${useStore(app, (s) => s.docId)}-${word}-${name}`;
+  const [kept, setKept] = useState(() => localStorage.getItem(key) === "1");
+  if (kept) return null;
+  return (
+    <div className="card other-word">
+      <p className="card-text">
+        {count === 1 ? "1 heading says" : `${count} headings say`} “{word}”. Your levels call that {withArticle(name)}.
+      </p>
+      <div className="card-actions">
+        <button className="btn btn-small btn-primary" onClick={() => applyLevelName(word)} title="Also changes references in the text, such as “see Module 2”. Undo with ⌘Z.">
+          Change to {name}
+        </button>
+        <button className="btn btn-small" onClick={() => app.set({ settingsOpen: true })}>
+          Edit levels…
+        </button>
+        <button className="btn btn-small btn-ghost" onClick={() => (localStorage.setItem(key, "1"), setKept(true))}>
+          Leave it
+        </button>
+      </div>
     </div>
   );
 }
@@ -243,21 +271,23 @@ function SectionRow(props: {
   );
 }
 
-const KIND_LABEL: Record<string, string> = { ...LEVEL_NAME, formative: "Formative assessment", summative: "Summative assessment", none: "Other section" };
+const OTHER_KINDS: Record<string, string> = { formative: "Formative assessment", summative: "Summative assessment", none: "Other section" };
+const kindLabel = (k: string) => OTHER_KINDS[k] ?? levelName(k);
+const sectionKinds = () => [...levels().slice(1), ...Object.keys(OTHER_KINDS)];
 
 /** What a section of curriculum material is; choosing changes it. */
 function KindPick({ s, part }: { s: SectionInfo; part: { name: string; misplaced: Level | null } | null }) {
-  const docLevel = useStore(app, (x) => x.meta.level) ?? DEFAULT_LEVEL;
+  const whole = docLevel(useStore(app, (x) => x.meta.level));
   const value = s.kind ?? (s.assessment === "unspecified" ? "formative" : s.assessment) ?? "none";
   const text = part?.name ?? (s.assessment ? { formative: "Formative", summative: "Summative", unspecified: "Assessment" }[s.assessment] : "");
-  const options = LEVELS.filter((l) => l !== "curriculum" && (levelsBelow(docLevel).includes(l) || l === s.kind));
+  const options = levels().filter((l) => l !== topLevel() && (levelsBelow(whole).includes(l) || l === s.kind));
   return (
-    <span className={`kind-chip kind-${value} ${part?.misplaced ? "kind-misplaced" : ""}`} title={part?.misplaced ? `A ${s.kind} can't sit inside a ${part.misplaced}. Move it, or change what it is.` : "What this section is. Click to change it."}>
+    <span className={`kind-chip kind-${value} ${part?.misplaced ? "kind-misplaced" : ""}`} title={part?.misplaced ? `${withArticle(levelWord(s.kind!)).replace(/^a/, "A")} can't sit inside ${withArticle(levelWord(part.misplaced))}. Move it, or change what it is.` : "What this section is. Click to change it."}>
       {text || "＋"}
       <select aria-label={`What “${s.title}” is`} value={value} onChange={(e) => setKind(s.pos, e.target.value)}>
         {[...options, "formative", "summative", "none"].map((k) => (
           <option key={k} value={k}>
-            {KIND_LABEL[k]}
+            {kindLabel(k)}
           </option>
         ))}
       </select>
@@ -339,9 +369,9 @@ function SectionsEditor({
               {existing.size > 0 && !isNew(it.title) && <span className="plan-exists">already in the document</span>}
               {it.kind && (
                 <select className="plan-kind" aria-label="What this section is" value={it.kind} onChange={(e) => patch(i, { kind: e.target.value })}>
-                  {SECTION_KINDS.map((k) => (
+                  {sectionKinds().map((k) => (
                     <option key={k} value={k}>
-                      {KIND_LABEL[k]}
+                      {kindLabel(k)}
                     </option>
                   ))}
                 </select>
@@ -399,7 +429,7 @@ function Gaps({ data }: { data: OutlineGaps }) {
       {data.additions.map((a, i) => (
         <div key={i} className="issue">
           <div className="issue-text">
-            {a.kind && a.kind !== "none" && <span className="tag">{KIND_LABEL[a.kind] ?? a.kind}</span>} {a.title}
+            {a.kind && a.kind !== "none" && <span className="tag">{kindLabel(a.kind)}</span>} {a.title}
           </div>
           <div className="muted small">{a.why}</div>
           {a.intent && <div className="outline-intent static">{a.intent}</div>}

@@ -3,7 +3,7 @@
 // JSON Schema works for local OpenAI-compatible servers' strict mode,
 // Ollama's `format`, `claude --json-schema` and `codex --output-schema`.
 import { z } from "zod";
-import type { Level } from "./curriculum.js";
+import { kindWords, type Hierarchy, type Level } from "./curriculum.js";
 
 export const SUGGESTION_KINDS = [
   "clarity",
@@ -141,15 +141,16 @@ export const OutlineGapsSchema = z.object({
   ),
 });
 
-/** What a planned section of curriculum material is. */
-export const SECTION_KINDS = ["course", "unit", "lesson", "topic", "formative", "summative", "none"] as const;
-const CurriculumSection = OutlineSection.extend({
+/**
+ * The same shapes for curriculum material, where every section says what it is. They're made when
+ * they're needed, because the levels are the author's choice.
+ */
+const curriculumSection = () => OutlineSection.extend({
   level: z.number().int().describe("Heading level, 1 to 6."),
-  kind: z.enum(SECTION_KINDS).describe("What this section is: a course, unit, lesson or topic; a formative or summative assessment; or none for anything else (outcomes, prerequisites, a lab, a summary…)."),
+  kind: z.enum(kindWords()).describe(`What this section is: ${kindWords().slice(0, -3).join(", ")}; a formative or summative assessment; or none for anything else (outcomes, prerequisites, a lab, a summary…).`),
 });
-/** The same shapes for curriculum material, where every section says what it is. */
-export const CurriculumOutlineSchema = OutlineSchema.extend({ sections: z.array(CurriculumSection) });
-export const CurriculumGapsSchema = OutlineGapsSchema.extend({ additions: z.array(CurriculumSection.extend(OutlineGapsSchema.shape.additions.element.pick({ after: true, why: true }).shape)) });
+export const curriculumOutlineSchema = () => OutlineSchema.extend({ sections: z.array(curriculumSection()) });
+export const curriculumGapsSchema = () => OutlineGapsSchema.extend({ additions: z.array(curriculumSection().extend(OutlineGapsSchema.shape.additions.element.pick({ after: true, why: true }).shape)) });
 
 /** A better order for existing sections. */
 export const RestructureSchema = z.object({
@@ -200,7 +201,7 @@ export interface DocContext {
   purpose: string;
   audience: string;
   styleNotes: string;
-  /** Curriculum only: whether the document is a whole curriculum, a course, a unit, a lesson or a topic. */
+  /** Curriculum only: the level of the document as a whole, such as a course. */
   level?: Level;
   outline: string[]; // headings, in order
   /** Lets the server draw on the document's library and style guide. */
@@ -245,6 +246,8 @@ export interface Settings {
   roles: Roles;
   watch: { mode: WatchMode; delayMs: number; autoFactCheck: boolean };
   /** `scholarly`: search Crossref, OpenAlex, PubMed and arXiv too. "auto" (the default) does so when the topic calls for it. */
+  /** The levels of curriculum material, if the author has changed them. */
+  curriculum?: Hierarchy;
   search: { provider: SearchProviderKind; baseUrl: string; apiKey: string; scholarly?: "auto" | "always" | "off" };
 }
 

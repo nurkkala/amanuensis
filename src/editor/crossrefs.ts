@@ -1,5 +1,5 @@
 // Finds everything that can be numbered or referred to, keeps the numbers live, and changes labels.
-import { assessmentOf, isLevel, LEVEL_NAME } from "../../shared/curriculum";
+import { assessmentOf, isLevel, levelName } from "../../shared/curriculum";
 import { Extension, type Editor } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, type EditorState, type Transaction } from "@tiptap/pm/state";
@@ -182,7 +182,7 @@ export function attrsInWords(source: string): string {
   if (id || kv.length) return source;
   const purpose = assessmentOf(classes);
   if (purpose && classes.every((c) => c === "assessment" || c === purpose)) return purpose === "unspecified" ? "Assessment" : `${purpose[0].toUpperCase()}${purpose.slice(1)} assessment`;
-  return classes.length === 1 && isLevel(classes[0]) ? LEVEL_NAME[classes[0]] : source;
+  return classes.length === 1 && isLevel(classes[0]) ? levelName(classes[0]) : source;
 }
 
 export const crossRefIndex = (state: EditorState): CrossRefIndex => key.getState(state)?.index ?? emptyIndex();

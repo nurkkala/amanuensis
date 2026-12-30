@@ -1946,6 +1946,30 @@ select.input {
   width: 100%;
   accent-color: var(--accent);
 }
+.levels {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 420px;
+  margin: 10px 0;
+  padding: 0;
+  list-style: none;
+}
+.levels li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.levels .input {
+  flex: 1;
+}
+.levels-foot {
+  flex-wrap: wrap;
+  align-items: center;
+}
+.levels-foot select {
+  width: auto;
+}
 .roles {
   display: flex;
   flex-direction: column;

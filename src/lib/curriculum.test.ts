@@ -1,15 +1,15 @@
 // @vitest-environment jsdom
 import type { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it } from "vitest";
-import { ASSESSMENT_TYPES, assessmentInstruction, assessmentOf, levelOf, markAssessment } from "../../shared/curriculum";
-import { CurriculumGapsSchema, CurriculumOutlineSchema } from "../../shared/schemas";
+import { ASSESSMENT_TYPES, assessmentInstruction, assessmentOf, betterWord, DEFAULT_HIERARCHY, docLevel, hierarchyProblem, kindFromWord, levelOf, markAssessment, newLevelId, plural, setHierarchy, withArticle, withLastingIds } from "../../shared/curriculum";
+import { curriculumGapsSchema, curriculumOutlineSchema } from "../../shared/schemas";
 import { curriculumGuide, persona } from "../../server/prompts";
 import { attrsInWords } from "../editor/crossrefs";
 import { open as openEditor } from "../editor/markdown/testing";
 import { editorRef } from "./app";
 import { joinFrontMatter, splitFrontMatter } from "./doc";
 import { restore } from "./docstate";
-import { insertSections, lessonAt, outcomesOf, partNames, sections, setKind } from "./outline";
+import { applyLevelName, insertSections, lessonAt, otherWords, outcomesOf, partNames, sections, setKind } from "./outline";
 
 const editors: Editor[] = [];
 const open = (md: string) => {
@@ -21,6 +21,7 @@ const open = (md: string) => {
 afterEach(() => {
   editors.splice(0).forEach((e) => e.destroy());
   editorRef.current = null;
+  setHierarchy();
 });
 
 const COURSE = `## Networking {.unit}
@@ -147,8 +148,93 @@ describe("prompts", () => {
   });
   it("ask for each section's kind", () => {
     const section = { level: 2, title: "T", intent: "i", kind: "unit" };
-    expect(CurriculumOutlineSchema.safeParse({ note: "", sections: [section] }).success).toBe(true);
-    expect(CurriculumGapsSchema.safeParse({ summary: "", additions: [{ ...section, after: "", why: "" }] }).success).toBe(true);
-    expect(CurriculumOutlineSchema.safeParse({ note: "", sections: [{ ...section, kind: "module" }] }).success).toBe(false);
+    expect(curriculumOutlineSchema().safeParse({ note: "", sections: [section] }).success).toBe(true);
+    expect(curriculumGapsSchema().safeParse({ summary: "", additions: [{ ...section, after: "", why: "" }] }).success).toBe(true);
+    expect(curriculumOutlineSchema().safeParse({ note: "", sections: [{ ...section, kind: "module" }] }).success).toBe(false);
+  });
+});
+
+describe("levels chosen by the author", () => {
+  // "Unit" renamed, "Course" named after the old top, and a level of the author's own.
+  const mine = {
+    levels: [
+      { id: "curriculum", name: "Program" },
+      { id: "unit", name: "Module" },
+      { id: "week", name: "Week" },
+      { id: "lesson", name: "Session" },
+    ],
+    outcomes: "lesson",
+  };
+  it("keep the parts of documents labeled before", () => {
+    setHierarchy(mine);
+    const all = sections(open("## A {.unit}\n\n### B {.week}\n\n#### C {.lesson}\n\n#### D {.topic}\n").state.doc);
+    const names = partNames(all);
+    expect(all.map((s) => names.get(s.pos)?.name ?? "-")).toEqual(["Module 1", "Week 1", "Session 1", "-"]);
+    expect(levelOf("Module 2: Pods", [])).toBe("unit");
+    expect(levelOf("Unit 2: Pods", [])).toBe("unit");
+    expect(levelOf("Week 2", [])).toBe("week");
+    expect(levelOf("Program 2", [])).toBeNull();
+    expect(docLevel("course")).toBe("unit");
+  });
+  it("can swap names without mixing the levels up", () => {
+    setHierarchy({ levels: [{ id: "curriculum", name: "Curriculum" }, { id: "course", name: "Unit" }, { id: "unit", name: "Course" }], outcomes: "unit" });
+    expect(kindFromWord("unit")).toBe("course");
+    expect(levelOf("Unit 1", [])).toBe("course");
+    expect(levelOf("Unit 1", ["unit"])).toBe("unit");
+  });
+  it("are the words the AI is given, and may answer with", () => {
+    setHierarchy(mine);
+    const ctx = { title: "T", mode: "curriculum" as const, purpose: "", audience: "", styleNotes: "", outline: [], level: "unit" };
+    const said = persona(ctx) + curriculumGuide("unit");
+    expect(said).toContain("a program contains modules, a module contains weeks, and a week contains sessions");
+    expect(said).toContain("{.unit} is a module");
+    expect(said).toContain("Only sessions have learning outcomes");
+    expect(said).not.toMatch(/\b(lesson|topic|course)s?\b(?!\})/);
+    const kind = (k: string) => curriculumOutlineSchema().safeParse({ note: "", sections: [{ level: 2, title: "T", intent: "", kind: k }] }).success;
+    expect([kind("module"), kind("session"), kind("lesson"), kind("program")]).toEqual([true, true, false, false]);
+  });
+  it("are refused when they can't work", () => {
+    const like = (levels: { id: string; name: string }[], outcomes = "b") => hierarchyProblem({ levels, outcomes });
+    const [a, b] = [{ id: "a", name: "A" }, { id: "b", name: "B" }];
+    expect(hierarchyProblem(DEFAULT_HIERARCHY)).toBeNull();
+    expect(like([a, b])).toBeNull();
+    expect(like([a])).toMatch(/two/);
+    expect(like([a, { ...b, name: "a" }])).toMatch(/Two levels/);
+    expect(like([a, { ...b, name: " " }])).toMatch(/name/);
+    expect(like([a, { ...b, name: "Formative" }])).toMatch(/already/);
+    expect(like([a, { ...b, name: "B) {.x}" }])).toMatch(/letters/);
+    expect(like([a, b], "a")).toMatch(/outcomes/);
+    expect(newLevelId("Block A", ["block-a"])).toBe("block-a-2");
+    expect(withLastingIds({ levels: [a, { id: "level", name: " Activity " }, { id: "level-2", name: "Step" }], outcomes: "level" })).toEqual({
+      levels: [a, { id: "activity", name: "Activity" }, { id: "step", name: "Step" }],
+      outcomes: "activity",
+    });
+  });
+  it("survive in a file whose level isn't in use", () => {
+    const file = "---\ntitle: T\nmode: curriculum\ncurriculum-level: block\n---\n\nx\n";
+    const { meta, body } = splitFrontMatter(file);
+    expect(docLevel(meta.level)).toBe("course");
+    expect(joinFrontMatter({ ...meta, title: "U" }, body)).toContain("curriculum-level: block");
+  });
+  it("read well in a sentence", () => {
+    expect(["curriculum", "topic", "class", "study", "day"].map(plural)).toEqual(["curricula", "topics", "classes", "studies", "days"]);
+    expect(["unit", "activity", "module", "hour"].map(withArticle)).toEqual(["a unit", "an activity", "a module", "an hour"]);
+  });
+});
+
+describe("a title that uses another word for a level", () => {
+  it("is offered the level's own name, with the references to it", () => {
+    const e = open("## Module 1: Pods\n\nSee Module 2, module 1 and Module 9, or `Module 2`.\n\n## MODULE 2 {#two .wide}\n\n### Module design\n");
+    expect(otherWords(sections(e.state.doc))).toEqual([{ word: "Module", name: "Unit", count: 2 }]);
+    applyLevelName("Module");
+    expect(e.getMarkdown()).toBe("## Unit 1: Pods\n\nSee Unit 2, unit 1 and Module 9, or `Module 2`.\n\n## UNIT 2 {#two .wide}\n\n### Module design\n");
+    expect(otherWords(sections(e.state.doc))).toEqual([]);
+    e.commands.undo();
+    expect(e.getMarkdown()).toContain("## Module 1: Pods");
+  });
+  it("is left alone when the author calls the level that", () => {
+    setHierarchy({ ...DEFAULT_HIERARCHY, levels: DEFAULT_HIERARCHY.levels.map((l) => (l.id === "unit" ? { ...l, name: "Module" } : l)) });
+    expect(betterWord("Module 1: Pods")).toBeNull();
+    expect(betterWord("Unit 1: Pods")).toMatchObject({ name: "Module" });
   });
 });

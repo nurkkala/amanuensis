@@ -1,5 +1,5 @@
 // Drafting outcomes and assessments for the part of the curriculum the cursor is in.
-import { assessmentInstruction, isLevel, markAssessment, outcomesInstruction, type AssessmentPurpose, type AssessmentType } from "../../shared/curriculum";
+import { assessmentInstruction, docLevel, isLevel, levelWord, markAssessment, outcomesInstruction, outcomesLevel, plural, withArticle, type AssessmentPurpose, type AssessmentType } from "../../shared/curriculum";
 import { presetHandlers, propose, sectionAt } from "./amanuensis";
 import { app, editorRef, toast } from "./app";
 import { lessonAt, outcomesOf, partAt, sections, type SectionInfo } from "./outline";
@@ -21,9 +21,10 @@ export function draftOutcomes() {
   const editor = ed();
   const { doc, selection } = editor.state;
   const lesson = lessonAt(doc, selection.from);
-  const level = app.get().meta.level;
-  const hasLessons = sections(doc).some((s) => s.kind === "lesson");
-  if (!lesson && hasLessons) return toast("Outcomes belong to lessons. Put the cursor in a lesson and try again.");
+  const owner = outcomesLevel();
+  const word = levelWord(owner);
+  const hasLessons = sections(doc).some((s) => s.kind === owner);
+  if (!lesson && hasLessons) return toast(`Outcomes belong to ${plural(word)}. Put the cursor in ${withArticle(word)} and try again.`);
   let range: { from: number; to: number };
   let insertAt: number;
   if (lesson) {
@@ -32,7 +33,7 @@ export function draftOutcomes() {
     const under = sections(doc).find((x) => x.pos > lesson.pos && x.pos < lesson.end && !x.kind && !x.assessment && /\b(outcomes|objectives)\b/i.test(x.title)) ?? lesson;
     const last = under.notePos ?? under.pos;
     insertAt = last + (doc.nodeAt(last)?.nodeSize ?? 0);
-  } else if (level === "lesson") {
+  } else if (docLevel(app.get().meta.level) === owner) {
     range = rangeOf(null); // the whole document is the lesson
     insertAt = 0;
   } else {
@@ -41,7 +42,7 @@ export function draftOutcomes() {
     insertAt = s.headingEnd ?? 0;
   }
   if (range.to - range.from < 2) return toast("There's nothing here to work from yet.");
-  return propose(outcomesInstruction("lesson"), "Learning outcomes", { replace: false, range, insertAt });
+  return propose(outcomesInstruction(word), "Learning outcomes", { replace: false, range, insertAt });
 }
 
 export interface AssessmentSpec {
@@ -60,7 +61,7 @@ export function assessableParts(): { pos: number; name: string; outcomes: string
   const around = sections(doc).filter((s) => s.kind && s.pos <= selection.from && s.end >= selection.from).reverse();
   return [
     ...around.map((s) => ({ pos: s.pos, name: s.title, outcomes: outcomesOf(doc, s), section: s })),
-    { pos: -1, name: `The whole ${partAt(doc, -1).level}`, outcomes: outcomesOf(doc, null), section: null },
+    { pos: -1, name: `The whole ${levelWord(partAt(doc, -1).level)}`, outcomes: outcomesOf(doc, null), section: null },
   ];
 }
 

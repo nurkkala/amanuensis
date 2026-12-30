@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ASSESSMENT_TYPES, PURPOSES, usualPurpose, type AssessmentPurpose } from "../../shared/curriculum";
+import { ASSESSMENT_TYPES, levelWord, outcomesLevel, PURPOSES, usualPurpose, type AssessmentPurpose } from "../../shared/curriculum";
 import { presetHandlers } from "../lib/amanuensis";
 import { assessableParts, draftAssessment, type AssessmentSpec } from "../lib/curriculum";
 import { openDialog } from "./common";
@@ -36,7 +36,7 @@ function AssessmentForm({ close }: { close: (v: unknown) => void }) {
             </option>
           ))}
         </select>
-        <span className="muted small">{outcomes.length ? `It will assess the ${outcomes.length} outcome${outcomes.length === 1 ? "" : "s"} stated here.` : "No outcomes are stated here yet, so they'll be worked out from the text. For a better fit, write the lesson's outcomes first."}</span>
+        <span className="muted small">{outcomes.length ? `It will assess the ${outcomes.length} outcome${outcomes.length === 1 ? "" : "s"} stated here.` : `No outcomes are stated here yet, so they'll be worked out from the text. For a better fit, write the ${levelWord(outcomesLevel())}'s outcomes first.`}</span>
       </label>
       <div className="mode-grid" role="radiogroup" aria-label="Purpose">
         {PURPOSES.map((p) => (

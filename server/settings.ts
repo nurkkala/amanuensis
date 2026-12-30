@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
 import path from "node:path";
+import { setHierarchy } from "../shared/curriculum.js";
 import { backendIdFor, type BackendConfig, type Role, type Roles, type Settings } from "../shared/schemas.js";
 import { ClaudeCliBackend, CodexCliBackend } from "./backends/cli.js";
 import { DemoBackend } from "./backends/demo.js";
@@ -7,7 +8,7 @@ import { OllamaBackend, OpenAICompatBackend } from "./backends/http.js";
 import { TracedBackend } from "./backends/traced.js";
 import type { Backend } from "./backends/types.js";
 import { writeFileAtomic } from "./fs-safe.js";
-import { checkSettings } from "./settings-check.js";
+import { checkSettings, savedHierarchy } from "./settings-check.js";
 
 export const DATA_DIR = path.resolve(process.env.AMANUENSIS_DATA ?? "data");
 const FILE = path.join(DATA_DIR, "settings.json");
@@ -51,6 +52,9 @@ export function getSettings(): Settings {
         watch: { ...base.watch, ...saved.watch },
         search: { ...base.search, ...saved.search, provider: (saved.search?.provider as string) === "duckduckgo" ? "wikipedia" : (saved.search?.provider ?? base.search.provider) },
       };
+      const levels = savedHierarchy(saved.curriculum);
+      if (levels) current.curriculum = levels;
+      setHierarchy(levels);
       repairRoles(current, (role) => base.roles[role]);
       return current;
     } catch {
@@ -86,6 +90,7 @@ export function saveSettings(input: unknown): Settings {
   const keep = (incoming: string, old: string) => (incoming.startsWith(MASK) ? old : incoming);
   const merged: Settings = {
     ...next,
+    curriculum: next.curriculum ?? prev.curriculum,
     backends: next.backends.map((b) => ({ ...b, apiKey: keep(b.apiKey ?? "", prev.backends.find((p) => p.id === b.id)?.apiKey ?? "") })),
     search: { ...next.search, apiKey: keep(next.search.apiKey ?? "", prev.search.apiKey) },
   };
@@ -93,6 +98,7 @@ export function saveSettings(input: unknown): Settings {
   mkdirSync(DATA_DIR, { recursive: true });
   writeFileAtomic(FILE, JSON.stringify(merged, null, 2), 0o600);
   current = merged;
+  setHierarchy(merged.curriculum);
   instances.clear();
   return publicSettings();
 }

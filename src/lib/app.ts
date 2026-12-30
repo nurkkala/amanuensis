@@ -1,5 +1,5 @@
 import type { ElsewhereEdit } from "../../shared/rewrite";
-import { assessmentOf, DEFAULT_LEVEL, levelOf } from "../../shared/curriculum";
+import { assessmentOf, docLevel, kindWord, levelOf, setHierarchy } from "../../shared/curriculum";
 import { parseAttrs } from "./pandoc";
 import type { Editor } from "@tiptap/core";
 import { backendIdFor, type Alignment, type Author, type BackendStatus, type DocContext, type DocReview, type Research, type Role, type Settings, type Source } from "../../shared/schemas";
@@ -122,6 +122,9 @@ export const app = createStore<AppState>({
   toast: "",
 });
 
+// Before anything is drawn with new settings: this is the store's first listener.
+app.subscribe(() => setHierarchy(app.get().settings?.curriculum));
+
 /** The live editor (set by the editor component). */
 export const editorRef: { current: Editor | null } = { current: null };
 
@@ -131,11 +134,11 @@ export function docContext(): DocContext {
   editorRef.current?.state.doc.forEach((n) => {
     if (n.type.name === "heading") {
       const { classes } = parseAttrs(n.attrs.pandocAttrs);
-      const kind = meta.mode === "curriculum" ? (assessmentOf(classes) ? `${assessmentOf(classes)} assessment` : levelOf(n.textContent, classes)) : null;
+      const kind = meta.mode === "curriculum" ? (assessmentOf(classes) ? `${assessmentOf(classes)} assessment` : kindWord(levelOf(n.textContent, classes) ?? "")) : null;
       outline.push(`${"#".repeat(n.attrs.level)} ${n.textContent}${kind ? ` (${kind})` : ""}`);
     };
   });
-  return { title: meta.title, mode: meta.mode, purpose: meta.purpose, audience: meta.audience, styleNotes: meta.styleNotes, level: meta.mode === "curriculum" ? (meta.level ?? DEFAULT_LEVEL) : undefined, outline, docId: docId ?? undefined };
+  return { title: meta.title, mode: meta.mode, purpose: meta.purpose, audience: meta.audience, styleNotes: meta.styleNotes, level: meta.mode === "curriculum" ? docLevel(meta.level) : undefined, outline, docId: docId ?? undefined };
 }
 
 export function bumpActivity(key: "reviewing" | "checking" | "researching", delta: number) {

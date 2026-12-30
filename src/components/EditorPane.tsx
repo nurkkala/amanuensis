@@ -1,7 +1,7 @@
 import { ProposalElsewhere, ProposalFollowUp, ProposalModel, ProposalText, ProposalWarnings } from "./ProposalParts";
 import "../lib/curriculum";
 import "./AssessmentDialog";
-import { DEFAULT_LEVEL, LEVEL_NAME, LEVELS, type Level } from "../../shared/curriculum";
+import { docLevel, levelName, levels, levelsAboveOutcomes, levelWord, outcomesLevel, withArticle } from "../../shared/curriculum";
 import type { Editor } from "@tiptap/core";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
@@ -146,6 +146,7 @@ function EmptyState() {
 
 function DocHeader({ editor }: { editor: Editor }) {
   const meta = useStore(app, (s) => s.meta);
+  useStore(app, (s) => s.settings?.curriculum); // the levels may be renamed
   const [more, setMore] = useState(false);
   const set = (patch: Partial<typeof meta>) => app.set({ meta: { ...app.get().meta, ...patch } });
   return (
@@ -179,11 +180,11 @@ function DocHeader({ editor }: { editor: Editor }) {
         </div>
         {meta.mode === "curriculum" && (
           <label className="level-pick" title="What this whole document is. Its parts are the levels below.">
-            <span className="muted small">This is a</span>
-            <select className="input input-small" aria-label="Level of this document" value={meta.level ?? DEFAULT_LEVEL} onChange={(e) => set({ level: e.target.value as Level })}>
-              {LEVELS.map((l) => (
+            <span className="muted small">This is {withArticle(levelWord(docLevel(meta.level))).split(" ")[0]}</span>
+            <select className="input input-small" aria-label="Level of this document" value={docLevel(meta.level)} onChange={(e) => set({ level: e.target.value })}>
+              {levels().map((l) => (
                 <option key={l} value={l}>
-                  {LEVEL_NAME[l]}
+                  {levelName(l)}
                 </option>
               ))}
             </select>
@@ -336,7 +337,7 @@ export async function askAmanuensis(editor: Editor) {
     chips: curriculum
       ? hasSel
         ? ["Add a worked example before the practice", "Rewrite for a beginner, defining every term", "Turn this into a step-by-step demo", "Write a scenario-based question on this", "List common misconceptions and how to address them"]
-        : ["Outline a lesson: outcomes, topics, demo, practice, formative assessment", "Write a unit overview with prerequisites and timing", "Draft a recap and key takeaways", "Write a facilitator note for this lesson", "Write a capstone exercise that combines the outcomes"]
+        : [`Outline ${withArticle(levelWord(outcomesLevel()))}: outcomes, content, demo, practice, formative assessment`, `Write an overview of the ${levelWord(levelsAboveOutcomes()[0])} with prerequisites and timing`, "Draft a recap and key takeaways", `Write a facilitator note for this ${levelWord(outcomesLevel())}`, "Write a capstone exercise that combines the outcomes"]
       : hasSel
         ? ["Rewrite as a numbered procedure", "Explain this more intuitively", "Make the argument more rigorous", "Turn this into requirements (SHALL)", "Give it more vivid imagery"]
         : ["Draft an introduction for this document", "Write a summary of the document so far", "Outline the next section", "Write a short worked example", "Write a limitations section"],

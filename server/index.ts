@@ -38,6 +38,7 @@ const PORT = Number(process.env.PORT ?? 8787);
 
 // ---------------------------------------------------------------- settings & backends
 
+getSettings(); // the levels of curriculum material are needed from the first request
 app.get("/api/settings", (_req, res) => res.json(publicSettings()));
 app.put("/api/settings", (req, res) => {
   try {

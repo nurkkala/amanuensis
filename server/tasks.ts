@@ -1,14 +1,16 @@
 import { followUpPrompt } from "./prompts/rewrite.js";
-import { DEFAULT_LEVEL, isLevel } from "../shared/curriculum.js";
+import { docLevel, kindFromWord, retitled } from "../shared/curriculum.js";
 import type { z } from "zod";
 import {
   AlignmentSchema,
-  CurriculumGapsSchema,
-  CurriculumOutlineSchema,
+  curriculumGapsSchema,
+  curriculumOutlineSchema,
   OutlineGapsSchema,
   OutlineSchema,
   RestructureSchema,
+  type Outline,
   type OutlineAction,
+  type OutlineGaps,
   DocReviewSchema,
   FactCheckSchema,
   QueriesSchema,
@@ -225,16 +227,24 @@ export async function alignment(backend: Backend, ctx: DocContext, markdown: str
 
 export async function outline(backend: Backend, ctx: DocContext, action: OutlineAction, markdown: string, description: string, target: string, signal?: AbortSignal, proposal = "", instruction = "") {
   const curriculum = ctx.mode === "curriculum";
-  const schema = action === "restructure" ? RestructureSchema : action === "missing" ? (curriculum ? CurriculumGapsSchema : OutlineGapsSchema) : curriculum ? CurriculumOutlineSchema : OutlineSchema;
+  const schema = action === "restructure" ? RestructureSchema : action === "missing" ? (curriculum ? curriculumGapsSchema() : OutlineGapsSchema) : curriculum ? curriculumOutlineSchema() : OutlineSchema;
   const { data } = await backend.generateJson<unknown>({
     system: P.persona(ctx),
-    prompt: P.outlinePrompt(action, markdown, description, target, ctx.mode, proposal, instruction, isLevel(ctx.level) ? ctx.level : DEFAULT_LEVEL),
+    prompt: P.outlinePrompt(action, markdown, description, target, ctx.mode, proposal, instruction, docLevel(ctx.level)),
     schema: schema as z.ZodType<unknown>,
     name: `outline_${action}`,
     web: false,
     effort: "medium",
     signal,
   });
+  if (curriculum && action !== "restructure") {
+    const { sections = [], additions = [] } = data as Partial<Outline & OutlineGaps>;
+    for (const s of [...sections, ...additions]) {
+      if (s.kind) s.kind = kindFromWord(s.kind);
+      // A heading the document already has is given as it stands there, so it can be matched.
+      if (!markdown.includes(s.title)) s.title = retitled(s.title);
+    }
+  }
   return data;
 }
 

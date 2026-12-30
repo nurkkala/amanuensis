@@ -1,4 +1,4 @@
-import { DEFAULT_LEVEL, LEVEL_NAME, LEVELS, type Level } from "../../shared/curriculum";
+import { docLevel, levelName, levels, levelWord, plural, type Level } from "../../shared/curriculum";
 import { useEffect, useState } from "react";
 import { WRITING_MODES, type WritingMode } from "../../shared/schemas";
 import { api, type DocInfo } from "../lib/api";
@@ -90,12 +90,12 @@ function NewDoc({ close }: { close: (v: unknown) => void }) {
   const [title, setTitle] = useState("");
   const [mode, setMode] = useState<WritingMode>("technical");
   const [purpose, setPurpose] = useState("");
-  const [level, setLevel] = useState<Level>(DEFAULT_LEVEL);
+  const [level, setLevel] = useState<Level>(() => docLevel());
   const blurbs: Record<WritingMode, string> = {
     technical: "Docs, guides, API references: precision and consistent terms",
     scientific: "Papers, reports: calibrated claims, evidence, citations",
     engineering: "Specs and design docs: verifiable requirements, units",
-    curriculum: "Curricula, courses, units, lessons: outcomes, practice, assessment",
+    curriculum: `${levels().slice(0, 4).map((l) => plural(levelWord(l))).join(", ").replace(/^./, (c) => c.toUpperCase())}: outcomes, practice, assessment`,
     creative: "Fiction, essays: voice, imagery, rhythm",
     general: "Anything else",
   };
@@ -114,9 +114,9 @@ function NewDoc({ close }: { close: (v: unknown) => void }) {
         <div className="newdoc-level">
           <span className="field-label">This document is a</span>
           <div className="segmented" role="radiogroup" aria-label="Level">
-            {LEVELS.map((l) => (
+            {levels().map((l) => (
               <button key={l} role="radio" aria-checked={level === l} className={level === l ? "on" : ""} onClick={() => setLevel(l)}>
-                {LEVEL_NAME[l]}
+                {levelName(l)}
               </button>
             ))}
           </div>

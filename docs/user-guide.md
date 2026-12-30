@@ -480,17 +480,27 @@ The kind of writing changes what Amanuensis looks for. Switch it under the title
 
 ### Levels
 
-Curriculum material is a hierarchy: a **curriculum** has **courses**, a course has **units**, a unit has **lessons**, and a lesson has **topics**. You can skip levels you don't need.
+Curriculum material is a hierarchy: a **curriculum** has **courses**, a course has **units**, a unit has **lessons**, and a lesson has **topics**. You can skip levels you don't need, and [change the levels](#change-the-levels) to match how you work.
 
 One document can hold any part of it. Say which with **This is a…** under the title, or when you create the document.
 
 In the **Outline** tab, a label beside each section says what it is, such as **Unit 2** or **Lesson 3**. Click the label to change it; for a section without one, point at the row and click **＋**. The numbers follow the order of the sections. A label in red marks a part in the wrong place, such as a unit inside a lesson.
 
-Amanuensis labels the sections it proposes. Titles you've written like “Unit 2: Networking” or “Module 2: Networking” are recognized without a label. Labels are saved as Pandoc classes on the heading (`## Networking {.unit}`), and readers don't see them in exports.
+Amanuensis labels the sections it proposes. Titles you've written like “Unit 2: Networking” are recognized without a label. Labels are saved as Pandoc classes on the heading (`## Networking {.unit}`), and readers don't see them in exports.
+
+If headings use another word for a level, such as “Module 2: Networking” where your levels say Unit, the Outline tab points it out. **Change to Unit** changes the headings and the references to them in the text (“see Module 2”), and ⌘Z undoes it. If you'd rather keep “Module”, choose **Edit levels…** and rename the level, or **Leave it**.
+
+### Change the levels
+
+With a curriculum document open, go to **Settings → Curriculum levels**. You can rename, add, remove and reorder levels (from 2 to 8), and choose which one the learning outcomes belong to. **Reset** brings back the usual five.
+
+- The levels apply to all your curriculum documents, and Amanuensis uses your words for them in outlines, drafts and checks.
+- Renaming a level doesn't touch your files. A section labeled `{.unit}` keeps that label and shows the new name. If titles spell out the old name (“Unit 2: Networking”), the Outline tab offers to change them.
+- Sections whose level you remove keep their label in the file but show no level. Add the level again to bring them back.
 
 ### Learning outcomes
 
-Outcomes belong to lessons. A unit's or course's outcomes are those of its lessons, so you write each one once.
+Outcomes belong to lessons, unless you choose another level in Settings. A unit's or course's outcomes are those of its lessons, so you write each one once.
 
 **Learning outcomes** (`/outcomes`) drafts 2–5 measurable outcomes for the lesson the cursor is in (“By the end of this lesson, you will be able to…”) and puts them at its start.
 

@@ -312,7 +312,7 @@ function AlignmentView({ a }: { a: Alignment }) {
             {g.name && (
               <tr className="al-group">
                 <th colSpan={5}>
-                  <button className="link-btn" onClick={() => jumpTo(g.name)} title="Jump to this lesson">
+                  <button className="link-btn" onClick={() => jumpTo(g.name)} title="Jump there">
                     {g.name}
                   </button>
                 </th>

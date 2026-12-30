@@ -2,7 +2,7 @@
 // sync. A planned section is a heading with a hidden intent note and nothing else yet.
 import type { Editor, JSONContent } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
-import { assessmentOf, DEFAULT_LEVEL, isLevel, LEVEL_NAME, levelOf, LEVELS, PURPOSES, type Level } from "../../shared/curriculum";
+import { assessmentOf, betterWord, docLevel, isLevel, kindFromWord, kindWord, levelName, levelOf, levels, outcomesLevel, PURPOSES, topLevel, type Level } from "../../shared/curriculum";
 import type { Outline, OutlineAction, OutlineGaps, OutlineOp, PlannedSection, Restructure } from "../../shared/schemas";
 import { propose } from "./amanuensis";
 import { api } from "./api";
@@ -137,11 +137,55 @@ export function setKind(headingPos: number, kind: string) {
   const node = editor.state.doc.nodeAt(headingPos);
   if (node?.type.name !== "heading") return;
   const attrs = parseAttrs(node.attrs.pandocAttrs);
-  const classes = [...attrs.classes.filter((c) => !KIND_CLASSES.includes(c)), ...classesFor(kind)];
+  const classes = [...attrs.classes.filter((c) => !kindClasses().includes(c)), ...classesFor(kind)];
   editor.view.dispatch(editor.state.tr.setNodeAttribute(headingPos, "pandocAttrs", formatAttrs({ ...attrs, classes })));
 }
-const KIND_CLASSES: string[] = [...LEVELS, ...PURPOSES, "assessment"];
-const classesFor = (kind = ""): string[] => ((PURPOSES as readonly string[]).includes(kind) ? ["assessment", kind] : isLevel(kind) && kind !== "curriculum" ? [kind] : []);
+const kindClasses = (): string[] => [...levels(), ...PURPOSES, "assessment"];
+const classesFor = (kind = ""): string[] => ((PURPOSES as readonly string[]).includes(kind) ? ["assessment", kind] : isLevel(kind) && kind !== topLevel() ? [kind] : []);
+
+/** Titles that call a level by another word, such as "Module 1: Pods" where that's a unit. */
+export function otherWords(all: SectionInfo[]): { word: string; name: string; count: number }[] {
+  const found = new Map<string, { word: string; name: string; count: number }>();
+  for (const s of all) {
+    const b = s.assessment ? null : betterWord(s.title);
+    if (!b) continue;
+    const word = b.word[0].toUpperCase() + b.word.slice(1).toLowerCase();
+    const f = found.get(word) ?? { word, name: levelName(b.level), count: 0 };
+    found.set(word, { ...f, count: f.count + 1 });
+  }
+  return [...found.values()];
+}
+
+/** Use the level's own name in those titles, and where the text refers to them ("see Module 2"). One step to undo. */
+export function applyLevelName(word: string) {
+  const editor = ed();
+  const { tr } = editor.state;
+  const edits: { from: number; to: number; text: string }[] = [];
+  const renamed = new Map<string, string>(); // the parts' numbers, and the new name
+  const same = (w: string) => w.toLowerCase() === word.toLowerCase();
+  const number = String.raw`\s+(\d+(?:\.\d+)*|[ivxIVX]+|[a-zA-Z])(?![\p{L}\p{N}_])`;
+  editor.state.doc.forEach((node, pos) => {
+    if (node.type.name !== "heading" || kindsOf(node).assessment) return;
+    const b = betterWord(node.textContent);
+    if (!b || !same(b.word)) return;
+    const at = node.textContent.indexOf(b.word);
+    edits.push({ from: pos + 1 + at, to: pos + 1 + at + b.word.length, text: b.name });
+    const n = new RegExp(`^${number}`, "u").exec(node.textContent.slice(at + b.word.length))?.[1];
+    if (n) renamed.set(n.toLowerCase(), levelName(b.level));
+  });
+  editor.state.doc.descendants((node, pos, parent) => {
+    if (!node.isText || !node.text || parent?.type.spec.code || node.marks.some((m) => m.type.spec.code)) return;
+    for (const m of node.text.matchAll(new RegExp(`(?<![\\p{L}\\p{N}_])(${word})${number}`, "giu"))) {
+      const name = renamed.get(m[2].toLowerCase());
+      const from = pos + m.index;
+      if (!name || edits.some((e) => e.from === from)) continue;
+      edits.push({ from, to: from + m[1].length, text: m[1][0] === m[1][0].toUpperCase() ? name : name.toLowerCase() });
+    }
+  });
+  if (!edits.length) return;
+  for (const e of edits.sort((a, b) => b.from - a.from)) tr.insertText(e.text, e.from, e.to);
+  editor.view.dispatch(tr);
+}
 
 /** What each part is called, counted within the part above it: "Unit 2", "Lesson 3". */
 export function partNames(all: SectionInfo[]): Map<number, { name: string; misplaced: Level | null }> {
@@ -153,7 +197,7 @@ export function partNames(all: SectionInfo[]): Map<number, { name: string; mispl
     if (s.kind) {
       const n = (above.counts.get(s.kind) ?? 0) + 1;
       above.counts.set(s.kind, n);
-      out.set(s.pos, { name: `${LEVEL_NAME[s.kind]} ${n}`, misplaced: above.kind && LEVELS.indexOf(above.kind) >= LEVELS.indexOf(s.kind) ? above.kind : null });
+      out.set(s.pos, { name: `${levelName(s.kind)} ${n}`, misplaced: above.kind && levels().indexOf(above.kind) >= levels().indexOf(s.kind) ? above.kind : null });
     }
     open.push({ level: s.level, kind: s.kind, counts: new Map() });
   }
@@ -163,14 +207,14 @@ export function partNames(all: SectionInfo[]): Map<number, { name: string; mispl
 /** The part of the curriculum a position is in, or the document itself. */
 export function partAt(doc: PMNode, pos: number): { level: Level; section: SectionInfo | null } {
   const s = [...sections(doc)].reverse().find((x) => x.kind && x.pos <= pos && x.end >= pos);
-  return { level: s?.kind ?? app.get().meta.level ?? DEFAULT_LEVEL, section: s ?? null };
+  return { level: s?.kind ?? docLevel(app.get().meta.level), section: s ?? null };
 }
 
 const items = (list: PMNode) => list.children.map((li) => li.firstChild?.textContent.trim() ?? "").filter(Boolean);
 
-/** The lesson a position is in (or that holds its topic), if the document has lessons. */
+/** The lesson a position is in (or that holds its topic), if the document has lessons. "Lesson" is whichever level has the outcomes. */
 export function lessonAt(doc: PMNode, pos: number): SectionInfo | undefined {
-  return [...sections(doc)].reverse().find((s) => s.kind === "lesson" && s.pos <= pos && s.end >= pos);
+  return [...sections(doc)].reverse().find((s) => s.kind === outcomesLevel() && s.pos <= pos && s.end >= pos);
 }
 
 /**
@@ -313,7 +357,7 @@ export async function reviseProposal(instruction: string, items: PlannedSection[
   const c = (ctl = new AbortController());
   const requests = [...(plan.requests ?? []), instruction.trim()];
   outlineStore.set({ plan: { ...plan, revising: true, reviseError: undefined, requests } });
-  const proposal = items.map((i) => `${"#".repeat(Math.max(1, i.level))} ${i.title}${i.kind && i.kind !== "none" ? ` [${i.kind}]` : ""}${i.intent ? ` — ${i.intent}` : ""}`).join("\n");
+  const proposal = items.map((i) => `${"#".repeat(Math.max(1, i.level))} ${i.title}${i.kind && i.kind !== "none" ? ` [${kindWord(i.kind)}]` : ""}${i.intent ? ` — ${i.intent}` : ""}`).join("\n");
   bumpActivity("researching", 1);
   try {
     const data = await api.outline<Outline>(docContext(), "revise", ed().getMarkdown(), app.get().meta.purpose, plan.targetTitle ?? "", c.signal, { proposal, instruction });
@@ -373,7 +417,7 @@ export function applyOp(op: OutlineOp): string | null {
       const after = op.after ? need(op.after) : null;
       if (op.after && !after) return `Couldn't find “${op.after}”.`;
       const at = after ? after.end : ed().state.doc.content.size;
-      insertSections(at, [{ level: op.level ?? after?.level ?? 2, title: op.title, intent: op.intent ?? "", kind: op.kind }]);
+      insertSections(at, [{ level: op.level ?? after?.level ?? 2, title: op.title, intent: op.intent ?? "", kind: kindFromWord(op.kind ?? "") }]);
       return null;
     }
     case "move": {
@@ -397,7 +441,7 @@ export function applyOp(op: OutlineOp): string | null {
     case "split": {
       const s = need(op.section);
       if (!s) return `Couldn't find “${op.section}”.`;
-      insertSections(s.end, op.into.map((x) => ({ level: s.level + 1, title: x.title, intent: x.intent ?? "", kind: x.kind })));
+      insertSections(s.end, op.into.map((x) => ({ level: s.level + 1, title: x.title, intent: x.intent ?? "", kind: kindFromWord(x.kind ?? "") })));
       return null;
     }
     case "delete": {

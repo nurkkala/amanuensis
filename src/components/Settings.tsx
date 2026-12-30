@@ -1,9 +1,11 @@
+import { DEFAULT_HIERARCHY, hierarchyProblem, withLastingIds } from "../../shared/curriculum";
 import { useEffect, useState } from "react";
 import type { BackendConfig, BackendKind, BackendStatus, Role, Settings } from "../../shared/schemas";
 import { api } from "../lib/api";
 import { app, reportError, toast } from "../lib/app";
 import { backendName } from "../lib/models";
 import { uid, useStore } from "../lib/store";
+import { LevelsSection } from "./Levels";
 import { DialogBox, Icon, Spinner } from "./common";
 import { ModelField } from "./ModelField";
 import { openStyleGuide } from "./StyleGuide";
@@ -26,6 +28,8 @@ const ROLE_INFO: Record<Role, { name: string; blurb: string }> = {
 export function SettingsDialog() {
   const open = useStore(app, (s) => s.settingsOpen);
   const saved = useStore(app, (s) => s.settings);
+  // Levels are for curriculum material, so they show while a document of that kind is open.
+  const curriculum = useStore(app, (s) => !!s.docId && s.meta.mode === "curriculum");
   const [draft, setDraft] = useState<Settings | null>(null);
   const [statuses, setStatuses] = useState<Record<string, BackendStatus | "testing">>({});
 
@@ -64,8 +68,10 @@ export function SettingsDialog() {
   };
   const remove = (id: string) => setDraft({ ...draft, backends: draft.backends.filter((b) => b.id !== id) });
   const save = async () => {
+    const problem = draft.curriculum && hierarchyProblem(draft.curriculum);
+    if (problem) return toast(problem);
     try {
-      const next = await api.saveSettings(draft);
+      const next = await api.saveSettings({ ...draft, curriculum: draft.curriculum && withLastingIds(draft.curriculum) });
       app.set({ settings: next, settingsOpen: false });
       toast("Settings saved");
     } catch (err) {
@@ -209,6 +215,8 @@ export function SettingsDialog() {
                 ))}
             </div>
           </section>
+
+          {curriculum && <LevelsSection value={draft.curriculum ?? DEFAULT_HIERARCHY} onChange={(h) => setDraft({ ...draft, curriculum: h })} />}
 
           <section>
             <h3>Style guide</h3>
