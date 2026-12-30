@@ -120,7 +120,7 @@ export function Outcomes({ id, text, desk, run, send, close,heading,outcome }: W
     return (
       <details key={e.chapter.id + ":" + e.heading} className="out-source">
         <summary>
-          {e.chapter.title} · {e.section}
+          {e.role && <span className="kind-chip" data-section-tone={e.tone}>{e.role}</span>} {e.chapter.title} · {e.section}
         </summary>
         <pre>{e.text}</pre>
         {e.chapter.id === id && (
@@ -353,7 +353,7 @@ export function Outcomes({ id, text, desk, run, send, close,heading,outcome }: W
                 />
                 {preview && (
                   <pre>
-                    {preview.chapter.title} · {preview.section}
+                    {preview.role && <span className="kind-chip" data-section-tone={preview.tone}>{preview.role}</span>} {preview.chapter.title} · {preview.section}
                     {"\n"}
                     {preview.text}
                   </pre>

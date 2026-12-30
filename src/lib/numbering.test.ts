@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
 import { DEFAULT_HIERARCHY, levelLetters, partLevels, setHierarchy } from "../../shared/curriculum";
+import { roleAttributes } from "../../shared/sectionRoles";
+import { formatAttrs, parseAttrs } from "./pandoc";
+import { edition } from "./production";
 import { buildIndex } from "../editor/crossrefs";
 import { open } from "../editor/markdown/testing";
 import { picked, pickedSection, pickSection } from "../editor/picks";
@@ -18,14 +21,29 @@ const parts = (curriculum: boolean, level = "course") => partLevels({ mode: curr
 const numbers = (md: string, curriculum = false, level?: string) => [...numberHeadings(open(md).state.doc, parts(curriculum, level)).values()].map(tight);
 
 describe("section numbers", () => {
+  it("keeps custom roles out of the counters and restores heading metadata", () => {
+    const attrs = parseAttrs('{#start .optional lang=en}');
+    const custom = roleAttributes(attrs, "Before class");
+    const md = "# Arrival " + formatAttrs(custom) + "\n\n# First\n";
+    expect(numbers(md)).toEqual(["Before class", "1"]);
+    expect(numbers(md, true)).toEqual(["Before class", "Unit 1"]);
+    expect(roleAttributes(custom, "")).toEqual(attrs);
+  });
+  it("hides an instructor section and its children from students", () => {
+    const attrs = roleAttributes(parseAttrs("{#answers}"), "Instructor Note");
+    const md = "# Guide " + formatAttrs(attrs) + "\n\n## Key\n\nSecret.\n\n# First\n\nVisible.";
+    expect(edition(md, "Student")).not.toContain("Secret.");
+    expect(edition(md, "Student")).toContain("Visible.");
+    expect(edition(md, "Instructor")).toContain("Secret.");
+  });
   it("are those an export gives", () => {
     const md = "## A\n\n### B\n\n### C\n\n#### D\n\n## E {-}\n\n## F\n\n#### G\n";
-    expect(numbers(md)).toEqual(["1", "1·1", "1·2", "1·2·1", "§", "2", "2·0·1"]);
-    expect(buildIndex(open(md).state.doc, true).targets.map((t) => t.number?.replaceAll(".", "·") ?? "§")).toEqual(numbers(md));
+    expect(numbers(md)).toEqual(["1", "1·1", "1·2", "1·2·1", "Section", "2", "2·0·1"]);
+    expect(buildIndex(open(md).state.doc, true).targets.map((t) => t.number?.replaceAll(".", "·") ?? "Section")).toEqual(numbers(md));
   });
   it("name the level in curriculum material, with separate activity counters", () => {
     const md = "## Overview\n\n## Unit 1: A\n\n### Goals\n\n### L {.lesson}\n\n#### T\n\n##### Deeper\n\n#### Quiz {.assessment .formative}\n\n### M {.unit}\n\n## Unlisted {-}\n\n#### Under it\n";
-    expect(numbers(md, true)).toEqual(["Unit 1", "Unit 2", "U2·Lesson 1", "U2·Lesson 2", "U2·L2·Topic 1", "U2·L2·T1·1", "U2 L2 Form 1", "U2·Lesson 3", "§", "Unit 3"]);
+    expect(numbers(md, true)).toEqual(["Unit 1", "Unit 2", "U2·Lesson 1", "U2·Lesson 2", "U2·L2·Topic 1", "U2·L2·T1·1", "U2 L2 Form 1", "U2·Lesson 3", "Section", "Unit 3"]);
     expect(numbers("## A\n\n### B\n\n#### C\n", true, "unit")).toEqual(["Lesson 1", "L1·Topic 1", "L1·T1·1"]);
     expect(numbers("# A\n\n## B\n\n### C\n", true, "curriculum")).toEqual(["Course 1", "C1·Unit 1", "C1·U1·Lesson 1"]);
   });

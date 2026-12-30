@@ -1,3 +1,4 @@
+import {rolePrefix, validRole} from "../../shared/sectionRoles.js";
 // Works on Pandoc's JSON document tree, between reading and writing: the one place where
 // everything in the document is checked before anything is made from it.
 import type { ExportWarning } from "../../shared/export.js";
@@ -58,7 +59,7 @@ function safeAttr([id, classes, keys]: Attr): Attr {
   return [
     id,
     classes.filter((c) => /^[\w.+#-]+$/.test(c)),
-    keys.filter(([k, v]) => ((k === "width" || k === "height") && SIZE.test(v)) || (k === "startFrom" && /^\d+$/.test(v)) || (k === "lang" && /^[\w-]+$/.test(v)) || (k === "dir" && /^(rtl|ltr)$/.test(v)) || k === "custom-style"),
+    keys.filter(([k, v]) => ((k === "width" || k === "height") && SIZE.test(v)) || (k === "startFrom" && /^\d+$/.test(v)) || (k === "lang" && /^[\w-]+$/.test(v)) || (k === "dir" && /^(rtl|ltr)$/.test(v)) || k === "custom-style" || (k === "section-role" && validRole.test(v))),
   ];
 }
 
@@ -154,10 +155,15 @@ export function promoteHeadings(blocks: Block[]): Block[] {
 }
 
 /** "Lesson 1.2: " in front of each heading that stands for a level, unless its title says so already. Links to it still work. */
-export function nameParts(blocks: Block[], parts: Level[]): Block[] {
+export function nameParts(blocks: Block[], parts: Level[] | null): Block[] {
   const heads = blocks.filter((b) => b.t === "Header");
-  const numbers = numberParts(heads.map((h) => ({ level: h.c[0],classes:h.c[1][1],title:plainText(h.c[2]), unnumbered: h.c[1][1].includes("unnumbered") })), parts);
-  const prefix = new Map(heads.map((h, i) => [h, !numbers[i]?.activity && withoutPrefix(plainText(h.c[2])) ? "" : partPrefix(numbers[i]).trim()]));
+  const numbers = parts ? numberParts(heads.map((h) => ({ level: h.c[0],classes:h.c[1][1],title:plainText(h.c[2]), unnumbered: h.c[1][1].includes("unnumbered") })), parts) : [];
+  const prefix = new Map(heads.map((h, i) => {
+    const title = plainText(h.c[2]);
+    const [,classes,kv] = h.c[1] as Attr;
+    const role = rolePrefix({classes,kv}, title);
+    return [h, role.trim() || (!numbers[i]?.activity && withoutPrefix(title) ? "" : partPrefix(numbers[i]).trim())];
+  }));
   return blocks.map((b) => (prefix.get(b) ? { t: "Header", c: [b.c[0], b.c[1], [...prefix.get(b)!.split(" ").flatMap((w) => [{ t: "Str", c: w }, { t: "Space" }]), ...b.c[2]]] } : b));
 }
 

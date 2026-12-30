@@ -1,3 +1,4 @@
+import {rolePrefix} from "../../shared/sectionRoles.js";
 // From a saved document to a finished file.
 //
 //   1. Pandoc reads the Markdown, sandboxed, into its document tree (JSON).
@@ -273,7 +274,7 @@ export async function exportDocument(job: ExportJob): Promise<Exported> {
 
   const dir = await mkdtemp(path.join(os.tmpdir(), "amanuensis-export-"));
   try {
-    if (opts.format === "markdown") return { ...(await exportMarkdown(job, body, parts, named, warnings)), warnings: tidyWarnings(warnings) };
+    if (opts.format === "markdown") return { ...(await exportMarkdown(job, body, levels && !parts ? false : parts, named, warnings)), warnings: tidyWarnings(warnings) };
 
     const engine = opts.format === "pdf" ? choosePdfEngine(opts.engine, findEngines()) : null;
     if (opts.format === "pdf" && !engine) throw new Error("Making a PDF needs one of these installed: Google Chrome, Microsoft Edge, Typst, or a LaTeX system such as Tectonic. Install one and try again, or export to Word and save as PDF from there.");
@@ -292,7 +293,7 @@ export async function exportDocument(job: ExportJob): Promise<Exported> {
     const safe = makeSafe(JSON.parse(read.stdout.toString()) as PandocDoc, opts.notes);
     warnings.push(...safe.warnings);
     const whole = promoteHeadings(safe.doc.blocks);
-    const blocks = parts ? nameParts(whole, parts) : whole;
+    const blocks = levels && !parts ? whole : nameParts(whole, parts);
     if (blocks.length === 0) warnings.push({ kind: "other", message: "The document is empty." });
 
     const write = async (target: Target, pdf: boolean, browser = target === "html") => {
@@ -384,9 +385,9 @@ async function makePdf(engine: PdfEngine, input: string, dir: string, signal?: A
 
 /** The document itself, with its images beside it when it has any. */
 /** The same as nameParts, in the Markdown itself. */
-export function nameHeadings(body: string, parts: Level[]): string {
+export function nameHeadings(body: string, parts: Level[] | null): string {
   const lines = body.split("\n");
-  const heads: { classes:string[];line: number; level: number; unnumbered: boolean; title: string; at: number }[] = [];
+  const heads: { kv:[string,string][]; classes:string[];line: number; level: number; unnumbered: boolean; title: string; at: number }[] = [];
   let fence = "";
   let comment = false;
   lines.forEach((l, line) => {
@@ -399,18 +400,23 @@ export function nameHeadings(body: string, parts: Level[]): string {
     const inside = comment;
     comment = l.lastIndexOf("<!--") > l.lastIndexOf("-->") || (comment && !l.includes("-->"));
     const m = inside ? null : /^( {0,3}(#{1,6})[ \t]+)(\S.*)$/.exec(l);
-    if (m) heads.push({ classes:parseAttrs(m[3].match(/\{[^{}]*\}\s*#*\s*$/)?.[0].replace(/\s*#*\s*$/,"")).classes,line, level: m[2].length, unnumbered: /\{(?:[^{}]*\s)?(?:-|\.unnumbered)(?:\s[^{}]*)?\}\s*#*\s*$/.test(m[3]), title: m[3], at: m[1].length });
+    if (m) {
+      const attrs = parseAttrs(m[3].match(/\{[^{}]*\}\s*#*\s*$/)?.[0].replace(/\s*#*\s*$/,""));
+      heads.push({ ...attrs, line, level: m[2].length, unnumbered: attrs.classes.includes("unnumbered"), title: m[3], at: m[1].length });
+    }
   });
-  numberParts(heads, parts).forEach((n, i) => {
-    const h = heads[i];
-    if (n?.activity||!withoutPrefix(h.title)) lines[h.line] = lines[h.line].slice(0, h.at) + partPrefix(n) + h.title;
+  const numbers = parts ? numberParts(heads, parts) : [];
+  heads.forEach((h,i) => {
+    const n = numbers[i];
+    const prefix = rolePrefix(h,h.title) || (n?.activity || !withoutPrefix(h.title) ? partPrefix(n) : "");
+    if (prefix) lines[h.line] = lines[h.line].slice(0, h.at) + prefix + h.title;
   });
   return lines.join("\n");
 }
 
-async function exportMarkdown(job: ExportJob, body: string, parts: Level[] | null, named: (ext: string) => string, warnings: ExportWarning[]): Promise<Omit<Exported, "warnings">> {
+async function exportMarkdown(job: ExportJob, body: string, parts: Level[] | null | false, named: (ext: string) => string, warnings: ExportWarning[]): Promise<Omit<Exported, "warnings">> {
   const front = job.markdown.slice(0, job.markdown.length - body.length);
-  const text = parts ? nameHeadings(body, parts) : body;
+  const text = parts === false ? body : nameHeadings(body, parts);
   const markdown = front + (job.options.notes ? text : stripNotes(text));
   const files = new Map<string, Buffer>();
   for (const m of body.matchAll(/!\[[^\]]*\]\(\s*<?(assets\/[^)\s>]+)/g)) {

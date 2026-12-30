@@ -56,7 +56,7 @@ function CrossRefPicker({ targets, close }: { targets: Target[]; close: (v: unkn
           <div key={`${t.kind}:${t.pos}`}>
             {t.kind !== shown[i - 1]?.kind && <div className="xref-group">{KIND_NAME[t.kind][1]}</div>}
             <button className={`ref-item ${i === at ? "on" : ""}`} onClick={() => close(t)}>
-              <span className="xref-name">{t.kind === "sec" && t.number === null ? "§" : targetName(t)}</span>
+              <span className="xref-name">{t.kind === "sec" && t.number === null ? "Section" : targetName(t)}</span>
               <span className="xref-title">
                 {t.kind === "eq" ? <MathPreview latex={t.title} display={false} /> : t.title ? <span dangerouslySetInnerHTML={{ __html: captionHtml(t.title) }} /> : <span className="muted">No caption yet</span>}
               </span>

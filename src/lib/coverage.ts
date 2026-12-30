@@ -1,3 +1,4 @@
+import { sectionRole, sectionTone } from "../../shared/sectionRoles";
 import { marked, type Tokens } from "marked";
 import { assessmentOf, levelOf, outcomesLevel } from "../../shared/curriculum";
 import { stages, type Stage, type OutcomeLink } from "../../shared/workshop";
@@ -20,10 +21,12 @@ export function chapterFromMarkdown(d: { id: string; markdown: string; order: nu
   const { body, data } = readFrontMatter(markdown);
   return { id: d.id, order: d.order, body, title: String(data.title || d.id), audience: String(data.audience ?? ""), problem };
 }
-type Location = { lessonId?: string; sectionId?: string; chapter: Chapter; lesson: string; section: string; heading: number };
+type Location = { role?: string; tone?: string; lessonId?: string; sectionId?: string; chapter: Chapter; lesson: string; section: string; heading: number };
 export type Outcome = Location & { text: string };
 export type Evidence = Location & { stage: Stage | null; text: string; stamp: string };
 type Heading = {
+  role: string;
+  tone: string;
   id: string;
   title: string;
   depth: number;
@@ -34,12 +37,15 @@ type Heading = {
 };
 function headingOf(token: Tokens.Heading, heading: number): Heading {
   const { text, attrs } = headingAttrs(token.text);
-  const { classes, id } = parseAttrs(attrs);
+  const parsed = parseAttrs(attrs);
+  const { classes, id } = parsed;
   const purpose = assessmentOf(classes);
   const practice =
     classes.some((c) => ["practice", "exercise", "lab"].includes(c)) ||
     /^(?:lab|exercises?|practice|activity|worked practice)\b/i.test(text);
   return {
+    role: sectionRole(parsed),
+    tone: sectionTone(parsed),
     title: text,
     id,
     depth: token.depth,
@@ -72,6 +78,8 @@ export function extract(chapter: Chapter) {
     const lesson = stack.findLast((h) => h.kind === outcomesLevel());
     return {
       chapter,
+      role: stack.at(-1)?.role,
+      tone: stack.at(-1)?.tone,
       lessonId: lesson?.id || undefined,
       sectionId: stack.at(-1)?.id || undefined,
       heading,

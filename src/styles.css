@@ -3078,3 +3078,12 @@ button.kind-chip:hover {
 .computed-value { color: var(--accent); border-bottom: 1px dotted currentColor; }
 .computed-value::after { content: " = " attr(data-value); font-weight: 600; }
 .computed-value.invalid { color: var(--v-disputed); }
+
+.section-role-menu, .section-role-menu label { display: grid; gap: 0.65rem; }
+.section-role-menu .dialog-actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
+[data-section-tone="structure"] { --accent: light-dark(#26548b, #94bef8); }
+[data-section-tone="supplement"] { --accent: light-dark(#505861, #c1cad5); }
+[data-section-tone="instructor"] { --accent: light-dark(#7436a0, #d6aaff); }
+[data-section-tone="practice"] { --accent: light-dark(#17623e, #85dbab); }
+[data-section-tone="assessment"] { --accent: light-dark(#854900, #ffc465); }
+:is(.section-pill, .kind-chip)[data-section-tone] { --accent-ink: light-dark(white, #14171d); }

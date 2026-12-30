@@ -365,3 +365,19 @@ describe("activity numbering",()=>{
  for(const label of expected)expect(output).toContain(label);
  });
 });
+
+describe("section roles", () => {
+  const body = '# Read this {#start .unnumbered section-role="Before class"}\n\n## First {.unit}\n\n### Notes {.instructor .unnumbered}';
+  it("labels supplementary material without advancing the unit counter", () => {
+    const result = nameHeadings(body, ["unit", "lesson"]);
+    expect(result).toContain("# Before class: Read this");
+    expect(result).toContain("## Unit 1: First");
+    expect(result).toContain("### Instructor Note: Notes");
+  });
+  it.skipIf(!pandoc || pandoc.tooOld)("retains roles through Pandoc HTML export", async () => {
+    const result = (await text("---\nmode: curriculum\ncurriculum-level: course\n---\n\n"+body)).replace(/<[^>]*>/g,"").replace(/\s+/g," ");
+    expect(result).toContain("Before class: Read this");
+    expect(result).toContain("Unit 1: First");
+    expect(result).toContain("Instructor Note: Notes");
+  });
+});

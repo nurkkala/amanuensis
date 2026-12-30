@@ -12,7 +12,7 @@ import type { DocReview } from "../../shared/schemas";
 import type { Desk } from "../../shared/workshop";
 import { DiffView } from "./DiffView";
 
-const name = (p: Step) => p.chapter.title + " · " + p.section;
+const name = (p: Step) => p.chapter.title + " · " + (p.role ? p.role + " · " : "") + p.section;
 const material = (p?: Step) => (p ? [...p.outcomes, p.text].filter(Boolean).join("\n\n") : "");
 function Passage({ step, id, close, text }: Pick<WorkshopProps, "id" | "close" | "text"> & { step: Step }) {
   function jump() {
@@ -29,7 +29,7 @@ function Passage({ step, id, close, text }: Pick<WorkshopProps, "id" | "close" |
   }
   return (
     <details className="out-source">
-      <summary>{name(step)}</summary>
+      <summary>{step.role && <span className="kind-chip" data-section-tone={step.tone}>{step.role}</span>} {step.chapter.title} · {step.section}</summary>
       <pre>{material(step) || "Outline heading only"}</pre>
       {step.chapter.id === id && (
         <button className="btn btn-small" onClick={jump}>

@@ -440,7 +440,7 @@ The outline is simply your document's headings. A section you've planned but not
 
 ### Section numbers
 
-Every heading starts with a label that has its number: **1**, **1·1**, **1·1·1** and so on. The numbers follow the headings, so they change when you add, move or remove a section.
+Each heading has a label showing its number or role. The numbers follow the headings, so they change when you add, move or remove a section.
 
 In curriculum material the label names the part: **Unit 2**, **U2·Lesson 1** for that unit's first lesson, and **U2·L1·Topic 3** for that lesson's third topic. The name comes from how deep the heading is, whatever its title says, so every heading right under a unit is a lesson. Headings below your last level get a number alone. If two of your [levels](#change-the-levels) start with the same letter, the short form uses as many letters as it needs to tell them apart.
 
@@ -450,7 +450,11 @@ In curriculum material the label names the part: **Unit 2**, **U2·Lesson 1** fo
 
 **Numbers you keep in titles**, such as “Lesson 1.3: Volumes” or “2.4 Methods”, are checked against the outline. If one doesn't match where its section is, for instance after you've moved it, the Outline tab offers **Fix the numbers**. That corrects the titles and the references to them in the text, and ⌘Z undoes it. “Lesson 2” in the second unit is fine if lessons are counted within each unit, or straight through from first to last.
 
-The labels aren't in your file. When you [export](#exporting) curriculum material, each heading gets its name and number (“Lesson 2.1: Volumes”). For other documents, turn on **Numbered sections** in the export. A heading marked `{-}` has no number and shows **§**.
+**Right-click a heading or its label** in the editor, or right-click the label in the outline. With the cursor in a heading, you can also press **Shift+F10**. Choose a role and click **Apply role**. Prologue, Preface, Introduction, Orientation, Appendix, Reference and custom roles all stay outside the numbering sequence. **Section** is the fallback for a plain unnumbered heading. Choose **Automatic numbering** to return a heading to the sequence.
+
+In the sample course, **Prologue** and **Orientation** introduce the gallery before **Unit 1**. Numbered sections use blue, supplementary material gray, instructor notes purple, practice green and assessments amber. Hover over a label for its meaning. **Instructor Note** also excludes the heading and its subsections from student editions. Changing that role can make material visible to students.
+
+The editor saves roles in Markdown, for example `## Getting ready {.unnumbered section-role=Orientation}`. Numbers are calculated. [Curriculum exports](#exporting) include role names alongside the numbered headings when **Names and numbers of parts** is enabled. For other documents, turn on **Numbered sections** to include section numbers.
 
 ### The Outline tab
 

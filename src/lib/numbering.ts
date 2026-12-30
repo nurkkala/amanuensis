@@ -2,10 +2,11 @@
 import type { Node as PMNode } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
 import { assessmentOf, isLevel, levelLetters, levelName, levelOf, numberParts, titleWords, withoutPrefix, type Level, type PartNumber } from "../../shared/curriculum";
+import { sectionRole } from "../../shared/sectionRoles";
 import { formatAttrs, parseAttrs } from "./pandoc";
 
 /** What a heading shows when it has no number of its own. */
-export const PLAIN = "§";
+export const PLAIN = "Section";
 /** Between the parts of a label, with a thin space on each side. */
 const DOT = "\u2009·\u2009";
 
@@ -22,33 +23,37 @@ export function numberHeadings(doc: PMNode, parts: Level[] | null): Map<number, 
     if (!n.level) return above ? above + DOT + own : String(own);
     return `${above && above + DOT}${levelName(n.level)} ${own}`;
   };
-  return new Map(numberParts(heads, parts).map((n, i) => [heads[i].pos, label(n)]));
+  return new Map(numberParts(heads, parts).map((n, i) => [heads[i].pos, heads[i].role || label(n)]));
 }
 
 /** The numbers alone, such as 1.2. */
 function plainNumbers(doc: PMNode, parts: Level[] | null): Map<number, string> {
   const heads = headings(doc);
-  return parts ? new Map(numberParts(heads, parts).map((n, i) => [heads[i].pos, n?.activity?"":n?.path.join(".") ?? ""])) : byLevel(heads);
+  return parts ? new Map(numberParts(heads, parts).map((n, i) => [heads[i].pos, n?.activity?"":n?.path.join(".") ?? ""])) : byLevel(heads, false);
 }
 
 function headings(doc: PMNode): Head[] {
   const heads: Head[] = [];
   doc.forEach((node, pos) => {
-    if (node.type.name === "heading") heads.push({ pos, classes:parseAttrs(node.attrs.pandocAttrs).classes,title:node.textContent,level: node.attrs.level as number, unnumbered: parseAttrs(node.attrs.pandocAttrs).classes.includes("unnumbered") });
+    if (node.type.name === "heading") {
+      const attrs = parseAttrs(node.attrs.pandocAttrs);
+      const role = sectionRole(attrs);
+      heads.push({ pos, classes:attrs.classes, title:node.textContent, level: node.attrs.level as number, unnumbered: !!role, role });
+    }
   });
   return heads;
 }
 
-type Head = { classes:string[];title:string;pos: number; level: number; unnumbered: boolean };
+type Head = { role:string; classes:string[];title:string;pos: number; level: number; unnumbered: boolean };
 
 /** As an export numbers its sections (see buildIndex in editor/crossrefs.ts). */
-function byLevel(heads: Head[]) {
+function byLevel(heads: Head[], roles = true) {
   const out = new Map<number, string>();
   const top = Math.min(...heads.map((h) => h.level));
   const counters: number[] = [];
   for (const h of heads) {
     if (h.unnumbered) {
-      out.set(h.pos, PLAIN);
+      out.set(h.pos, roles ? h.role : "");
       continue;
     }
     const depth = h.level - top + 1;

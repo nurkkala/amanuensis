@@ -1,3 +1,5 @@
+import { rolePrefix } from "../../shared/sectionRoles";
+import { parseAttrs } from "./pandoc";
 export type Chapter = { id?:string; title: string; order: number; body: string };
 export function analyze(chapters: Chapter[]) {
   const rows = chapters
@@ -8,13 +10,15 @@ export function analyze(chapters: Chapter[]) {
       let index=-1;
       return clean.split(/(?=^#{1,6} )/m).map((section) => {
         const heading = section.match(/^#+ (.+)/);
+        const attrs = parseAttrs(heading?.[1].match(/\{[^{}]*\}$/)?.[0]);
+        const title = heading?.[1].replace(/\s*\{[^{}]*\}$/, "") || "Opening";
         const text = section.slice(heading?.[0].length ?? 0).trim();
         const words = text.match(/[\p{L}\d]+/gu) ?? [];
         const sentences = Math.max(1, text.split(/[.!?]+(?:\s|$)/).filter((s) => s.trim()).length);
         return {
           id:chapter.id,heading:heading?++index:index,
           chapter: chapter.title,
-          title: heading?.[1].replace(/\s*\{[^{}]*\}$/, "") || "Opening",
+          title: rolePrefix(attrs, title) + title,
           text,
           words: words.length,
           mean: Math.round(words.length / sentences),

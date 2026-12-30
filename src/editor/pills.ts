@@ -3,8 +3,10 @@ import { Extension, type Editor } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
-import { describePart,type Level } from "../../shared/curriculum";
+import { describePart, type Level } from "../../shared/curriculum";
 import { numberHeadings } from "../lib/numbering";
+import { sectionHint, sectionTone } from "../../shared/sectionRoles";
+import { parseAttrs, type PandocAttrs } from "../lib/pandoc";
 import { pickSection } from "./picks";
 
 const key = new PluginKey<DecorationSet>("amanuensis-pills");
@@ -16,32 +18,54 @@ export function refreshPills(editor: Editor, levels: Level[] | null) {
   if (!editor.isDestroyed) editor.view.dispatch(editor.state.tr.setMeta(key, true).setMeta("addToHistory", false));
 }
 
-function pill(editor: Editor, label: string) {
+function pill(editor: Editor, label: string, attrs: PandocAttrs) {
   return (_view: unknown, getPos: () => number | undefined) => {
     const b = document.createElement("button");
     b.type = "button";
     b.tabIndex = -1;
     b.className = "section-pill";
     b.appendChild(document.createElement("span")).textContent = label;
-    b.title = "Click to select this whole section\n⇧-click to select up to here\n⌘-click to add or remove it";
+    b.dataset.sectionTone = sectionTone(attrs);
+    b.title =
+      sectionHint(describePart(label), attrs) +
+      "\nRight-click to change the heading role\nClick to select this whole section\n⇧-click to select up to here\n⌘-click to add or remove it";
     b.setAttribute("aria-label", `Select section ${describePart(label)}`);
     b.contentEditable = "false";
     b.addEventListener("mousedown", (e) => e.preventDefault());
     b.addEventListener("click", (e) => {
       const at = getPos();
-      if (at !== undefined) pickSection(editor, editor.state.doc.resolve(at).before(1), { shift: e.shiftKey, add: e.metaKey || e.ctrlKey });
+      if (at !== undefined)
+        pickSection(editor, editor.state.doc.resolve(at).before(1), { shift: e.shiftKey, add: e.metaKey || e.ctrlKey });
     });
     return b;
   };
 }
 
 function decorate(editor: Editor, doc: PMNode) {
-  const pills = [...numberHeadings(doc, parts)].map(([pos, label]) => Decoration.widget(pos + 1, pill(editor, label), { side: -1, key: `pill:${label}`, ignoreSelection: true }));
+  const pills = [...numberHeadings(doc, parts)].map(([pos, label]) => {
+    const raw = doc.nodeAt(pos)!.attrs.pandocAttrs;
+    return Decoration.widget(pos + 1, pill(editor, label, parseAttrs(raw)), {
+      side: -1,
+      key: JSON.stringify([label, raw]),
+      ignoreSelection: true,
+    });
+  });
   return DecorationSet.create(doc, pills);
 }
 
 export const Pills = Extension.create({
   name: "pills",
+  addKeyboardShortcuts() {
+    return {
+      "Shift-F10": () => {
+        const { $from } = this.editor.state.selection;
+        if ($from.parent.type.name !== "heading") return false;
+        const pos = $from.before();
+        void import("../components/SectionRole").then((m) => m.editSectionRole(this.editor, pos));
+        return true;
+      },
+    };
+  },
   addProseMirrorPlugins() {
     const { editor } = this;
     return [
@@ -51,7 +75,20 @@ export const Pills = Extension.create({
           init: (_config, state) => decorate(editor, state.doc),
           apply: (tr, prev, _old, state) => (tr.docChanged || tr.getMeta(key) ? decorate(editor, state.doc) : prev),
         },
-        props: { decorations: (state) => key.getState(state) },
+        props: {
+          decorations: (state) => key.getState(state),
+          handleDOMEvents: {
+            contextmenu(view, event) {
+              const heading = event.target instanceof Element && event.target.closest("h1,h2,h3,h4,h5,h6");
+              if (!heading || !view.editable) return false;
+              const pos = view.posAtDOM(heading, 0) - 1;
+              if (view.state.doc.nodeAt(pos)?.type.name !== "heading") return false;
+              event.preventDefault();
+              void import("../components/SectionRole").then((m) => m.editSectionRole(editor, pos));
+              return true;
+            },
+          },
+        },
       }),
     ];
   },

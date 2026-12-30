@@ -36,13 +36,13 @@ references:
     URL: https://www.sqlite.org/lang_transaction.html
 ---
 
-# Two prints called Low Tide {#opening .unnumbered}
+# Two prints called Low Tide {#opening .unnumbered section-role=Prologue}
 
 The courier is at the door. The packing slip says **Low Tide, Sam Lee**. Two prints match. They have different makers. One goes to the spring exhibition. If you send the wrong one, a perfectly spelled shipping label will document your mistake.
 
 You are the registrar for Night Window, a small print gallery. Your job is to replace the gallery spreadsheet with a database that can tell the prints apart, remember where each appeared and reject impossible bookings. The gallery, people and records in this course are fictional.
 
-## Field kit {#kit .unnumbered}
+## Field kit {#kit .unnumbered section-role=Orientation}
 
 Plan on seven one-hour lessons and a two-hour design project. The timetable totals {{totalHours}} hours. Work alone or in pairs. Switch keyboard and reviewer roles halfway through each lab. Each lesson contributes one artifact to your design portfolio.
 
@@ -805,7 +805,7 @@ Use `instructor/loan.sql` from the source repository for the reference build. Th
 
 Award the design points equally across endpoints, keys, relationship labels and the repeat-visit explanation. Award two build points per stated integrity rule. Award two evidence points for the fixtures, three for failures, two for rollback and one for the integrity check. Award three report points for correct counts, two for filter reasoning and one for the limitation and proposal.
 
-## Desk reference {#reference .unnumbered}
+## Desk reference {#reference .unnumbered section-role=Reference}
 
 To rebuild, use a new empty file and run `gallery.sql`. To inspect constraints, use `PRAGMA foreign_key_list(placement);`. To inspect indexes, use `PRAGMA index_list(placement);`. To check existing references, run `PRAGMA foreign_key_check;`. An empty result means the check found no violations. It does not tell you whether future writes will be checked.
 

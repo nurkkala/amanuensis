@@ -18,7 +18,7 @@ export function Teaching({ s, model }: { s: Studio; model: Course }) {
         </p>
         {rows.map(({ step, density, depth, spike, newTerms, score }) => (
           <article key={step.key}>
-            <strong>{step.title}</strong> · {spike ? "▲ Check jump · " : ""}
+            {step.role && <span className="kind-chip" data-section-tone={step.tone}>{step.role}</span>} <strong>{step.title}</strong> · {spike ? "▲ Check jump · " : ""}
             {density} new / 100 · depth {depth}
             <p>
               <meter min="0" max={Math.max(15, score)} low={4} high={8} optimum={0} value={score} /> {newTerms.join(", ")}
@@ -67,7 +67,7 @@ export function Teaching({ s, model }: { s: Studio; model: Course }) {
             const outcomes = rows.filter((r) => r.step.lesson === step.lesson).flatMap((r) => r.step.outcomes);
             return (
               <article key={step.key}>
-                <strong>{step.title}</strong>
+                {step.role && <span className="kind-chip" data-section-tone={step.tone}>{step.role}</span>} <strong>{step.title}</strong>
                 <div className="prod-grid">
                   <section>
                     <b>Planned</b>

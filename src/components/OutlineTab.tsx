@@ -6,6 +6,8 @@ import { app, editorRef } from "../lib/app";
 import { canShift, deleteSection, draftSection, expandSection, findGaps, deleteRuns, jumpToSection, moveRuns, moveSection, outlineStore, proposeOutline, renameSection, sections, otherWords, applyLevelName, setIntent, shiftSections, suggestOrder, type SectionInfo } from "../lib/outline";
 import { useStore } from "../lib/store";
 import { confirmDialog, Icon } from "./common";
+import { sectionHint, sectionTone } from "../../shared/sectionRoles";
+import { parseAttrs } from "../lib/pandoc";
 import {describePart} from "../../shared/curriculum";
 import { dropPrefixes, fixNumbers, numberHeadings, prefixed, typedNumbers, wrongNumbers, type TypedNumber } from "../lib/numbering";
 import { picked, pickedRuns, pickSection, sectionBlocks, tickBlocks } from "../editor/picks";
@@ -344,6 +346,7 @@ function SectionRow(props: {
   onDragEnd: () => void;
 }) {
   const { s } = props;
+  const attrs = parseAttrs(editorRef.current?.state.doc.nodeAt(s.pos)?.attrs.pandocAttrs);
   const [renaming, setRenaming] = useState(false);
   const [noting, setNoting] = useState(false);
   return (
@@ -369,7 +372,12 @@ function SectionRow(props: {
           ref={(el) => void (el && (el.indeterminate = props.ticked === "partly"))}
           onChange={(e) => props.onTick((e.nativeEvent as MouseEvent).shiftKey)}
         />
-        <button className="kind-chip" title={"Select "+describePart(props.number)} onClick={() => (jumpToSection(s.pos), pickSection(editorRef.current!, s.pos, { shift: false, add: false }))}>
+        <button className="kind-chip" data-section-tone={sectionTone(attrs)}
+          title={sectionHint(describePart(props.number),attrs)+"\nClick to select · Right-click to change role"}
+          onContextMenu={e => {
+            e.preventDefault();
+            void import("./SectionRole").then(m=>m.editSectionRole(editorRef.current!,s.pos));
+          }} onClick={() => (jumpToSection(s.pos), pickSection(editorRef.current!, s.pos, { shift: false, add: false }))}>
           {props.number}
         </button>
         {renaming ? (

@@ -10,6 +10,29 @@ test("fresh sample courses have independent coverage and a student-only SQLite k
   for (const label of ["U1 L1 Lab 1", "U1 L1 Form 1", "U4 L2 Sum 1"]) {
     await expect(page.locator(".section-pill span", { hasText: label })).toBeVisible();
   }
+  const pills = page.locator(".ProseMirror .section-pill");
+  await expect(pills.first()).toHaveText("Prologue");
+  await expect(pills.nth(1)).toHaveText("Orientation");
+  await expect(pills.nth(2)).toHaveText("Unit 1");
+  for (const [label, tone] of [
+    ["Prologue", "supplement"],
+    ["Unit 1", "structure"],
+    ["U1 L1 Lab 1", "practice"],
+    ["U1 L1 Form 1", "assessment"],
+    ["Instructor Note", "instructor"],
+  ]) {
+    await expect(pills.filter({ hasText: label }).first()).toHaveAttribute("data-section-tone", tone);
+  }
+  await pills.first().click({ button: "right" });
+  await page.getByLabel("Heading role").selectOption("custom");
+  await page.getByLabel("Custom role").fill("Opening Scene");
+  const saved = page.waitForResponse((r) => r.url().endsWith("/api/docs/" + id) && r.request().method() === "PUT");
+  await page.getByRole("button", { name: "Apply role" }).click();
+  await expect(pills.first()).toHaveText("Opening Scene");
+  await saved;
+  await page.reload();
+  await expect(pills.first()).toHaveText("Opening Scene");
+  await expect(pills.nth(2)).toHaveText("Unit 1");
   const diagrams = page.locator(".ProseMirror img[src]");
   await expect(diagrams).toHaveCount(3);
   for (const diagram of await diagrams.all()) {
@@ -18,6 +41,8 @@ test("fresh sample courses have independent coverage and a student-only SQLite k
   }
   await page.getByRole("button", { name: "Trace", exact: true }).click();
   await expect(page.locator(".workshop")).toContainText("8 of 8 linked at all four stages");
+  await page.locator(".workshop").getByRole("button", { name: "Learner", exact: true }).click();
+  await expect(page.getByLabel("Stop after section")).toContainText("Opening Scene");
   const another = await (await request.post("/api/samples/gallery", { data: {} })).json();
   expect(another.id).toBe(id + "-2");
   for (const doc of [id, another.id]) {
@@ -29,6 +54,7 @@ test("fresh sample courses have independent coverage and a student-only SQLite k
   expect(Object.keys(kit).sort()).toEqual(["course.md", "gallery.sql", "gallery.sqlite", "tour.sql", "tour.txt", "workbook.sql"]);
   const student = strFromU8(kit["course.md"]);
   expect(student).not.toMatch(/Instructor notes|instructor\/loan|\{\{totalHours\}\}/);
+  expect(student).toContain("Prologue: Two prints called Low Tide");
   expect(student).toContain("U1 L1 Lab 1");
   expect(student).toContain("U4 L2 Sum 1");
   expect(student.match(/^### /gm)).toHaveLength(8);
