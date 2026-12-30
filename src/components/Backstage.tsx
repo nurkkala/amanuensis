@@ -59,7 +59,7 @@ export function Backstage() {
   return (
     <aside className={`backstage ${expanded ? "expanded" : ""}`} aria-label="Behind the scenes">
       <div className="bs-head">
-        <Icon name="eye" size={16} />
+        <Icon name="pulse" size={16} />
         <h2>Behind the scenes</h2>
         <span className={`bs-live ${connected ? "on" : ""}`}>{connected ? "live" : "offline"}</span>
         <span className="grow" />
@@ -86,7 +86,7 @@ export function Backstage() {
         <div className="bs-list">
           {groups.length === 0 && (
             <div className="hint-box">
-              <Icon name="eye" size={22} />
+              <Icon name="pulse" size={22} />
               <p>Every exchange between Amanuensis and its models and tools will appear here as it happens: the exact command, the prompts, the raw replies and the parsed results.</p>
               <p className="muted small">Start writing, or select text and choose Improve.</p>
             </div>

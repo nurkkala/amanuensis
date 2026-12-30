@@ -90,6 +90,8 @@ export interface AppState {
   accepted: Accepted[];
   settingsOpen: boolean;
   focus: boolean;
+  /** Showing the finished document in place of the editor. */
+  preview: boolean;
   theme: "light" | "dark";
   sidebar: boolean;
   words: number;
@@ -113,6 +115,7 @@ export const app = createStore<AppState>({
   accepted: [],
   settingsOpen: false,
   focus: false,
+  preview: false,
   theme: (localStorage.getItem("am-theme") as "light" | "dark") ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"),
   sidebar: localStorage.getItem("am-sidebar") !== "0",
   words: 0,

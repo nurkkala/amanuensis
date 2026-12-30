@@ -46,10 +46,22 @@ export async function saveBeforeExport() {
   if (app.get().saveState === "error") throw new Error("Your latest edits couldn't be saved, so nothing was exported.");
 }
 
-export async function exportDocument(docId: string, options: ExportOptions, remember = true): Promise<ExportResult> {
+async function make(docId: string, options: ExportOptions, remember: boolean | "look"): Promise<ExportResult> {
   await saveBeforeExport();
   const diagrams = options.format === "markdown" || options.format === "text" ? {} : await drawDiagrams();
-  const result = await call<ExportResult>("POST", `/api/export/${docId}`, JSON.stringify({ options, remember, diagrams }));
+  return call<ExportResult>("POST", `/api/export/${docId}`, JSON.stringify({ options, remember, diagrams }));
+}
+
+/** The document as the web page an export would make, to look at rather than to keep. */
+export async function previewDocument(docId: string, options: ExportOptions, remember: boolean): Promise<{ html: string; warnings: ExportResult["warnings"] }> {
+  const { file, warnings } = await make(docId, { ...options, format: "html" }, remember && "look");
+  const res = await fetch(`/api/export/files/${file}`);
+  if (!res.ok) throw new Error("The preview couldn't be fetched. Try again.");
+  return { html: await res.text(), warnings };
+}
+
+export async function exportDocument(docId: string, options: ExportOptions, remember = true): Promise<ExportResult> {
+  const result = await make(docId, options, remember);
   downloadExport(result);
   if (remember && editorRef.current && app.get().docId === docId) setNumberSections(editorRef.current, options.numbered);
   return result;

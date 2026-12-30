@@ -23,13 +23,14 @@ Everything runs on your own machine. The AI comes from subscriptions you already
 15. [Your library](#your-library)
 16. [References and citations](#references-and-citations)
 17. [Chat](#chat)
-18. [Exporting](#exporting)
-19. [Behind the scenes](#behind-the-scenes)
-20. [Tokens, cost and limits](#tokens-cost-and-limits)
-21. [Settings and AI backends](#settings-and-ai-backends)
-22. [Keyboard shortcuts](#keyboard-shortcuts)
-23. [Files and Pandoc](#files-and-pandoc)
-24. [Troubleshooting](#troubleshooting)
+18. [Previewing](#previewing)
+19. [Exporting](#exporting)
+20. [Behind the scenes](#behind-the-scenes)
+21. [Tokens, cost and limits](#tokens-cost-and-limits)
+22. [Settings and AI backends](#settings-and-ai-backends)
+23. [Keyboard shortcuts](#keyboard-shortcuts)
+24. [Files and Pandoc](#files-and-pandoc)
+25. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -134,6 +135,7 @@ The editor works like a good word processor, and it saves Markdown underneath.
 - **Math**: write inline math between dollar signs, like `$E = mc^2$`, or insert a display equation with `/equation`. Click any formula to edit it with a live preview.
 - **Code blocks** are syntax-highlighted.
 - **Citations**: `/citation` inserts a reference from the document's reference list; it shows as a number like [1]. Citations next to each other join into one, like [1, 2]. See [References and citations](#references-and-citations).
+- **Preview** shows the finished document: see [Previewing](#previewing).
 - **Focus mode** (⌘.) hides everything but the page. **Dark mode** is the moon icon in the top bar.
 
 ---
@@ -665,6 +667,19 @@ Chat can also **change the outline**. Ask for something like "move the quick ref
 
 ---
 
+## Previewing
+
+The editor shows headings, figures and equations as you write. To see the document as a reader will, choose **Preview** at the top of the page (⌘⌥P). Margin marks and purpose notes are gone, citations are written out in your citation style, and the reference list is at the end. **Write** goes back to where you were.
+
+- **Look** and **Citation style** are the choices that [Export](#exporting) offers. What you pick here is remembered for the document and used there too.
+- Preview opens at the section you were reading, and saves your latest edits first.
+- **Print** prints the preview while you're looking at it. **Export…** makes a file.
+- If something can't be shown as written, such as a citation with no reference, a line at the top says so.
+
+A preview is the page that Export makes under **Web page**. Word and PDF files have the same content, divided into pages. Like exporting, it needs [Pandoc](https://pandoc.org/installing.html).
+
+---
+
 ## Exporting
 
 Click **Export** (the box with an upward arrow in the top bar) to turn the document into a finished file. Amanuensis saves your latest edits first, and the file goes to your browser's downloads.
@@ -712,12 +727,12 @@ Only images in the document's own images folder can go into an export. Scripts a
 
 ## Behind the scenes
 
-The **eye** icon in the top bar (⌘⌥B) opens a view of every exchange between Amanuensis and its AI models and tools, as it happens. It's useful for understanding what Amanuensis is doing, why something is slow, or what exactly it asked.
+The **pulse** icon (a zigzag line) in the top bar (⌘⌥B) opens a view of every exchange between Amanuensis and its AI models and tools, as it happens. It's useful for understanding what Amanuensis is doing, why something is slow, or what exactly it asked.
 
 - Exchanges are grouped by what you did: a paragraph review, a fact-check, a rewrite, an outline proposal.
 - For each you can see the exact command that was run, the instructions and prompt sent to the model, the format its answer had to follow, its raw output (streaming in while it works), the final result, how long it took and how many tokens it used.
 - For local models it also shows the web searches and page reads that Amanuensis did on the model's behalf.
-- A badge on the eye shows how many requests are in progress.
+- A badge on the icon shows how many requests are in progress.
 - **Follow** jumps to each new exchange; **Expand** makes the view full-screen; **Clear** empties it.
 
 The last 400 exchanges are kept in memory only, never on disk.
@@ -801,6 +816,7 @@ Settings are saved in `data/settings.json`, readable only by you. Keys are maske
 | Esc | Close the open proposal |
 | ⌘S | Save now |
 | ⌘. | Focus mode |
+| ⌘⌥P | Preview, and back to writing |
 | ⌘\\ | Show or hide documents |
 | ⌘⌥B | Behind the scenes |
 | ⌘, | Settings |

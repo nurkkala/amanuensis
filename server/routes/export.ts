@@ -128,7 +128,18 @@ exportRouter.post("/:id", async (req, res) => {
     for (const [key, svg] of Object.entries((req.body?.diagrams ?? {}) as Record<string, unknown>)) if (/^[0-9a-f]{64}$/.test(key) && typeof svg === "string") diagrams[key] = svg;
     if (req.body?.remember !== false) {
       mkdirSync(path.dirname(optionsFile(id)), { recursive: true });
-      writeFileSync(optionsFile(id), JSON.stringify(options, null, 2));
+      let kept: Partial<ExportOptions> = options;
+      if (req.body?.remember === "look") {
+        const { format: _format, ...rest } = options;
+        let before: { format?: ExportOptions["format"] } = {};
+        try {
+          before = JSON.parse(readFileSync(optionsFile(id), "utf8"));
+        } catch {
+          /* nothing saved yet */
+        }
+        kept = { ...rest, ...(before.format ? { format: before.format } : {}) };
+      }
+      writeFileSync(optionsFile(id), JSON.stringify(kept, null, 2));
     }
     const made = await exportDocument({ docId: id, docsDir: DOCS_DIR, markdown, options, diagrams, signal: ctl.signal });
     const result: ExportResult = { file: keep(made), name: made.name, size: made.data.length, warnings: made.warnings };

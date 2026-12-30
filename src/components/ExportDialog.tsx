@@ -13,10 +13,10 @@ const FORMATS: { id: ExportFormat; name: string; blurb: string }[] = [
   { id: "markdown", name: "Markdown", blurb: "The document itself" },
 ];
 
-const LOOKS: { id: ExportLook; name: string; blurb: string }[] = [
+export const LOOKS: { id: ExportLook; name: string; blurb: string }[] = [
   { id: "clean", name: "Clean report", blurb: "Clear headings and ruled tables." },
   { id: "manuscript", name: "Academic manuscript", blurb: "Times, 12 pt, widely spaced, for review or submission." },
-  { id: "handout", name: "Training handout", blurb: "Friendly sans serif, with coloured headings and tables." },
+  { id: "handout", name: "Training handout", blurb: "Friendly sans serif, with colored headings and tables." },
 ];
 
 export function openExport(docId: string) {

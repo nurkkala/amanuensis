@@ -63,7 +63,7 @@ The status bar shows how much of each subscription is used and today's tokens; c
 
 ## Behind the scenes
 
-Click the eye in the top bar (⌘⌥B) to watch every exchange between Amanuensis and its models and tools as it happens. Exchanges are grouped by what you did (a paragraph review, a fact-check, a rewrite). Each one shows:
+Click the pulse icon in the top bar (⌘⌥B) to watch every exchange between Amanuensis and its models and tools as it happens. Exchanges are grouped by what you did (a paragraph review, a fact-check, a rewrite). Each one shows:
 
 - the exact command line (`claude -p …`, `codex exec …`) or HTTP request,
 - the system prompt, the prompt sent on stdin, and the JSON Schema the answer must match,

@@ -423,6 +423,7 @@ function ProposalCard({ editor, pageRef }: { editor: Editor; pageRef: React.RefO
   useEffect(() => {
     if (!p) return;
     const onKey = (e: KeyboardEvent) => {
+      if (app.get().preview) return;
       if (e.key === "Escape") closeProposal();
       if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && p.status === "done") {
         e.preventDefault();

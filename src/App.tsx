@@ -6,6 +6,7 @@ import { Backstage } from "./components/Backstage";
 import { DialogHost, Icon } from "./components/common";
 import { askAmanuensis, EditorPane, saveNow } from "./components/EditorPane";
 import { openHistory } from "./components/HistoryDialog";
+import { Preview, printDocument } from "./components/Preview";
 import { StudioHost } from "./components/FigureStudio";
 import { ExportButton } from "./components/ExportDialog";
 import { SettingsDialog } from "./components/Settings";
@@ -23,6 +24,7 @@ export function App() {
   const focus = useStore(app, (s) => s.focus);
   const sidebar = useStore(app, (s) => s.sidebar);
   const docId = useStore(app, (s) => s.docId);
+  const preview = useStore(app, (s) => s.preview) && !!docId;
   const backstage = useStore(traceStore, (s) => s.open);
   const [panel, setPanel] = useState(true);
 
@@ -44,7 +46,7 @@ export function App() {
         if (pick) app.set({ docId: pick.id });
       })
       .catch(reportError);
-    connectTrace(); // keeps the eye button's count of calls in progress current
+    connectTrace(); // keeps the Behind the scenes button's count of calls in progress current
   }, []);
 
   useEffect(() => {
@@ -56,7 +58,13 @@ export function App() {
         setBackstage(!traceStore.get().open);
         return;
       }
-      const editor = editorRef.current;
+      if (e.altKey && e.code === "KeyP") {
+        e.preventDefault();
+        if (app.get().docId) app.set((s) => ({ preview: !s.preview }));
+        return;
+      }
+      // Nothing is written while the editor is out of sight.
+      const editor = app.get().preview ? null : editorRef.current;
       const k = e.key.toLowerCase();
       if (k === "s") {
         e.preventDefault();
@@ -92,20 +100,26 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // Another document opens for writing.
+  useEffect(() => app.set({ preview: false }), [docId]);
+
   useEffect(() => {
     localStorage.setItem("am-sidebar", sidebar ? "1" : "0");
   }, [sidebar]);
 
   const showSidebar = sidebar && !focus;
   const showBackstage = backstage && !focus;
-  const showPanel = (panel && !focus && docId) || showBackstage;
+  const showPanel = (panel && !focus && !preview && docId) || showBackstage;
   return (
     <div className={`app ${showSidebar ? "with-sidebar" : ""} ${showPanel ? "with-panel" : ""} ${showBackstage ? "with-backstage" : ""} ${focus ? "focus" : ""}`}>
       {showSidebar && <Sidebar />}
       <main className="main">
         <TopBar panel={panel} setPanel={setPanel} />
-        <EditorPane />
-        <StatusBar showRepeats={() => (setBackstage(false), setPanel(true), app.set({ focus: false, tab: "checks" }))} />
+        <div className={`stage ${preview ? "previewing" : ""}`}>
+          <EditorPane />
+          {preview && <Preview docId={docId!} />}
+        </div>
+        <StatusBar showRepeats={() => (setBackstage(false), setPanel(true), app.set({ focus: false, preview: false, tab: "checks" }))} />
       </main>
       {showBackstage ? <Backstage /> : showPanel && <Assistant />}
       <SettingsDialog />
@@ -122,6 +136,7 @@ function TopBar({ panel, setPanel }: { panel: boolean; setPanel: (v: boolean) =>
   const focus = useStore(app, (s) => s.focus);
   const sidebar = useStore(app, (s) => s.sidebar);
   const docId = useStore(app, (s) => s.docId);
+  const preview = useStore(app, (s) => s.preview);
   const download = () => {
     const editor = editorRef.current;
     if (!editor) return;
@@ -140,6 +155,16 @@ function TopBar({ panel, setPanel }: { panel: boolean; setPanel: (v: boolean) =>
           <Icon name="sidebar" />
         </button>
       )}
+      {docId && (
+        <div className="segmented view-tabs" role="tablist" aria-label="View">
+          <button role="tab" aria-selected={!preview} className={preview ? "" : "on"} onClick={() => app.set({ preview: false })} title={preview ? "Back to writing (⌘⌥P)" : undefined}>
+            Write
+          </button>
+          <button role="tab" aria-selected={preview} className={preview ? "on" : ""} onClick={() => app.set({ preview: true })} title="See the finished document (⌘⌥P)">
+            Preview
+          </button>
+        </div>
+      )}
       {docId && <SaveMark key={docId} />}
       <span className="grow" />
       {docId && (
@@ -151,15 +176,17 @@ function TopBar({ panel, setPanel }: { panel: boolean; setPanel: (v: boolean) =>
           <button className="icon-btn" onClick={download} title="Download Markdown">
             <Icon name="download" />
           </button>
-          <button className="icon-btn" onClick={() => window.print()} title="Print or save as PDF">
+          <button className="icon-btn" onClick={printDocument} title="Print or save as PDF">
             <Icon name="print" />
           </button>
+          {!preview && (<>
           <button className="icon-btn" onClick={() => void reviewDocument()} title="Review the whole document">
             <Icon name="sparkle" />
           </button>
           <button className="icon-btn" onClick={() => void checkDocument()} title="Check the whole document for contradictions, inconsistencies and slips">
             <Icon name="check" />
           </button>
+          </>)}
         </>
       )}
       <BackstageButton />
@@ -172,7 +199,7 @@ function TopBar({ panel, setPanel }: { panel: boolean; setPanel: (v: boolean) =>
       <button className="icon-btn" onClick={() => app.set({ settingsOpen: true })} title="Settings (⌘,)">
         <Icon name="gear" />
       </button>
-      {!focus && docId && (
+      {!focus && !preview && docId && (
         <button className={`icon-btn ${panel ? "on" : ""}`} onClick={() => setPanel(!panel)} title="Amanuensis panel">
           <Icon name="panel" />
         </button>
@@ -186,7 +213,7 @@ function BackstageButton() {
   const running = useStore(traceStore, (s) => s.entries.filter((e) => e.status === "running").length);
   return (
     <button className={`icon-btn bs-btn ${open ? "on" : ""}`} onClick={() => setBackstage(!open)} title="Behind the scenes: see every exchange with the models (⌘⌥B)">
-      <Icon name="eye" />
+      <Icon name="pulse" />
       {running > 0 && <span className="bs-badge">{running}</span>}
     </button>
   );

@@ -150,6 +150,67 @@ a {
   flex-shrink: 0;
 }
 
+.segmented.view-tabs {
+  flex-wrap: nowrap;
+  margin-left: 6px;
+}
+.stage {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+/* Kept in place, so that its scroll position is there to come back to. */
+.stage.previewing > .page-scroll {
+  visibility: hidden;
+}
+.preview {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+}
+.preview-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12.5px;
+}
+.preview-bar label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-2);
+}
+.preview-bar select {
+  width: auto;
+  max-width: 220px;
+}
+.preview-notes {
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.preview-notes ul {
+  margin: 6px 0 2px;
+  padding-left: 18px;
+}
+.preview iframe {
+  flex: 1;
+  width: 100%;
+  border: 0;
+  background: white;
+}
+.preview .error-box {
+  margin: 24px auto;
+  max-width: 560px;
+}
+
 .save-mark {
   display: grid;
   place-items: center;
@@ -1957,6 +2018,16 @@ select.input {
 /* ───────────── print: just the document */
 
 @media print {
+  .preview,
+  .view-tabs {
+    display: none !important;
+  }
+  .stage.previewing > .page-scroll {
+    visibility: visible;
+  }
+  .stage {
+    display: block;
+  }
   .sidebar,
   .assistant,
   .topbar,

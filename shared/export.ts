@@ -64,8 +64,8 @@ export interface ExportWarning {
 
 export interface ExportRequest {
   options: ExportOptions;
-  /** False for a one-off that shouldn't change what the dialog offers next time. */
-  remember?: boolean;
+  /** False for a one-off that shouldn't change what the dialog offers next time. "look" remembers all but the format. */
+  remember?: boolean | "look";
   /**
    * Drawn figures: diagramKey(source of a ```mermaid block, its language) → SVG. (See shared/figures.ts.) Blocks without one stay
    * as code. Render with `htmlLabels: false` where possible; plain SVG text converts best.
