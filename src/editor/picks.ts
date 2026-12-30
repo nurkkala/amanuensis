@@ -115,6 +115,29 @@ export function pickSection(editor: Editor, pos: number, how: { shift: boolean; 
   view.focus();
 }
 
+/** Pick these blocks from outside the text: they are shaded, and the author stays where they are. */
+export function tickBlocks(editor: Editor, indices: number[]) {
+  const { state, view } = editor;
+  const picks = [...new Set(indices)].sort((a, b) => a - b);
+  const first = blocksAt(state.doc, picks.slice(0, 1))[0];
+  const { tr } = state;
+  if (first) tr.setSelection(TextSelection.near(state.doc.resolve(first.from + (first.node.isAtom ? 0 : 1))));
+  view.dispatch(tr.setMeta(key, { picks, anchor: picks[0] ?? -1, apart: picks.length > 0, section: null }));
+}
+
+/** What is picked, with neighbors joined into one range, when it has whole sections in it. */
+export function pickedRuns(state: EditorState): { from: number; to: number }[] {
+  const blocks = blocksAt(state.doc, picked(state).picks);
+  if (!blocks.some((b) => b.node.type.name === "heading")) return [];
+  const runs: { from: number; to: number }[] = [];
+  for (const b of blocks) {
+    const last = runs.at(-1);
+    if (last?.to === b.from) last.to = b.to;
+    else runs.push({ from: b.from, to: b.to });
+  }
+  return runs;
+}
+
 /** The picked blocks that need more than the ordinary selection to copy or delete. */
 const wholeBlocks = (state: EditorState): Block[] => (pickedSection(state) ? blocksAt(state.doc, picked(state).picks) : picked(state).apart);
 

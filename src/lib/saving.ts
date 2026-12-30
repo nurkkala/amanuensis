@@ -350,6 +350,10 @@ function followEdits(tr: Transaction) {
   if (changed) app.set({ research: moved });
   if (proposal) {
     let p = move(proposal);
+    if (p.also) {
+      const also = p.also.map(move);
+      if (also.some((r, i) => r !== p.also![i])) p = { ...p, also };
+    }
     if (p.insertAt !== undefined) {
       const insertAt = tr.mapping.map(p.insertAt, -1);
       if (insertAt !== p.insertAt) p = { ...p, insertAt };

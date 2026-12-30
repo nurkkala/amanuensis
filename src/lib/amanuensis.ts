@@ -450,10 +450,11 @@ export function appendToParagraph(text: string, anchor: { from: number; to: numb
 
 let proposalCtl: AbortController | null = null;
 
-export async function propose(instruction: string, label: string, opts: { replace?: boolean; range?: { from: number; to: number }; insertAt?: number; finish?: (text: string) => string; backend?: string } = {}) {
+export async function propose(instruction: string, label: string, opts: { replace?: boolean; range?: { from: number; to: number }; insertAt?: number; finish?: (text: string) => string; backend?: string; /** Whole blocks to work on, together, in place of the selection. */ blocks?: { from: number; to: number }[] } = {}) {
   const editor = ed();
+  const runs = opts.blocks;
   if (opts.range) editor.chain().setTextSelection(opts.range).run();
-  const { from, to, empty } = editor.state.selection;
+  const { from, to, empty } = runs?.length ? { ...runs[0], empty: false } : editor.state.selection;
   const replace = opts.replace ?? !empty;
   const selection = empty ? "" : textAt(editor, from, to);
   const coords = editor.view.coordsAtPos(to);
@@ -471,6 +472,8 @@ export async function propose(instruction: string, label: string, opts: { replac
       to,
       replace,
       insertAt: opts.insertAt,
+      blocks: !!runs?.length,
+      also: runs && runs.length > 1 ? runs.slice(1) : undefined,
       finish: opts.finish,
       backend: opts.backend,
       top: coords.bottom + window.scrollY + 8,
@@ -482,7 +485,7 @@ export async function propose(instruction: string, label: string, opts: { replac
     if (p?.id === id) app.set({ proposal: { ...p, ...patch } });
   };
   const around = surroundings(editor.state.doc, from, to);
-  const source = selection ? selectionMarkdown(editor, from, to) : "";
+  const source = runs?.length ? runs.map((r) => selectionMarkdown(editor, r.from, r.to)).join("\n\n") : selection ? selectionMarkdown(editor, from, to) : "";
   const context = docContext();
   const run = async (signal: AbortSignal, previous?: { text: string; asks: string[] }) => {
     let raw = "";
@@ -527,6 +530,10 @@ export async function propose(instruction: string, label: string, opts: { replac
   }
 }
 
+/** Make one section of several. */
+export const combineSections = (blocks: { from: number; to: number }[]) =>
+  propose("Combine these sections into one, under a single heading at the level of the first. Keep everything that is distinct, and say each thing once.", "Combine", { blocks });
+
 const patchProposal = (id: string, patch: Partial<NonNullable<ReturnType<typeof app.get>["proposal"]>>) => {
   const p = app.get().proposal;
   if (p?.id === id) app.set({ proposal: { ...p, ...patch } });
@@ -552,12 +559,12 @@ export function showVersion(at: number) {
 }
 
 /** Where the words of a matching change are now: once in the document, and outside the passage being rewritten. */
-function placeElsewhere(old: string, p: { from: number; to: number }) {
+function placeElsewhere(old: string, p: { from: number; to: number; also?: { from: number; to: number }[] }) {
   const found = allBlocks(ed().state.doc).flatMap((b) => {
     const r = locate(b, old);
     return r ? [{ ...r, again: b.text.indexOf(old, b.text.indexOf(old) + 1) >= 0 }] : [];
   });
-  return found.length === 1 && !found[0].again && (found[0].to <= p.from || found[0].from >= p.to) ? found[0] : null;
+  return found.length === 1 && !found[0].again && [p, ...(p.also ?? [])].every((r) => found[0].to <= r.from || found[0].from >= r.to) ? found[0] : null;
 }
 
 /** Look for places that should change along with the rewrite. */
@@ -613,14 +620,15 @@ export function acceptProposal(how: "replace" | "insert") {
   } else if (how === "replace" && p.from !== p.to) {
     // The rewrite and its matching changes go in as one step, last first so that places stay right.
     const others = (p.elsewhere?.edits ?? []).filter((e) => e.keep).map((e) => ({ at: placeElsewhere(e.old, p), text: e.new }));
-    const edits = [{ at: { from: p.from, to: p.to } as { from: number; to: number } | null, text }, ...others].flatMap((e) => (e.at ? [{ from: e.at.from, to: e.at.to, text: e.text }] : [])).sort((a, b) => b.from - a.from);
+    const edits = [{ at: { from: p.from, to: p.to } as { from: number; to: number } | null, text }, ...(p.also ?? []).map((at) => ({ at, text: "" })), ...others].flatMap((e) => (e.at ? [{ from: e.at.from, to: e.at.to, text: e.text }] : [])).sort((a, b) => b.from - a.from);
+    const changed = edits.length - 1 - (p.also?.length ?? 0);
     const chain = editor.chain().focus();
     for (const e of edits) {
       if (e.text) chain.insertContentAt({ from: e.from, to: e.to }, e.text, { contentType: "markdown" });
       else chain.deleteRange({ from: e.from, to: e.to });
     }
     chain.run();
-    if (others.length) toast(`Changed here and in ${edits.length - 1} other place${edits.length === 2 ? "" : "s"}.${edits.length - 1 < others.length ? ` ${others.length - edits.length + 1} no longer matched and was left alone.` : ""}`);
+    if (others.length) toast(`Changed here and in ${changed} other place${changed === 1 ? "" : "s"}.${changed < others.length ? ` ${others.length - changed} no longer matched and was left alone.` : ""}`);
   } else if (inline && p.from === p.to) {
     editor.chain().focus().insertContentAt(p.to, text, { contentType: "markdown" }).run();
   } else {

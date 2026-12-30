@@ -5,9 +5,10 @@ import { followUpPrompt } from "../../server/prompts/rewrite";
 import type { Annotation } from "../editor/annotations";
 import { annoState, dispatchAnno } from "../editor/annotations";
 import { trimNext } from "../editor/textmap";
-import { picked, pickSection } from "../editor/picks";
+import { picked, pickedRuns, pickSection, sectionBlocks, tickBlocks } from "../editor/picks";
 import { open as openEditor } from "../editor/markdown/testing";
-import { acceptProposal, closeProposal, editProposal, findElsewhere, keepElsewhere, replyToNote, showVersion } from "./amanuensis";
+import { deleteRuns, moveRuns } from "./outline";
+import { acceptProposal, closeProposal, combineSections, editProposal, findElsewhere, keepElsewhere, replyToNote, showVersion } from "./amanuensis";
 import { api } from "./api";
 import { app, editorRef } from "./app";
 import { capture, restore } from "./docstate";
@@ -113,6 +114,57 @@ describe("combining two sections", () => {
     expect(editor.getMarkdown().trim()).toBe("## Unit {.unit}\n\n### Both {.lesson}\n\n<!-- intent: Why. -->\n\nAll.\n\n- a\n\n### Three {.lesson}\n\nTo *understand* it.");
     editor.destroy();
     editorRef.current = null;
+  });
+});
+
+describe("sections ticked in the outline", () => {
+  const DOC = "# A\n\nOne.\n\n# B\n\nTwo.\n\n# C\n\nThree.\n\n---\n\n# D\n\nFour.";
+  const start = (titles: string) => {
+    const editor = openEditor(DOC);
+    editorRef.current = editor;
+    const picks: number[] = [];
+    editor.state.doc.forEach((n, pos) => n.type.name === "heading" && titles.includes(n.textContent) && picks.push(...sectionBlocks(editor.state.doc, pos)));
+    tickBlocks(editor, picks);
+    return editor;
+  };
+  const text = (editor: ReturnType<typeof openEditor>) => editor.getMarkdown().trim().replace(/\n+/g, " ");
+  const all = DOC.replace(/\n+/g, " ");
+  afterEach(() => {
+    closeProposal();
+    editorRef.current?.destroy();
+    editorRef.current = null;
+  });
+  it("are sent together, and the new text takes the place of all of them in one step", async () => {
+    const editor = start("AC");
+    const runs = pickedRuns(editor.state);
+    expect(runs).toHaveLength(2);
+    const sent = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"));
+    editor.view.coordsAtPos = () => ({ left: 0, right: 0, top: 0, bottom: 0 });
+    await combineSections(runs);
+    expect(JSON.parse(String(sent.mock.calls[0][1]!.body)).selection.replace(/\n+/g, " ")).toBe("# A One. # C Three. ---");
+    app.set({ proposal: { ...app.get().proposal!, status: "done", text: "# AC\n\nBoth." } });
+    acceptProposal("replace");
+    expect(text(editor)).toBe("# AC Both. # B Two. # D Four.");
+    editor.commands.undo();
+    expect(text(editor)).toBe(all);
+    vi.restoreAllMocks();
+  });
+  it("move and go together", () => {
+    const editor = start("AC");
+    const heads: number[] = [];
+    editor.state.doc.forEach((n, pos) => n.type.name === "heading" && heads.push(pos));
+    const runs = pickedRuns(editor.state);
+    moveRuns(runs, "end");
+    expect(text(editor)).toBe("# B Two. # D Four. # A One. # C Three. ---");
+    editor.commands.undo();
+    moveRuns(runs, heads[1]);
+    expect(text(editor)).toBe("# A One. # C Three. --- # B Two. # D Four.");
+    editor.commands.undo();
+    moveRuns(runs, heads[0]);
+    expect(text(editor)).toBe("# A One. # C Three. --- # B Two. # D Four.");
+    editor.commands.undo();
+    deleteRuns(runs, "2 sections");
+    expect(text(editor)).toBe("# B Two. # D Four.");
   });
 });
 

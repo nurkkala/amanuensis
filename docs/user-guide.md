@@ -350,7 +350,7 @@ Select text and use the toolbar:
 
 With nothing selected, ⌘K asks it to write something new at the cursor, and ⌘J continues writing from the cursor.
 
-Every request produces a **proposal** next to the text. Nothing changes until you choose: **Replace selection** or **Insert** (⌘↵), **Try again**, **Copy**, or close it (Esc). It opens at the end of what you selected, and the page moves there if that is out of sight. If you scroll away, a button at the bottom of the page says when the new text is ready and takes you back to it. To combine sections, click the first one's label, ⇧-click the last one's, and choose **Ask…**. Rewrites of part of a sentence are joined seamlessly to the words around them.
+Every request produces a **proposal** next to the text. Nothing changes until you choose: **Replace selection** or **Insert** (⌘↵), **Try again**, **Copy**, or close it (Esc). It opens at the end of what you selected, and the page moves there if that is out of sight. If you scroll away, a button at the bottom of the page says when the new text is ready and takes you back to it. To combine sections, tick them in the [Outline tab](#the-outline-tab). Rewrites of part of a sentence are joined seamlessly to the words around them.
 
 ### Working on a rewrite
 
@@ -397,9 +397,14 @@ The labels aren't in your file. When you [export](#exporting) curriculum materia
 The **Outline** tab shows the document's sections as a live tree. For each section you see its [number](#section-numbers), its title, its note, and its length ("to write" for empty sections). The section the cursor is in is highlighted.
 
 - **Click** a title to go there; **double-click** to rename it.
-- **Click a number** to select the whole section in the editor. In curriculum material, clicking it changes what the section is.
+- **Tick the box** beside a section to select it with everything in it. Tick as many as you like, neighbors or not, and ⇧-click to tick everything between. A box with a dash means only some of the section's parts are selected. The bar above the list then offers:
+  - **Ask…** to say what you want done with them together, such as "make these consistent".
+  - **Combine** to make one section of 2 or more. The result takes the place of the first, and the others go.
+  - **Delete**, which removes them and everything in them (⌘Z undoes it).
+  - **×** (or Esc) to clear the ticks. Clicking in the text clears them too.
+- **Click a number** to select that one section in the editor, with its toolbar.
 - **Click a note** (or "Add a note on its purpose") to edit it. Clear **Show purpose statements** at the top to hide the notes and see only the titles.
-- **Drag** a section to reorder it. Its text and subsections move with it. Drop it on the line at the bottom to move it to the end.
+- **Drag** a section to reorder it. Its text and subsections move with it, and if it is ticked, so do the other ticked sections. Drop it on the line at the bottom to move it to the end.
 - Hover over a section for three actions:
   - **✦ Draft** writes the section from its note and the sections around it, as a proposal you accept or discard. If the section already has text, the draft continues it.
   - **＋ Break into subsections** proposes subsections for it.

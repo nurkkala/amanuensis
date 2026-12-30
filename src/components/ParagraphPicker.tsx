@@ -80,6 +80,18 @@ export function ParagraphPicker({ editor, pageRef }: { editor: Editor; pageRef: 
   );
 }
 
+/** How many whole sections were picked, not counting the ones inside them; 0 if there is other text too. */
+function sectionsIn(blocks: Block[]): number {
+  let [n, level, last] = [0, 0, -2];
+  for (const b of blocks) {
+    const own = b.node.type.name === "heading" ? (b.node.attrs.level as number) : 0;
+    if (own && (b.index !== last + 1 || own <= level)) [n, level] = [n + 1, own];
+    else if (b.index !== last + 1) return 0;
+    last = b.index;
+  }
+  return n;
+}
+
 /** The toolbar for paragraphs that aren't neighbors, above the one clicked last. */
 function PickedBar({ editor, pageRef, picks, anchor, count }: { editor: Editor; pageRef: RefObject<HTMLDivElement | null>; picks: string; anchor: number; count: number }) {
   const mode = useStore(app, (s) => s.meta.mode);
@@ -92,10 +104,11 @@ function PickedBar({ editor, pageRef, picks, anchor, count }: { editor: Editor; 
     if (dom instanceof HTMLElement && pageRef.current) setTop(Math.max(0, dom.getBoundingClientRect().top - pageRef.current.getBoundingClientRect().top - 42));
   }, [editor, pageRef, picks, anchor]);
   if (top === null) return null;
+  const sections = sectionsIn(picked(editor.state).apart);
   const run = (id: string) => rewritePicked(editor, PRESETS.find((p) => p.id === id)!.instruction);
   return (
     <div className="bubble picked-bar" style={{ top }} role="toolbar" aria-label="Selected paragraphs" onMouseDown={(e) => e.preventDefault()}>
-      <span className="picked-count">{count === 1 ? "1 selected" : `${count} paragraphs`}</span>
+      <span className="picked-count">{sections ? `${sections} section${sections === 1 ? "" : "s"}` : count === 1 ? "1 selected" : `${count} paragraphs`}</span>
       <span className="sep" />
       <button className="ai" onClick={() => run("improve")}>
         <Icon name="sparkle" size={14} /> Improve

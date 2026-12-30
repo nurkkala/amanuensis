@@ -2680,15 +2680,41 @@ button.al-cell {
   align-items: center;
   gap: 6px;
 }
-.outline-grip {
-  color: var(--ink-3);
-  font-size: 10px;
-  letter-spacing: -2px;
-  cursor: grab;
-  opacity: 0;
+.outline-chosen .btn {
+  padding-inline: 7px;
 }
-.outline-row:hover .outline-grip {
-  opacity: 0.8;
+.outline-chosen .icon-btn {
+  width: 22px;
+}
+.outline-tick {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--accent);
+  opacity: 0.55;
+  cursor: pointer;
+}
+.outline-row:hover .outline-tick,
+.outline-tick:checked,
+.outline-tick:indeterminate,
+.outline-tick:focus-visible {
+  opacity: 1;
+}
+.outline-chosen {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 6px 7px 10px;
+  white-space: nowrap;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent), 0 0 0 6px var(--desk);
 }
 .outline-title {
   flex: 1;

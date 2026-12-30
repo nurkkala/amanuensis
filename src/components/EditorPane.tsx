@@ -30,7 +30,7 @@ import { figureIn } from "../lib/codeinfo";
 import { crossRefIndex, idOf, isLabel, jumpToLabel } from "../editor/crossrefs";
 import { cleanLabel, makeLabel } from "../lib/crossref";
 import { parseCitation } from "../lib/pandoc";
-import { picked, pickedSection } from "../editor/picks";
+import { picked, pickedSection, pickedRuns } from "../editor/picks";
 import { refreshPills } from "../editor/pills";
 import { ParagraphPicker, rewritePicked } from "./ParagraphPicker";
 import { Icon, MathPreview, openDialog, promptText, Spinner } from "./common";
@@ -355,9 +355,10 @@ async function editLink(editor: Editor) {
 
 export async function askAmanuensis(editor: Editor) {
   const { apart } = picked(editor.state);
+  const blocks = pickedRuns(editor.state);
   const hasSel = apart.length > 0 || !editor.state.selection.empty;
   const curriculum = app.get().meta.mode === "curriculum";
-  const instruction = await promptText(apart.length ? `Ask Amanuensis to rewrite ${apart.length} paragraphs` : hasSel ? "Ask Amanuensis about the selection" : "Ask Amanuensis to write", {
+  const instruction = await promptText(blocks.length ? "Ask Amanuensis about the selected sections" : apart.length ? `Ask Amanuensis to rewrite ${apart.length} paragraphs` : hasSel ? "Ask Amanuensis about the selection" : "Ask Amanuensis to write", {
     multiline: true,
     placeholder: hasSel ? "e.g. Rewrite as a numbered procedure" : "e.g. Draft an introduction that motivates the problem",
     chips: curriculum
@@ -368,7 +369,8 @@ export async function askAmanuensis(editor: Editor) {
         ? ["Rewrite as a numbered procedure", "Explain this more intuitively", "Make the argument more rigorous", "Turn this into requirements (SHALL)", "Give it more vivid imagery"]
         : ["Draft an introduction for this document", "Write a summary of the document so far", "Outline the next section", "Write a short worked example", "Write a limitations section"],
   });
-  if (instruction && apart.length) rewritePicked(editor, instruction);
+  if (instruction && blocks.length) propose(instruction, "Ask", { blocks });
+  else if (instruction && apart.length) rewritePicked(editor, instruction);
   else if (instruction) propose(instruction, "Ask");
 }
 
@@ -514,7 +516,7 @@ function ProposalCard({ editor, pageRef }: { editor: Editor; pageRef: React.RefO
         <button className={`btn btn-small ${p.replace ? "" : "btn-primary"}`} disabled={p.status !== "done"} onClick={() => acceptProposal("insert")}>
           {p.replace ? "Insert below" : p.insertAt !== undefined ? "Insert under heading" : "Insert"}
         </button>
-        <button className="btn btn-small" disabled={p.status === "streaming"} onClick={() => p.again ? p.again() : propose(p.instruction, p.label, { replace: p.replace, range: { from: p.from, to: p.to }, insertAt: p.insertAt, finish: p.finish, backend: p.backend })}>
+        <button className="btn btn-small" disabled={p.status === "streaming"} onClick={() => p.again ? p.again() : propose(p.instruction, p.label, { replace: p.replace, ...(p.blocks ? { blocks: [{ from: p.from, to: p.to }, ...(p.also ?? [])] } : { range: { from: p.from, to: p.to } }), insertAt: p.insertAt, finish: p.finish, backend: p.backend })}>
           Try again
         </button>
         <button className="btn btn-small btn-ghost" onClick={() => navigator.clipboard.writeText(p.text).then(() => toast("Copied"))}>

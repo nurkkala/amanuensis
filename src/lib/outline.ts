@@ -1,7 +1,7 @@
 // The outline is the document's own headings: there is no separate outline to keep in
 // sync. A planned section is a heading with a hidden intent note and nothing else yet.
 import type { Editor, JSONContent } from "@tiptap/core";
-import type { Node as PMNode } from "@tiptap/pm/model";
+import { Fragment, type Node as PMNode } from "@tiptap/pm/model";
 import { assessmentOf, betterWord, docLevel, isLevel, kindFromWord, kindWord, levelName, levelOf, levels, outcomesLevel, PURPOSES, topLevel, withoutPrefix, type Level } from "../../shared/curriculum";
 import type { Outline, OutlineAction, OutlineGaps, OutlineOp, PlannedSection, Restructure } from "../../shared/schemas";
 import { propose } from "./amanuensis";
@@ -237,6 +237,28 @@ export function moveSection(sectionPos: number, targetPos: number | "end") {
   tr.delete(s.pos, s.end);
   tr.insert(tr.mapping.map(target, target === doc.content.size ? 1 : -1), slice.content);
   editor.view.dispatch(tr.scrollIntoView());
+}
+
+/** Move several ranges of whole blocks, in their order, to just before `target`. */
+export function moveRuns(runs: { from: number; to: number }[], targetPos: number | "end") {
+  const editor = ed();
+  const { doc, tr } = editor.state;
+  const target = targetPos === "end" ? doc.content.size : targetPos;
+  if (runs.some((r) => target > r.from && target < r.to) || (runs.length === 1 && (target === runs[0].from || target === runs[0].to))) return;
+  const content = runs.reduce((all, r) => all.append(doc.slice(r.from, r.to).content), Fragment.empty);
+  // First, while the places are still as they were; what goes in doesn't count as part of what comes out.
+  const size = content.size;
+  tr.insert(target, content);
+  for (const r of [...runs].reverse()) tr.delete(r.from + (r.from >= target ? size : 0), r.to + (r.from >= target ? size : 0));
+  editor.view.dispatch(tr.scrollIntoView());
+}
+
+export function deleteRuns(runs: { from: number; to: number }[], what: string) {
+  const editor = ed();
+  const { tr } = editor.state;
+  keepBefore(`Before deleting ${what}`, runs.reduce((n, r) => n + r.to - r.from, 0));
+  for (const r of [...runs].reverse()) tr.delete(r.from, r.to);
+  editor.view.dispatch(tr);
 }
 
 export function deleteSection(sectionPos: number) {

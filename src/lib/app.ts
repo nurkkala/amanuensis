@@ -53,6 +53,10 @@ export interface Proposal {
   finish?: (text: string) => string;
   /** Insert here instead of after the range (e.g. outcomes go under the section heading). */
   insertAt?: number;
+  /** Other parts of the document the new text takes the place of, too. */
+  also?: { from: number; to: number }[];
+  /** It works on whole blocks, headings included. */
+  blocks?: boolean;
   /** How to make another, when it didn't come from a rewriting instruction. */
   again?: () => void;
   top: number;

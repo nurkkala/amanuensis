@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import { docLevel, levelName, levels, levelsBelow, partLevels, topLevel, withArticle, type Level } from "../../shared/curriculum";
 import { type Author, type OutlineGaps, type PlannedSection, type Restructure } from "../../shared/schemas";
 import { app, editorRef } from "../lib/app";
@@ -11,7 +11,9 @@ import {
   draftSection,
   expandSection,
   findGaps,
+  deleteRuns,
   jumpToSection,
+  moveRuns,
   moveSection,
   outlineStore,
   existingTitles,
@@ -29,7 +31,9 @@ import { useStore } from "../lib/store";
 import { AuthorLine } from "./cards";
 import { confirmDialog, Icon, Spinner } from "./common";
 import { dropPrefixes, fixNumbers, numberHeadings, prefixed, typedNumbers, wrongNumbers, type TypedNumber } from "../lib/numbering";
-import { pickSection } from "../editor/picks";
+import { picked, pickedRuns, pickSection, sectionBlocks, tickBlocks } from "../editor/picks";
+import { combineSections } from "../lib/amanuensis";
+import { askAmanuensis } from "./EditorPane";
 
 /** Re-render whenever the document or the cursor changes. */
 function useEditorTick() {
@@ -39,9 +43,11 @@ function useEditorTick() {
     if (!editor) return;
     editor.on("update", tick);
     editor.on("selectionUpdate", tick);
+    editor.on("transaction", tick);
     return () => {
       editor.off("update", tick);
       editor.off("selectionUpdate", tick);
+      editor.off("transaction", tick);
     };
   }, [editor]);
   return editor;
@@ -59,6 +65,7 @@ export function OutlineTab() {
   const [dragPos, setDragPos] = useState<number | null>(null);
   const [dropPos, setDropPos] = useState<number | "end" | null>(null);
   const [notes, setNotes] = useState(() => localStorage.getItem("am-outline-notes") !== "0");
+  const lastTick = useRef<number | null>(null);
   if (!editor) return null;
   const all = sections(editor.state.doc);
   const cursor = editor.state.selection.from;
@@ -71,14 +78,35 @@ export function OutlineTab() {
   const prefixes = curriculum && localStorage.getItem(keepKey) !== "1" ? prefixed(editor.state.doc) : [];
   const planned = all.filter((s) => s.words === 0).length;
 
+  // Ticked: everything in the section is picked, in the text or here.
+  const { picks } = picked(editor.state);
+  const has = new Set(picks);
+  const blocksOf = new Map(picks.length ? all.map((s) => [s.pos, sectionBlocks(editor.state.doc, s.pos)] as const) : []);
+  const ticked = (s: SectionInfo) => !!blocksOf.get(s.pos)?.every((i) => has.has(i));
+  const partly = (s: SectionInfo) => !!blocksOf.get(s.pos)?.some((i) => has.has(i));
+  // Without the subsections of a section that is ticked itself.
+  let end = -1;
+  const chosen = all.filter((s) => s.pos >= end && ticked(s) && (end = s.end));
+  const tick = (at: number, range: boolean) => {
+    const on = !ticked(all[at]);
+    const from = range && lastTick.current !== null ? Math.min(lastTick.current, all.length - 1) : at;
+    lastTick.current = at;
+    const next = new Set(picks);
+    for (const s of all.slice(Math.min(from, at), Math.max(from, at) + 1)) for (const i of sectionBlocks(editor.state.doc, s.pos)) on ? next.add(i) : next.delete(i);
+    // A section with only some of its parts still ticked isn't chosen itself: its heading and opening text go too.
+    if (!on) for (const s of all) if (s.pos < all[at].pos && s.end > all[at].pos) for (const i of ownBlocks(editor.state.doc, s.pos)) next.delete(i);
+    tickBlocks(editor, [...next]);
+  };
+
   const drop = (target: number | "end") => {
-    if (dragPos !== null) moveSection(dragPos, target);
+    if (dragPos !== null && chosen.some((s) => dragPos >= s.pos && dragPos < s.end)) moveRuns(chosen.map((s) => ({ from: s.pos, to: s.end })), target);
+    else if (dragPos !== null) moveSection(dragPos, target);
     setDragPos(null);
     setDropPos(null);
   };
 
   return (
-    <div className="outline">
+    <div className="outline" onKeyDown={(e) => e.key === "Escape" && picks.length > 0 && (e.target as HTMLElement).tagName !== "TEXTAREA" && tickBlocks(editor, [])}>
       {all.length === 0 && !plan && <StartOutline initial={purpose} />}
 
       {all.length > 0 && (
@@ -123,12 +151,16 @@ export function OutlineTab() {
 
       {plan && <PlanCard />}
 
+      {chosen.length > 0 && <ChosenBar chosen={chosen} />}
+
       {all.length > 0 && (
         <ol className="outline-tree" onDragOver={(e) => e.preventDefault()}>
-          {all.map((s) => (
+          {all.map((s, i) => (
             <SectionRow
               key={s.pos}
               s={s}
+              ticked={ticked(s) ? true : partly(s) ? "partly" : false}
+              onTick={(range) => tick(i, range)}
               number={numbers.get(s.pos) ?? ""}
               notes={notes}
               curriculum={curriculum}
@@ -151,7 +183,46 @@ export function OutlineTab() {
           </li>
         </ol>
       )}
-      {all.length > 0 && <p className="muted small pad-x">Drag sections to reorder them; their text moves with them.{notes && " Click a note to say what a section is for: it stays hidden from readers."}</p>}
+      {all.length > 0 && <p className="muted small pad-x">Tick sections to work on several at once; ⇧-click ticks everything between. Drag sections to reorder them; their text moves with them.{notes && " Click a note to say what a section is for: it stays hidden from readers."}</p>}
+    </div>
+  );
+}
+
+/** The blocks of a section before its first subsection. */
+function ownBlocks(doc: Parameters<typeof sectionBlocks>[0], pos: number): number[] {
+  const blocks = sectionBlocks(doc, pos);
+  const next = blocks.findIndex((i, n) => n > 0 && doc.child(i).type.name === "heading");
+  return next < 0 ? blocks : blocks.slice(0, next);
+}
+
+/** What can be done with the ticked sections. */
+function ChosenBar({ chosen }: { chosen: SectionInfo[] }) {
+  const editor = editorRef.current!;
+  const n = chosen.length;
+  const what = n === 1 ? `“${chosen[0].title}”` : `${n} sections`;
+  return (
+    <div className="outline-chosen" role="toolbar" aria-label="Selected sections">
+      <span className="grow">{n} selected</span>
+      <button className="btn btn-small" onClick={() => void askAmanuensis(editor)} title="Say what to do with them, together">
+        Ask…
+      </button>
+      {n > 1 && (
+        <button className="btn btn-small" onClick={() => void combineSections(pickedRuns(editor.state))} title="Make one section of them. You see the result before anything changes.">
+          Combine
+        </button>
+      )}
+      <button
+        className="btn btn-small"
+        onClick={async () => {
+          const runs = chosen.map((s) => ({ from: s.pos, to: s.end }));
+          if (await confirmDialog("Delete sections", `Delete ${what} and everything in ${n === 1 ? "it" : "them"}? You can undo with ⌘Z.`, "Delete")) deleteRuns(runs, what);
+        }}
+      >
+        Delete
+      </button>
+      <button className="icon-btn subtle" title="Clear the selection (Esc)" aria-label="Clear the selection" onClick={() => tickBlocks(editor, [])}>
+        <Icon name="x" size={13} />
+      </button>
     </div>
   );
 }
@@ -270,6 +341,8 @@ function StartOutline({ initial }: { initial: string }) {
 
 function SectionRow(props: {
   s: SectionInfo;
+  ticked: boolean | "partly";
+  onTick: (range: boolean) => void;
   /** As beside its heading: "2.1", or "U2·Lesson 1". */
   number: string;
   /** Show what each section is for. */
@@ -301,9 +374,15 @@ function SectionRow(props: {
       onDragEnd={props.onDragEnd}
     >
       <div className="outline-line">
-        <span className="outline-grip" aria-hidden>
-          ⋮⋮
-        </span>
+        <input
+          type="checkbox"
+          className="outline-tick"
+          aria-label={`Select “${s.title}”`}
+          title={"Select this section and everything in it\n⇧-click to select everything between"}
+          checked={props.ticked === true}
+          ref={(el) => void (el && (el.indeterminate = props.ticked === "partly"))}
+          onChange={(e) => props.onTick((e.nativeEvent as MouseEvent).shiftKey)}
+        />
         <button className="kind-chip" title="Select this whole section" onClick={() => (jumpToSection(s.pos), pickSection(editorRef.current!, s.pos, { shift: false, add: false }))}>
           {props.number}
         </button>
