@@ -6,6 +6,7 @@ import { closeHistory, redoDepth, undoDepth } from "@tiptap/pm/history";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
+import { counted } from "../../shared/counts";
 import { effectiveGuide, emptyDocStyle, emptyGuide, type AiCheckEvent, type AiCheckResult, type AiFinding, type CheckFinding, type DocStyle, type Fix, type LearnedStyle, type Place, type StyleGuide } from "../../shared/checks";
 import { isQuiet, type Learning, type Outcome, type RuleOffer } from "../../shared/learning";
 import type { Suggestion } from "../../shared/schemas";
@@ -229,7 +230,7 @@ export function applyFix(key: string, label: string) {
   // One undo step of its own, and no new AI reviews of paragraphs that only had a spelling changed.
   watcher.keepReviewed(() => editor.view.dispatch(closeHistory(tr)));
   refresh();
-  toast(`Changed ${edits.length} place${edits.length === 1 ? "" : "s"}. ⌘Z undoes it.`);
+  toast(`Changed ${counted(edits.length, "place")}. ⌘Z undoes it.`);
 }
 
 export function ignoreOnce(key: string) {

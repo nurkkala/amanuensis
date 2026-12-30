@@ -1,3 +1,4 @@
+import { capital, counted } from "../../shared/counts";
 import { levelName, outcomesLevel } from "../../shared/curriculum";
 import { useEffect, useRef, useState } from "react";
 import type { ExportFormat, ExportInfo, ExportLook, ExportOptions, ExportResult } from "../../shared/export";
@@ -316,7 +317,7 @@ function Outcome({ result }: { result: ExportResult }) {
       {n > 0 && (
         <>
           <p className="export-check">
-            {n === 1 ? "One thing" : `${n} things`} to check:
+            {capital(counted(n, "thing"))} to check:
           </p>
           <ul className="export-warnings">
             {result.warnings.map((w, i) => (

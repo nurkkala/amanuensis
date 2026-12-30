@@ -1,3 +1,4 @@
+import { capital, counted, inWords } from "../../shared/counts";
 import { shortAuthors } from "../../shared/csl";
 import type { CitationResult, CitationVerdict } from "../../shared/scholarship";
 import { jumpTo } from "../lib/amanuensis";
@@ -30,14 +31,14 @@ export function CitationCheckCard({ item }: { item: ResearchItem }) {
   const finished = rows.filter((r) => r.status === "done" || r.status === "error").length;
   const count = (v: CitationVerdict) => rows.filter((r) => r.result?.verdict === v).length;
   const retracted = new Set(rows.filter((r) => r.result?.notice?.kind === "retracted").map((r) => r.key)).size;
-  const tally = [retracted && `${retracted} retracted`, ...(["not_supported", "partly", "cant_tell", "supported"] as const).map((v) => count(v) && `${count(v)} ${VERDICT[v].toLowerCase()}`)].filter(Boolean).join(" · ");
+  const verdicts = capital([retracted && `${inWords(retracted)} retracted`, ...(["not_supported", "partly", "cant_tell", "supported"] as const).map((v) => count(v) && `${inWords(count(v))} ${VERDICT[v].toLowerCase()}`)].filter(Boolean).join(" · "));
   // Problems first once it's finished; in the document's order while it's still going.
   const ordered = running ? rows : [...rows].sort((a, b) => rank(a) - rank(b));
   return (
     <div className="card research-card">
       <div className="card-head">
         <span className="tag">Citation check</span>
-        <span className="muted small">{running ? `${finished} of ${rows.length}` : `${rows.length} ${rows.length === 1 ? "citation" : "citations"}`}</span>
+        <span className="muted small">{running ? `${finished} of ${rows.length}` : capital(counted(rows.length, "citation"))}</span>
         <span className="grow" />
         {running && (
           <button className="btn btn-small" onClick={() => stopCheck(item.id)}>
@@ -55,7 +56,7 @@ export function CitationCheckCard({ item }: { item: ResearchItem }) {
           <Icon name="x" size={14} />
         </button>
       </div>
-      {tally && <p className="card-text">{tally}</p>}
+      {verdicts && <p className="card-text">{verdicts}</p>}
       {missing.length > 0 && (
         <div className="error-box small">
           No reference for {missing.map((k) => `@${k}`).join(", ")}, so {missing.length === 1 ? "it wasn't" : "they weren't"} checked.

@@ -1,3 +1,4 @@
+import { tally } from "../../shared/counts";
 import { CiteButton, useCiting } from "./CiteButton";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { parseLibraryUrl, type LibraryFile, type LibraryPage, type LibraryPassage } from "../../shared/library";
@@ -138,7 +139,7 @@ function FileRow({ file: f }: { file: LibraryFile }) {
     const title = await promptText("Rename source", { label: "Title, as it should appear in a reference", initial: f.title });
     if (title) await updateFile(f.id, { title });
   };
-  const count = `${f.pages.toLocaleString()} ${f.unit}${f.pages === 1 ? "" : "s"}`;
+  const count = tally(f.pages, f.unit);
   return (
     <div className="lib-file">
       <div className="lib-file-main">
@@ -369,7 +370,7 @@ function Reader({ file, at, close }: { file: LibraryFile; at: Place; close: () =
         {page.text ? shown : <span className="muted">There's no text on this page.</span>}
       </div>
       <div className="lib-actions">
-        <span className="muted small grow">{picked ? `${picked.split(/\s+/).length} words selected` : "Select words above to quote them."}</span>
+        <span className="muted small grow">{picked ? `${tally(picked.split(/\s+/).length, "word")} selected` : "Select words above to quote them."}</span>
         <button
           className="btn"
           onClick={() => {

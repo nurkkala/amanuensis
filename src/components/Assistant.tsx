@@ -1,4 +1,6 @@
+import { capital, counted, everyOne, tally } from "../../shared/counts";
 import { authorText } from "../lib/models";
+import { Ago } from "./Ago";
 import { ModelPicker } from "./ModelPicker";
 import type { Editor } from "@tiptap/core";
 import { useEffect, useReducer, useRef, useState } from "react";
@@ -107,7 +109,7 @@ function Margin({ annos }: { annos: Annotation[] }) {
           <span className={`pulse ${activity.reviewing || activity.checking ? "busy" : ""}`} />
           <div>
             <div className="watch-title">
-              {activity.reviewing ? "Reading what you wrote…" : activity.checking ? `Checking ${activity.checking} claim${activity.checking > 1 ? "s" : ""}…` : mode === "off" ? "Not watching" : "Watching as you write"}
+              {activity.reviewing ? "Reading what you wrote…" : activity.checking ? `Checking ${counted(activity.checking, "claim")}…` : mode === "off" ? "Not watching" : "Watching as you write"}
             </div>
             <div className="muted small">{backendLabel("watcher")}</div>
           </div>
@@ -139,7 +141,7 @@ function Margin({ annos }: { annos: Annotation[] }) {
             <button
               className="btn btn-ghost btn-small"
               onClick={async () => {
-                if (await confirmDialog("Clear suggestions", `Dismiss all ${suggestions.length} suggestions?`, "Dismiss all"))
+                if (await confirmDialog("Clear suggestions", `Dismiss ${everyOne(suggestions.length, "suggestion")}?`, suggestions.length === 2 ? "Dismiss both" : "Dismiss all"))
                   dispatchAnno(editorRef.current!, { type: "remove", ids: suggestions.map((a) => a.id) });
               }}
             >
@@ -253,7 +255,6 @@ function ResearchCard({ item }: { item: ResearchItem }) {
         </>
       )}
       {item.alignment && <AlignmentView a={item.alignment} />}
-      {item.status === "done" && <AuthorLine parts={[{ verb: "By", author: (item.research ?? item.review ?? item.alignment)?.author }]} />}
       {item.review && (
         <>
           <p className="card-text">{item.review.overall}</p>
@@ -279,6 +280,7 @@ function ResearchCard({ item }: { item: ResearchItem }) {
           ))}
         </>
       )}
+      {item.status === "done" && <AuthorLine parts={[{ verb: "By", author: (item.research ?? item.review ?? item.alignment)?.author }]} />}
     </div>
   );
 }
@@ -437,7 +439,7 @@ function ChatTab() {
         (e) => {
           if (e.type === "text") patch({ content: current().content + e.text, status: undefined });
           else if (e.type === "status") patch({ status: e.text });
-          else if (e.type === "author") patch({ by: authorText(e.author) });
+          else if (e.type === "author") patch({ by: authorText(e.author), at: e.author.at });
           else if (e.type === "source") {
             patch({ sources: [...(current().sources ?? []), e.source] });
             rememberSources([e.source]);
@@ -547,14 +549,19 @@ function ChatBubble({ m }: { m: ChatMessage }) {
       )}
       {m.streaming && !m.content && !m.status && <Spinner />}
       {m.error && <div className="error-box">{m.error}</div>}
-      {m.by && <div className="muted small chat-by">{m.by}</div>}
       {!m.streaming && m.sources && m.sources.length > 0 && (
         <details className="chat-sources">
-          <summary>{onePerPage(m.sources).length === 1 ? "1 source" : `${onePerPage(m.sources).length} sources`}</summary>
+          <summary>{capital(counted(onePerPage(m.sources).length, "source"))}</summary>
           {onePerPage(m.sources).map((s, i) => (
             <SourceRow key={i} source={s} onCite={() => cite(s)} />
           ))}
         </details>
+      )}
+      {m.by && (
+        <div className="muted small chat-by">
+          <span>{m.by}</span>
+          <Ago at={m.at} />
+        </div>
       )}
     </div>
   );
@@ -591,7 +598,7 @@ function OutlineOpsBlock({ text, streaming }: { text: string; streaming: boolean
     const op = ops[i];
     if (op.op === "delete") {
       const s = findSection(op.section);
-      if (s && s.words > 0 && !(await confirmDialog("Delete section", `Delete “${s.title}” and everything in it (${s.words} words)? You can undo with ⌘Z.`, "Delete"))) return;
+      if (s && s.words > 0 && !(await confirmDialog("Delete section", `Delete “${s.title}” and everything in it (${tally(s.words, "word")})? You can undo with ⌘Z.`, "Delete"))) return;
     }
     const err = applyOp(op);
     setState((st) => ({ ...st, [i]: err ?? "done" }));

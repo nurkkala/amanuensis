@@ -1,5 +1,6 @@
 // The finished document, in place of the editor: the web page that Export would make.
 import { useEffect, useRef, useState } from "react";
+import { capital, counted } from "../../shared/counts";
 import type { ExportInfo, ExportLook, ExportOptions, ExportWarning } from "../../shared/export";
 import { app, editorRef } from "../lib/app";
 import { exportApi, previewDocument, saveBeforeExport } from "../lib/export";
@@ -151,7 +152,7 @@ export function Preview({ docId }: { docId: string }) {
       </div>
       {n > 0 && (
         <details className="preview-notes">
-          <summary>{n === 1 ? "1 thing" : `${n} things`} to check</summary>
+          <summary>{capital(counted(n, "thing"))} to check</summary>
           <ul>
             {page!.warnings.map((w, i) => (
               <li key={i}>{w.message}</li>

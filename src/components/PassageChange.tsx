@@ -4,6 +4,7 @@ import { closeHistory } from "@tiptap/pm/history";
 import { Fragment, Node as PMNode } from "@tiptap/pm/model";
 import { TextSelection } from "@tiptap/pm/state";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { counted, everyOne } from "../../shared/counts";
 import { insertAfter, selectionMarkdown } from "../lib/amanuensis";
 import { editorRef, toast } from "../lib/app";
 import { withLibraryCitations } from "../lib/library";
@@ -57,7 +58,7 @@ export function applyChanges(editor: Editor, doc: PMNode, changes: Change[]) {
   editor.view.focus();
   const at = editor.view.nodeDOM(changes[0].from);
   if (at instanceof HTMLElement) at.scrollIntoView({ block: "center", behavior: "smooth" });
-  toast(`Changed ${changes.length === 1 ? "one part" : `${changes.length} parts`}. ⌘Z undoes it.`);
+  toast(`Changed ${counted(changes.length, "part")}. ⌘Z undoes it.`);
 }
 
 export function PassageButtons({ text, streaming }: { text: string; streaming: boolean }) {
@@ -157,7 +158,7 @@ export function Changes({ editor, doc, changes, close }: { editor: Editor; doc: 
     if (next.some((p) => p.state === "open")) return;
     close();
     const made = next.filter((p) => p.state === "made").length;
-    if (made) toast(`Changed ${made === 1 ? "one part" : `${made} parts`}. ⌘Z undoes ${made === 1 || which.length === made ? "it" : "them one at a time"}.`);
+    if (made) toast(`Changed ${counted(made, "part")}. ⌘Z undoes ${made === 1 || which.length === made ? "it" : "them one at a time"}.`);
   };
   const open = parts.flatMap((p, i) => (p.state === "open" ? [i] : []));
   return (
@@ -202,7 +203,7 @@ export function Changes({ editor, doc, changes, close }: { editor: Editor; doc: 
         </button>
         {open.length > 1 && (
           <button className="btn" onClick={() => decide(open, "made")}>
-            {open.length === parts.length ? `Make all ${open.length} changes` : `Make the other ${open.length} changes`}
+            {open.length === parts.length ? `Make ${everyOne(open.length, "change")}` : `Make the other ${counted(open.length, "change")}`}
           </button>
         )}
       </div>

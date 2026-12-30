@@ -25,17 +25,17 @@ suite("a passage from the chat", () => {
   it("replaces the paragraphs it rewrites", () => {
     const r = result(DOC, `${C2}\n\n${P2}`);
     expect(r.changes).toMatchObject([{ replaces: 1, section: "Models" }, { replaces: 1, section: "Models" }]);
-    expect(r.says).toBe("Replace 2 parts of the document");
+    expect(r.says).toBe("Replace two parts of the document");
     expect(r.text.filter((t) => /model/.test(t))).toEqual(["+In the Concurrency model, the syste", "+In the Parallelism model, the syste"].map((t) => t.slice(0, 35)));
   });
   it("changes several places, and leaves alone what stays the same", () => {
     const r = result(DOC, `An opening paragraph that warmly welcomes every reader to this course.\n\n${C}\n\n${P2}\n\nMemory bandwidth is shared among the cores of one processor, which limits speedup.`);
     expect(r.changes.map((c) => [c.section, c.replaces])).toEqual([["Course", 1], ["Models", 1], ["Limits", 1]]);
-    expect(r.says).toBe("Replace 3 parts of the document");
+    expect(r.says).toBe("Replace three parts of the document");
   });
   it("puts new paragraphs beside the ones they came with", () => {
     const r = result(DOC, `${C2}\n\nOperating systems have worked this way for sixty years.\n\n${P2}`);
-    expect(r.says).toBe("Make 3 changes");
+    expect(r.says).toBe("Make three changes");
     expect(r.text.slice(-6, -2)).toEqual([expect.stringMatching(/^\+In the Con/), expect.stringMatching(/^\+Operating/), expect.stringMatching(/^\+In the Par/), "Laws"]);
   });
   it("leaves nothing behind when paragraphs are merged", () => {

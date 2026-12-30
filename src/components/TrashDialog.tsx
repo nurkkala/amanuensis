@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { tally } from "../../shared/counts";
 import type { TrashItem } from "../../shared/safety";
 import { toast } from "../lib/app";
 import { safetyApi } from "../lib/safety-api";
@@ -33,7 +34,7 @@ function Trash({ close }: { close: (id: string) => void }) {
           <div className="grow">
             <div>{t.title}</div>
             <div className="muted small">
-              {t.words.toLocaleString()} words · deleted {whenText(t.deletedAt)}
+              {tally(t.words, "word")} · deleted {whenText(t.deletedAt)}
             </div>
           </div>
           <button className="btn btn-small" onClick={() => void restore(t)}>

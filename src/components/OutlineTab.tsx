@@ -1,3 +1,4 @@
+import { capital, counted, inWords, tally } from "../../shared/counts";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { docLevel, levelName, levels, levelsBelow, partLevels, topLevel, withArticle, type Level } from "../../shared/curriculum";
 import { type Author, type OutlineGaps, type PlannedSection, type Restructure } from "../../shared/schemas";
@@ -114,8 +115,8 @@ export function OutlineTab() {
       {all.length > 0 && (
         <div className="outline-head">
           <div className="muted small">
-            {all.length} section{all.length === 1 ? "" : "s"}
-            {planned > 0 && ` · ${planned} still to write`}
+            {capital(counted(all.length, "section"))}
+            {planned > 0 && ` · ${inWords(planned)} still to write`}
           </div>
           <div className="row">
             <button className="btn btn-small" onClick={() => void findGaps()} title="Sections this document lacks, given its purpose and kind">
@@ -203,10 +204,10 @@ function ownBlocks(doc: Parameters<typeof sectionBlocks>[0], pos: number): numbe
 function ChosenBar({ chosen, all }: { chosen: SectionInfo[]; all: SectionInfo[] }) {
   const editor = editorRef.current!;
   const n = chosen.length;
-  const what = n === 1 ? `“${chosen[0].title}”` : `${n} sections`;
+  const what = n === 1 ? `“${chosen[0].title}”` : counted(n, "section");
   return (
     <div className="outline-chosen" role="toolbar" aria-label="Selected sections">
-      <span className="grow">{n} selected</span>
+      <span className="grow">{capital(inWords(n))} selected</span>
       {([-1, 1] as const).map((dir) => (
         <button key={dir} className="icon-btn subtle" title={dir < 0 ? "Out one level, with their subsections" : "In one level: make them part of the section before"} aria-label={dir < 0 ? "Out one level" : "In one level"} disabled={!chosen.some((s) => canShift(all, s.pos, dir))} onClick={() => shiftSections(chosen.map((s) => s.pos), dir)}>
           {dir < 0 ? "‹" : "›"}
@@ -246,8 +247,8 @@ function WrongNumbers({ wrong, parts }: { wrong: TypedNumber[]; parts: Level[] |
   return (
     <div className="card">
       <p className="card-text">
-        {wrong.length === 1 ? "The number in 1 title doesn't" : `The numbers in ${wrong.length} titles don't`} match the outline. “{`${first.word} ${first.typed}`.trim()}” should be {first.right}
-        {rest.length > 0 && `, and ${rest.length} more ${rest.length === 1 ? "is" : "are"} off`}.
+        {wrong.length === 1 ? "The number in one title doesn't" : `The numbers in ${counted(wrong.length, "title")} don't`} match the outline. “{`${first.word} ${first.typed}`.trim()}” should be {first.right}
+        {rest.length > 0 && `, and ${inWords(rest.length)} more ${rest.length === 1 ? "is" : "are"} off`}.
       </p>
       <div className="card-actions">
         <button
@@ -274,7 +275,7 @@ function Prefixes({ found, keep }: { found: { prefix: string; title: string }[];
   return (
     <div className="card">
       <p className="card-text">
-        {n === 1 ? "1 title begins" : `${n} titles begin`} with a level and number, such as “{found[0].prefix.trim()}”. The labels beside the headings already show those.
+        {capital(counted(n, "title"))} {n === 1 ? "begins" : "begin"} with a level and number, such as “{found[0].prefix.trim()}”. The labels beside the headings already show those.
       </p>
       <div className="card-actions">
         <button
@@ -303,7 +304,7 @@ function OtherWord({ word, name, count }: { word: string; name: string; count: n
   return (
     <div className="card other-word">
       <p className="card-text">
-        {count === 1 ? "1 heading says" : `${count} headings say`} “{word}”. Your levels call that {withArticle(name)}.
+        {capital(counted(count, "heading"))} {count === 1 ? "says" : "say"} “{word}”. Your levels call that {withArticle(name)}.
       </p>
       <div className="card-actions">
         <button className="btn btn-small btn-primary" onClick={() => applyLevelName(word)} title="Also changes references in the text, such as “see Module 2”. Undo with ⌘Z.">
@@ -432,7 +433,7 @@ function SectionRow(props: {
             className="icon-btn subtle"
             title="Delete this section and its text"
             onClick={async () => {
-              if (s.words === 0 || (await confirmDialog("Delete section", `Delete “${s.title}” and everything in it (${s.words} words, plus any subsections)? You can undo with ⌘Z.`, "Delete"))) deleteSection(s.pos);
+              if (s.words === 0 || (await confirmDialog("Delete section", `Delete “${s.title}” and everything in it (${tally(s.words, "word")}, plus any subsections)? You can undo with ⌘Z.`, "Delete"))) deleteSection(s.pos);
             }}
           >
             <Icon name="trash" size={13} />
@@ -538,7 +539,7 @@ function SectionsEditor({
   const fresh = existing.size ? kept.filter((i) => isNew(i.title)) : kept;
   const addButton = (
     <button className="btn btn-primary btn-small" disabled={!fresh.length || revising} onClick={() => acceptSections(kept)}>
-      {existing.size ? `Add ${fresh.length} new section${fresh.length === 1 ? "" : "s"}` : `Add ${kept.length} section${kept.length === 1 ? "" : "s"}`}
+      {existing.size ? `Add ${counted(fresh.length, "new section")}` : `Add ${counted(kept.length, "section")}`}
     </button>
   );
   const revise = () => {

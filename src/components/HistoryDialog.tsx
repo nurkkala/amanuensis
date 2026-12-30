@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { tally } from "../../shared/counts";
 import type { VersionInfo, VersionKind } from "../../shared/safety";
 import { reportError, toast } from "../lib/app";
 import { safetyApi } from "../lib/safety-api";
@@ -101,7 +102,7 @@ function History({ docId, close }: { docId: string; close: () => void }) {
               <span className="history-when">{v.kind === "named" ? v.name || "Named version" : capital(whenText(v.at))}</span>
               <span className="muted small">{v.kind === "named" ? capital(whenText(v.at)) : v.name || WHY[v.kind]}</span>
               <span className="muted small">
-                {v.words.toLocaleString()} words
+                {tally(v.words, "word")}
                 {change !== 0 && ` (${change > 0 ? "+" : "−"}${Math.abs(change).toLocaleString()})`}
               </span>
             </button>

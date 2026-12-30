@@ -6,6 +6,7 @@
 //   ---
 //   Length,Delay,Jitter
 //   1 m,5 ns,0.3 ns
+import { counted } from "../counts";
 import { ChartError, csvLine, MAX_COLUMNS, MAX_ROWS, parseCsv, tidyTable, toCsv, type DataTable } from "./table";
 
 export const CHART_TYPES = ["bar", "line", "scatter", "area", "histogram"] as const;
@@ -127,7 +128,7 @@ export function parseChart(source: string): Chart {
   const { rows, lines: at } = parseCsv(lines.slice(end + 1).join("\n"));
   if (rows.length < 2) throw new ChartError("The data needs column names on the first line and at least one row under it.", Math.min(end + 2, lines.length));
   const extra = rows.findIndex((r, i) => i > 0 && r.length > rows[0].length);
-  if (extra > 0) throw new ChartError(`This row has ${rows[extra].length} cells, but there are ${rows[0].length} columns. Put quotes round a cell that has a comma in it.`, end + 2 + at[extra]);
+  if (extra > 0) throw new ChartError(`This row has ${counted(rows[extra].length, "cell")}, but there ${rows[0].length === 1 ? "is" : "are"} ${counted(rows[0].length, "column")}. Put quotes round a cell that has a comma in it.`, end + 2 + at[extra]);
   if (rows.length - 1 > MAX_ROWS) throw new ChartError(`That's ${(rows.length - 1).toLocaleString("en")} rows. A chart can have up to ${MAX_ROWS.toLocaleString("en")}.`);
   if (rows[0].length > MAX_COLUMNS) throw new ChartError(`That's ${rows[0].length} columns. A chart can have up to ${MAX_COLUMNS}.`);
   return { spec, data: tidyTable({ columns: rows[0], rows: rows.slice(1) }) };

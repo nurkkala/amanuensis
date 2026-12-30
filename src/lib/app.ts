@@ -40,7 +40,7 @@ export interface Proposal {
   /** For a rewrite: the text it replaces, as Markdown. */
   original?: string;
   /** Every version so far, with what was asked for to get it. `text` is the one at `at`. */
-  versions?: { text: string; ask: string; by?: string }[];
+  versions?: { text: string; ask: string; by?: string; at?: number }[];
   /** The backend picked for this card's next requests, when it isn't the usual one. */
   backend?: string;
   at?: number;
@@ -73,6 +73,8 @@ export interface ChatMessage {
   streaming?: boolean;
   /** The model that wrote it. */
   by?: string;
+  /** When it was finished. */
+  at?: number;
 }
 
 export interface AppState {

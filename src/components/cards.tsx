@@ -1,3 +1,4 @@
+import { Ago } from "./Ago";
 import { NoteReply } from "./NoteReply";
 import type { Author, Source } from "../../shared/schemas";
 import type { Annotation } from "../editor/annotations";
@@ -31,16 +32,19 @@ export const VERDICT_LABEL: Record<string, string> = {
 };
 
 /** "Suggested by Claude Code CLI · claude-opus-5-6": which AI produced a card. */
-export function AuthorLine({ parts }: { parts: { verb: string; author?: Author }[] }) {
+export function AuthorLine({ parts, at }: { parts: { verb: string; author?: Author }[]; /** When the card was made, if that isn't when the first of these finished. */ at?: number }) {
   const shown = parts.filter((p) => p.author);
   if (!shown.length) return null;
   // One AI did everything: say it once.
   const same = shown.every((p) => p.author && authorText(p.author) === authorText(shown[0].author!));
   const raw = same && shown.length > 1 ? `By ${authorText(shown[0].author!)}` : shown.map((p) => `${p.verb} ${authorText(p.author!)}`).join(" · ");
   const text = raw.charAt(0).toUpperCase() + raw.slice(1);
+  const made = at || shown[0].author!.at;
+  const later = shown.slice(1).flatMap(({ verb, author }) => (made && author!.at ? [{ what: verb.replace(/ by$/, "").replace(/^./, (c) => c.toUpperCase()), at: author!.at }] : []));
   return (
-    <div className="author-line" title="The AI backend and model that produced this">
-      <Icon name="sparkle" size={11} /> {text}
+    <div className="author-line">
+      <Icon name="sparkle" size={11} /> <span title="The AI backend and model that produced this">{text}</span>
+      <Ago at={made} later={later} />
     </div>
   );
 }
@@ -78,7 +82,7 @@ export function SuggestionCard({ anno, onDone }: { anno: Annotation; onDone?: ()
         </button>
       </div>
       <NoteReply anno={anno} onDone={onDone} />
-      <AuthorLine parts={[{ verb: "Suggested by", author: anno.author }]} />
+      <AuthorLine at={anno.createdAt} parts={[{ verb: "Suggested by", author: anno.author }]} />
     </div>
   );
 }
@@ -144,6 +148,7 @@ export function ClaimCard({ anno }: { anno: Annotation }) {
         </>
       )}
       <AuthorLine
+        at={anno.createdAt}
         parts={[
           { verb: "Spotted by", author: anno.author },
           { verb: "checked by", author: r?.author },

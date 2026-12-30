@@ -21,6 +21,19 @@ export function clearTraces() {
   traceEvents.emit("clear");
 }
 
+/** Taken off the record one at a time; a late note about one doesn't bring it back. */
+const removed = new Set<string>();
+
+/** Remove one finished exchange. False if it isn't there, or is still going. */
+export function removeTrace(id: string): boolean {
+  const i = entries.findIndex((e) => e.id === id && e.status !== "running");
+  if (i < 0) return false;
+  entries.splice(i, 1);
+  removed.add(id);
+  traceEvents.emit("remove", id);
+  return true;
+}
+
 // ---------------------------------------------------------------- context
 
 interface Activity {
@@ -143,7 +156,7 @@ export class TraceHandle {
   private flush() {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
-    traceEvents.emit("upsert", this.entry);
+    if (!removed.has(this.entry.id)) traceEvents.emit("upsert", this.entry);
   }
 }
 

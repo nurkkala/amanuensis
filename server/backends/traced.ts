@@ -40,7 +40,7 @@ export class TracedBackend implements Backend {
       t.finish({ result: res.data, ...(res.model ? { model: res.model } : {}) });
       countUsage(t.entry);
       const activity = currentActivity();
-      if (activity) activity.author = { backend: this.inner.config.label, kind: this.inner.config.kind, model };
+      if (activity) activity.author = { backend: this.inner.config.label, kind: this.inner.config.kind, model, at: Date.now() };
       return res;
     } catch (err) {
       t.fail(err, req.signal?.aborted);
@@ -62,7 +62,7 @@ export class TracedBackend implements Backend {
       countUsage(t.entry);
       const activity = currentActivity();
       const { model } = t.entry;
-      if (activity) activity.author = { backend: this.inner.config.label, kind: this.inner.config.kind, model: model === "default" ? undefined : model };
+      if (activity) activity.author = { backend: this.inner.config.label, kind: this.inner.config.kind, model: model === "default" ? undefined : model, at: Date.now() };
     } catch (err) {
       t.fail(err, req.signal?.aborted);
       countUsage(t.entry);

@@ -1,5 +1,6 @@
 // The instant checks: no AI, only code. Each errs towards silence, because one false
 // alarm costs more trust than one missed slip.
+import { capital, counted, times } from "../../../shared/counts";
 import type { CheckFinding, Edit, FindingGroup, Fix, Place } from "../../../shared/checks";
 import { TECHNICAL_MODES } from "../../../shared/checks";
 import type { WritingMode } from "../../../shared/schemas";
@@ -14,8 +15,7 @@ export interface Hit {
 
 export const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 export const editOf = (h: Hit, insert: string): Edit => ({ from: h.b.map[h.start], to: h.b.map[h.end - 1] + 1, old: h.b.full.slice(h.start, h.end), insert });
-export const times = (n: number) => (n === 1 ? "once" : n === 2 ? "twice" : `${n} times`);
-export const changes = (n: number) => `${n} change${n === 1 ? "" : "s"}`;
+export const changes = (n: number) => counted(n, "change");
 
 export function finding(d: DocModel, key: string, group: FindingGroup, level: CheckFinding["level"], title: string, detail: string, hits: (Hit | Place)[], fixes: (Fix | null)[] = []): CheckFinding {
   const places = hits.map((h) => ("b" in h ? place(d, h.b, h.start, h.end) : h)).sort((a, b) => a.from - b.from);
@@ -136,7 +136,7 @@ export function acronyms(d: DocModel, mode: WritingMode, glossary: { term: strin
     }
     if (unexplained.length) {
       const names = unexplained.map((x) => `“${x.a}”`).join(", ");
-      out.push(finding(d, `acronym-undefined:${unexplained.map((x) => x.a).sort().join(",")}`, "acronyms", "note", unexplained.length === 1 ? `${names} is never explained` : `${unexplained.length} acronyms are never explained`, `${unexplained.length > 1 ? `${names}. ` : ""}If some readers won't know ${unexplained.length > 1 ? "them, spell them" : "it, spell it"} out the first time.`, unexplained.map((x) => x.us[0])));
+      out.push(finding(d, `acronym-undefined:${unexplained.map((x) => x.a).sort().join(",")}`, "acronyms", "note", unexplained.length === 1 ? `${names} is never explained` : `${capital(counted(unexplained.length, "acronym"))} are never explained`, `${unexplained.length > 1 ? `${names}. ` : ""}If some readers won't know ${unexplained.length > 1 ? "them, spell them" : "it, spell it"} out the first time.`, unexplained.map((x) => x.us[0])));
     }
   }
   return out;
@@ -492,7 +492,7 @@ export function headings(d: DocModel, opts: { case: boolean } = { case: true }):
   if (skips.length) {
     const s = skips[0];
     const prev = list[list.indexOf(s) - 1];
-    out.push(finding(d, "heading-skip", "structure", "suggestion", skips.length === 1 ? `Heading level jumps from ${prev.level} to ${s.level}` : `Heading levels are skipped in ${skips.length} places`, `“${s.title}” (level ${s.level}) comes straight under “${prev.title}” (level ${prev.level}).`, skips.map((x) => whole(x.heading!))));
+    out.push(finding(d, "heading-skip", "structure", "suggestion", skips.length === 1 ? `Heading level jumps from ${prev.level} to ${s.level}` : `Heading levels are skipped in ${counted(skips.length, "place")}`, `“${s.title}” (level ${s.level}) comes straight under “${prev.title}” (level ${prev.level}).`, skips.map((x) => whole(x.heading!))));
   }
   list.forEach((s, i) => {
     const prev = list[i - 1];
@@ -505,7 +505,7 @@ export function headings(d: DocModel, opts: { case: boolean } = { case: true }):
     const next = list[list.indexOf(s) + 1];
     return !s.hasBody && !(next && next.level > s.level);
   });
-  if (empty.length) out.push(finding(d, `heading-empty`, "structure", "note", empty.length === 1 ? `“${empty[0].title}” has no text yet` : `${empty.length} sections have no text yet`, "Write them, or remove the headings.", empty.map((s) => whole(s.heading!))));
+  if (empty.length) out.push(finding(d, `heading-empty`, "structure", "note", empty.length === 1 ? `“${empty[0].title}” has no text yet` : `${capital(counted(empty.length, "section"))} have no text yet`, "Write them, or remove the headings.", empty.map((s) => whole(s.heading!))));
   // The same title twice under one parent.
   const seen = new Map<string, typeof named>();
   const path: string[] = [];
@@ -593,16 +593,16 @@ export function references(d: DocModel): CheckFinding[] {
       if (numbered.length) missing = !numbered.includes(n);
       else missing = !auto.has(n);
       const tops = heads.filter((x) => x.level === top).length === 1 && heads.length > 1 ? heads.filter((x) => x.level === top + 1).length : heads.filter((x) => x.level === top).length;
-      have = numbered.length ? `The numbered sections go up to ${numbered[numbered.length - 1]}.` : `The document has ${tops} main section${tops === 1 ? "" : "s"}.`;
+      have = numbered.length ? `The numbered sections go up to ${numbered[numbered.length - 1]}.` : `The document has ${counted(tops, "main section")}.`;
     } else if (kind === "figure") {
       missing = figures.size ? !figures.has(n) && !(figures.size < d.counts.images && first <= d.counts.images) : first > d.counts.images;
-      have = figures.size ? `The captions found: ${[...figures].join(", ")}.` : `The document has ${d.counts.images || "no"} figure${d.counts.images === 1 ? "" : "s"}.`;
+      have = figures.size ? `The captions found: ${[...figures].join(", ")}.` : `The document has ${counted(d.counts.images, "figure")}.`;
     } else if (kind === "table") {
       missing = tables.size ? !tables.has(n) && !(tables.size < d.counts.tables && first <= d.counts.tables) : first > d.counts.tables;
-      have = `The document has ${d.counts.tables || "no"} table${d.counts.tables === 1 ? "" : "s"}.`;
+      have = `The document has ${counted(d.counts.tables, "table")}.`;
     } else if (kind === "equation") {
       missing = first > d.counts.equations;
-      have = `The document has ${d.counts.equations || "no"} display equation${d.counts.equations === 1 ? "" : "s"}.`;
+      have = `The document has ${counted(d.counts.equations, "display equation")}.`;
     } else if (!looseAppendix) {
       missing = !appendices.has(n);
       have = appendices.size ? `The appendices: ${[...appendices].join(", ")}.` : "The document has no appendix.";
@@ -695,7 +695,7 @@ export function placeholders(d: DocModel): CheckFinding[] {
     if (h.b.links.some((l) => l.start <= h.start && l.end >= h.end)) continue;
     hits.push(h);
   }
-  return hits.length ? [finding(d, "placeholder", "leftovers", "problem", hits.length === 1 ? "A placeholder is still in the text" : `${hits.length} placeholders are still in the text`, "", hits)] : [];
+  return hits.length ? [finding(d, "placeholder", "leftovers", "problem", hits.length === 1 ? "A placeholder is still in the text" : `${capital(counted(hits.length, "placeholder"))} are still in the text`, "", hits)] : [];
 }
 
 // ------------------------------------------------------------------ requirements
@@ -727,7 +727,7 @@ export function requirements(d: DocModel): CheckFinding[] {
       for (const m of text.matchAll(/\bmay not\b/gi)) mayNot.push(hit(m));
     }
   }
-  if (vague.length) out.push(finding(d, "vague", "requirements", "suggestion", vague.length === 1 ? "A requirement that can't be tested" : `${vague.length} requirements that can't be tested`, "Say how much, how fast or under what conditions, so someone can check it.", vague));
+  if (vague.length) out.push(finding(d, "vague", "requirements", "suggestion", vague.length === 1 ? "A requirement that can't be tested" : `${capital(counted(vague.length, "requirement"))} that can't be tested`, "Say how much, how fast or under what conditions, so someone can check it.", vague));
   if (several.length) out.push(finding(d, "several-shalls", "requirements", "note", "More than one “shall” in a sentence", "Requirements are easier to trace and verify one at a time.", several));
   if (mayNot.length) out.push(finding(d, "may-not", "requirements", "suggestion", "“May not” can be read two ways", "Write “shall not” for a prohibition, or “might not” for a possibility.", mayNot));
   if (by.shallUpper.length && by.shallLower.length) {
@@ -759,7 +759,7 @@ export function longPassages(d: DocModel): CheckFinding[] {
     // A semicolon separates the items of a list in a sentence.
     for (const s of sentences(b.text)) if (Math.max(...b.text.slice(s.start, s.end).split(/;/).map(count)) > LONG_SENTENCE) long.push({ b, ...s });
   }
-  if (long.length) out.push(finding(d, "long-sentences", "readability", "note", long.length === 1 ? "A long sentence" : `${long.length} long sentences`, `Over ${LONG_SENTENCE} words. Consider splitting.`, long));
-  if (paras.length) out.push(finding(d, "long-paragraphs", "readability", "note", paras.length === 1 ? "A long paragraph" : `${paras.length} long paragraphs`, `Over ${LONG_PARAGRAPH} words. Consider splitting.`, paras));
+  if (long.length) out.push(finding(d, "long-sentences", "readability", "note", long.length === 1 ? "A long sentence" : capital(counted(long.length, "long sentence")), `Over ${LONG_SENTENCE} words. Consider splitting.`, long));
+  if (paras.length) out.push(finding(d, "long-paragraphs", "readability", "note", paras.length === 1 ? "A long paragraph" : capital(counted(paras.length, "long paragraph")), `Over ${LONG_PARAGRAPH} words. Consider splitting.`, paras));
   return out;
 }

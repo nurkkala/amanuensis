@@ -336,6 +336,8 @@ When you pause after finishing a paragraph, Amanuensis reads it and may leave:
 
 The bottom of every card says which AI produced it, for example "Suggested by Claude Code CLI · claude-opus-5-6". A claim found by one AI and checked by another names both. Research, document reviews, alignment checks and outline proposals are labeled the same way.
 
+At the lower right, the card says how long ago it was made, such as "a minute ago". Point at that for the exact date and time, in your time zone. A claim that has been checked gives both times. Chat replies, rewrites, figure versions and the details in Activity show it too. Research, reviews, chat replies and figures made before Amanuensis kept the time don't have one.
+
 It only reviews a paragraph once it reads as finished (it ends with punctuation, or you've moved on), and only paragraphs you've changed: opening a document doesn't trigger reviews of everything in it. If you edit a paragraph while it's being reviewed, that review is canceled and redone.
 
 **What you decide stays decided.** Changes you accept from a card don't set off another review. When you edit a paragraph that has already been reviewed, the next review comments only on the sentences you changed, plus outright errors in the rest. No review will undo a change you accepted, rework its wording as a matter of taste, or repeat a suggestion you dismissed. To have a whole paragraph read afresh, use **Review paragraph**; your decisions still hold there. They're kept with the document's other notes.
@@ -477,7 +479,7 @@ Amanuensis reads the document in parts and compares related statements a few at 
 For each finding:
 
 - Click a place to go to it. Point at a finding to see all its places marked in the text.
-- A button such as **Use “email” (2 changes)** fixes every place at once. Point at the button first to see what would change. ⌘Z undoes the whole fix.
+- A button such as **Use “email” (two changes)** fixes every place at once. Point at the button first to see what would change. ⌘Z undoes the whole fix.
 - **Ignore** hides the finding until you open the document again. **Always ignore** hides it in this document for good; you can bring it back under **Ignored findings** in the style guide.
 - When an AI names two terms for one thing, **Always write “…”** adds your choice to the document's style guide.
 
@@ -660,7 +662,7 @@ Choose **Cite** beside a reference to cite it at the cursor. While writing, type
 
 ### Look after your references
 
-Each reference shows how often it's cited. Open **Cited once** (or **Cited 3 times**) to see the sentences, and choose one to go to it.
+Each reference shows how often it's cited. Open **Cited once** (or **Cited three times**) to see the sentences, and choose one to go to it.
 
 - **Not cited** marks references the text doesn't use. The **not cited** button at the top shows only those.
 - A red box lists citations that have no reference. Choose one to go to it.
@@ -792,7 +794,8 @@ The **Activity** tab of the panel (⌘⌥B) shows every exchange between Amanuen
 - For each you can see the exact command that was run, the instructions and prompt sent to the model, the format its answer had to follow, its raw output (streaming in while it works), the final result, how long it took and how many tokens it used.
 - For local models it also shows the web searches and page reads that Amanuensis did on the model's behalf.
 - A number on the tab shows how many requests are in progress.
-- **Follow** jumps to each new exchange; the corners icon makes the view fill the window; drag the line between the list and the details to resize them (double-click it for the usual size); **Clear** empties it.
+- **Follow** jumps to each new exchange; the corners icon makes the view fill the window; drag the line between the list and the details to resize them (double-click it for the usual size); the bin deletes every entry.
+- **Delete one entry** with the × that appears when you point at it, or with the Delete key while it's selected. An entry still in progress can't be deleted. Deleting entries doesn't change your token and cost figures.
 
 The last 400 exchanges are kept in memory only, never on disk.
 

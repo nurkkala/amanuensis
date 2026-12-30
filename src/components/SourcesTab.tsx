@@ -1,3 +1,4 @@
+import { capital, counted, inWords, times } from "../../shared/counts";
 import { Library } from "./Library";
 import type { Editor } from "@tiptap/core";
 import { useEffect, useMemo, useState } from "react";
@@ -54,7 +55,6 @@ function goTo(p: Place) {
   setTimeout(() => dom?.classList?.remove("sch-flash"), 1600);
 }
 
-const times = (n: number) => (n === 1 ? "once" : `${n} times`);
 
 export function SourcesTab() {
   const refs = useStore(app, (s) => s.meta.references);
@@ -129,7 +129,7 @@ export function SourcesTab() {
         <span className="grow" />
         {uncited.length > 0 && refs.length > 1 && (
           <button className={`chip ${filtered ? "on" : ""}`} aria-pressed={filtered} onClick={() => setOnly(!only)}>
-            {uncited.length} not cited
+            {capital(inWords(uncited.length))} not cited
           </button>
         )}
       </div>
@@ -162,8 +162,8 @@ export function SourcesTab() {
         <div className="sch-undo small">
           <span className="grow">
             Removed @{removed.ref.id}
-            {removed.cites > 0 && ` and ${removed.cites === 1 ? "its citation" : `${removed.cites} citations`} (⌘Z in the text brings ${removed.cites === 1 ? "it" : "them"} back)`}.
-            {removed.shared > 0 && ` It's still named in ${removed.shared === 1 ? "a citation" : `${removed.shared} citations`} with other sources.`}
+            {removed.cites > 0 && ` and ${removed.cites === 1 ? "its citation" : `its ${counted(removed.cites, "citation")}`} (⌘Z in the text brings ${removed.cites === 1 ? "it" : "them"} back)`}.
+            {removed.shared > 0 && ` It's still named in ${removed.shared === 1 ? "a citation" : counted(removed.shared, "citation")} with other sources.`}
           </span>
           <button className="btn btn-small" onClick={() => (restoreReference(removed.ref, removed.index), setRemoved(null))}>
             Undo

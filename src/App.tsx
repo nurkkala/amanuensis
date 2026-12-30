@@ -1,3 +1,4 @@
+import { capital, counted, tally } from "../shared/counts";
 import { UsageDialog, UsageMeter } from "./components/Usage";
 import { ModelWarning } from "./components/ModelWarning";
 import { useEffect, useRef, useState } from "react";
@@ -258,7 +259,7 @@ function StatusBar({ showRepeats }: { showRepeats: () => void }) {
   };
   return (
     <div className="statusbar">
-      {!markdown && <span>{words.toLocaleString()} words</span>}
+      {!markdown && <span>{tally(words, "word")}</span>}
       <span className={`save save-${save}`}>{save === "saved" ? "Saved" : save === "saving" ? "Saving…" : save === "dirty" ? "Edited" : save === "conflict" ? "Not saved: changed elsewhere" : "Not saved, trying again"}</span>
       <span className="grow" />
       <ModelWarning />
@@ -270,7 +271,7 @@ function StatusBar({ showRepeats }: { showRepeats: () => void }) {
       )}
       {repeated > 0 && (
         <button className="status-repeats" title="Passages or figures are in this document more than once. Click to compare the copies." onClick={showRepeats}>
-          {repeated} repeated passage{repeated === 1 ? "" : "s"}
+          {capital(counted(repeated, "repeated passage"))}
         </button>
       )}
       <UsageMeter />

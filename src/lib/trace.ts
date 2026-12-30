@@ -37,10 +37,23 @@ export function connectTrace() {
   source.onopen = () => traceStore.set({ connected: true });
   source.onerror = () => traceStore.set({ connected: false });
   source.onmessage = (m) => {
-    const msg = JSON.parse(m.data) as { type: "upsert"; entry: TraceEntry } | { type: "clear" };
+    const msg = JSON.parse(m.data) as { type: "upsert"; entry: TraceEntry } | { type: "clear" } | { type: "remove"; id: string };
     if (msg.type === "upsert") upsert(msg.entry);
+    else if (msg.type === "remove") drop(msg.id);
     else traceStore.set({ entries: [], selectedId: null });
   };
+}
+
+function drop(id: string) {
+  traceStore.set((s) => ({ entries: s.entries.filter((e) => e.id !== id), selectedId: s.selectedId === id ? null : s.selectedId }));
+}
+
+/** Remove one exchange, showing `next` if it was the one on show. */
+export async function removeTrace(id: string, next: string | null) {
+  if (traceStore.get().selectedId === id) traceStore.set({ selectedId: next });
+  const res = await fetch(`/api/trace/${encodeURIComponent(id)}`, { method: "DELETE" });
+  // Gone already is as good as removed.
+  if (res.ok || res.status === 404) drop(id);
 }
 
 export async function clearTrace() {

@@ -1,4 +1,5 @@
 // The bar beside a paragraph that selects it, and what can be done with several paragraphs that aren't neighbors.
+import { capital, counted, everyOne } from "../../shared/counts";
 import type { Editor } from "@tiptap/core";
 import { useEditorState } from "@tiptap/react";
 import type { Node as PMNode } from "@tiptap/pm/model";
@@ -108,7 +109,7 @@ function PickedBar({ editor, pageRef, picks, anchor, count }: { editor: Editor; 
   const run = (id: string) => rewritePicked(editor, PRESETS.find((p) => p.id === id)!.instruction);
   return (
     <div className="bubble picked-bar" style={{ top }} role="toolbar" aria-label="Selected paragraphs" onMouseDown={(e) => e.preventDefault()}>
-      <span className="picked-count">{sections ? `${sections} section${sections === 1 ? "" : "s"}` : count === 1 ? "1 selected" : `${count} paragraphs`}</span>
+      <span className="picked-count">{sections ? capital(counted(sections, "section")) : count === 1 ? "One selected" : capital(counted(count, "paragraph"))}</span>
       <span className="sep" />
       <button className="ai" onClick={() => run("improve")}>
         <Icon name="sparkle" size={14} /> Improve
@@ -144,7 +145,7 @@ function PickedBar({ editor, pageRef, picks, anchor, count }: { editor: Editor; 
 export function rewritePicked(editor: Editor, instruction: string) {
   const { doc } = editor.state;
   const { apart } = picked(editor.state);
-  if (apart.length) void openDialog({ title: `Rewrite ${apart.length} paragraph${apart.length === 1 ? "" : "s"}`, wide: true, body: (close) => <Rewriting editor={editor} doc={doc} blocks={apart} instruction={instruction} close={() => close(null)} /> });
+  if (apart.length) void openDialog({ title: `Rewrite ${everyOne(apart.length, "paragraph")}`, wide: true, body: (close) => <Rewriting editor={editor} doc={doc} blocks={apart} instruction={instruction} close={() => close(null)} /> });
 }
 
 function Rewriting({ editor, doc, blocks, instruction, close }: { editor: Editor; doc: PMNode; blocks: Block[]; instruction: string; close: () => void }) {

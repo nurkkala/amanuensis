@@ -1,7 +1,9 @@
+import { capital, counted, tally } from "../../shared/counts";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import type { TraceEntry } from "../../shared/schemas";
 import { useStore } from "../lib/store";
-import { clearTrace, connectTrace, traceStore } from "../lib/trace";
+import { clearTrace, connectTrace, removeTrace, traceStore } from "../lib/trace";
+import { Ago } from "./Ago";
 import { Icon, Spinner } from "./common";
 
 const STEP_LABEL: Record<string, string> = {
@@ -121,6 +123,11 @@ export function Backstage() {
   }, [entries, filter]);
 
   const selected = entries.find((e) => e.id === selectedId) ?? null;
+  const remove = (id: string) => {
+    const listed = groups.flatMap((g) => g.items.map((e) => e.id));
+    const i = listed.indexOf(id);
+    void removeTrace(id, listed[i + 1] ?? listed[i - 1] ?? null);
+  };
   const totalCost = entries.reduce((sum, e) => sum + (e.usage?.costUsd ?? 0), 0);
   const calls = entries.filter((e) => e.kind === "model").length;
 
@@ -134,7 +141,7 @@ export function Backstage() {
         <label className="toggle small" title="Jump to each new exchange as it starts">
           <input type="checkbox" checked={follow} onChange={(e) => traceStore.set({ follow: e.target.checked })} /> Follow
         </label>
-        <button className="icon-btn" title="Clear" onClick={() => void clearTrace()}>
+        <button className="icon-btn" title="Delete every entry" aria-label="Delete every entry" onClick={() => void clearTrace()}>
           <Icon name="trash" size={15} />
         </button>
         <button className="icon-btn" title={expanded ? "Back to the panel" : "Fill the window"} onClick={() => traceStore.set({ expanded: !expanded })}>
@@ -142,7 +149,7 @@ export function Backstage() {
         </button>
       </div>
       <div className="bs-summary small muted">
-        {calls} model call{calls === 1 ? "" : "s"}
+        {capital(counted(calls, "model call"))}
         {totalCost > 0 && <> · ≈${totalCost.toFixed(3)} at API prices (billed to your subscription, not this)</>}
         <span className="grow" />
         <input className="input input-small bs-filter" placeholder="Filter…" value={filter} onChange={(e) => setFilter(e.target.value)} />
@@ -163,13 +170,20 @@ export function Backstage() {
                 <span className="muted small">{time(g.startedAt)}</span>
               </div>
               {g.items.map((e) => (
-                <button key={e.id} className={`bs-row ${e.id === selectedId ? "on" : ""}`} onClick={() => traceStore.set({ selectedId: e.id, follow: false })}>
-                  <span className={`bs-status st-${e.status}`}>{e.status === "running" ? <Spinner /> : null}</span>
-                  <span className={`bs-kind k-${e.kind}`}>{e.kind === "model" ? "model" : e.kind === "search" ? "search" : "read"}</span>
-                  <span className="bs-step">{STEP_LABEL[e.step] ?? e.step}</span>
-                  <span className="bs-meta muted">{e.kind === "model" ? shortBackend(e) : ""}</span>
-                  <span className="bs-dur muted">{duration(e, now)}</span>
-                </button>
+                <div key={e.id} className="bs-item">
+                  <button className={`bs-row ${e.id === selectedId ? "on" : ""}`} onClick={() => traceStore.set({ selectedId: e.id, follow: false })} onKeyDown={(k) => (k.key === "Delete" || k.key === "Backspace") && e.status !== "running" && remove(e.id)}>
+                    <span className={`bs-status st-${e.status}`}>{e.status === "running" ? <Spinner /> : null}</span>
+                    <span className={`bs-kind k-${e.kind}`}>{e.kind === "model" ? "model" : e.kind === "search" ? "search" : "read"}</span>
+                    <span className="bs-step">{STEP_LABEL[e.step] ?? e.step}</span>
+                    <span className="bs-meta muted">{e.kind === "model" ? shortBackend(e) : ""}</span>
+                    <span className="bs-dur muted">{duration(e, now)}</span>
+                  </button>
+                  {e.status !== "running" && (
+                    <button className="icon-btn subtle bs-remove" title="Delete this entry" aria-label={`Delete this entry: ${STEP_LABEL[e.step] ?? e.step}`} onClick={() => remove(e.id)}>
+                      <Icon name="x" size={13} />
+                    </button>
+                  )}
+                </div>
               ))}
             </div>
           ))}
@@ -203,7 +217,7 @@ function Detail({ e, now }: { e: TraceEntry; now: number }) {
           {e.effort && <span>effort: {e.effort}</span>}
           {e.kind === "model" && <span>{e.web ? "web tools on" : "no tools"}</span>}
           {e.mode && <span>{e.mode === "json" ? "structured (JSON schema)" : "streamed text"}</span>}
-          <span>{duration(e, now)}</span>
+          <span title="How long it took">{duration(e, now)}</span>
           {e.exitCode !== undefined && e.exitCode !== null && <span>exit {e.exitCode}</span>}
           {e.usage && (
             <span>
@@ -212,6 +226,7 @@ function Detail({ e, now }: { e: TraceEntry; now: number }) {
               {e.usage.costUsd !== undefined ? ` · ≈$${e.usage.costUsd.toFixed(4)} at API prices` : ""}
             </span>
           )}
+          <Ago at={e.startedAt} />
         </div>
       </div>
       {e.error && <div className="error-box">{e.error}</div>}
@@ -249,7 +264,7 @@ function Section({ title, text, open, live, prose }: { title: string; text: stri
     <details className="bs-sec" open={open}>
       <summary>
         <span>{title}</span>
-        <span className="muted small">{text.length.toLocaleString()} chars</span>
+        <span className="muted small">{tally(text.length, "character")}</span>
         <span className="grow" />
         <button
           className="btn btn-ghost btn-small"

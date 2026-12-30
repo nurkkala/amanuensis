@@ -1,3 +1,4 @@
+import { counted } from "./counts";
 // The shape of curriculum material: its levels, its outcomes and its assessments.
 
 /**
@@ -41,7 +42,7 @@ const fold = (s: string) => s.trim().toLowerCase();
 export function hierarchyProblem(h: Hierarchy): string | null {
   const { levels } = h;
   if (levels.length < 2) return "Keep at least two levels.";
-  if (levels.length > MAX_LEVELS) return `Use at most ${MAX_LEVELS} levels.`;
+  if (levels.length > MAX_LEVELS) return `Use at most ${counted(MAX_LEVELS, "level")}.`;
   for (const { id, name } of levels) {
     if (!name.trim()) return "Every level needs a name.";
     if (!/^\p{L}[\p{L}\p{N} -]{0,29}$/u.test(name)) return `“${name}” can't be a level's name: use letters, digits, spaces and dashes, up to 30.`;

@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { capital, counted } from "../../shared/counts";
 import { diffDocs, type DiffBlock } from "../lib/diff";
 
 /** Unchanged paragraphs shown on either side of a change. */
@@ -22,7 +23,7 @@ export function DiffView({ before, after, empty = "No differences." }: { before:
       {rows.map((r, i) =>
         typeof r === "number" ? (
           <button key={i} className="diff-gap" onClick={() => setAll(true)}>
-            {r} unchanged paragraph{r === 1 ? "" : "s"}
+            {capital(counted(r, "unchanged paragraph"))}
           </button>
         ) : r.op === "change" ? (
           <p key={i} className="diff-change">

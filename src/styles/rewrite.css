@@ -25,7 +25,7 @@
 .proposal-model .model-picker { flex: 1; min-width: 0; margin: 0; }
 .chat-input .model-picker { margin: 0; }
 .chat-input .model-picker p { white-space: normal; }
-.chat-by { margin-top: 6px; }
+.chat-by { display: flex; gap: 10px; margin-top: 6px; }
 .passage-change { padding: 10px 0 14px; border-bottom: 1px solid var(--line); }
 .passage-change:last-child { border-bottom: 0; }
 .passage-change > .row { margin-bottom: 8px; }

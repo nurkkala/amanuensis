@@ -1,5 +1,6 @@
 // The style guide editor: conventions, preferred terms, glossary and rules, for every
 // document or just this one; import, export, and learning from a sample or from habits.
+import { counted, inWords } from "../../shared/counts";
 import { useEffect, useRef, useState } from "react";
 import { emptyDocStyle, MECHANIC_TEXT, MECHANICS, type DocStyle, type Mechanics, type MechanicKey, type StyleGuide } from "../../shared/checks";
 import { describeHabit, type Habit } from "../../shared/learning";
@@ -105,7 +106,7 @@ function StyleGuideBody({ close, initial }: { close: () => void; initial: Scope 
         {incoming && (
           <div className="card sg-import">
             <p className="card-text">
-              The file has {incoming.terms.length} terms, {incoming.glossary.length} glossary entries, {incoming.rules.length} rules and {Object.values(incoming.mechanics).filter(Boolean).length} conventions.
+              The file has {counted(incoming.terms.length, "term")}, {counted(incoming.glossary.length, "glossary entry")}, {counted(incoming.rules.length, "rule")} and {counted(Object.values(incoming.mechanics).filter(Boolean).length, "convention")}.
             </p>
             <div className="card-actions">
               <button className="btn btn-small btn-primary" onClick={() => (take(mergeGuides(g, incoming)), setIncoming(null))}>
@@ -274,7 +275,7 @@ function Habits() {
       <h3>What Amanuensis has noticed</h3>
       <p className="muted small">How often you accepted or dismissed each kind of suggestion or short word swap. It stays on this machine and is used only to offer rules; your text isn't stored.</p>
       <details className="sg-inherited">
-        <summary>{habits.length} noticed</summary>
+        <summary>{capital(inWords(habits.length))} noticed</summary>
         {habits.map((h) => (
           <div key={h.key} className="sg-row">
             <span className="grow">{describeHabit(h.key)}</span>
@@ -354,7 +355,7 @@ function LearnFromDocument({ scope, onDone }: { scope: Scope; onDone: (g: StyleG
       )}
       <div className="card-actions">
         <button className="btn btn-small btn-primary" disabled={!chosen.size} onClick={add}>
-          Add {chosen.size || ""} to {scope === "document" ? "this document" : "every document"}
+          Add {chosen.size ? inWords(chosen.size) : ""} to {scope === "document" ? "this document" : "every document"}
         </button>
         <button className="btn btn-small btn-ghost" onClick={() => onDone(null)}>
           Close

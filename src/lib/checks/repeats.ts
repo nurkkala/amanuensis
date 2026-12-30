@@ -1,6 +1,7 @@
 // Finds passages and figures that are in the document more than once, such as when several versions of
 // one answer were inserted. Copies needn't be identical: one may have been edited, or its figure redrawn.
 import type { Node as PMNode } from "@tiptap/pm/model";
+import { capital, inWords, times } from "../../../shared/counts";
 import type { CheckFinding, Edit, Place } from "../../../shared/checks";
 import { figureLanguage } from "../../../shared/figures";
 import { findLabels } from "../studio/source";
@@ -167,7 +168,6 @@ export function repeats(doc: PMNode): CheckFinding[] {
     fixes: whole && copies.length <= MANY ? copies.map((_, keep) => ({ label: `Keep copy ${keep + 1}`, edits: copies.filter((_, i) => i !== keep).map(cut) })) : [],
     copies: true,
   });
-  const times = (n: number) => (n === 2 ? "twice" : `${n} times`);
   const equal = (copies: Unit[][]) => copies.every((c) => c.length === copies[0].length && c.every((u, i) => same(u, copies[0][i])));
 
   const out = sections.map((g) => {
@@ -193,7 +193,7 @@ export function repeats(doc: PMNode): CheckFinding[] {
     const copies = g.map(({ u }) => [u]);
     const figure = g[0].u.kind === "figure";
     const exact = equal(copies);
-    out.push(finding(`${figure ? "figure" : "text"}:${figure ? [...g[0].u.labels].sort().join("|") || g[0].u.text : g[0].u.words.slice(0, 16).join(" ")}`, figure ? (exact ? `One figure is here ${times(g.length)}` : `${g.length === 2 ? "Two" : g.length} versions of one figure`) : `A passage is here ${times(g.length)}`, copies, exact));
+    out.push(finding(`${figure ? "figure" : "text"}:${figure ? [...g[0].u.labels].sort().join("|") || g[0].u.text : g[0].u.words.slice(0, 16).join(" ")}`, figure ? (exact ? `One figure is here ${times(g.length)}` : `${capital(inWords(g.length))} versions of one figure`) : `A passage is here ${times(g.length)}`, copies, exact));
   }
   return out;
 }

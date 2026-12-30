@@ -1,7 +1,8 @@
 // Checks against the author's own style guide, plus what code can read off a sample.
+import { times } from "../../../shared/counts";
 import type { CheckFinding, Mechanics, StyleGuide } from "../../../shared/checks";
 import { prose, wordsOf, type DocModel } from "./model";
-import { changes, editOf, escapeRe, finding, headingCase, matchCase, percents, quantities, spellingHits, times, type Hit } from "./rules";
+import { changes, editOf, escapeRe, finding, headingCase, matchCase, percents, quantities, spellingHits, type Hit } from "./rules";
 
 const CONTRACTION = /(?<!\p{L})(?:(?:is|are|was|were|do|does|did|has|have|had|could|would|should|must|might|need)n['’]t|can['’]t|won['’]t|(?:I|you|we|they|he|she|it|that|there|who|what)['’](?:ll|re|ve|d|m)|(?:it|that|there|here|what|who|let)['’]s)(?!\p{L})/giu;
 

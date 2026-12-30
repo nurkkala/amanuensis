@@ -1,3 +1,4 @@
+import { tally } from "../../shared/counts";
 import { docLevel, levelName, levels, levelWord, plural, type Level } from "../../shared/curriculum";
 import { useEffect, useState } from "react";
 import { WRITING_MODES, type WritingMode } from "../../shared/schemas";
@@ -68,7 +69,7 @@ export function Sidebar() {
           <div key={d.id} className={`doc-item ${d.id === docId ? "on" : ""}`} onClick={() => open(d.id)}>
             <div className="doc-item-title">{d.id === docId ? title || "Untitled" : d.title}</div>
             <div className="doc-item-meta">
-              {d.mode[0]?.toUpperCase() + d.mode.slice(1)} · {d.words.toLocaleString()} words
+              {d.mode[0]?.toUpperCase() + d.mode.slice(1)} · {tally(d.words, "word")}
             </div>
             <button className="icon-btn subtle doc-del" onClick={(e) => (e.stopPropagation(), remove(d))} aria-label={`Delete ${d.title}`}>
               <Icon name="trash" size={13} />

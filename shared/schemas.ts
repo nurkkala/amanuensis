@@ -278,6 +278,7 @@ export interface Author {
   backend: string; // the backend's label, e.g. "Claude Code CLI"
   kind: BackendKind;
   model?: string; // the model that answered, when known
+  at?: number; // when it finished; missing from results kept before this was recorded
 }
 
 /** One exchange behind the scenes: a model call, a web search or a page read. */

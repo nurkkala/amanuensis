@@ -1,6 +1,7 @@
 // Amanuensis itself: watches the document, reviews settled paragraphs, checks
 // claims, researches, and turns the author's requests into proposals.
 import type { Editor } from "@tiptap/core";
+import { capital, counted, inWords } from "../../shared/counts";
 import type { FactCheck, Source, WritingMode } from "../../shared/schemas";
 import { annoState, dispatchAnno, textAt, type Annotation } from "../editor/annotations";
 import { allBlocks, blockText, locate, reviewableBlocks, surroundings, textBefore, trimNext, trimOverlap, type BlockText } from "../editor/textmap";
@@ -489,12 +490,12 @@ export async function propose(instruction: string, label: string, opts: { replac
   const context = docContext();
   const run = async (signal: AbortSignal, previous?: { text: string; asks: string[] }) => {
     let raw = "";
-    let by: string | undefined;
+    let made: { by?: string; at?: number } = {};
     await stream(
       "/api/transform",
       { context, instruction, selection: source, before: around.before, after: around.after, placement: replace ? "replace" : "insert", library: wantsLibrary(label), previous, backend: app.get().proposal?.backend },
       (e) => {
-        if (e.type === "author") by = authorText(e.author);
+        if (e.type === "author") made = { by: authorText(e.author), at: e.author.at };
         if (e.type !== "text" || signal.aborted) return;
         raw += e.text;
         update({ text: raw });
@@ -505,7 +506,7 @@ export async function propose(instruction: string, label: string, opts: { replac
     // Only an in-place edit of part of a paragraph can collide with the words around it.
     const joined = replace && selection ? trimOverlap(raw, around.inBefore, around.inAfter) : raw;
     const text = replace && selection && !around.inAfter.trim() ? trimNext(joined, around.after) : joined;
-    return { text: opts.finish && text ? opts.finish(text) : text, by };
+    return { text: opts.finish && text ? opts.finish(text) : text, made };
   };
   const refine = async (ask: string) => {
     const p = app.get().proposal;
@@ -515,16 +516,16 @@ export async function propose(instruction: string, label: string, opts: { replac
     const next = (proposalCtl = new AbortController());
     update({ status: "streaming", text: "", refineError: undefined, elsewhere: undefined });
     try {
-      const { text, by } = await run(next.signal, { text: kept.text, asks: [...versions.slice(1).map((v) => v.ask), ask.trim()] });
+      const { text, made } = await run(next.signal, { text: kept.text, asks: [...versions.slice(1).map((v) => v.ask), ask.trim()] });
       if (!text.trim()) throw new Error("Nothing came back. Try asking another way.");
-      update({ status: "done", text, versions: [...versions, { text, ask: ask.trim(), by }], at: versions.length });
+      update({ status: "done", text, versions: [...versions, { text, ask: ask.trim(), ...made }], at: versions.length });
     } catch (err) {
       if (!next.signal.aborted) update({ ...kept, status: "done", refineError: (err as Error).message });
     }
   };
   try {
-    const { text, by } = await run(ctl.signal);
-    update({ status: "done", text, original: replace && source ? source : undefined, versions: [{ text, ask: "", by }], at: 0, refine: (ask) => void refine(ask) });
+    const { text, made } = await run(ctl.signal);
+    update({ status: "done", text, original: replace && source ? source : undefined, versions: [{ text, ask: "", ...made }], at: 0, refine: (ask) => void refine(ask) });
   } catch (err) {
     if (!ctl.signal.aborted) update({ status: "error", error: (err as Error).message });
   }
@@ -628,7 +629,7 @@ export function acceptProposal(how: "replace" | "insert") {
       else chain.deleteRange({ from: e.from, to: e.to });
     }
     chain.run();
-    if (others.length) toast(`Changed here and in ${changed} other place${changed === 1 ? "" : "s"}.${changed < others.length ? ` ${others.length - changed} no longer matched and was left alone.` : ""}`);
+    if (others.length) toast(`Changed here and in ${counted(changed, "other place")}.${changed < others.length ? ` ${capital(inWords(others.length - changed))} no longer matched and ${others.length - changed === 1 ? "was" : "were"} left alone.` : ""}`);
   } else if (inline && p.from === p.to) {
     editor.chain().focus().insertContentAt(p.to, text, { contentType: "markdown" }).run();
   } else {

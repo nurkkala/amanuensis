@@ -36,7 +36,7 @@ export interface Made {
   notes: string[];
 }
 
-const madeBy = ({ author }: { author?: Author }) => author && authorText(author).slice(0, 200);
+const madeBy = ({ author }: { author?: Author }) => (author ? { by: authorText(author).slice(0, 200), at: author.at } : {});
 
 async function post<T>(url: string, body: object, signal?: AbortSignal): Promise<T> {
   const res = await fetch(url, { method: "POST", signal, headers: { "content-type": "application/json" }, body: JSON.stringify({ context: docContext(), ...body }) });
@@ -86,7 +86,7 @@ export async function designChart(r: MakeRequest, signal?: AbortSignal, ask = (q
     try {
       const made = applyDesign(data, design, [r.description, r.nearby, r.existing?.caption ?? "", ...(r.earlier ?? [])], before?.spec);
       compileChart(made.chart);
-      return { version: { language: "chart", source: formatChart(made.chart), caption: made.caption || r.existing?.caption || "", note: "", by: madeBy(design) }, notes: made.notes };
+      return { version: { language: "chart", source: formatChart(made.chart), caption: made.caption || r.existing?.caption || "", note: "", ...madeBy(design) }, notes: made.notes };
     } catch (err) {
       if (!(err instanceof ChartError)) throw err;
       // The author's data can hold a cell no design will get round. Show the chart, with its message, to be put right.
@@ -103,7 +103,7 @@ export async function designChart(r: MakeRequest, signal?: AbortSignal, ask = (q
 function tryDesign(data: DataTable, design: ChartDesign & { author?: Author }, r: MakeRequest): Made | null {
   try {
     const made = applyDesign(data, design, [r.description, r.nearby, ...(r.earlier ?? [])]);
-    return { version: { language: "chart", source: formatChart(made.chart), caption: made.caption, note: "", by: madeBy(design) }, notes: made.notes };
+    return { version: { language: "chart", source: formatChart(made.chart), caption: made.caption, note: "", ...madeBy(design) }, notes: made.notes };
   } catch {
     return null;
   }
@@ -162,7 +162,7 @@ export async function make(r: MakeRequest, signal?: AbortSignal): Promise<Made> 
     },
     signal,
   );
-  const version: FigureVersion = { language: r.language, source: made.source, caption: made.caption || r.existing?.caption || "", note: "", by: madeBy(made) };
+  const version: FigureVersion = { language: r.language, source: made.source, caption: made.caption || r.existing?.caption || "", note: "", ...madeBy(made) };
   const stray = strayNumbers(version, backing);
   return { version, notes: stray.length ? [`Check ${stray.map((n) => `“${n}”`).join(", ")} in the labels: your text doesn't say that.`] : [] };
 }

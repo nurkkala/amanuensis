@@ -57,7 +57,7 @@ export function withRequest(asked: readonly string[] | undefined, words: string)
 export const cleanRequests = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x) => typeof x === "string") : []).slice(-MAX_REQUESTS).map((x) => x.slice(0, MAX_REQUEST));
 
 const Text = z.string().max(200_000);
-export const VersionSchema = z.object({ language: z.enum(FIGURE_LANGUAGES), source: Text, caption: z.string().max(2000), note: z.string().max(400), /** The AI that made it. */ by: z.string().max(200).optional(), /** What the author asked for on the way to it, oldest first. */ asked: z.array(z.string().max(MAX_REQUEST)).max(MAX_REQUESTS).optional() });
+export const VersionSchema = z.object({ language: z.enum(FIGURE_LANGUAGES), source: Text, caption: z.string().max(2000), note: z.string().max(400), /** The AI that made it. */ by: z.string().max(200).optional(), /** When the AI made it. */ at: z.number().optional(), /** What the author asked for on the way to it, oldest first. */ asked: z.array(z.string().max(MAX_REQUEST)).max(MAX_REQUESTS).optional() });
 export type FigureVersion = z.infer<typeof VersionSchema>;
 
 export const BasisSchema = z.discriminatedUnion("kind", [

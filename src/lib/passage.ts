@@ -1,6 +1,7 @@
 // Where a passage from the chat belongs: which paragraphs of the document it rewrites, or which section it
 // fills in. Worked out from the wording, so it doesn't depend on a model saying what it meant to replace.
 import type { Node as PMNode } from "@tiptap/pm/model";
+import { counted } from "../../shared/counts";
 import { getKv, readInfo, withKv, writeInfo } from "./codeinfo";
 import { alike, same, sameFigure, unitOf, type Unit } from "./checks/repeats";
 
@@ -165,5 +166,5 @@ export function describe({ changes }: Placement): string {
     const { section } = changes[0];
     return section ? `Add to “${section.length > 40 ? `${section.slice(0, 38).trimEnd()}…` : section}”` : "Add where it belongs";
   }
-  return replacing === n ? `Replace ${n} parts of the document` : replacing ? `Make ${n} changes` : `Add in ${n} places`;
+  return replacing === n ? `Replace ${counted(n, "part")} of the document` : replacing ? `Make ${counted(n, "change")}` : `Add in ${counted(n, "place")}`;
 }

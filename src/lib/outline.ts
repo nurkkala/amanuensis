@@ -2,6 +2,7 @@
 // sync. A planned section is a heading with a hidden intent note and nothing else yet.
 import type { Editor, JSONContent } from "@tiptap/core";
 import { Fragment, type Node as PMNode } from "@tiptap/pm/model";
+import { counted } from "../../shared/counts";
 import { assessmentOf, betterWord, docLevel, isLevel, kindFromWord, kindWord, levelName, levelOf, levels, numberParts, outcomesLevel, partLevels, PURPOSES, topLevel, withoutPrefix, type Level } from "../../shared/curriculum";
 import type { Outline, OutlineAction, OutlineGaps, OutlineOp, PlannedSection, Restructure } from "../../shared/schemas";
 import { picked, tickBlocks } from "../editor/picks";
@@ -458,7 +459,7 @@ export function describeOp(op: OutlineOp): string {
     case "note":
       return `Change what “${op.section}” is for`;
     case "split":
-      return `Split “${op.section}” into ${op.into.length} subsection${op.into.length === 1 ? "" : "s"}`;
+      return `Split “${op.section}” into ${counted(op.into.length, "subsection")}`;
     case "delete":
       return `Delete “${op.section}”`;
     default:
@@ -551,7 +552,7 @@ export function acceptSections(items: PlannedSection[]) {
       added++;
     }
     closePlan();
-    toast(added ? `Added ${added} new section${added === 1 ? "" : "s"}. Use Suggest order if you also want the existing ones rearranged.` : "Every proposed section is already in the document.");
+    toast(added ? `Added ${counted(added, "new section")}. Use Suggest order if you also want the existing ones rearranged.` : "Every proposed section is already in the document.");
     return;
   }
   let at = editor.state.doc.content.size;
@@ -568,7 +569,7 @@ export function acceptSections(items: PlannedSection[]) {
   }
   insertSections(at, items);
   closePlan();
-  toast(`Added ${items.length} section${items.length === 1 ? "" : "s"} to the outline.`);
+  toast(`Added ${counted(items.length, "section")} to the outline.`);
 }
 
 export function acceptAddition(a: OutlineGaps["additions"][number]) {

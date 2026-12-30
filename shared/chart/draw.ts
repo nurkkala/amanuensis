@@ -1,5 +1,6 @@
 // Draws a chart as plain SVG: shapes and text only, so that it looks the same in the editor, in a
 // browser, in Word and in print. Every value comes from the chart's own data.
+import { capital, counted, inWords } from "../counts";
 import type { ChartSpec, ColorName } from "./spec";
 import { COLORS, findColumn, MAX_SERIES, parseChart, type Chart } from "./spec";
 import { ChartError, columnKind, isMissing, numberColumn, readDate, type DataTable, type NumberColumn } from "./table";
@@ -43,7 +44,6 @@ export interface Compiled {
 }
 
 const titled = (c: NumberColumn) => (c.unit && !/^[$€£¥%]$/.test(c.unit) && !c.name.toLowerCase().includes(c.unit.toLowerCase()) ? `${c.name} (${c.unit})` : c.name);
-const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 function columnAt(data: DataTable, name: string, what: string): number {
@@ -63,7 +63,7 @@ export function compileChart({ spec: given, data }: Chart): Compiled {
   if (!spec.y.length) spec.y = spec.type === "histogram" ? (x >= 0 ? [data.columns[x]] : numeric.slice(0, 1)) : numeric.filter((c) => c !== data.columns[x] && c !== spec.group && !spec.error.includes(c));
   if (!spec.y.length) throw new ChartError("There's no column of numbers to draw. Choose one with “y:”.");
   const ys = spec.y.map((name) => numberColumn(data, columnAt(data, name, "y"), spec.skipText));
-  for (const c of ys) if (c.skipped) notes.push(`${plural(c.skipped, "cell")} of “${c.name}” left out: not a number`);
+  for (const c of ys) if (c.skipped) notes.push(`${capital(counted(c.skipped, "cell"))} of “${c.name}” left out: not a number`);
   const units = [...new Set(ys.map((c) => c.unit).filter(Boolean))];
   if (units.length > 1) throw new ChartError(`These columns are in different units (${units.join(" and ")}), so they can't share an axis. Draw them in separate charts.`);
 
@@ -87,7 +87,7 @@ export function compileChart({ spec: given, data }: Chart): Compiled {
         xKind = "number";
         xs = c.values;
         xTitle = titled(c);
-        if (c.skipped) notes.push(`${plural(c.skipped, "row")} left out: “${c.name}” isn't a number there`);
+        if (c.skipped) notes.push(`${capital(counted(c.skipped, "row"))} left out: “${c.name}” isn't a number there`);
       } catch (err) {
         if (spec.type === "scatter" || spec.xScale === "log") throw err;
         // A line can still go from one label to the next.
@@ -117,7 +117,7 @@ export function compileChart({ spec: given, data }: Chart): Compiled {
     const g = columnAt(data, spec.group, "the groups");
     if (ys.length > 1) throw new ChartError("With “group”, choose one y column: the groups become the series.");
     const names = [...new Set(data.rows.map((r) => r[g] || "(blank)"))];
-    if (names.length > MAX_SERIES) throw new ChartError(`“${data.columns[g]}” has ${names.length} different values, and a chart can tell ${MAX_SERIES} series apart at most.`);
+    if (names.length > MAX_SERIES) throw new ChartError(`“${data.columns[g]}” has ${inWords(names.length)} different values, and a chart can tell ${inWords(MAX_SERIES)} series apart at most.`);
     if (xKind === "category") categories = [...new Set(xCells)];
     for (const name of names) {
       const points: Point[] = [];
@@ -133,7 +133,7 @@ export function compileChart({ spec: given, data }: Chart): Compiled {
       series.push({ name, points });
     }
   } else {
-    if (ys.length > MAX_SERIES) throw new ChartError(`That's ${ys.length} series, and a chart can tell ${MAX_SERIES} apart at most.`);
+    if (ys.length > MAX_SERIES) throw new ChartError(`That's ${inWords(ys.length)} series, and a chart can tell ${inWords(MAX_SERIES)} apart at most.`);
     if (xKind === "category") categories = xCells;
     ys.forEach((c, i) =>
       series.push({
@@ -150,7 +150,7 @@ export function compileChart({ spec: given, data }: Chart): Compiled {
   if (!all.some((p) => p.y !== null)) throw new ChartError("No row has a value for both x and y.");
   if (spec.type === "bar" && categories.length > 60) throw new ChartError(`That's ${categories.length} bars, too many to read. Use a line chart or a histogram.`);
   const gaps = all.filter((p) => p.y === null).length - ys.reduce((n, c) => n + c.skipped, 0);
-  if (gaps > 0) notes.push(`${plural(gaps, "empty cell")} shown as a gap`);
+  if (gaps > 0) notes.push(`${capital(counted(gaps, "empty cell"))} shown as a gap`);
 
   if (spec.stacked) {
     if (spec.type !== "bar" && spec.type !== "area") throw new ChartError("Only bar and area charts can be stacked.");

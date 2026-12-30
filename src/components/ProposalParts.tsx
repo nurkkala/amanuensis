@@ -4,6 +4,7 @@ import { editProposal, findElsewhere, keepElsewhere, pickForProposal, showVersio
 import { app, type Proposal } from "../lib/app";
 import { DETAIL_NAME, comparable, dropped, unknownCitations } from "../lib/rewrite";
 import { useStore } from "../lib/store";
+import { Ago } from "./Ago";
 import { ModelPicker } from "./ModelPicker";
 import { DiffView } from "./DiffView";
 import { Icon, Markdown, Spinner } from "./common";
@@ -129,11 +130,12 @@ export function ProposalFollowUp({ p }: { p: Proposal }) {
 /** Who wrote this version, and who will write the next. */
 export function ProposalModel({ p }: { p: Proposal }) {
   if (p.status === "streaming" || p.again) return null;
-  const by = p.versions?.[p.at ?? 0]?.by;
+  const { by, at } = p.versions?.[p.at ?? 0] ?? {};
   return (
     <div className="proposal-model">
       <span className="muted small">{by ? `Written by ${by}. Next request:` : "Next request:"}</span>
       <ModelPicker role="writer" value={p.backend ?? ""} onChange={pickForProposal} until="you close this card" sends="the passage, the text around it, and the document's description and outline; matching changes send the whole document" compact />
+      {by && <Ago at={at} />}
     </div>
   );
 }

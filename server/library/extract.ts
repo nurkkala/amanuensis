@@ -3,6 +3,7 @@
 import { Worker } from "node:worker_threads";
 import { inflateRawSync } from "node:zlib";
 import { parse as parseYaml } from "yaml";
+import { capital, counted } from "../../shared/counts.js";
 import type { LibraryKind } from "../../shared/library.js";
 import { markdownBlocks, pdfPages, plainText, sections, type Block, type Extracted, type PdfLine } from "./text.js";
 
@@ -146,7 +147,7 @@ function readPdf(data: Buffer, onProgress: (done: number, total: number) => void
           if (letters < 12 * total) throw new LibraryError("This PDF is a scan: its pages are pictures, with no text to search or quote. Run it through text recognition (OCR) first, then add the result.");
           const note = [
             blank ? `${blank} of ${total} pages ${blank === 1 ? "has" : "have"} little or no text (perhaps pictures), so Amanuensis can't search them.` : "",
-            failed ? `${failed} ${failed === 1 ? "page is" : "pages are"} damaged and couldn't be read.` : "",
+            failed ? `${capital(counted(failed, "page"))} ${failed === 1 ? "is" : "are"} damaged and couldn't be read.` : "",
           ];
           resolve({ unit: "page", pages: out, title: usableTitle(title), doi: firstDoi(out[0]?.text ?? ""), note: note.filter(Boolean).join(" ") });
         });

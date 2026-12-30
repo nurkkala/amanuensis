@@ -1,5 +1,6 @@
 // The Checks tab: whole-document findings grouped by kind, each with every place it
 // concerns, a fix where one is safe, and a way to say "never mind".
+import { capital, counted, everyOne, inWords } from "../../shared/counts";
 import { useState } from "react";
 import { GROUP_LABEL, type CheckFinding, type FindingGroup } from "../../shared/checks";
 import { backendLabel } from "../lib/app";
@@ -10,10 +11,10 @@ import { Icon, Spinner } from "./common";
 import { compareCopies } from "./RepeatDialog";
 import { openStyleGuide } from "./StyleGuide";
 
-const counted = (list: CheckFinding[]) => list.filter((f) => f.level !== "note");
+const mainOnes = (list: CheckFinding[]) => list.filter((f) => f.level !== "note");
 
 export function CheckCount() {
-  const n = useStore(checkStore, (s) => (s.active ? counted(s.findings).length : 0));
+  const n = useStore(checkStore, (s) => (s.active ? mainOnes(s.findings).length : 0));
   const running = useStore(checkStore, (s) => !!s.running);
   return running ? <Spinner /> : n > 0 ? <span className="count">{n}</span> : null;
 }
@@ -21,7 +22,7 @@ export function CheckCount() {
 export function ChecksTab() {
   const { findings, changed, running, error, last, doc } = useStore(checkStore, (s) => s);
   const notes = findings.filter((f) => f.level === "note");
-  const main = counted(findings);
+  const main = mainOnes(findings);
   const groups = [...new Set(main.map((f) => f.group))];
   return (
     <div className="checks">
@@ -59,8 +60,8 @@ export function ChecksTab() {
             </button>
           </div>
         )}
-        {last && last.skipped > 0 && !running && <div className="muted small">Some of the document couldn't be checked by the AI this time ({last.skipped} step{last.skipped > 1 ? "s" : ""} failed or left out).</div>}
-        {changed > 0 && <div className="muted small">{changed} earlier finding{changed > 1 ? "s" : ""} no longer appl{changed > 1 ? "y" : "ies"}: the text has changed.</div>}
+        {last && last.skipped > 0 && !running && <div className="muted small">Some of the document couldn't be checked by the AI this time ({counted(last.skipped, "step")} failed or {last.skipped === 1 ? "was" : "were"} left out).</div>}
+        {changed > 0 && <div className="muted small">{capital(counted(changed, "earlier finding"))} no longer {changed === 1 ? "applies" : "apply"}: the text has changed.</div>}
       </div>
 
       {main.length === 0 && !running && (
@@ -82,7 +83,7 @@ export function ChecksTab() {
       )}
       {doc.ignored.length > 0 && (
         <button className="btn btn-ghost btn-small" onClick={() => openStyleGuide("document")}>
-          {doc.ignored.length} ignored in this document
+          {capital(inWords(doc.ignored.length))} ignored in this document
         </button>
       )}
     </div>
@@ -128,7 +129,7 @@ function Finding({ f }: { f: CheckFinding }) {
       </ul>
       {f.places.length > FEW && (
         <button className="btn btn-ghost btn-small" onClick={() => setAll(!all)}>
-          {all ? "Show fewer" : `Show all ${f.places.length} places`}
+          {all ? "Show fewer" : `Show ${everyOne(f.places.length, "place")}`}
         </button>
       )}
       {f.names && (

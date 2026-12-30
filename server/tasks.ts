@@ -1,3 +1,4 @@
+import { counted } from "../shared/counts.js";
 import { followUpPrompt } from "./prompts/rewrite.js";
 import { docLevel, kindFromWord, retitled } from "../shared/curriculum.js";
 import type { z } from "zod";
@@ -89,7 +90,7 @@ async function gatherEvidence(backend: Backend, settings: Settings, ctx: DocCont
   const [first = [], second = []] = await papersFound;
   const top: SearchHit[] = interleave(interleave<SearchHit>(first, second, 3), hits, 6);
   const toRead = new Set(top.filter((h) => !h.text).slice(0, 3));
-  onStatus?.(`Reading ${top.filter((h) => h.text).length + toRead.size} sources…`);
+  onStatus?.(`Reading ${counted(top.filter((h) => h.text).length + toRead.size, "source")}…`);
   const pages = await Promise.all(
     top.map((hit) =>
       toRead.has(hit)

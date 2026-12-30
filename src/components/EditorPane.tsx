@@ -1,3 +1,4 @@
+import { everyOne } from "../../shared/counts";
 import { ProposalElsewhere, ProposalFollowUp, ProposalModel, ProposalText, ProposalWarnings } from "./ProposalParts";
 import "../lib/curriculum";
 import "./AssessmentDialog";
@@ -359,7 +360,7 @@ export async function askAmanuensis(editor: Editor) {
   const blocks = pickedRuns(editor.state);
   const hasSel = apart.length > 0 || !editor.state.selection.empty;
   const curriculum = app.get().meta.mode === "curriculum";
-  const instruction = await promptText(blocks.length ? "Ask Amanuensis about the selected sections" : apart.length ? `Ask Amanuensis to rewrite ${apart.length} paragraphs` : hasSel ? "Ask Amanuensis about the selection" : "Ask Amanuensis to write", {
+  const instruction = await promptText(blocks.length ? "Ask Amanuensis about the selected sections" : apart.length ? `Ask Amanuensis to rewrite ${everyOne(apart.length, "paragraph")}` : hasSel ? "Ask Amanuensis about the selection" : "Ask Amanuensis to write", {
     multiline: true,
     placeholder: hasSel ? "e.g. Rewrite as a numbered procedure" : "e.g. Draft an introduction that motivates the problem",
     chips: curriculum

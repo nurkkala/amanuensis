@@ -14,6 +14,7 @@ import { APPROACHES, downloadSvg, make, NUMBERS_DRAWN, redrawWords, refillChart,
 import { fromChart } from "../lib/studio/source";
 import { chartOf, closeStudio, nearbyText, saveFigure, sectionBasis, starterOf, studio, type StudioSession } from "../lib/studio/open";
 import { useStore } from "../lib/store";
+import { Ago } from "./Ago";
 import { confirmDialog, DialogBox, Icon, Spinner } from "./common";
 import { EditPanel } from "./FigureEdit";
 import { ModelPicker } from "./ModelPicker";
@@ -72,7 +73,7 @@ function Studio({ s }: { s: StudioSession }) {
     setTouched(true);
     setHistory((h) => {
       const now = h.versions[h.at];
-      const next = { ...now, ...change, note: "Edited by hand", by: undefined };
+      const next = { ...now, ...change, note: "Edited by hand", by: undefined, at: undefined };
       const more = now.note === "Edited by hand" && h.at === h.versions.length - 1 && h.versions.length > s.versions.length;
       return more ? { ...h, versions: [...h.versions.slice(0, -1), next] } : { versions: [...h.versions, next], at: h.versions.length };
     });
@@ -118,7 +119,7 @@ function Studio({ s }: { s: StudioSession }) {
       return void run("Updating…", async () => {
         const source = refillChart(version.source, now.data);
         adopt();
-        add({ ...version, source, note: "Updated from the table", by: undefined }, ["The chart now shows the table as it is. Its design is the same."]);
+        add({ ...version, source, note: "Updated from the table", by: undefined, at: undefined }, ["The chart now shows the table as it is. Its design is the same."]);
       });
     if (version.language === "illustration" && original) return setError(`This was converted to SVG, so it can't be updated by itself. Go back to the ${FIGURE_NAME[original.language]} first, or change it by hand.`);
     void draw({ language: version.language, description: CHANGED, basis: now, existing: version }, "Updated to match the text", adopt);
@@ -339,6 +340,7 @@ function Versions({ history, go }: { history: History; go: (at: number) => void 
         Forward →
       </button>
       <span className="muted small studio-version-note">{noteOf(versions[at])}</span>
+      {versions[at].by && <Ago at={versions[at].at} />}
     </div>
   );
 }
@@ -477,6 +479,7 @@ function Design({ n, made, theme, pick, repeat }: { n: number; made: Made | stri
           Use this one
         </button>
       </div>
+      {made.version.by && <Ago at={made.version.at} />}
     </div>
   );
 }

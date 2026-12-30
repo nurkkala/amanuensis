@@ -22,7 +22,7 @@ import { libraryRouter } from "./routes/sources.js";
 import { studio } from "./routes/studio.js";
 import { exportRouter } from "./routes/export.js";
 import * as tasks from "./tasks.js";
-import { clearTraces, recentTraces, traceEvents, withActivity } from "./trace.js";
+import { clearTraces, recentTraces, removeTrace, traceEvents, withActivity } from "./trace.js";
 
 const app = express();
 app.use(localOnly);
@@ -181,18 +181,25 @@ app.delete("/api/trace", (_req, res) => {
   clearTraces();
   res.json({ ok: true });
 });
+app.delete("/api/trace/:id", (req, res) => {
+  if (removeTrace(req.params.id)) res.json({ ok: true });
+  else res.status(404).json({ error: "That exchange is still going, or is gone already." });
+});
 app.get("/api/trace/stream", (req, res) => {
   res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
   const send = (data: unknown) => res.write(`data: ${JSON.stringify(data)}\n\n`);
   const onUpsert = (entry: unknown) => send({ type: "upsert", entry });
   const onClear = () => send({ type: "clear" });
+  const onRemove = (id: string) => send({ type: "remove", id });
   traceEvents.on("upsert", onUpsert);
   traceEvents.on("clear", onClear);
+  traceEvents.on("remove", onRemove);
   const ping = setInterval(() => res.write(": ping\n\n"), 25_000);
   req.on("close", () => {
     clearInterval(ping);
     traceEvents.off("upsert", onUpsert);
     traceEvents.off("clear", onClear);
+    traceEvents.off("remove", onRemove);
   });
 });
 

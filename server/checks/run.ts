@@ -13,6 +13,7 @@ import {
   type CheckSection,
   type LearnedStyle,
 } from "../../shared/checks.js";
+import { counted } from "../../shared/counts.js";
 import type { WritingMode } from "../../shared/schemas.js";
 import type { Backend, Effort } from "../backends/types.js";
 import * as P from "../prompts/checks.js";
@@ -120,7 +121,7 @@ export async function checkDocument(backend: Backend, sections: CheckSection[], 
       pairs.push({ a: items[i], b: items[j], why: c.why });
     }
     if (!pairs.length) return [];
-    onStatus(`Double-checking ${pairs.length} possible contradiction${pairs.length > 1 ? "s" : ""}…`);
+    onStatus(`Double-checking ${counted(pairs.length, "possible contradiction")}…`);
     const side = (s: Statement) => ({ section: sections[s.section].title, quote: s.quote, around: around(sections[s.section].text, s.quote) });
     const candidates = pairs.slice(0, 40).map((p, i) => ({ n: i + 1, a: side(p.a), b: side(p.b), why: p.why }));
     const sure = await each(batches(candidates, budget.perCall), budget.parallel, signal, (b) => ask("check_confirm", P.confirmPrompt(b, budget === LOCAL ? "narrow" : "open"), ConfirmSchema, "medium").then((r) => r.verdicts.filter((v) => b.some((c) => c.n === v.n))));

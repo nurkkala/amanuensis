@@ -17,7 +17,7 @@ describe("repeated passages", () => {
     const md = `# Bread\n\n## Steps\n\n${INTRO}\n\n${ONE}\n\nThen it is cooled on a rack.\n\n## Steps\n\n${INTRO} Salt slows it.\n\n${TWO}\n\n## Steps\n\n${INTRO}\n\n${TWO}\n\n## Storage\n\nKeep it dry.`;
     const [f, ...rest] = of(md);
     expect(rest).toEqual([]);
-    expect(f.title).toBe("“Steps” is here 3 times");
+    expect(f.title).toBe("“Steps” is here three times");
     expect(f.detail).toContain("differ");
     // Keeping the second leaves everything else, and one of them.
     const doc = docOf(md);

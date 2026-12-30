@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { counted } from "../../shared/counts";
 import { allAuthors, identifyAll, plainText, sameWork, shortAuthors, yearOf, type Paper, type WorkNotice } from "../../shared/csl";
 import { detectFormat } from "../../shared/bibtex";
 import type { ZoteroItem } from "../../shared/scholarship";
@@ -303,7 +304,7 @@ function ZoteroPicker({ close }: { close: (v: unknown) => void }) {
           Cancel
         </button>
         <button className="btn btn-primary" disabled={!chosen.length} onClick={() => close(chosen.map((z) => addReference(z.item)))}>
-          {chosen.length > 1 ? `Add ${chosen.length} references` : "Add reference"}
+          {chosen.length > 1 ? `Add ${counted(chosen.length, "reference")}` : "Add reference"}
         </button>
       </div>
     </div>
