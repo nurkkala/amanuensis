@@ -5,7 +5,7 @@ import type { CheckFinding, Edit, Place } from "../../../shared/checks";
 import { figureLanguage } from "../../../shared/figures";
 import { findLabels } from "../studio/source";
 
-interface Unit {
+export interface Unit {
   from: number;
   to: number;
   kind: "heading" | "note" | "figure" | "text" | "other";
@@ -22,13 +22,13 @@ interface Part {
   units: Unit[];
 }
 
-const wordsIn = (s: string) => s.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+export const wordsIn = (s: string) => s.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 const total = (units: Unit[]) => units.reduce((n, u) => n + weight(u), 0);
 /** A figure counts for as much as a fair-sized paragraph. */
 const weight = (u: Unit) => (u.kind === "figure" ? 40 : u.words.length);
 
 /** How much two lists have in common, from 0 to 1. */
-function alike(a: string[], b: string[]): number {
+export function alike(a: string[], b: string[]): number {
   if (!a.length || !b.length) return 0;
   const left = new Map<string, number>();
   for (const x of a) left.set(x, (left.get(x) ?? 0) + 1);
@@ -41,7 +41,7 @@ function alike(a: string[], b: string[]): number {
 }
 const threes = (w: string[]) => w.slice(2).map((x, i) => `${w[i]} ${w[i + 1]} ${x}`);
 
-function unitOf(node: PMNode, from: number): Unit {
+export function unitOf(node: PMNode, from: number): Unit {
   const name = node.type.name;
   const base = { from, to: from + node.nodeSize, level: 0, labels: new Set<string>() };
   if (name === "sectionNote") return { ...base, kind: "note", text: "", words: [] };
@@ -59,8 +59,8 @@ function unitOf(node: PMNode, from: number): Unit {
   return { ...base, kind: name === "image" ? "figure" : "other", text, words: wordsIn(node.textContent) };
 }
 
-const same = (a: Unit, b: Unit) => a.kind === b.kind && (a.text === b.text || (a.words.length > 0 && a.words.join(" ") === b.words.join(" ")));
-const sameFigure = (a: Unit, b: Unit) => a.kind === "figure" && b.kind === "figure" && (a.text === b.text || (Math.min(a.labels.size, b.labels.size) >= 3 && alike([...a.labels], [...b.labels]) >= 0.7));
+export const same = (a: Unit, b: Unit) => a.kind === b.kind && (a.text === b.text || (a.words.length > 0 && a.words.join(" ") === b.words.join(" ")));
+export const sameFigure = (a: Unit, b: Unit) => a.kind === "figure" && b.kind === "figure" && (a.text === b.text || (Math.min(a.labels.size, b.labels.size) >= 3 && alike([...a.labels], [...b.labels]) >= 0.7));
 
 /** Under one title, passages may have been reworked a good deal and still be versions of one another. */
 function versions(a: Part, b: Part): boolean {

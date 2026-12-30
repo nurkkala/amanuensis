@@ -628,11 +628,27 @@ Claude Code and Codex search the web themselves. For local models, Amanuensis al
 
 ## Chat
 
-The **Chat** tab is a conversation with Amanuensis about the whole document: ask for feedback, explanations, alternatives or new material. With **Web** on, it can search the web while answering. When it proposes text for the document, the passage appears with **Insert at cursor** and **Copy** buttons. Diagrams and code blocks in the passage go in with it.
+The **Chat** tab is a conversation with Amanuensis about the whole document: ask for feedback, explanations, alternatives or new material. With **Web** on, it can search the web while answering. When it proposes text for the document, the passage appears with **Insert at cursor** and **Copy** buttons. If the passage rewrites text you already have, it offers to [replace that text](#replacing-what-a-reply-rewrites) as well. Diagrams and code blocks in the passage go in with it.
 
 The menu above the message box picks the model that answers. It starts as the [Writer](#jobs). Another choice lasts until you start a new chat or open another document, and Settings stay as they are. If you pick Claude or Codex, the menu says what is sent with each message. Every reply names the model that wrote it.
 
 The same model draws the diagrams in a reply. For a better one, click **Redraw in figure studio** under it. The studio opens with the chat's diagram as version 1 and has the model chosen for [Figures](#jobs) redraw it. If the diagram is part of a passage, **Use in passage** puts the new one back in the reply, ready for **Insert at cursor**. Otherwise **Insert** puts it in the document at the cursor.
+
+### Replacing what a reply rewrites
+
+When a passage in a reply is a new version of text in the document, its first button is **Replace**. When the passage changes several parts, the button says how many and makes all the changes. Amanuensis finds the paragraphs by comparing the wording, so this works with any model, wherever your cursor is.
+
+- **Compare** shows the change, with removals struck through and additions highlighted.
+- With several parts, **One by one…** takes its place. Every changed paragraph has its own **Replace** and **Ignore** buttons, which act right away; **Undo** takes a decision back while the window is open. The parts you ignore are still offered in the chat afterward.
+- New paragraphs go beside the ones they came with, and text for a section that has only its heading goes under that heading (**Add to “…”**).
+- Paragraphs that stay the same are left alone, and a redrawn figure keeps its label and caption.
+- After **Replace** in the chat, one ⌘Z undoes all of it. Changes made one by one are undone one by one. **Insert at cursor** is always there too.
+
+A passage that has been reworded beyond recognition is only offered for insertion.
+
+**Chat, or select first?** For one passage, select it and choose **Improve** or **Ask…** (⌘K): Amanuensis then works on exactly that text and replaces it. Use the chat for changes that touch several places, or when you want to talk it over first.
+
+### Changing the outline
 
 Chat can also **change the outline**. Ask for something like "move the quick reference before the capstone and add a glossary at the end", and the reply includes an **Outline changes** card listing each change: add, move, rename, split, delete, or a new purpose note. Click **Apply** on the ones you want, or **Apply all**. Nothing changes until you do, deleting a section that has text asks first, and ⌘Z undoes.
 

@@ -26,3 +26,9 @@
 .chat-input .model-picker { margin: 0; }
 .chat-input .model-picker p { white-space: normal; }
 .chat-by { margin-top: 6px; }
+.passage-change { padding: 10px 0 14px; border-bottom: 1px solid var(--line); }
+.passage-change:last-child { border-bottom: 0; }
+.passage-change > .row { margin-bottom: 8px; }
+.passage-lost { margin: 8px 0 0; padding-left: 9px; border-left: 3px solid var(--warn, #c98a2b); }
+.passage-change.made, .passage-change.ignored { padding: 8px 0; }
+.passage-change.made > .row, .passage-change.ignored > .row { margin-bottom: 0; }

@@ -13,6 +13,7 @@ import { redrawFromChat } from "../lib/studio/open";
 import { AuthorLine, ClaimCard, SourceRow, SuggestionCard } from "./cards";
 import { confirmDialog, Icon, Markdown, Spinner } from "./common";
 import { CitationCheckCard } from "./CitationCheck";
+import { PassageButtons } from "./PassageChange";
 import { ChatSourceChip } from "./Library";
 import { CheckCount, ChecksTab, LearnCard } from "./ChecksTab";
 import { OutlineTab } from "./OutlineTab";
@@ -520,9 +521,7 @@ function ChatBubble({ m }: { m: ChatMessage }) {
           <div key={i} className="insert-block">
             <Markdown text={text} />
             <div className="card-actions">
-              <button className="btn btn-small btn-primary" onClick={() => insertAfter(text.trim(), null)}>
-                Insert at cursor
-              </button>
+              <PassageButtons text={text.trim()} streaming={!!m.streaming} />
               <button className="btn btn-small btn-ghost" onClick={() => navigator.clipboard.writeText(text.trim())}>
                 Copy
               </button>
