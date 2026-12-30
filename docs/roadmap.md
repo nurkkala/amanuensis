@@ -69,3 +69,13 @@ The milestones below supersede earlier scope notes. See the [authoring guide](us
 - Materials exports PowerPoint, starter files and parameterized QTI question banks. Experiments runs bounded JavaScript tests. LMS packages bundle local raster images.
 
 Further verification requires real provider responses, instructor assessment of pedagogy, accessibility testing with assistive technology and import testing in the target LMS. Names and word matches remain heuristics. Keep human approval for every external release and proposed manuscript change.
+
+## Concept navigation
+
+The [Atlas walkthrough](user-guide.md#follow-a-concept-in-atlas) covers the live Explore sidebar, directed concept and passage graphs, and multi-step impact analysis. Atlas uses document and heading boundaries, with the configured curriculum levels available as scopes.
+
+Future graph views, in priority order
+
+1. **Outcomes** — Show how one assessment supports multiple learning outcomes and which outcomes have no evidence.
+2. **Changes** — Follow a revision through dependent lessons, examples and assessments. Show converging paths to avoid counting a passage twice.
+3. **Reading** — Show the prerequisite sequence across the ordered documents in a project. Let authors inspect each step without leaving the sidebar.

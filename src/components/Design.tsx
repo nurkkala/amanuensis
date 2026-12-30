@@ -5,8 +5,7 @@ import { anchorHeadings, minutes, moveLesson, partition, stamp, type Part } from
 import { chapterFromMarkdown, coverage } from "../lib/coverage";
 import { course, simulate, type Course } from "../lib/course";
 import { FocusGraph } from "./FocusGraph";
-import { api } from "../lib/api";
-import { documentSignal, toast } from "../lib/app";
+import { toast } from "../lib/app";
 
 function graph(s: Studio, text: string) {
   const docs = [{ id: s.id, order: s.desk.order, links: s.desk.links, markdown: text }, ...s.desk.members];
@@ -275,129 +274,6 @@ export function Debug(s: Studio) {
           </div>
         </article>
       ))}
-    </>
-  );
-}
-export function Atlas(s: Studio) {
-  const [report, review] = useState("");
-  const [model, set] = useState<Course>(),
-    [query, search] = useState(""),
-    [term, choose] = useState(""),
-    [sample, show] = useState("");
-  async function load() {
-    const docs = await api.docs();
-    const signal = documentSignal(),
-      chapters = [];
-    for (const [order, d] of docs.entries()) {
-      signal.throwIfAborted();
-      chapters.push({ id: d.id, order, links: [], markdown: d.id === s.id ? s.text : (await api.doc(d.id)).markdown });
-    }
-    signal.throwIfAborted();
-    review("");
-    set(course(chapters));
-    choose("");
-    show("");
-  }
-  const terms = [...(model?.definitions.keys() ?? [])].filter((t) => t.includes(query.toLowerCase())).sort();
-  const key = terms.includes(term) ? term : terms[0];
-  const hits = key
-    ? (model?.steps.filter((p) => p.defines.has(key) || p.mentions.includes(key) || p.requires.includes(key)) ?? [])
-    : [];
-  const definitions = new Set(hits.map((p) => p.defines.get(key)).filter(Boolean));
-  return (
-    <>
-      <p>
-        Index the local manuscript library, including unsaved text here. The index stays in this window. Compare different
-        definitions before assuming they disagree.
-      </p>
-      <button className="btn btn-primary" onClick={() => s.run(load)}>
-        Index library
-      </button>
-      {model && (
-        <>
-          <input
-            aria-label="Find concept"
-            placeholder="Find concept"
-            value={query}
-            onChange={(e) => {
-              search(e.target.value);
-              review("");
-              show("");
-            }}
-          />
-          <select
-            aria-label="Concept"
-            value={key ?? ""}
-            onChange={(e) => {
-              choose(e.target.value);
-              review("");
-              show("");
-            }}
-          >
-            {terms.map((t) => (
-              <option key={t}>{t}</option>
-            ))}
-          </select>
-          <p>
-            {terms.length} concepts · {hits.length} passages · {definitions.size} distinct definitions
-          </p>
-          {key && (
-            <FocusGraph
-              key={key}
-              label="Library connections"
-              root={key}
-              links={hits.map((p) => ({
-                relation: p.defines.has(key) ? "Defines" : "Uses",
-                title: p.chapter.title + " · " + p.title,
-                warning: definitions.size > 1 && p.defines.has(key),
-                open: () => show(p.text),
-              }))}
-            />
-          )}
-          {definitions.size > 1 && (
-            <>
-              <p>Compare sends these definitions and their document titles to the selected writer.</p>
-              <button
-                className="btn"
-                onClick={() =>
-                  s.run(async () => {
-                    const result = await s.draft(
-                      "Compare the supplied definitions of " +
-                        key +
-                        ". Separate contradictions from different levels of detail. Suggest a canonical definition and identify impacted passages.",
-                      hits
-                        .filter((h) => h.defines.has(key))
-                        .map((h) => h.chapter.title + " · " + h.title + " — " + h.defines.get(key))
-                        .join("\n"),
-                    );
-                    review(result);
-                    await s.save(create("Material", "Definition comparison · " + key, result));
-                  })
-                }
-              >
-                Compare definitions
-              </button>
-              {report && <pre>{report}</pre>}
-            </>
-          )}
-          {sample && (
-            <>
-              <pre>{sample}</pre>
-              <button className="btn" onClick={() => void navigator.clipboard.writeText(sample)}>
-                Copy passage
-              </button>
-            </>
-          )}
-          {hits.map((p) => (
-            <details key={p.key}>
-              <summary>
-                {p.chapter.title} · {p.title}
-              </summary>
-              <pre>{p.text}</pre>
-            </details>
-          ))}
-        </>
-      )}
     </>
   );
 }

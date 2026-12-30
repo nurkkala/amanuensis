@@ -228,6 +228,10 @@ function decorate(editor: Editor, state: EditorState, index: CrossRefIndex): Dec
     if (t.node === "heading") {
       const attrs = node.attrs.pandocAttrs as string | null;
       if (!attrs) continue;
+      const {classes, kv} = parseAttrs(attrs);
+      // Role pills already explain these attributes. Keep duplicate-ID warnings visible.
+      if (!t.duplicate && classes.includes("unnumbered") && classes.every(c=>["unnumbered","instructor"].includes(c)) &&
+          kv.every(([key])=>key==="section-role") && (kv.length || classes.includes("instructor"))) continue;
       const title = t.duplicate ? "Something else already has this label. Click to change it." : "Click to change this label";
       const make = widget(`label-chip heading-label${t.duplicate ? " label-duplicate" : ""}${onlyLevel(attrs) ? " level-label" : ""}`, attrsInWords(attrs), title, (at) => labelHandlers.edit(editor, editor.state.doc.resolve(at).before()));
       out.push(Decoration.widget(end - 1, make, { side: 1, key: `label:${attrs}:${!!t.duplicate}`, ignoreSelection: true }));

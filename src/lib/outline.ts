@@ -396,7 +396,14 @@ let pendingFor: string | null = null;
 export function outlineWhenOpened(docId: string) {
   pendingFor = docId;
 }
+let pendingJump: {id:string; run:()=>void} | undefined;
+export function jumpWhenOpened(id:string,run:()=>void) {
+  pendingJump={id,run};
+}
 export function onDocLoaded(docId: string) {
+  const jump=pendingJump;
+  pendingJump=undefined;
+  if(jump?.id===docId) jump.run();
   if (pendingFor !== docId) return;
   pendingFor = null;
   void proposeOutline();

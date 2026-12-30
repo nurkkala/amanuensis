@@ -1,0 +1,156 @@
+.atlas {
+  margin: 14px 0;
+  min-width: 0;
+}
+.atlas-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+.atlas-bar strong:first-child {
+  margin-right: auto;
+}
+.atlas-bar input,
+.atlas-bar select {
+  max-width: 100%;
+  min-width: 0;
+  flex: 1 1 120px;
+  font: inherit;
+  padding: 7px;
+  border: 1px solid var(--line-2);
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 7px;
+}
+.atlas-bar label {
+  max-width: 100%;
+}
+.atlas-bar .btn {
+  margin: 0;
+}
+.atlas-bar .btn[aria-pressed="true"] {
+  color: var(--accent-ink);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.atlas-title strong {
+  font: 600 25px/1.2 var(--serif);
+}
+.atlas small {
+  font: 12px/1.5 var(--sans);
+  color: var(--ink-2);
+}
+.atlas-map {
+  border: 1px solid var(--line-2);
+  border-radius: 11px;
+  overflow: hidden;
+  background: var(--desk);
+  margin: 8px 0;
+}
+.atlas-map .react-flow__node {
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line-2);
+  border-radius: 9px;
+  width: 166px;
+  min-height: 58px;
+  padding: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 600 14px/1.32 var(--sans);
+  box-shadow: 0 2px 6px #0001;
+}
+.atlas-map .react-flow__node.atlas-center {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+  padding: 8px;
+}
+.atlas-map .react-flow__node button.nodrag {
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  background: none;
+  width: 100%;
+  border: 0;
+  border-radius: 8px;
+  padding: 9px;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.atlas-map .react-flow__node button.nodrag:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.atlas-map .react-flow__handle {
+  background: var(--accent);
+  border: 1px solid var(--paper);
+  width: 7px;
+  height: 7px;
+}
+.atlas-map .react-flow__controls-button {
+  background: var(--paper);
+  color: var(--ink);
+  fill: var(--ink);
+  border-color: var(--line);
+}
+.atlas-pages {
+  justify-content: center;
+  font: 12px var(--sans);
+}
+.atlas-snippet {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+  margin-top: 10px;
+  overflow-wrap: anywhere;
+}
+.atlas-snippet p {
+  font: 17px/1.45 var(--serif);
+  margin: 6px 0;
+}
+.atlas-snippet pre {
+  max-height: 260px;
+  overflow: auto;
+  white-space: pre-wrap;
+  font: 13px/1.5 var(--mono);
+}
+.atlas summary {
+  cursor: pointer;
+  padding: 6px 0;
+  font-weight: 550;
+}
+.atlas .atlas-link {
+  display: block;
+  cursor: pointer;
+  background: none;
+  color: var(--accent);
+  padding: 8px 0;
+  text-align: left;
+  font: inherit;
+  border: 0;
+  border-top: 1px solid var(--line);
+  width: 100%;
+}
+.atlas-link small {
+  display: block;
+}
+.atlas-warning {
+  background: color-mix(in srgb, #d58a11 14%, transparent);
+  border-left: 3px solid #c48723;
+  padding: 7px 10px;
+  border-radius: 4px;
+}
+.atlas-small .atlas-bar select {
+  border: 1px solid var(--line-2);
+  background: var(--paper);
+}
+.atlas-map .react-flow__node .nodrag {
+  pointer-events: auto;
+}

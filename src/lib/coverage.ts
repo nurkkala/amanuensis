@@ -25,6 +25,7 @@ type Location = { role?: string; tone?: string; lessonId?: string; sectionId?: s
 export type Outcome = Location & { text: string };
 export type Evidence = Location & { stage: Stage | null; text: string; stamp: string };
 type Heading = {
+  classes: string[];
   role: string;
   tone: string;
   id: string;
@@ -44,6 +45,7 @@ function headingOf(token: Tokens.Heading, heading: number): Heading {
     classes.some((c) => ["practice", "exercise", "lab"].includes(c)) ||
     /^(?:lab|exercises?|practice|activity|worked practice)\b/i.test(text);
   return {
+    classes,
     role: sectionRole(parsed),
     tone: sectionTone(parsed),
     title: text,
@@ -69,7 +71,7 @@ export function extract(chapter: Chapter) {
   const outcomes: Outcome[] = [],
     evidence: Evidence[] = [];
   const owners: { chapter: Chapter; title: string; heading: number }[] = [];
-  const parts: (Location & { stamp: string; stage: Stage | null; text: string; outcomes: string[]; title: string })[] = [];
+  const parts: (Location & { depth: number; kind: string | null; classes: string[]; stamp: string; stage: Stage | null; text: string; outcomes: string[]; title: string })[] = [];
   const stack: Heading[] = [];
   let heading = -1,
     led = false;
@@ -101,6 +103,9 @@ export function extract(chapter: Chapter) {
     if (text || goals.length || heading >= 0)
       parts.push({
         ...location(),
+        depth: stack.at(-1)?.depth ?? 0,
+        kind: stack.at(-1)?.kind ?? null,
+        classes: stack.at(-1)?.classes ?? [],
         stamp,
         stage: special ? special.stage : "Teaching",
         text,

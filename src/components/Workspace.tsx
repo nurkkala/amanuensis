@@ -20,7 +20,7 @@ import { openHistory } from "./HistoryDialog";
 import { Markdown } from "./common";
 import "../styles/workspace.css";
 
-const Graph = lazy(() => import("./FocusGraph").then((m) => ({ default: m.FocusGraph })));
+const SidebarAtlas = lazy(() => import("./Atlas").then((m) => ({ default: m.SidebarAtlas })));
 const prompts = {
   curriculum: "Where might learners get stuck? Check prerequisites and suggest a worked example.",
   technical: "What steps or assumptions would a first-time reader miss?",
@@ -131,18 +131,6 @@ export function Workspace({
         r.linked.some((l) => l.source?.chapter.id === id && l.source.heading === heading),
     ) ?? [];
   const terms = step ? [...new Set([...step.requires, ...step.mentions, ...step.defines.keys()])] : [];
-  const links = terms.flatMap((term) => {
-    const defined = step?.defines.has(term);
-    const other = defined
-      ? data?.model.steps.filter((p) => p.mentions.includes(term) || p.requires.includes(term))
-      : data?.model.definitions.get(term);
-    return (other ?? []).map((p) => ({
-      title: term + " · " + p.title,
-      relation: defined ? "Used in" : "Defined in",
-      detail: p.chapter.title + " · " + p.section,
-      open: () => (p.chapter.id === id ? jump((model.headings[p.heading]?.pos ?? 0) + 1) : trace("Reading")),
-    }));
-  });
   const local = open.filter(
     (f) =>
       f.pos !== undefined && f.pos >= (current?.pos ?? 0) && f.pos < (current?.bodyEnd ?? model.headings[0]?.pos ?? doc.content.size),
@@ -240,9 +228,9 @@ export function Workspace({
             {answer}
           </article>
         )}
-        {tab === "explore" && links.length > 0 && (
+        {tab === "explore" && data && (
           <Suspense fallback="Drawing…">
-            <Graph key={heading} label="Trace this section" root={title} links={links} />
+            <SidebarAtlas key={id} steps={data.model.steps} id={id} heading={heading} />
           </Suspense>
         )}
         {tab === "write" && (
@@ -329,9 +317,9 @@ export function Workspace({
                 {k} · {variables.get(k) ?? "Check formula"}
               </button>
             ))}
-            {links.length > 0 && (
-              <button className="desk-link" onClick={() => trace("Reading", heading)}>
-                Concept connections · {links.length}
+            {tab==="write" && terms.length > 0 && (
+              <button className="desk-link" onClick={() => tool("explore")}>
+                Concept connections · {terms.length}
                 <small>{terms.join(", ")}</small>
               </button>
             )}

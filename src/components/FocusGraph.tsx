@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Background, Controls, Position, ReactFlow } from "@xyflow/react";
+import { Background, Controls, MarkerType, Position, ReactFlow } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
 export type Connection = { relation: string; title: string; detail?: string; warning?: boolean; open?: () => void };
@@ -68,6 +68,7 @@ export function FocusGraph({ label, root, links }: Props) {
             source: "root",
             target: String(i),
             label: link.relation,
+            markerEnd: { type: MarkerType.ArrowClosed, color: "var(--accent)", width: 17, height: 17 },
             style: { stroke: "var(--accent)", strokeWidth: 2.5, strokeDasharray: link.warning ? "6 4" : undefined },
             labelStyle: { fill: "var(--ink)", fontSize: 13, fontWeight: 600 },
             labelBgStyle: { fill: "var(--paper)", fillOpacity: 1 },

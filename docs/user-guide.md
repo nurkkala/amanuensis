@@ -329,6 +329,8 @@ Type `/footnote` to add a numbered footnote: the cursor moves to the new note at
 
 ### Labels and attributes
 
+In `{#opening .unnumbered section-role=Prologue}`, `#opening` is a stable reference ID, `.unnumbered` exempts the heading from numbering, and `section-role=Prologue` supplies its label. Write hides this line when the role label already conveys the information. Markdown keeps all three attributes. Duplicate ID warnings remain visible.
+
 Pandoc attributes such as `{#sec:intro}`, `{#fig:setup width=80%}` and `{.python #lst:mean}` are kept on headings, images, equations and code blocks. See [Figures, tables and equations](#figures-tables-and-equations).
 
 ### Raw Markdown
@@ -666,7 +668,33 @@ The side panel groups the following tools by activity. You can also open **Trace
 
 Time estimates assume 175 words per minute, 25 minutes per lab and 10 minutes per assessment. A line such as `Duration: 35 min` sets the duration for an activity or the total budget for a lesson. These defaults are estimates. Adjust the budget to your teaching context.
 
-**Atlas** builds an in-memory index of local documents on demand. Use a definition such as “Thread: a sequence of instructions.” Select a concept to follow its definitions and uses. Click through to copy an example. If definitions vary, **Compare definitions** explicitly sends those definitions and document titles to the writer. The comparison is saved in Materials. Reindex after edits.
+##### Follow a concept in Atlas
+
+Open **Explore** in the sidebar. The concept map indexes the current document locally as you write. **Here** lists terms found in the section at the cursor. You can also search from anywhere. Choose **Expand in Atlas** to keep the selected term and get a larger map, or open **Trace → Explore → Atlas** directly.
+
+Try this in *Relational Database Design*.
+
+1. Type `key` in **Find concept**. The graph groups candidate key, primary key, foreign key and composite key. The standalone word *key* has no explicit definition in the sample. A shared word suggests a relationship worth exploring.
+2. Select **foreign key**, then **Passages**. Follow **Defines** to *Which table carries the reference?* or **Uses** to a later discussion. Select a passage to read it. **Open in Write** jumps to its heading, even in another document.
+3. Choose **Impact**. Start at **foreign key** and follow the arrows backward to see which other concepts and passages might need revision. In this course, a change could reach *transaction* through both *associative table* and *schema*.
+
+![Atlas impact graph with two paths from transaction to foreign key](images/atlas-impact.png)
+
+Read each arrow from its starting node toward the arrowhead.
+
+| Arrow | Meaning |
+|---|---|
+| Section → Defines → concept | The section gives a recognized definition. |
+| Section → Uses → concept | The section mentions the term. |
+| A → Requires → B | A is a section that lists B as a prerequisite, or a concept taught in that section. |
+| A → Mentions → B | The definition of A mentions B. This dashed link is inferred. |
+| A → Shares term → B | The name of A ends in B. This dashed link groups related names and is excluded from dependency traversal. |
+
+Use **Why these connections?** for the source of each link. **Check introduction order** lists missing definitions and early mentions, including previews in learning outcomes. These are prompts for review. A preview can be deliberate. **Impact** follows requirements and definition mentions, showing the shortest paths for up to 16 related concepts and listing affected sections below.
+
+**Scope** narrows the search to a lesson, unit or other section and its subsections. A document is one manuscript file. A project's reading order comes from its member documents. A chapter can be a heading within a book. Atlas uses the actual section titles. **Index library** includes other local manuscripts and makes no assumptions about their relative reading order. Reindex after changes to other files.
+
+To make a connection explicit, put `Foreign key means a reference to a key in another table.` or `Foreign key: a reference to a key in another table.` on its own line. Add `Requires: primary key, cardinality` to a section that needs those concepts. Atlas recognizes simple plurals and selected bold definitions. It skips fenced code. Search and graph navigation use no model. If definitions differ, **Compare definitions** sends the selected definitions, titles and manuscript context to the configured writer under the usual release controls.
 
 **Experiments** runs the variable language in a dedicated browser worker with a timeout. It supports arithmetic expressions, named variables and units. The separate **Programming lab** runs synchronous JavaScript in a QuickJS WebAssembly worker. Implement `solve`, enter JSON test cases with primitive inputs and expected answers and click **Run tests**. No host APIs are provided. The worker limits runtime and memory. Save your code and cases with **Save lab**. Python and shell scripts are unsupported. Select an input and output, sweep values, select **Use this value**, and compare the answer key with the expected value in base units. The processor example illustrates equal-duration jobs scheduled in waves. Its timeline includes idle capacity in the final wave. Its formula assumes divisible work. These estimates can differ. **Save experiment** stores the program and settings. **Preview manuscript variables** proposes replacing the variable block and shows how dependent passages recalculate.
 
