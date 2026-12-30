@@ -2,7 +2,7 @@ import { tally } from "../../shared/counts";
 import { docLevel, levelName, levels, levelWord, plural, type Level } from "../../shared/curriculum";
 import { useEffect, useState } from "react";
 import { WRITING_MODES, type WritingMode } from "../../shared/schemas";
-import { api, type DocInfo } from "../lib/api";
+import { api, call, type DocInfo } from "../lib/api";
 import { app, reportError } from "../lib/app";
 import { outlineWhenOpened } from "../lib/outline";
 import { deleteDocument, readyToLeave } from "../lib/saving";
@@ -42,6 +42,20 @@ export function Sidebar() {
     refresh();
   };
 
+  const [copying, setCopying] = useState(false);
+  const copySample = async () => {
+    setCopying(true);
+    try {
+      const { id } = await call<{ id: string }>("POST", "/api/samples/gallery", {});
+      refresh();
+      await open(id);
+    } catch (error) {
+      reportError(error);
+    } finally {
+      setCopying(false);
+    }
+  };
+
   const remove = async (d: DocInfo) => {
     if (!(await confirmDialog("Move to trash", `Move “${d.title}” to documents/.trash?`, "Move to trash"))) return;
     try {
@@ -78,6 +92,12 @@ export function Sidebar() {
         ))}
       </nav>
       <div className="sidebar-foot muted small">
+        <div>
+          <button className="link-btn" disabled={copying} onClick={copySample} title="Create an editable copy of Relational Database Design">
+            New sample course
+          </button>
+          <a className="link-btn" href="/api/samples/gallery/kit" download>SQLite kit</a>
+        </div>
         Files live in ./documents as Markdown.
         <button className="link-btn" onClick={() => void openTrash().then((id) => (id ? open(id) : undefined)).then(refresh)}>
           Trash

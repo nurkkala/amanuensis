@@ -81,6 +81,16 @@ Under the title, **Purpose & audience** opens three fields Amanuensis takes into
 
 ---
 
+### Try the sample course
+
+Choose **New sample course** at the bottom of the document sidebar. Amanuensis opens an editable copy of [Relational Database Design](../examples/relational-design/README.md). The original stays in the repository. Choose the button again for a clean copy with a new name. Existing edits stay in the earlier copy.
+
+1. In **Unit 1**, find **U1 L1 Lab 1** and decide which *Low Tide* to ship. **Form** marks a formative check and **Sum** marks a graded assessment.
+2. Open **Trace → Outcomes**. Each of the eight learning outcomes has links to two topics, an exercise, a lab and both assessments. Follow a link to the passage it supports.
+3. In **Unit 2**, compare the conceptual diagram with the physical one. The gallery can now store a separate wall label for each appearance of a print.
+4. Edit a lab, save and open **Trace → Changes**. The copy starts with a checkpoint so you can compare your revision immediately.
+5. Choose **SQLite kit** in the sidebar for the original student course and practice files. The ZIP omits instructor notes and solutions. To distribute your own revisions, use the Student edition of your edited document.
+
 ## Saving, history and trash
 
 ### Saving

@@ -80,6 +80,8 @@ Web searches and page reads that Amanuensis does itself for local models appear 
 
 ## Documents
 
+Try [Relational Database Design](examples/relational-design/README.md), the canonical sample course. In the document sidebar, **New sample course** opens an editable copy and **SQLite kit** downloads the student materials. [Take the guided tour](docs/user-guide.md#try-the-sample-course).
+
 Documents are Markdown files in `./documents` (set `AMANUENSIS_DOCS` to use another folder). Each has YAML front matter holding the title, the kind of writing, the audience, style notes and a CSL-style `references` list. Math is written `$…$` and `$$…$$`, and citations are Pandoc-style `[@key]`, so the files work directly with Pandoc as well as with **Export**:
 
 ```sh

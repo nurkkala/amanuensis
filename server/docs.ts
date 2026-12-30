@@ -187,14 +187,18 @@ function freeId(base: string) {
 }
 
 export function createDoc(title: string, mode: string, purpose = "", level = ""): string {
+  const fm = [`title: ${JSON.stringify(title || "Untitled")}`, `mode: ${/^[a-z]+$/.test(mode) ? mode : "general"}`, mode === "curriculum" && isLevel(level) ? `curriculum-level: ${level}` : "", purpose.trim() ? `purpose: ${JSON.stringify(purpose.trim())}` : ""].filter(Boolean);
+  return createMarkdownDoc(title, `---\n${fm.join("\n")}\n---\n\n`);
+}
+
+export function createMarkdownDoc(title: string, content: string | ((id: string) => string)): string {
   const slug = (title || "untitled")
     .toLowerCase()
     .replace(/[^\w]+/g, "-")
     .replace(/^-|-$/g, "")
     .slice(0, 60) || "untitled";
   const id = freeId(slug.startsWith("_external_") ? "doc-" + slug : slug);
-  const fm = [`title: ${JSON.stringify(title || "Untitled")}`, `mode: ${/^[a-z]+$/.test(mode) ? mode : "general"}`, mode === "curriculum" && isLevel(level) ? `curriculum-level: ${level}` : "", purpose.trim() ? `purpose: ${JSON.stringify(purpose.trim())}` : ""].filter(Boolean);
-  writeFileAtomic(fileFor(id), `---\n${fm.join("\n")}\n---\n\n`);
+  writeFileAtomic(fileFor(id), typeof content === "string" ? content : content(id));
   remember(id,fileFor(id));
   return id;
 }

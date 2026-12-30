@@ -16,6 +16,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y pandoc
       - run: npm run lint
       - run: npm test
+      - run: python3 examples/relational-design/verify.py
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
       - run: AMANUENSIS_OFFLINE=1 npx playwright test

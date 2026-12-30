@@ -1,0 +1,41 @@
+artist_id     name           email
+---------  ----------  -----------------
+        1  Sam Lee     sam.l@example.org
+        2  Imani Cole  imani@example.org
+        3  Sam Lee     sam.r@example.org
+        4  Jo Vega     jo@example.org
+artist_id                   bio
+---------  --------------------------------------
+        1  Prints river maps from reclaimed wood.
+        2  Works with light and folded paper.
+work_id     title       medium     artist_id
+-------  -----------  -----------  ---------
+     11  Low Tide     Woodcut              1
+     12  Night Ferry  Linocut              1
+     13  Folds        Etching              2
+     14  Low Tide     Screenprint          3
+     15  Orbit        Etching              2
+show_id      name        opens
+-------  ------------  ----------
+    101  After Dark    2027-03-05
+    102  Water Lines   2027-06-10
+    103  Small Worlds  2027-09-01
+show_id  work_id  label
+-------  -------  -----
+    101       11      1
+    101       12      2
+    101       13      3
+    102       14      1
+    102       11      4
+exhibition   label     title       medium       artist
+-----------  -----  -----------  -----------  ----------
+After Dark       1  Low Tide     Woodcut      Sam Lee
+After Dark       2  Night Ferry  Linocut      Sam Lee
+After Dark       3  Folds        Etching      Imani Cole
+Water Lines      1  Low Tide     Screenprint  Sam Lee
+Water Lines      4  Low Tide     Woodcut      Sam Lee
+show_id      name      works
+-------  ------------  -----
+    101  After Dark        3
+    102  Water Lines       2
+    103  Small Worlds      0
