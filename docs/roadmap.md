@@ -74,7 +74,7 @@ Further verification requires real provider responses, instructor assessment of 
 
 The [Atlas walkthrough](user-guide.md#follow-a-concept-in-atlas) covers the live Explore sidebar, directed concept and passage graphs, and multi-step impact analysis. Atlas uses document and heading boundaries, with the configured curriculum levels available as scopes.
 
-Future graph views, in priority order
+Graph views available from the writing desk
 
 1. **Outcomes** — Show how one assessment supports multiple learning outcomes and which outcomes have no evidence.
 2. **Changes** — Follow a revision through dependent lessons, examples and assessments. Show converging paths to avoid counting a passage twice.
@@ -99,3 +99,11 @@ The [writing desk](user-guide.md#the-writing-desk) is the default. The conversat
 - Can a writer follow a term, evidence or learning outcome through a directed graph and return to the same conversation? Preserve React Flow for dependencies and relationships where arrows help.
 - Can an author trust the assistant with private material? Verify the actual model exchange in Behind the scenes and exercise cancellation before approving any external request.
 - Which specialist tools still require too much navigation? Keep Classic available during evaluation. In particular, review the older publishing, coordinated revision and teaching material workflows before removing them.
+
+## Writing desk follow-up · December 30, 2026
+
+- **Learning outcomes** replaces Course overview. Keep the table of contents for navigation. Show confirmed support for one outcome and identify gaps. Expand the graph or follow passages in a list. Center section jumps and use a temporary yellow highlight.
+- The desk recognizes common follow-up edits and verifies the saved target before requesting a preview. Merging uses an explicit passage picker. Individual changes are selectable for separable edits within one range. Applied requests appear in conversation history.
+- The desk can surface late prerequisites and differing definitions. Dismissals persist. Repeated short wording changes contribute to reviewable editorial preferences. Resume reopens the most recent thread.
+- Assessment coverage, learning pathways and change impact are available through conversation or task search. Dependencies are possible effects for review. Teaching and assessment links require confirmation.
+- Keep Classic available during evaluation. Test longer conversations, additional providers, screen readers and target LMS imports. Review the quality of teaching suggestions with instructors before treating the curriculum tools as validated.

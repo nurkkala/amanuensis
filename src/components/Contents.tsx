@@ -148,7 +148,7 @@ function Tree({ editor }: { editor: Editor }) {
             requestAnimationFrame(() => window.dispatchEvent(new Event("am-overview")));
           }}
         >
-          Course overview <span>↗</span>
+          Learning outcomes <span>↗</span>
         </button>
       )}
     </>

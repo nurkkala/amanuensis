@@ -171,3 +171,28 @@ export function diffDocs(before: string, after: string): DiffBlock[] {
   flush();
   return out;
 }
+
+// Only offer partial application when both Markdown strings round-trip exactly.
+// Keep unpaired additions/removals together so a replacement cannot turn into a duplicate.
+export function revisionChoices(before: string, after: string) {
+  if (!before || !after || /^(?:---|\$\$|:::|<)/m.test(before + "\n" + after)) return [];
+  const roundTrips = (s: string) => paragraphs(s).join("\n\n") === s;
+  if (!roundTrips(before) || !roundTrips(after)) return [];
+  const parts: { before: string; after: string }[] = [];
+  let pending: {before:string;after:string} | undefined;
+  for (const block of diffDocs(before, after)) {
+    if (block.op === "same") {
+      pending = undefined;
+      parts.push({ before: block.text, after: block.text });
+    } else if (block.op === "change") {
+      pending = undefined;
+      const side = (exclude: Op) => block.runs.filter(r=>r.op!==exclude).map(r=>r.text).join("");
+      parts.push({before:side("add"),after:side("del")});
+    } else {
+      if (!pending) parts.push(pending = {before:"",after:""});
+      const key = block.op === "del" ? "before" : "after";
+      pending[key] += (pending[key] ? "\n\n" : "") + block.text;
+    }
+  }
+  return parts;
+}

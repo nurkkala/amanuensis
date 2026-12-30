@@ -8,7 +8,7 @@ import type { FactCheck, Source } from "../../shared/schemas";
 import { annoState, dispatchAnno, textAt, type Annotation } from "../editor/annotations";
 import { allBlocks, blockText, locate, reviewableBlocks, surroundings, textBefore, trimNext, trimOverlap, type BlockText } from "../editor/textmap";
 import { api, stream } from "./api";
-import { app, bumpActivity, documentSignal, docContext, editorRef, rememberSources, reportError, toast, type ResearchItem } from "./app";
+import { app, bumpActivity, documentSignal, docContext, editorRef, rememberSources, reportError, toast, type Proposal, type ResearchItem } from "./app";
 import { isLibraryUrl } from "../../shared/library";
 import { keepBefore } from "./saving";
 import { citeLibrarySource, wantsLibrary, withLibraryCitations } from "./library";
@@ -138,7 +138,7 @@ class Watcher {
       // Asked for by the author, it's a full review; otherwise a second look keeps to what has changed.
       const changed = force ? null : changedSentences(b.text, this.read);
       const { accepted, dismissed } = app.get();
-      const settled = { dismissed: dismissed.slice(-30), accepted: accepted.slice(-30).map(({ was, now }) => ({ was, now })), changed: changed?.map((s) => s.text) };
+      const settled = { dismissed: dismissed.filter(item=>!item.startsWith("desk:")).slice(-30), accepted: accepted.slice(-30).map(({ was, now }) => ({ was, now })), changed: changed?.map((s) => s.text) };
       const result = await api.review(docContext(), b.text, before, settled, signal);
       if (signal.aborted || this.editor !== editor) return;
       // Find the block again: it may have moved, or changed (then it'll be reviewed again).
@@ -467,7 +467,7 @@ export function appendToParagraph(text: string, anchor: { from: number; to: numb
 
 let proposalCtl: AbortController | null = null;
 
-export async function propose(instruction: string, label: string, opts: { replace?: boolean; range?: { from: number; to: number }; insertAt?: number; finish?: (text: string) => string; backend?: string; /** Whole blocks to work on, together, in place of the selection. */ blocks?: { from: number; to: number }[] } = {}) {
+export async function propose(instruction: string, label: string, opts: { onApplied?: Proposal["onApplied"]; replace?: boolean; range?: { from: number; to: number }; insertAt?: number; finish?: (text: string) => string; backend?: string; /** Whole blocks to work on, together, in place of the selection. */ blocks?: { from: number; to: number }[] } = {}) {
   const editor = ed();
   const runs = opts.blocks;
   if (opts.range) editor.chain().setTextSelection(opts.range).run();
@@ -489,6 +489,8 @@ export async function propose(instruction: string, label: string, opts: { replac
       to,
       replace,
       insertAt: opts.insertAt,
+      insertionDoc: !replace ? editor.state.doc : undefined,
+      onApplied: opts.onApplied,
       blocks: !!runs?.length,
       also: runs && runs.length > 1 ? runs.slice(1) : undefined,
       finish: opts.finish,
@@ -629,10 +631,12 @@ export function acceptProposal(how: "replace" | "insert") {
   const p = app.get().proposal;
   if (!p || !p.text.trim()) return;
   const editor = ed();
+  if (how === "insert" && p.insertionDoc && !editor.state.doc.eq(p.insertionDoc))
+    return toast("The manuscript changed. Choose a new insertion point and try again.");
   if (how === "replace" && p.original !== undefined) {
     if ([p,...(p.also??[])].some(r=>r.to>editor.state.doc.content.size)) return toast("The passage moved. Select it again.");
     const current = [p, ...(p.also ?? [])].map(r => selectionMarkdown(editor, r.from, r.to)).join("\n\n");
-    if (current !== p.original) return toast("This passage changed. Try again with the new text or insert the suggestion below.");
+    if (current !== p.original) return toast("This passage changed. Review the new text and try again.");
   }
   const text = withLibraryCitations(p.text.trim());
   keepBefore(`Before: ${p.label}`, Math.max(text.length, p.to - p.from));
@@ -660,6 +664,7 @@ export function acceptProposal(how: "replace" | "insert") {
     insertAfter(text, { from: p.from, to: p.to });
   }
   closeProposal();
+  p.onApplied?.(p);
 }
 
 export function closeProposal() {

@@ -10,15 +10,17 @@ export function ConceptMap({
   compact,
   impact,
   focus,
+  pageSize,
 }: {
   term: string;
   arcs: Arc[];
   compact: boolean;
+  pageSize?: number;
   impact?: ReturnType<AtlasIndex["impact"]>;
   focus?: (t: string) => void;
 }) {
   const [page, setPage] = useState(0);
-  const size = compact ? 2 : 5;
+  const size = pageSize ?? (compact ? 2 : 5);
   const start = page * size < arcs.length ? page * size : 0;
   const visible = arcs.slice(start, start + size);
   const nodes: Node[] = [];
@@ -102,7 +104,7 @@ export function ConceptMap({
           nodes={nodes}
           edges={edges}
           fitView
-          fitViewOptions={{ padding: 0.24, maxZoom: 1.12 }}
+          fitViewOptions={{ padding: { x: "12px", top: "12px", bottom: "44px" }, maxZoom: 1.12 }}
           minZoom={0.2}
           zoomOnScroll={false}
           preventScrolling={false}
@@ -116,11 +118,11 @@ export function ConceptMap({
       </div>
       {arcs.length > size && (
         <div className="atlas-bar atlas-pages">
-          <button className="btn btn-small" disabled={!start} onClick={() => setPage(page - 1)}>
+          <button className="btn btn-small" disabled={!start} onClick={() => setPage(start / size - 1)}>
             Previous
           </button>
           {start + 1}–{start + visible.length} of {arcs.length}
-          <button className="btn btn-small" disabled={start + size >= arcs.length} onClick={() => setPage(page + 1)}>
+          <button className="btn btn-small" disabled={start + size >= arcs.length} onClick={() => setPage(start / size + 1)}>
             Next
           </button>
         </div>

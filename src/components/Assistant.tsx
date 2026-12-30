@@ -218,8 +218,8 @@ function Margin({ annos }: { annos: Annotation[] }) {
 
 let chatCtl: AbortController | null = null;
 
-export async function sendChat(text:string,markdown:string,web:boolean,backend:string,scoped:boolean,prior:ChatMessage[] = [], thread?:string){
-    const user: ChatMessage = { thread, id: uid(), role: "user", content: text };
+export async function sendChat(text:string,markdown:string,web:boolean,backend:string,scoped:boolean,prior:ChatMessage[] = [], thread?:string, target?:ChatMessage["target"]){
+    const user: ChatMessage = { thread, target, id: uid(), role: "user", content: text };
     const reply: ChatMessage = { thread, id: uid(), role: "assistant", content: "", streaming: true, sources: [] };
     const history = [...app.get().chat, user];
     app.set({ chat: [...history, reply] });

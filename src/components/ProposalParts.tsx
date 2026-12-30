@@ -161,7 +161,7 @@ export function ProposalElsewhere({ p }: { p: Proposal }) {
       )}
       {e.status === "error" && <span className="error-box">{e.error}</span>}
       {e.status === "done" && !e.edits.length && <span className="muted small">Nothing else needs to change.</span>}
-      {e.edits.length > 0 && <div className="small muted">Ticked changes are made when you choose Replace selection.</div>}
+      {e.edits.length > 0 && <div className="small muted">Checked changes will be applied with this revision.</div>}
       {e.edits.map((x, i) => (
         <label key={i}>
           <input type="checkbox" checked={x.keep} onChange={(ev) => keepElsewhere(i, ev.target.checked)} />

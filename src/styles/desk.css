@@ -461,3 +461,44 @@
 .desk-activity {
   position: relative;
 }
+.desk-choice {
+  display: block;
+  margin-block: 10px;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--paper);
+  overflow-wrap: anywhere;
+}
+.desk-choice input {
+  margin-right: 8px;
+}
+.desk-merge {
+  position: sticky;
+  bottom: 0;
+  padding: 12px 0;
+  background: var(--wash);
+}
+.desk-log .desk-resume {
+  display: block;
+  margin-top: 18px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.desk-outcome {
+  display: block;
+  background: none;
+  border: 0;
+  color: var(--ink-2);
+  text-align: left;
+  font: 450 17px/1.4 var(--serif);
+  margin: 10px 0;
+  padding: 5px 12px;
+  cursor: pointer;
+  border-left: 3px solid var(--line-2);
+}
+.desk-outcome[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+.desk-graph .desk-back { margin-top: 14px; }
+.desk-graph .passage-link[aria-current="true"] { background: var(--accent-soft); }

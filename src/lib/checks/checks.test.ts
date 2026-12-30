@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { emptyGuide, type CheckFinding, type StyleGuide } from "../../../shared/checks";
 import type { WritingMode } from "../../../shared/schemas";
 import { instantChecks, locateQuote, readMechanics } from ".";
@@ -256,9 +256,15 @@ describe("the style guide", () => {
 });
 
 describe("a long document", () => {
+  // Build the fixture outside the timed check. Parsing forty copies of the growing
+  // user guide can take longer than Vitest's per-test timeout on a busy machine.
+  let d: ReturnType<typeof modelOf>;
+  beforeAll(() => {
+    const guide = readFileSync("docs/user-guide.md", "utf8");
+    const md = Array.from({ length: 40 }, (_, i) => guide.replace(/^(#+) /gm, `$1 Part ${i} `)).join("\n\n");
+    d = modelOf(md);
+  }, 20000);
   it("is checked in a moment", () => {
-    const md = Array.from({ length: 40 }, (_, i) => readFileSync("docs/user-guide.md", "utf8").replace(/^(#+) /gm, `$1 Part ${i} `)).join("\n\n");
-    const d = modelOf(md);
     const t = performance.now();
     instantChecks(d, "engineering", emptyGuide());
     expect(performance.now() - t).toBeLessThan(3000); // about 0.1 s in practice

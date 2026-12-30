@@ -66,15 +66,32 @@ By default every AI job runs on the `claude` command-line tool, using your Claud
 | “Where do I introduce primary keys?” | A local graph connects the term to passages that define or use it. Follow a node to its section or choose **Expand**. |
 | “What supports this claim?” | Inspect saved sources and existing checks for the passage. |
 | “Rewrite this paragraph for a novice.” | Read the proposed changes. Refine the wording in conversation, edit the proposal yourself, discard it or choose **Apply revision**. |
-| “Combine these paragraphs.” | Select the passages first. Review the combined version before replacing them at the first location. |
+| “Do what you just suggested.” | Review a replacement for the passage you discussed, even if you moved the cursor. If it changed, choose the target again. |
+| “Actually, combine those two lessons.” | Choose two or more lessons. **Preview merge** shows what will replace the first and remove the others. You can also combine paragraphs or sections. Intervening passages stay in place. |
 | “Draft an exercise for this lesson.” | Inspect a proposed addition. **Insert draft** places it at the cursor. |
 | “Would a learner know how to start this lab?” | Get an editorial answer. Ask follow-up questions in the same conversation. |
 
-**Review manuscript** prepares a request for three improvements. Edit the question before sending. **New conversation** starts fresh. The clock button opens saved conversations for this manuscript. Expand one and choose **Continue conversation**. Older messages from Classic remain available for reading.
+**Review manuscript** prepares a request for three improvements. Edit the question before sending. **New conversation** starts fresh. The clock button opens saved conversations for this manuscript. Expand one and choose **Continue conversation**. Older messages from Classic remain available for reading. **Resume** reopens the most recent conversation. When the last question’s passage still matches, the editor returns to it.
+
+**Choose individual changes** appears for a single passage with separable Markdown edits. Uncheck changes to leave the original wording in place. Review the updated preview before applying. **Check related wording** offers a separate, whole-manuscript model request to look for related edits. Undo the applied set together with ⌘Z or Ctrl+Z. The conversation records applied requests. Short word substitutions can inform suggestions in **Editorial memory**. You choose which rules to save.
+
+The desk can point out a prerequisite defined later or a term given different definitions. These observations come from the manuscript itself. Follow the link to compare the wording. **Dismiss** remembers your choice for that observation.
 
 **What’s included?** explains what the model receives. Questions can include relevant library excerpts and up to three previous exchanges in the current conversation. Rewrites and drafts include nearby text and can include the latest reply. Document descriptions and outlines also travel with model requests. The web research checkbox applies to one question. Keep proprietary outcomes outside the manuscript in **Find a task → Plan a private unit**. See [private planning](#private-curriculum-planning-and-cloud-approval).
 
-**Course overview** at the foot of Contents opens lessons and learning outcomes. **Show linked passages** draws confirmed links in this document. Select a node to read it. **Check alignment** opens the complete matrix, including links that need another look.
+**Learning outcomes** at the foot of Contents opens the current lesson. Choose an outcome to see the passages that support it. The arrows from **Teaching** and **Practice** lead to the outcome. The arrows from the outcome lead to **Form** and **Sum** assessments. Numbers count confirmed links. A gap means there is no current confirmed link for that stage. The material may already exist.
+
+Select a group to see its passages or choose **Expand graph** for individual titles. **List passages** gives a text alternative. Choose a passage to center the heading in Write and briefly highlight it in yellow. Material from other project documents opens as an excerpt. **Review links and gaps** opens the alignment matrix for the selected outcome.
+
+Try these local requests beside your manuscript. Each graph uses the open text and saved project documents.
+
+| Request | What to look for |
+|---|---|
+| “Show assessment coverage” | Choose one assessment to see every outcome it supports. Expand the list of outcomes without confirmed assessment links. |
+| “Show learning pathway” | Choose a destination. Follow definitions in reading order. Dashed arrows mark mentions. Check terms that are defined late or have no definition. |
+| “Show change impact” | Choose an edit since a saved checkpoint. Follow the arrows to dependent passages. A passage reached by several paths appears once in the list. |
+
+To open a specialist tool directly, type “Open teaching materials”, “Open coordinated revisions”, “Open editorial memory”, “Open preflight” or “Open export”. Opening a tool leaves your manuscript unchanged.
 
 **Find a task** is the magnifying glass beside Amanuensis. Search by words like “sources”, “changes”, “materials”, “project” or “preflight”. The pulse button beside it opens **Behind the scenes** (⌘⌥B). Open it while a model is working to follow the response. Return to the conversation with **Back** or the same shortcut.
 
@@ -109,7 +126,7 @@ Under the title, **Document details** opens three fields Amanuensis takes into a
 Choose **New sample course** at the bottom of the document sidebar. Amanuensis opens an editable copy of [Relational Database Design](../examples/relational-design/README.md). The original stays in the repository. Choose the button again for a clean copy with a new name. Existing edits stay in the earlier copy.
 
 1. In **Unit 1**, find **U1 L1 Lab 1** and decide which *Low Tide* to ship. **Form** marks a formative check and **Sum** marks a graded assessment.
-2. Open **Course overview → Check alignment**. Each of the eight learning outcomes has links to two topics, an exercise, a lab and both assessments. Follow a link to the passage it supports.
+2. Open **Learning outcomes → Expand graph**. Choose **Review links and gaps** for the full matrix. Each of the eight learning outcomes has links to two topics, an exercise, a lab and both assessments. Follow a link to the passage it supports.
 3. In **Unit 2**, compare the conceptual diagram with the physical one. The gallery can now store a separate wall label for each appearance of a print.
 4. Edit a lab, save and find “checkpoint” with ⌘⇧P. The copy starts with a checkpoint so you can compare your revision immediately.
 5. Choose **SQLite kit** in the sidebar for the original student course and practice files. The ZIP omits instructor notes and solutions. To distribute your own revisions, use the Student edition of your edited document.

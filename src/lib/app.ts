@@ -34,6 +34,8 @@ export interface Proposal {
   text: string;
   status: "streaming" | "done" | "error";
   error?: string;
+  onApplied?: (p: Proposal) => void;
+  insertionDoc?: Editor["state"]["doc"];
   /** Where the result goes: replace the range, or insert at `to`. */
   from: number;
   to: number;
@@ -66,6 +68,8 @@ export interface Proposal {
 
 export interface ChatMessage {
   thread?:string;
+  target?: { scope: string; title: string; blocks: {from:number;to:number}[]; stamp: string };
+  applied?: boolean;
   id: string;
   role: "user" | "assistant";
   content: string;

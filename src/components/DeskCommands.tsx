@@ -19,12 +19,40 @@ export function commands() {
     words: tab + " " + words,
     run: () => trace(tab, heading),
   });
+  const path = (name: string, kind: "path" | "impact" | "coverage", words: string): Command => ({
+    name,
+    words,
+    run: () => {
+      app.set({ tab: "write" });
+      window.dispatchEvent(new CustomEvent("am-path", { detail: kind }));
+    },
+  });
   const actions: Command[] = [
-    { name: "Organize the outline", run: panel("outline"), words: "move reorder headings structure" },
-    { name: "Find sources and references", run: panel("sources"), words: "library citations papers" },
-    { name: "Read editorial notes", run: panel("margin"), words: "annotations claims fact check" },
-    { name: "Check the manuscript", run: panel("checks"), words: "repeats style consistency" },
-    { name: "Research and saved reports", run: panel("research"), words: "web" },
+    {
+      name: "Organize the outline",
+      run: panel("outline"),
+      words: "move reorder headings structure",
+    },
+    {
+      name: "Find sources and references",
+      run: panel("sources"),
+      words: "library citations papers",
+    },
+    {
+      name: "Read editorial notes",
+      run: panel("margin"),
+      words: "annotations claims fact check",
+    },
+    {
+      name: "Check the manuscript",
+      run: panel("checks"),
+      words: "repeats style consistency",
+    },
+    {
+      name: "Research and saved reports",
+      run: panel("research"),
+      words: "web",
+    },
     ...(course
       ? [
           {
@@ -32,10 +60,13 @@ export function commands() {
             words: "local outcomes cloud research",
             run: () => window.dispatchEvent(new Event("am-private")),
           },
+          path("Assessment coverage", "coverage", "unassessed learning outcomes graph"),
           task("Check learning outcome alignment", "Outcomes", "assessments"),
           task("Create teaching materials", "Materials", "lab rubric slides question bank exercise handout"),
         ]
       : []),
+    path("Learning pathway", "path", "prerequisites graph sequence"),
+    path("Change impact", "impact", "dependencies graph checkpoint"),
     task("Explore terms across documents", "Atlas", "dependency definitions graph impact"),
     task("Compare drafts", "Branches", "versions"),
     task("Follow changes since a checkpoint", "Changes", "dependencies"),
@@ -53,14 +84,29 @@ export function commands() {
     task("Manage editions", "Editions"),
     task("Organize companion chapters", "Project"),
     task("Recover conflicting notes", "Notes"),
-    { name: "Explore evidence", run: () => evidence("All", from), words: "map graph references" },
+    {
+      name: "Explore evidence",
+      run: () => evidence("All", from),
+      words: "map graph references",
+    },
     { name: "Follow the argument", run: () => evidence("Argument", from) },
     { name: "Find passages by source", run: () => evidence("Sources", from) },
-    { name: "Check before publishing", run: () => evidence("Preflight"), words: "export preflight" },
+    {
+      name: "Check before publishing",
+      run: () => evidence("Preflight"),
+      words: "export preflight",
+    },
     { name: "Export manuscript", run: publish, words: "word pdf" },
-    { name: "Inspect activity", run: panel("scenes"), words: "tokens costs models llm behind the scenes" },
+    {
+      name: "Inspect activity",
+      run: panel("scenes"),
+      words: "tokens costs models llm behind the scenes",
+    },
   ];
-  return openDialog({ title: "Find a task", body: (close) => <Finder actions={actions} close={() => close(null)} /> });
+  return openDialog({
+    title: "Find a task",
+    body: (close) => <Finder actions={actions} close={() => close(null)} />,
+  });
 }
 
 function Finder({ actions, close }: { actions: Command[]; close: () => void }) {

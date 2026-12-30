@@ -67,14 +67,15 @@ export function course(chapters: CourseChapter[]) {
     }
     s.mentions = [...seen];
   }
-  const currentLinks = checkLinks(
+  const checkedLinks = checkLinks(
     extracted.flatMap((c) => c.outcomes),
     extracted.flatMap((c) => c.evidence),
     links,
-  )
+  );
+  const currentLinks = checkedLinks
     .filter((c) => !c.changes.length)
     .map((c) => ({ ...c.link, lesson: c.outcome!.lesson, section: c.source!.section }));
-  return { steps, definitions, links, currentLinks };
+  return { steps, definitions, links, currentLinks, checkedLinks };
 }
 export type Course = ReturnType<typeof course>;
 export function simulate(model: Course, index: number, prior: string) {
@@ -112,7 +113,7 @@ export function simulate(model: Course, index: number, prior: string) {
 }
 type Impact = { step: Step; reason: string; via: Step };
 type Change = { before?: Step; after?: Step; reasons: string[]; impacts: Impact[] };
-function edges(model: Course) {
+export function edges(model: Course) {
   const out = new Map<string, Impact[]>();
   function add(from: Step, to: Step, reason: string) {
     if (from === to) return;

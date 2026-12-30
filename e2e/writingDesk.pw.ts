@@ -43,11 +43,25 @@ test("the writing desk traces terms locally, previews edits and keeps the classi
   await aside.getByText("Expand ↗").click();
   await page.locator(".modal-body .atlas-map").getByRole("button", { name: "Put candidate keys on trial" }).click();
   await aside.getByText("‹ Back to conversation").click();
-  await page.getByText("Course overview", { exact: false }).first().click();
+  await page
+    .locator(".contents")
+    .getByRole("button", { name: /Learning outcomes/ })
+    .click();
   await expect(aside).toContainText("Select and defend a primary key");
-  await aside.getByText("Show linked passages ↗").first().click();
+  await expect(aside.locator(".react-flow__edge")).toHaveCount(4);
+  await shot("outcomes");
+  await aside.getByRole("button", { name: "Teaching · 2" }).click();
+  await expect(aside.getByRole("button", { name: "Start with one row" })).toBeVisible();
+  await aside.getByText("Expand graph ↗").click();
   await expect(page.locator(".modal-body .react-flow__edge").first()).toBeVisible();
-  await page.keyboard.press("Escape");
+  await expect(page.locator(".modal-body .react-flow__edge")).toHaveCount(6);
+  if (process.env.DESK_SHOT)
+    await page.locator(".modal-wide").evaluate(async (el) => {
+      await Promise.all(el.getAnimations().map((a) => a.finished));
+    });
+  await shot("outcomes-expanded");
+  await page.locator(".modal-body .atlas-map").getByRole("button", { name: "Teaching · Start with one row" }).click();
+  await expect(main.locator("h3").filter({ hasText: "Start with one row" })).toBeInViewport();
   await aside.getByText("‹ Back to conversation").click();
   await aside.getByText("Review manuscript").click();
   await expect(page.getByLabel("Passage to include")).toHaveValue("Document");
@@ -213,4 +227,149 @@ test("Connections centers and briefly highlights the target in Write, including 
   await page.getByText("Expand ↗").click();
   await page.locator(".modal-body .atlas-map").getByRole("button", { name: "Start with one row" }).click();
   await centered();
+});
+
+test("a follow-up stays with the original passage and a partial rewrite is one undo", async ({ page, request }) => {
+  const { id } = await (await request.post("/api/docs", { data: { title: "Revising", mode: "technical" } })).json();
+  await request.put("/api/docs/" + id, {
+    data: { markdown: "# One\n\nThe red fox jumps.\n\nThe green frog leaps.\n\n# Two\n\nLeave this alone." },
+  });
+  await page.goto("/?doc=" + id);
+  const main = page.locator(".ProseMirror").first();
+  const field = page.getByLabel("Ask Amanuensis", { exact: true });
+  const event = (text: string) => ({
+    contentType: "text/event-stream",
+    body: "data: " + JSON.stringify({ type: "text", text }) + '\n\ndata: {"type":"done"}\n\n',
+  });
+  await page.route("**/api/chat", (r) => r.fulfill(event("Change both colors.")));
+  await page.route("**/api/transform", (r) => r.fulfill(event("# One\n\nThe gray fox jumps.\n\nThe blue frog leaps.")));
+  await main.getByText("The red fox jumps.").click();
+  await field.fill("How could I improve this section?");
+  await field.press("Enter");
+  await expect(page.locator(".companion")).toContainText("Change both colors.");
+  await main.getByText("Leave this alone.").click();
+  await field.fill("Do what you just suggested.");
+  await expect(page.getByLabel("Passage to include")).toHaveValue("Previous passage");
+  const call = page.waitForRequest("**/api/transform");
+  await field.press("Enter");
+  const body = (await call).postDataJSON();
+  expect(body.selection).toContain("The red fox");
+  expect(body.selection).not.toContain("Leave this");
+  expect(body.instruction).toContain("Change both colors.");
+  await page.getByText("Choose individual changes", { exact: false }).click();
+  await page.getByLabel("Include this change").last().uncheck();
+  await page.getByRole("button", { name: "Apply revision" }).click();
+  await expect(main.locator("p")).toHaveText(["The gray fox jumps.", "The green frog leaps.", "Leave this alone."]);
+  await expect(main).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(main).toContainText("The red fox jumps.");
+  await page.getByText("New conversation", { exact: true }).click();
+  await expect(page.getByText("Resume · Do what", { exact: false })).toBeVisible();
+});
+
+test("merge preview replaces just the chosen paragraphs and leaves the intervening passage in place", async ({
+  page,
+  request,
+}) => {
+  const { id } = await (await request.post("/api/docs", { data: { title: "Combining", mode: "technical" } })).json();
+  await request.put("/api/docs/" + id, { data: { markdown: "# One\n\nAlpha.\n\nLeave this.\n\nBeta." } });
+  await page.goto("/?doc=" + id);
+  const field = page.getByLabel("Ask Amanuensis", { exact: true });
+  const main = page.locator(".ProseMirror").first();
+  await page.route("**/api/transform", (r) =>
+    r.fulfill({
+      contentType: "text/event-stream",
+      body: 'data: {"type":"text","text":"Both."}\n\ndata: {"type":"done"}\n\n',
+    }),
+  );
+  await field.fill("Actually, combine those two paragraphs.");
+  await field.press("Enter");
+  await page.getByLabel("1. Alpha.").check();
+  await page.getByLabel("3. Beta.").check();
+  await page.getByText("Preview merge (2)").click();
+  await expect(main.locator("p")).toHaveText(["Alpha.", "Leave this.", "Beta."]);
+  await page.getByRole("button", { name: "Apply revision" }).click();
+  await expect(main.locator("p")).toHaveText(["Both.", "Leave this."]);
+  await expect(main).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(main.locator("p")).toHaveText(["Alpha.", "Leave this.", "Beta."]);
+});
+
+test("the sample course exposes local assessment coverage, prerequisites and checkpoint impact", async ({
+  page,
+  request,
+}) => {
+  const { id } = await (await request.post("/api/samples/gallery", { data: {} })).json();
+  await page.goto("/?doc=" + id);
+  const side = page.locator(".companion");
+  const field = page.getByLabel("Ask Amanuensis", { exact: true });
+  const ask = async (text: string) => {
+    await field.fill(text);
+    await field.press("Enter");
+  };
+  let calls = 0;
+  page.on("request", (r) => {
+    if (/\/api\/(chat|transform)$/.test(r.url())) calls++;
+  });
+  await ask("Show assessment coverage");
+  await expect(side.getByLabel("Assessment", { exact: true })).toBeVisible();
+  await expect(side.locator(".react-flow__edge").first()).toBeVisible();
+  await expect(side).toContainText("Without confirmed assessment");
+  await ask("Show learning pathway");
+  const destination = side.getByLabel("Destination", { exact: true });
+  const value = await destination
+    .locator("option")
+    .filter({ hasText: "The price of repeating facts" })
+    .first()
+    .getAttribute("value");
+  await destination.selectOption(value!);
+  await expect(side.locator(".react-flow__edge").first()).toBeVisible();
+  await expect(side).toContainText("primary key");
+  await side.locator(".atlas-map").getByRole("button", { name: "Start with one row" }).click();
+  await expect(destination).toHaveValue(value!);
+  await expect(side).toContainText("Grain means");
+  await page.locator(".ProseMirror").getByText("Grain means", { exact: false }).first().click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" Another example.");
+  await ask("Show change impact");
+  await expect(side).toContainText("potentially affected");
+  await expect(side.locator(".react-flow__edge").first()).toBeVisible();
+  expect(calls).toBe(0);
+});
+
+test("the outcomes graph drops stale evidence and a stale follow-up needs a new target", async ({ page, request }) => {
+  const { id } = await (await request.post("/api/samples/gallery", { data: {} })).json();
+  await page.goto("/?doc=" + id);
+  const field = page.getByLabel("Ask Amanuensis", { exact: true });
+  const side = page.locator(".companion");
+  await field.fill("Show learning outcomes");
+  await field.press("Enter");
+  await side.getByRole("button", { name: "Form · 1" }).click();
+  const main = page.locator(".ProseMirror").first();
+  const form = main.locator("h3").filter({ hasText: "One lucky sample" }).first();
+  await expect(form).toBeInViewport();
+  const paragraph = form.locator("xpath=following-sibling::p[1]");
+  await paragraph.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" Explain.");
+  await expect(side).toContainText("Missing confirmed links for Form.");
+  await expect(side).toContainText("1 awaiting review");
+  await expect(side.locator(".react-flow__edge")).toHaveCount(3);
+  await side.getByText("‹ Back to conversation").click();
+  await page.route("**/api/chat", (r) =>
+    r.fulfill({
+      contentType: "text/event-stream",
+      body: 'data: {"type":"text","text":"Simplify the language."}\n\ndata: {"type":"done"}\n\n',
+    }),
+  );
+  await field.fill("What do you suggest for this paragraph?");
+  await field.press("Enter");
+  await expect(side).toContainText("Simplify the language.");
+  await paragraph.click();
+  await page.keyboard.type("Changed ");
+  await field.fill("Apply that suggestion.");
+  await expect(side).toContainText("Earlier passage unavailable or changed");
+  await expect(side.getByRole("button", { name: "Send request" })).toBeDisabled();
+  await page.getByLabel("Passage to include").selectOption("Paragraph");
+  await expect(side.getByRole("button", { name: "Send request" })).toBeEnabled();
 });

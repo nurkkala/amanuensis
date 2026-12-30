@@ -110,6 +110,11 @@ const SavedResearchSchema = z.looseObject({
   alignment: z.preprocess(fromObjectives, AlignmentSchema.loose().optional()).catch(undefined),
 });
 const ChatSchema = z.looseObject({
+  applied: z.boolean().optional().catch(undefined),
+  target: z.object({
+    scope: z.string(), title: z.string(), stamp: z.string(),
+    blocks: z.array(z.object({from:z.number().int().nonnegative(),to:z.number().int().nonnegative()})).min(1)
+  }).optional().catch(undefined),
   thread: z.string().optional().catch(undefined),
   id: z.string(),
   role: z.enum(["user", "assistant"]),

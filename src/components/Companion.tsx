@@ -14,12 +14,12 @@ import { app, backendLabel, toast, type ChatMessage, type Proposal } from "../li
 import { buildAtlas } from "../lib/atlas";
 import { chatParts } from "../lib/chatParts";
 import { course, type Step } from "../lib/course";
-import { deskIntent, findTerm, namedScope } from "../lib/deskIntent";
+import { editorialRequest, localTask, findTerm, namedScope } from "../lib/deskIntent";
 import { jumpToSection, outcomesOf, sections } from "../lib/outline";
 import { currentMarkdown, sync } from "../lib/saving";
 import { traceStore } from "../lib/trace";
-import { uid, useStore } from "../lib/store";
-import { manuscript, contextAt } from "../lib/workspace";
+import { hash, uid, useStore } from "../lib/store";
+import { manuscript, contextAt, combineRanges, type Target } from "../lib/workspace";
 import type { sendChat } from "./Assistant";
 import { Icon, Markdown, Spinner } from "./common";
 import { ChatSourceChip } from "./Library";
@@ -27,15 +27,28 @@ import { commands } from "./DeskCommands";
 
 import { DiffView } from "./DiffView";
 import { PassageButtons } from "./PassageChange";
-import { ProposalWarnings } from "./ProposalParts";
+import { RevisionChoices } from "./RevisionChoices";
+import DeskCombine from "./DeskCombine";
+import { evidence as openEvidence, publish, trace } from "./openTrace";
+import { stamp, savedPassage, localConcern, wordingChoices } from "../lib/deskContext";
+import { ProposalElsewhere, ProposalWarnings } from "./ProposalParts";
 import "../styles/desk.css";
 
+const Paths = lazy(() => import("./DeskPaths"));
 const Private = lazy(() => import("./PrivateUnit").then((m) => ({ default: m.PrivateUnit })));
-const Overview = lazy(() => import("./DeskOverview"));
 const Evidence = lazy(() => import("./DeskEvidence"));
 const Graph = lazy(() => import("./DeskGraph"));
-type Props = { editor: Editor; id: string; send: typeof sendChat; stop: () => void };
-type View = { kind: "conversation" | "overview" | "history" | "evidence" | "private" } | { kind: "graph"; term: string };
+type Props = {
+  editor: Editor;
+  id: string;
+  send: typeof sendChat;
+  stop: () => void;
+};
+type View =
+  | { kind: "combine"; unit: string; ask: string }
+  | { kind: "path" | "coverage" | "impact" }
+  | { kind: "conversation" | "overview" | "history" | "evidence" | "private" }
+  | { kind: "graph"; term: string };
 const conversation = { kind: "conversation" } as const;
 
 function Revision({ p }: { p: Proposal }) {
@@ -46,6 +59,9 @@ function Revision({ p }: { p: Proposal }) {
       <h2>{p.replace ? "Proposed revision" : "Proposed addition"}</h2>
       {done ? (
         <>
+          {p.original && !p.also && p.versions && (
+            <RevisionChoices key={p.id + "-" + p.at} before={p.original} after={p.text} />
+          )}
           <DiffView before={p.original ?? ""} after={p.text} empty="No wording changed." />
           {p.versions && p.versions.length > 1 && (
             <div className="row">
@@ -63,6 +79,13 @@ function Revision({ p }: { p: Proposal }) {
             </div>
           )}
           <ProposalWarnings p={p} />
+          {p.original && p.text && p.original !== p.text && (
+            <details>
+              <summary>Check related wording</summary>
+              <small>This check includes the whole manuscript.</small>
+              <ProposalElsewhere p={p} />
+            </details>
+          )}
           <details>
             <summary>Read the result</summary>
             <Markdown text={p.text} />
@@ -105,6 +128,12 @@ function Revision({ p }: { p: Proposal }) {
 }
 
 function Turn({ m }: { m: ChatMessage }) {
+  if (m.applied)
+    return (
+      <p className="desk-answer">
+        <small>{m.content}</small>
+      </p>
+    );
   if (m.role === "user") return <p className="desk-question">{m.content}</p>;
   return (
     <article className="desk-answer">
@@ -153,12 +182,18 @@ export default function Companion({ editor, id, send, stop }: Props) {
   const model = useMemo(() => manuscript(doc), [doc]);
   const { current, ranges, heading, from, to } = contextAt(editor, model);
   const [view, show] = useState<View>(conversation);
+  const mergeItems = useMemo(() => {
+    if (view.kind !== "combine") return [];
+    if (view.unit === "lessons") return model.lessons;
+    if (view.unit === "paragraphs") return model.paragraphs;
+    return model.headings.map((h) => ({ from: h.pos, to: h.end, title: h.title }));
+  }, [model, view]);
   const [input, type] = useState("");
   const [web, includeWeb] = useState(false);
   const [choice, choose] = useState("");
   const [threadId, begin] = useState("");
   const [privateOpened, openPrivate] = useState(false);
-  const [dismissed, dismiss] = useState<string[]>([]);
+
   const [snapshot, update] = useState("");
   const log = useRef<HTMLDivElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
@@ -169,9 +204,25 @@ export default function Companion({ editor, id, send, stop }: Props) {
   // Keep a selection or paragraph from turning into the whole manuscript
   // if the cursor moves while the author is composing a request.
   const preferred = options[0];
-  const scope = choice || namedScope(input) || (input && held) || preferred;
-  const blocks = ranges[scope];
+
   const thread = threadId ? messages.filter((m) => m.thread === threadId) : [];
+  const latest = thread.at(-1);
+  const previous = thread.at(-2);
+  const task = localTask(input);
+  const request = editorialRequest(input);
+  const following = request.kind === "follow" && !task;
+  const saved = useMemo(
+    () =>
+      following && latest?.role === "assistant" && !latest.error && !latest.streaming && !latest.applied
+        ? savedPassage(doc, previous)
+        : undefined,
+    [following, latest, previous, doc],
+  );
+  const usePrevious = following && !choice && !namedScope(input);
+  const scope = choice || namedScope(input) || (usePrevious ? "Previous passage" : "") || (input && held) || preferred;
+  const blocks = usePrevious ? saved?.blocks : ranges[scope];
+  const lastThread = messages.findLast((m) => m.thread && m.role === "user");
+  const dismissed = useStore(app, (s) => s.dismissed);
   const tab = useStore(app, (s) => s.tab);
   useEffect(() => {
     if (tab === "chat") {
@@ -185,10 +236,10 @@ export default function Companion({ editor, id, send, stop }: Props) {
   const lesson = model.headings.find((h) => h.pos === ranges.Lesson?.[0].from);
   const outcomes = useMemo(() => (curriculum && lesson ? outcomesOf(doc, lesson) : []), [doc, lesson, curriculum]);
   const notes = annoState(editor).annos.filter(
-    (a) => !a.withdrawn && a.suggestion && a.from >= (current?.pos ?? 0) && a.from < (current?.bodyEnd ?? doc.content.size),
+    (a) =>
+      !a.withdrawn && a.suggestion && a.from >= (current?.pos ?? 0) && a.from < (current?.bodyEnd ?? doc.content.size),
   );
-  const note =
-    notes.find((a) => a.suggestion?.severity === "important") ?? notes.find((a) => a.from <= to && a.to >= from) ?? notes[0];
+  const important = notes.find((a) => a.suggestion?.severity === "important");
   const selected = doc.textBetween(from, to, " ");
   useEffect(() => {
     const t = setTimeout(() => {
@@ -214,8 +265,11 @@ export default function Companion({ editor, id, send, stop }: Props) {
   const matches = localTerm ? index.hits.get(localTerm) : undefined;
   const elsewhere =
     matches?.find((h) => h.step !== here && h.relation === "Defines") ?? matches?.find((h) => h.step !== here);
+  const concern = (!important && localConcern(steps, here)) || undefined;
+  const note = important ?? (concern ? undefined : (notes.find((a) => a.from <= to && a.to >= from) ?? notes[0]));
   const thought =
     note?.suggestion?.explanation ||
+    concern?.text ||
     (elsewhere
       ? "“" +
         localTerm +
@@ -225,7 +279,12 @@ export default function Companion({ editor, id, send, stop }: Props) {
         elsewhere.step.title +
         "”."
       : outcomes[0] || current?.intent);
+  const thoughtId = "desk:" + hash(here?.key + ":" + thought);
   useEffect(() => {
+    const navigate = (e: Event) => {
+      show({ kind: (e as CustomEvent<"coverage" | "impact" | "path">).detail });
+    };
+    window.addEventListener("am-path", navigate);
     const plan = () => {
       openPrivate(true);
       show({ kind: "private" });
@@ -243,6 +302,7 @@ export default function Companion({ editor, id, send, stop }: Props) {
     window.addEventListener("am-overview", overview);
     window.addEventListener("am-ask", ask);
     return () => {
+      window.removeEventListener("am-path", navigate);
       window.removeEventListener("am-private", plan);
       window.removeEventListener("am-evidence", evidence);
       window.removeEventListener("am-overview", overview);
@@ -253,7 +313,7 @@ export default function Companion({ editor, id, send, stop }: Props) {
     const el = log.current;
     if (!el) return;
     if (view.kind !== "conversation" || p?.id) el.scrollTop = 0;
-    else if (messages.at(-1)?.streaming) el.scrollTop = el.scrollHeight;
+    else if (messages.at(-1)?.streaming || messages.at(-1)?.applied) el.scrollTop = el.scrollHeight;
   }, [messages, view, p?.id, p?.status]);
   function visit(step: Step) {
     const h = sections(editor.state.doc)[step.heading];
@@ -271,8 +331,63 @@ export default function Companion({ editor, id, send, stop }: Props) {
     update(currentMarkdown());
     show({ kind: "graph", term });
   }
-  const requested = deskIntent(input);
-  const intent = requested === "overview" && !curriculum ? "ask" : requested;
+  const intent = following ? "revise" : request.kind === "overview" && !curriculum ? "ask" : request.kind;
+  const local = !!task || ["graph", "overview", "evidence", "combine"].includes(intent);
+  const validReply =
+    latest?.role === "assistant" && !latest.streaming && !latest.error && !!latest.content && !latest.applied;
+  const targetTitle = usePrevious
+    ? saved?.title
+    : scope === "Document"
+      ? meta.title
+      : model.headings.find((h) => h.pos === blocks?.[0]?.from)?.title || current?.title || meta.title;
+  function applied(ask: string, label: string) {
+    const next = threadId || uid();
+    return (proposal: Proposal) => {
+      const edits = proposal.replace ? wordingChoices(proposal.original ?? "", proposal.text) : [];
+      const changes = proposal.versions?.slice(1, (proposal.at ?? 0) + 1).map((v) => v.ask) ?? [];
+      app.set((s) => ({
+        accepted: [...s.accepted, ...edits].slice(-300),
+        chat: [
+          ...s.chat,
+          {
+            id: uid(),
+            thread: next,
+            role: "user",
+            content: [ask, ...changes].join("\n"),
+          },
+          {
+            id: uid(),
+            thread: next,
+            role: "assistant",
+            applied: true,
+            at: Date.now(),
+            content: (proposal.replace ? "Applied revision" : "Inserted draft") + " · " + label,
+          },
+        ],
+      }));
+      begin(next);
+      editor.view.focus();
+      toast("Applied. Undo with ⌘Z or Ctrl+Z.");
+    };
+  }
+  function merge(items: Target[]) {
+    if (view.kind !== "combine" || sync.id !== id || editor.state.doc !== doc || thinking) return;
+    const selected = combineRanges(items);
+    if (!selected.length) return;
+    if (selected.map((b) => selectionMarkdown(editor, b.from, b.to)).join("\n\n").length > 120000)
+      return toast("Choose fewer passages.");
+    const label = "Combine " + view.unit + " · " + items.map((i) => i.title.slice(0, 50)).join(" + ");
+    const directive =
+      view.unit === "paragraphs"
+        ? "Return one paragraph."
+        : "Return a single section with the heading level and attributes of the first. Preserve learning outcomes.";
+    show(conversation);
+    void propose(
+      view.ask + "\nCombine only the selected " + view.unit + ". " + directive + " Keep distinct information once.",
+      label,
+      { replace: true, blocks: selected, onApplied: applied(view.ask, label) },
+    );
+  }
   function submit() {
     const text = input.trim();
     if (!text || thinking || sync.id !== id) return;
@@ -283,11 +398,31 @@ export default function Companion({ editor, id, send, stop }: Props) {
       }
       return;
     }
-    if (intent !== "ask") includeWeb(false);
+    if (intent !== "ask" || task) includeWeb(false);
+    if (task) {
+      type("");
+      choose("");
+      if (task === "coverage" || task === "impact" || task === "path") show({ kind: task });
+      else if (task === "scenes") app.set({ tab: "scenes" });
+      else if (task === "export") publish();
+      else if (task === "preflight") openEvidence("Preflight");
+      else trace(task, heading);
+      return;
+    }
+    if (request.kind === "combine") {
+      type("");
+      choose("");
+      show({ kind: "combine", unit: request.unit, ask: text });
+      return;
+    }
+    if (following && !validReply) return toast("Ask for a suggestion first, or describe the change.");
+
     if (intent === "graph") {
       const fresh = currentMarkdown();
       const terms =
-        fresh === snapshot ? index.terms : buildAtlas(course([{ id, markdown: fresh, order: 0, links: [] }]).steps).terms;
+        fresh === snapshot
+          ? index.terms
+          : buildAtlas(course([{ id, markdown: fresh, order: 0, links: [] }]).steps).terms;
       const term = findTerm(text, terms) ?? findTerm(selected, terms);
       graph(term ?? "");
       if (!term) toast("Choose a term from this manuscript to explore.");
@@ -311,34 +446,39 @@ export default function Companion({ editor, id, send, stop }: Props) {
     if (intent === "revise" || intent === "draft") {
       const replace = intent === "revise";
       if (replace && !markdown.trim()) return toast("Select some text to revise.");
-      const range = scope === "Selection" && blocks.length === 1 && blocks[0].from === from && blocks[0].to === to;
-      const latest = thread.at(-1);
-      const instruction =
-        latest?.role === "assistant" && latest.content && !latest.error
-          ? text +
-            "\n\nPrevious editorial reply for context only, use it if relevant to this request:\n" +
-            latest.content.slice(0, 6000)
-          : text;
-      void propose(
-        instruction,
-        scope +
-          " · " +
-          (scope === "Document"
-            ? meta.title
-            : model.headings.find((h) => h.pos === blocks[0].from)?.title || current?.title || meta.title),
-        {
-          replace,
-          ...(range ? { range: blocks[0] } : { blocks }),
-          ...(!replace ? { insertAt: to } : {}),
-        },
-      );
+      const targetScope = usePrevious ? saved!.scope : scope;
+      const range =
+        targetScope === "Selection" &&
+        blocks.length === 1 &&
+        (!usePrevious
+          ? blocks[0].from === from && blocks[0].to === to
+          : !!doc.resolve(blocks[0].from).parent.inlineContent);
+      const label = targetScope + " · " + targetTitle;
+      const instruction = validReply
+        ? (following
+            ? "Revise the supplied passage in line with the requested suggestion. Preserve unrelated content. " + text
+            : text) +
+          "\n\nPrevious editorial reply for context only, use it if relevant to this request:\n" +
+          latest.content.slice(0, 6000)
+        : text;
+      void propose(instruction, label, {
+        replace,
+        onApplied: applied(text, label),
+        ...(range ? { range: blocks[0] } : { blocks }),
+        ...(!replace ? { insertAt: to } : {}),
+      });
     } else {
       const prior = thread
         .filter((m, i) => !m.error && !m.streaming && !(m.role === "user" && thread[i + 1]?.error))
         .slice(-6);
       const next = threadId || uid();
       begin(next);
-      void send(text, markdown, web, "", true, prior, next);
+      void send(text, markdown, web, "", true, prior, next, {
+        scope,
+        title: targetTitle ?? meta.title,
+        blocks: blocks.map(({ from, to }) => ({ from, to })),
+        stamp: stamp(doc, blocks),
+      });
     }
     type("");
     choose("");
@@ -359,7 +499,12 @@ export default function Companion({ editor, id, send, stop }: Props) {
           <Icon name="pulse" size={18} />
         </button>
         {!p && (
-          <button className="icon-btn" title="Find a task (⌘⇧P)" aria-label="Find a task" onClick={() => void commands()}>
+          <button
+            className="icon-btn"
+            title="Find a task (⌘⇧P)"
+            aria-label="Find a task"
+            onClick={() => void commands()}
+          >
             <Icon name="search" size={16} />
           </button>
         )}
@@ -387,7 +532,16 @@ export default function Companion({ editor, id, send, stop }: Props) {
             <button className="desk-back" onClick={() => show(conversation)}>
               ‹ Back to conversation
             </button>
-            {view.kind === "history" ? (
+            {view.kind === "combine" ? (
+              <DeskCombine unit={view.unit} items={mergeItems} submit={merge} />
+            ) : view.kind === "overview" ||
+              view.kind === "coverage" ||
+              view.kind === "impact" ||
+              view.kind === "path" ? (
+              <Suspense fallback={<Spinner />}>
+                <Paths key={view.kind} id={id} kind={view.kind} heading={heading} doc={doc} visit={visit} />
+              </Suspense>
+            ) : view.kind === "history" ? (
               <>
                 <h2>Conversation history</h2>
                 <History
@@ -398,10 +552,6 @@ export default function Companion({ editor, id, send, stop }: Props) {
                   }}
                 />
               </>
-            ) : view.kind === "overview" ? (
-              <Suspense fallback={<Spinner />}>
-                <Overview editor={editor} id={id} headings={model.headings} lesson={lesson} lessons={model.lessons} />
-              </Suspense>
             ) : view.kind === "evidence" ? (
               <Suspense fallback={<Spinner />}>
                 <Evidence editor={editor} from={blocks?.[0]?.from ?? from} to={blocks?.at(-1)?.to ?? to} />
@@ -422,13 +572,20 @@ export default function Companion({ editor, id, send, stop }: Props) {
             {thread.map((m) => (
               <Turn m={m} key={m.id} />
             ))}
+            {!busy && validReply && previous?.target && (
+              <button className="desk-back" onClick={() => prepare("Apply that suggestion.")}>
+                Preview a revision
+              </button>
+            )}
             {!busy && note?.suggestion?.severity === "important" && (
               <details>
                 <summary>One concern in this section</summary>
                 <p>{note.suggestion.explanation}</p>
                 <button
                   className="btn btn-small"
-                  onClick={() => prepare("Consider this observation in context. " + note.suggestion!.explanation, "Section")}
+                  onClick={() =>
+                    prepare("Consider this observation in context. " + note.suggestion!.explanation, "Section")
+                  }
                 >
                   Discuss
                 </button>
@@ -450,16 +607,18 @@ export default function Companion({ editor, id, send, stop }: Props) {
           <>
             <small>In this passage</small>
             <h2>{title}</h2>
-            {thought && !dismissed.includes(thought) ? (
+            {thought && !dismissed.includes(thoughtId) ? (
               <section className="desk-thought">
                 <small>
                   {note
                     ? "An editorial note"
-                    : elsewhere
-                      ? "A connection"
-                      : outcomes.length
-                        ? "Learning outcome"
-                        : "Purpose"}
+                    : concern
+                      ? "Worth checking"
+                      : elsewhere
+                        ? "A connection"
+                        : outcomes.length
+                          ? "Learning outcome"
+                          : "Purpose"}
                 </small>
                 <p>{thought}</p>
                 <div className="row">
@@ -471,6 +630,8 @@ export default function Companion({ editor, id, send, stop }: Props) {
                     >
                       Show passage
                     </button>
+                  ) : concern ? (
+                    <button onClick={() => visit(concern.step)}>Read the other passage →</button>
                   ) : elsewhere ? (
                     <button onClick={() => graph()}>Follow this term →</button>
                   ) : (
@@ -496,7 +657,17 @@ export default function Companion({ editor, id, send, stop }: Props) {
                       Discuss
                     </button>
                   )}
-                  <button onClick={() => (note ? dismissNote(note) : dismiss([...dismissed, thought]))}>Dismiss</button>
+                  <button
+                    onClick={() =>
+                      note
+                        ? dismissNote(note)
+                        : app.set({
+                            dismissed: [...dismissed, thoughtId].slice(-300),
+                          })
+                    }
+                  >
+                    Dismiss
+                  </button>
                 </div>
               </section>
             ) : (
@@ -518,22 +689,51 @@ export default function Companion({ editor, id, send, stop }: Props) {
                 Review manuscript
               </button>
             </div>
+            {lastThread?.thread && (
+              <button
+                className="desk-back desk-resume"
+                onClick={() => {
+                  begin(lastThread.thread!);
+                  const target = savedPassage(doc, lastThread);
+                  if (target && target.scope !== "Document")
+                    editor
+                      .chain()
+                      .focus()
+                      .setTextSelection(Math.min(doc.content.size, target.blocks[0].from + 1))
+                      .scrollIntoView()
+                      .run();
+                }}
+              >
+                Resume · {lastThread.content.slice(0, 65)}
+              </button>
+            )}
           </>
         )}
       </div>
-      <div className="desk-input" hidden={(view.kind === "private" && !p) || (!!p && p.status !== "streaming" && !p.refine)}>
-        {!p && (!blocks || input.trim()) && (
+      <div
+        className="desk-input"
+        hidden={
+          ((view.kind === "private" || view.kind === "combine") && !p) || (!!p && p.status !== "streaming" && !p.refine)
+        }
+      >
+        {!p && !local && (!blocks || input.trim()) && (
           <small className="scope-title">
-            {!blocks
-              ? "Select the intended passage to continue."
-              : scope === "Document"
-                ? meta.title
-                : scope === "Selection"
-                  ? selected.slice(0, 72)
-                  : model.headings.find((h) => h.pos === blocks[0].from)?.title || title}
+            {following && !validReply
+              ? "Ask for a suggestion first, or describe the change."
+              : !blocks
+                ? usePrevious
+                  ? "Earlier passage unavailable or changed. Choose a target below."
+                  : "Select the intended passage to continue."
+                : usePrevious
+                  ? saved?.scope + " · " + saved?.title
+                  : scope === "Document"
+                    ? meta.title
+                    : scope === "Selection"
+                      ? selected.slice(0, 72)
+                      : model.headings.find((h) => h.pos === blocks[0].from)?.title || title}
           </small>
         )}
-        {!p && <ChatSourceChip />}
+        {!p && !local && <ChatSourceChip />}
         <div className="desk-compose">
           <textarea
             id="workspace-ask"
@@ -558,8 +758,9 @@ export default function Companion({ editor, id, send, stop }: Props) {
             }}
           />
           <div className="row">
-            {!p && (
+            {!p && !local && (
               <select aria-label="Passage to include" value={scope} onChange={(e) => choose(e.target.value)}>
+                {usePrevious && blocks && <option value={scope}>Previous passage</option>}
                 {!blocks && (
                   <option value={scope} disabled>
                     {scope} unavailable
@@ -582,7 +783,10 @@ export default function Companion({ editor, id, send, stop }: Props) {
                 className="desk-send"
                 aria-label="Send request"
                 onClick={submit}
-                disabled={!input.trim() || (p ? !p.refine || p.status === "error" : !blocks)}
+                disabled={
+                  !input.trim() ||
+                  (p ? !p.refine || p.status === "error" : !local && (!blocks || (following && !validReply)))
+                }
               >
                 ↑
               </button>
@@ -592,15 +796,19 @@ export default function Companion({ editor, id, send, stop }: Props) {
         <small>
           {p
             ? "Refine the proposed wording"
-            : ["graph", "evidence", "overview"].includes(intent)
-              ? "Search this document locally"
-              : intent === "revise"
-                ? "Preview replacement"
-                : intent === "draft"
-                  ? "Preview insertion at cursor"
-                  : web
-                    ? "Ask with web research"
-                    : "Ask about the text"}{" "}
+            : task
+              ? "Open locally · " + task
+              : intent === "combine"
+                ? "Choose passages locally"
+                : local
+                  ? "Search this document locally"
+                  : intent === "revise"
+                    ? "Preview replacement"
+                    : intent === "draft"
+                      ? "Preview insertion at cursor"
+                      : web
+                        ? "Ask with web research"
+                        : "Ask about the text"}{" "}
           · ⌘K
         </small>
         <details>
@@ -610,10 +818,10 @@ export default function Companion({ editor, id, send, stop }: Props) {
             conversation. Revisions and drafts include nearby text and up to 6,000 characters from the last reply. Both
             include the document description and outline. Graphs and course navigation run locally.
           </p>
-          {!p && intent === "ask" && (
+          {!p && !local && intent === "ask" && (
             <label>
-              <input type="checkbox" checked={web} onChange={(e) => includeWeb(e.target.checked)} /> Request web research
-              with this question
+              <input type="checkbox" checked={web} onChange={(e) => includeWeb(e.target.checked)} /> Request web
+              research with this question
             </label>
           )}
           <p>Writer · {backendLabel("writer")}</p>

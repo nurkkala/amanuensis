@@ -9,7 +9,10 @@ export function deskIntent(text: string) {
   )
     return "revise";
   if (/^(draft|write|compose|generate|create|add)\b/i.test(ask)) return "draft";
-  if (/^(show (me )?)?(the )?course overview\b/i.test(ask)) return "overview";
+  if (
+    /^(?:(?:show|open)(?: me)? )?(?:the )?(?:course overview|learning outcomes)(?: for this lesson)?[.?!]?$/i.test(ask)
+  )
+    return "overview";
   if (
     /^(?:(?:show|find|check) (?:me )?(?:the )?)?(?:sources|evidence|citations|references) (?:here|for this)|^what supports this/i.test(
       ask,
@@ -55,4 +58,65 @@ export function namedScope(text: string) {
   if (scope === "manuscript") return "Document";
   if (scope === "topic") return "Section";
   return scope[0].toUpperCase() + scope.slice(1);
+}
+
+// A follow-up may request a preview. It never grants permission to apply one.
+export function editorialRequest(text: string) {
+  const ask = text
+    .trim()
+    .replace(/^(?:(?:actually|yes|okay|ok|great)[,!. ]+)*(?:(?:can|could|would) you )?(?:please )?/i, "");
+  const pair = ask.match(/^(?:combine|merge|join)\b.*?\b(lessons|paragraphs|sections)\b/i);
+  if (pair) return { kind: "combine" as const, unit: pair[1].toLowerCase() };
+  if (
+    /^(?:(?:do|try|apply|implement|make|use|go with) (?:it|that|those|this|what you (?:just )?(?:said|suggested|recommended)|(?:your|the) (?:first |second |third |last |\d+(?:st|nd|rd|th) )?(?:suggestion|recommendation|change|edit|idea|option)s?)|make (?:it|that) (?:shorter|clearer|simpler|longer|more |less ))\b/i.test(
+      ask,
+    )
+  )
+    return { kind: "follow" as const };
+  return { kind: deskIntent(ask) } as const;
+}
+
+// Only explicit navigation opens a tool. Questions about workflows stay in chat.
+export function localTask(text: string) {
+  const query = text
+    .trim()
+    .toLowerCase()
+    .replace(/^(?:please )?(?:(?:show|open|view|check|trace|map|graph|visualize)(?: me)? (?:the |my )?)?/, "")
+    .replace(/[.?!]+$/, "");
+  if (
+    /^(?:assessment coverage|assessment links|unassessed (?:learning )?outcomes|which (?:learning )?outcomes (?:are (?:not |un)assessed|have no evidence)|what does this assessment (?:cover|assess))$/.test(
+      query,
+    )
+  )
+    return "coverage";
+  if (
+    /^(?:learning pathway|reading order|prerequisite(?:s| sequence| path)|learning path)(?: for this (?:lesson|section|assessment))?$/.test(
+      query,
+    )
+  )
+    return "path";
+  if (
+    /^(?:change impact|change propagation|changes since (?:the |my )?(?:last )?checkpoint|what changed since (?:the |my )?(?:last )?checkpoint)$/.test(
+      query,
+    )
+  )
+    return "impact";
+  if (/^(?:behind the scenes|model activity|llm activity)$/.test(query)) return "scenes";
+  if (/^(?:export manuscript|export|publish|publishing options)$/.test(query)) return "export";
+  if (/^(?:preflight|publication checks)$/.test(query)) return "preflight";
+  if (
+    /^(?:teaching materials|materials|coordinated revisions|editorial memory|editorial preferences|editions|learning outcome alignment)$/.test(
+      query,
+    )
+  )
+    return query.includes("materials")
+      ? "Materials"
+      : query.includes("revisions")
+        ? "Revisions"
+        : query.includes("editorial")
+          ? "Memory"
+          : query.includes("alignment")
+            ? "Outcomes"
+            : "Editions";
+  return undefined;
 }
