@@ -89,7 +89,6 @@ export default function Manual({ initial, close }: { initial: Book; close: () =>
         <strong>{titles[book]}</strong>
         <button className="btn btn-small btn-ghost" onClick={() => open(other)}>
           {titles[other]}
-          {other === "theory" ? " · Advanced" : ""}
         </button>
         <button className="icon-btn" aria-label="Close help" onClick={close}>
           <Icon name="x" />

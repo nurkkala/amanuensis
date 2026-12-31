@@ -55,7 +55,7 @@ By default every AI job runs on the `claude` command-line tool, using your Claud
 
 ## Help and guided tours
 
-Open **Help** in the top bar. **User guide** and **Theory of Operation · Advanced** open as illustrated HTML inside the app. Use the section list to jump within a book. On narrow screens use the section picker. Choose the other book in the header to switch. Both books and their illustrations work offline. Links to GitHub, source files and other websites need a connection.
+Open **Help** in the top bar. **User guide** and **Theory of Operation** open as illustrated HTML inside the app. Use the section list to jump within a book. On narrow screens use the section picker. Choose the other book in the header to switch. Both books and their illustrations work offline. Links to GitHub, source files and other websites need a connection.
 
 Choose **Help → Guided tours**. With an empty library, **Take a guided tour** opens the same menu. You can also search for “guided tours” in **Find a task**.
 

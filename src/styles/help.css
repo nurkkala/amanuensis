@@ -25,11 +25,6 @@ dialog.manual {
 #help-menu button:focus-visible {
   background: var(--accent-soft);
 }
-#help-menu small {
-  display: block;
-  color: var(--ink-2);
-  margin-top: 3px;
-}
 dialog.manual[open] {
   display: grid;
   grid-template-columns: clamp(210px, 22vw, 285px) minmax(0, 1fr);

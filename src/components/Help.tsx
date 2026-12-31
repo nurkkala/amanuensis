@@ -48,7 +48,7 @@ export function Help() {
             setGuide("theory");
           }}
         >
-          Theory of Operation <small>Advanced</small>
+          Theory of Operation
         </button>
       </div>
       {guide && (

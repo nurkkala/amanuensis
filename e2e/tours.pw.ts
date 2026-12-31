@@ -73,6 +73,7 @@ test("Help opens both local HTML manuals with working navigation and illustratio
   await help.click();
   await page.getByRole("button", { name: "User guide", exact: true }).click();
   const dialog = page.locator("dialog.manual");
+  await expect(dialog.getByRole("button", { name: "Theory of Operation", exact: true })).toBeVisible();
   await expect(dialog.getByRole("heading", { level: 1 }).first()).toContainText("Amanuensis user guide");
   await dialog.locator("article a[href='#manual-the-writing-desk']").first().click();
   await expect(dialog.locator("#manual-the-writing-desk")).toBeInViewport();
@@ -86,7 +87,7 @@ test("Help opens both local HTML manuals with working navigation and illustratio
   if (process.env.TOUR_SHOTS) await page.screenshot({ path: "/tmp/tour-guide.png" });
   await page.keyboard.press("Escape");
   await help.click();
-  await page.getByRole("button", { name: /Theory of Operation.*Advanced/ }).click();
+  await page.getByRole("button", { name: "Theory of Operation", exact: true }).click();
   await expect(dialog.locator("article h1")).toContainText("Theory of Operation");
   await dialog.locator("nav").getByText("What runs where").click();
   await expect(dialog.locator("#manual-what-runs-where")).toBeInViewport();
