@@ -6,7 +6,7 @@ The editor and document store run on your machine. **Claude and Codex send promp
 
 [Private curriculum planning and cloud approval](#private-curriculum-planning-and-cloud-approval)
 
-**[Start with the writing desk](#the-writing-desk)** · [Test a lesson](#test-a-lesson-before-teaching-it) · [New tools](roadmap.md#fourteen-writing-desk-additions) · [Inspect model activity](#activity) · [Theory of Operation](thop/README.md)
+**[Watch a guided tour](#help-and-guided-tours)** · **[Start with the writing desk](#the-writing-desk)** · [Test a lesson](#test-a-lesson-before-teaching-it) · [New tools](roadmap.md#fourteen-writing-desk-additions) · [Inspect model activity](#activity) · [Theory of Operation](thop/README.md)
 
 The writing desk opens by default. **Classic** in the toolbar opens the older interface for the same manuscript. Instructions that mention the Write, Explore, Review or Publish sidebar tabs, Trace, or Evidence map describe Classic. In the writing desk, use **Find a task** (⌘⇧P) to reach individual tools by name.
 
@@ -53,7 +53,38 @@ Then open **http://localhost:5173**. Stop it with Ctrl-C.
 
 By default every AI job runs on the `claude` command-line tool, using your Claude subscription, so make sure you're logged in to it (`claude` in a terminal, then `/login` if asked). To use something else, see [Settings and AI backends](#settings-and-ai-backends).
 
+## Help and guided tours
+
+Open **Help** in the top bar. **User guide** and **Theory of Operation · Advanced** open as illustrated HTML inside the app. Use the section list to jump within a book. On narrow screens use the section picker. Choose the other book in the header to switch. Both books and their illustrations work offline. Links to GitHub, source files and other websites need a connection.
+
+Choose **Help → Guided tours**. With an empty library, **Take a guided tour** opens the same menu. You can also search for “guided tours” in **Find a task**.
+
+Start with **Build your first course**. It opens an empty practice library and builds *Light and Shadow*, a five-minute experiment with a lamp and a paper star. The other tours use a temporary copy of *Relational Database Design*. Choose **Start here**, **Writing and revision**, **Curriculum** or **Advanced**, or search all four groups by topic.
+
+To try the first tour’s steps in your own library, choose **New document**, enter a title and choose **Curriculum → Course**. Leave the description blank and select **Create**. In Write, type `/unit` on a blank line, choose **Unit heading** and enter the title. Press Enter and repeat with `/lesson` and **Lesson heading**. The desk adds the numbers. Below the lesson, write “Learning outcomes” followed by a bulleted list. Add an activity that lets students demonstrate the outcome.
+
+![The practice desk recognizes a learning outcome beneath the first lesson in Light and Shadow.](images/first-course.png)
+
+| If you want to… | Start with |
+|---|---|
+| Get a rewrite without duplicating text | **Revise a passage and inspect the reply** |
+| Check what a model would receive | **Inspect a cloud request safely** |
+| Find where a lesson first explains a key | **Follow a concept to its definition** |
+| See whether students practice what you assess | **Trace a learning outcome** |
+| Reorder lessons and see which prerequisites break | **Try a different lesson order** |
+| Check the effects of changed evidence | **Follow a changed number through the text** |
+
+Every tour opens with a short scenario and waits for you. **Up next** tells you what the desk will do. Choose **Next** to watch it perform that action. The gold frame identifies what to look at and the caption explains why it matters. Use **Back** to revisit a step. Select **Finish** after the last step.
+
+For hands-free playback, choose **Autoplay**. You can change the speed or **Pause** to return to manual steps. Switching tabs pauses autoplay. **All tours** returns to the menu. Close with **×** or Escape.
+
+A tour can show a simulated reply, an earlier draft, or a deliberate mistake. It cannot grant real model access. The tour discards the practice desk when you leave. Your real desk stays open underneath.
+
+Progress belongs to this browser at this app address. Anyone sharing the same browser profile sees the same progress. **Resume** returns to an unfinished step. **Restart** begins again. Completing the last step marks a tour **Seen**, and you can replay it. **Updated** means the tour has changed since you watched it. Clearing site data removes that record.
+
 ## The writing desk
+
+**Revise paragraph** prepares a request. Review the wording and passage before pressing Enter or clicking the up arrow. If you see **Nothing sent**, choose **Review model access**. Confirm **I control this model** only if you know the named server runs offline under your control. Choose **Done**. Your request and passage are still there. Press Enter to send when ready. Reloading clears the confirmation. Local searches and graphs work without it.
 
 **Contents** on the left follows the heading at the cursor. Open **Documents** to create or switch manuscripts. Search for a title or words from a passage, then choose a matching section. Drag a heading above or below another heading at the same depth to move it together with its subsections. Undo with ⌘Z.
 
@@ -971,7 +1002,7 @@ There's nothing to turn on. Fact-checks, research, chat, drafting (**Ask…**, *
 
 On cards, and in the list of sources under a chat reply, a quotation is shown only if those words really are on the page. If a chat reply puts quotation marks around words the source doesn't contain, a note under the reply says so. Text you have drafted isn't checked this way, so check any quotation in it yourself.
 
-### Good to know
+### Reading and storing library files
 
 - Text taken from a PDF can lose superscripts and table columns: 10⁻³ may read as 10-3. For a critical figure, choose **Open the PDF here** and look.
 - For a question about a whole file, Amanuensis reads a selection of passages, not every page of a long one.
@@ -1033,7 +1064,7 @@ A check is a reading aid, not proof. Read the source yourself for anything impor
 
 Claude Code and Codex search the web themselves. For local models, Amanuensis also looks for papers when the topic calls for it, and gives the model their abstracts along with the web results. Change this in Settings under **Also search scholarly papers**: **When the topic calls for it**, **Always** or **Never**.
 
-### Good to know
+### What a reference lookup shares
 
 - Looking up a reference sends its identifier to the service that holds the record. Finding papers sends your search words. Your name, email and document aren't sent to them.
 - Checking citations sends your sentence, its paragraph and the source text to the AI you've chosen.

@@ -1,3 +1,4 @@
+import { Help } from "./components/Help";
 import {access} from "./lib/privacy";
 import {identity,localCandidate} from "../shared/privacy";
 import {Privacy} from "./components/Privacy";
@@ -22,6 +23,8 @@ import { deskMode } from "./lib/deskMode";
 import { raw, readyToLeave } from "./lib/saving";
 import { connectTrace } from "./lib/trace";
 
+import { trainingFrame } from "./training/boot";
+const Tours = lazy(() => import("./training/Tours"));
 const Contents = lazy(() => import("./components/Contents"));
 const Preview = lazy(() => import("./components/Preview").then(m => ({ default: m.Preview })));
 const StudioHost = lazy(() => import("./components/FigureStudio").then(m => ({ default: m.StudioHost })));
@@ -39,6 +42,12 @@ export function App() {
   const markdown = useStore(raw, (s) => s.text !== null) && !!docId;
   const tab = useStore(app, (s) => s.tab);
   const writing = !preview && !markdown;
+  const [training, openTours] = useState(false);
+  useEffect(()=>{
+    const show=()=>openTours(true);
+    window.addEventListener("am-tours",show);
+    return ()=>window.removeEventListener("am-tours",show);
+  },[]);
   const [panel, setPanel] = useState(true);
   useEffect(()=>{
     const ask=()=>{setPanel(true); app.set({focus:false,tab:"write"}); requestAnimationFrame(()=>document.getElementById("workspace-ask")?.focus());};
@@ -193,6 +202,7 @@ export function App() {
       {studioOpen && <Suspense fallback={null}><StudioHost /></Suspense>}
       <DialogHost />
       <Toast />
+      {training && !trainingFrame && <Suspense fallback={null}><Tours close={()=>openTours(false)} /></Suspense>}
     </div>
   );
 }
@@ -263,6 +273,7 @@ function TopBar({ panel, setPanel }: { panel: boolean; setPanel: (v: boolean) =>
       <button className={`icon-btn ${focus ? "on" : ""}`} onClick={() => app.set({ focus: !focus })} title="Focus mode (⌘.)">
         <Icon name="focus" />
       </button>
+      {!trainingFrame && <Help />}
       <Privacy/>{offline&&<strong>Offline</strong>}
       <button className="icon-btn" onClick={() => app.set({ settingsOpen: true })} title="Settings (⌘,)">
         <Icon name="gear" />

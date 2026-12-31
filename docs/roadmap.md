@@ -130,3 +130,27 @@ These are available on the writing desk. Enter the phrases in quotes in **Ask Am
 | 14 | Editorial roundtable | “Editorial roundtable” convenes reviewers, lets one question another and records your decision. |
 
 Start with [the five course checks](user-guide.md#test-a-lesson-before-teaching-it) on a copy of Relational Database Design. A useful next evaluation is to compare the findings with what actual learners do in the lab.
+
+## Guided tour coverage
+
+The [guide](user-guide.md#help-and-guided-tours) describes manual steps and optional autoplay. Each new workflow needs a scene that explains the author's problem before the first action, a preview of each next action and a result the author can interpret. Extend an existing tour when that explains the feature better than another menu entry. Track outstanding topics here.
+
+| Group | Available tours | Writing desk additions covered above |
+|---|---|---|
+| Start here | Build your first course, Find your way around the desk, Revise a passage and inspect the reply, Pick up where you left off, Inspect a cloud request safely | 1, 2 |
+| Writing and revision | Follow a concept to its definition, Review a teaching convention, Coordinate edits across sections, Compare conflicting statements, Replay a passage across drafts | 3, 4, 11, 13 |
+| Curriculum | Trace a learning outcome, Try a different lesson order, Spot a jump in concept load, Try a lab as a beginner, Check assessment quality, Investigate a course warning | 5–9 |
+| Advanced | Recalculate the course timetable, Follow a changed number through the text, Convene an editorial roundtable | 10, 12, 14 |
+
+The first course begins with an empty library. Later examples use a practice copy of the database course. The following topics remain in the training backlog.
+
+- [ ] Write a non-curriculum document from a blank page, using a technical note with a claim, a table and a conclusion.
+- [ ] Combine two passages, refine the result, accept one change and undo it.
+- [ ] Take a private unit from local planning to a reviewed headings-only research request, then write from checked sources.
+- [ ] Follow a citation into the library, verify a claim and review an annotation.
+- [ ] Compare learner profiles and trace prerequisites back to an earlier lesson.
+- [ ] Compare branches, prepare a project revision and recover a saved version.
+- [ ] Update a figure and compare its old and new sources.
+- [ ] Prepare student and instructor materials, check numbering in Preview and review publication options.
+
+When a tour changes meaning or order, increase its version in [the catalog](../src/training/catalog.ts). Run the [browser tests](../e2e/tours.pw.ts) against the built app. They enumerate the catalog, verify the introductory scene and each highlighted step, and check that the practice frame issues no requests to the application API.

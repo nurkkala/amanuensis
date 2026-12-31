@@ -1,3 +1,4 @@
+import { levelName } from "../../shared/curriculum";
 import { Extension, type Editor, type Range } from "@tiptap/core";
 import { PluginKey } from "@tiptap/pm/state";
 import Suggestion from "@tiptap/suggestion";
@@ -42,6 +43,7 @@ export const slashActions = {
   sectionNote: (_editor: Editor) => {},
   /** The current document's kind of writing. */
   mode: (): string => "general",
+  parts: (): string[] => [],
 };
 
 /** A code block in place of the slash command. With no language, the list of them opens. */
@@ -102,6 +104,17 @@ function filter(query: string) {
   const q = query.toLowerCase().trim();
   const mode = slashActions.mode();
   const items = ITEMS.filter((i) => !i.modes || i.modes.includes(mode));
+  if (mode === "curriculum") {
+    const headings = slashActions.parts().slice(0, 6).map((kind, index): SlashItem => ({
+      id: "part-" + kind, title: levelName(kind) + " heading", group: "Curriculum",
+      keywords: kind, hint: "Numbered heading · level " + (index + 1),
+      run: (editor, range) => {
+        editor.chain().focus().deleteRange(range)
+          .setNode("heading", { level: index + 1, pandocAttrs: "{." + kind + "}" }).run();
+      },
+    }));
+    items.splice(items.findIndex(i => i.group === "Curriculum"), 0, ...headings);
+  }
   if (!q) return items;
   const found = items.filter((i) => i.title.toLowerCase().includes(q) || i.keywords.includes(q));
   const last = found.findLastIndex((i) => i.group === "Insert");

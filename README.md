@@ -21,7 +21,7 @@ It also:
 - **exports** to Word, PDF, LaTeX and HTML in eight citation styles;
 - changes only what you edit in your Markdown, and keeps a **history** of every document.
 
-**The [user guide](docs/user-guide.md) explains every feature in detail.**
+Open **Help → Guided tours → Start here → Build your first course** for a short, self-paced introduction on a blank page. **Help** also opens the illustrated [user guide](docs/user-guide.md) and [Theory of Operation](docs/thop/README.md) offline.
 
 Start in the [writing desk](docs/user-guide.md#the-writing-desk). Ask a question with ⌘K, find a task with ⌘⇧P or follow live model calls with ⌘⌥B. The **Classic** button opens the original sidebar and Trace tools on the same document. Use `npm run offline` for [offline writing](docs/user-guide.md#offline-writing).
 

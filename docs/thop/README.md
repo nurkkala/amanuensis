@@ -6,7 +6,7 @@ How a sentence becomes a saved edit, a claim about a course, or part of a model 
 | Provenance | Details |
 |---|---|
 | Reader | Authors who want to know what happens to their work, and engineers who change the application |
-| As of | December 30, 2026 |
+| As of | December 31, 2026 |
 | Basis | Writing desk, curriculum and manuscript tools on main, application source, the database course, and automated checks |
 | Companion | [User guide](../user-guide.md) |
 
@@ -68,6 +68,8 @@ The server keeps outgoing nonempty text at intervals of ten minutes and before a
 ## From a request to a revision
 
 “Where do I introduce primary keys?” follows the local concept index. “Rewrite this paragraph” selects a passage and requests text. A question that the local rules do not recognize goes to conversation. The label under the input lets the author catch a mistaken interpretation before sending.
+
+The **Revise paragraph** shortcut fills in a request and preserves the selected scope. When the configured writer is a local model without confirmation, the desk explains that nothing has gone out and offers **Review model access**. The tab stores trust for one specific model and endpoint. Confirming control does not submit the request. The author sends it explicitly. The server independently enforces the same access requirement.
 
 Ordinary questions can include the passage, document description, outline, library excerpts, and as many as three earlier exchanges. A rewrite can include surrounding prose and part of the previous reply. A follow-up such as “Do what you suggested” checks a saved [fingerprint](#glossary) at the original positions. If the passage no longer matches, the desk asks for a new target.
 
@@ -160,6 +162,25 @@ The browser settles pending edits and prepares diagrams. For rich output the ser
 If a formula, diagram, or converter fails, inspect the input and correct the reported problem before retrying. Keep the Markdown, the associated assets directory, and the hidden `.amanuensis` directory together when backing up documents. Retain the data directory separately for settings and shared preferences. It can contain credentials.
 
 See [src/lib/export.ts · make](../../src/lib/export.ts), [server/export/pipeline.ts · exportDocument](../../server/export/pipeline.ts), and [server/routes/export.ts](../../server/routes/export.ts).
+
+## Help and guided tours
+
+The Help menu loads an HTML reader on demand. It renders the same Markdown sources used for the [user guide](../user-guide.md) and this book. The build includes the screenshots and diagrams. The reader sanitizes the HTML, makes a section index from the headings and keeps jumps within the open book. Following a source link opens GitHub separately.
+
+The tour player creates a second instance of the application in an embedded browser frame. The first tour starts with an empty practice library and creates a course through the document dialog. The remaining tours use a bundled copy of the database course. A tour may add a fictional earlier draft, a disagreement or a changed number. The parent operates the frame and highlights the result. The author controls playback in the parent.
+
+| Operation | Practice desk | Author’s desk |
+|---|---|---|
+| Open a document | Create a temporary manuscript or load bundled Markdown | Load the selected file from the local server |
+| Read or write browser preferences | Use a temporary store in the frame | Use the browser’s persistent store |
+| Request a rewrite | Return scripted text and a sample exchange | Check permissions before contacting a provider |
+| Leave a tour | Discard the frame | Keep the current document and record tour progress locally |
+
+The frame installs its own storage and request handlers before the editor starts. Unrecognized requests through the frame’s fetch handler fail locally. The live activity streams stay disconnected. The frame shares the application’s origin, so engineers must also check new network and storage mechanisms when adding features. The browser tests watch for requests from the frame to the application API.
+
+Each tour has a stable name, a version and an ordered list of steps. The first step describes the situation and performs no actions. The player shows the next action before the author chooses Next. It then waits for the named controls, performs the action and highlights the result. Only optional autoplay uses a reading timer. Going back or resuming reconstructs the earlier steps in a fresh frame. A missing control pauses the tour for retry. Finishing the last step records completion. The stored record contains the version, step and completion flag. Changing the tour version marks an earlier viewing as outdated.
+
+See [src/training/catalog.ts](../../src/training/catalog.ts), [src/training/boot.ts](../../src/training/boot.ts), [src/training/playback.ts](../../src/training/playback.ts), [src/components/Manual.tsx](../../src/components/Manual.tsx) and [e2e/tours.pw.ts](../../e2e/tours.pw.ts).
 
 ## Running and testing
 

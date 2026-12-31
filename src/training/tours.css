@@ -1,0 +1,234 @@
+dialog.tours {
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line-2);
+  border-radius: 16px;
+  padding: 0;
+  width: min(620px, 94vw);
+  max-width: none;
+  max-height: 92dvh;
+  box-shadow: var(--shadow);
+  font: 14px/1.5 var(--sans);
+}
+dialog.tours::backdrop {
+  background: rgb(12 24 27/0.52);
+}
+.tours[open] {
+  display: flex;
+  flex-direction: column;
+}
+.tours.playing {
+  width: 100vw;
+  height: 100dvh;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+}
+.tour-head,
+.tour-controls,
+.tour-narration {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.tour-head {
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--line);
+  justify-content: space-between;
+}
+.tour-head h2,
+.tour-caption h3 {
+  margin: 0;
+  font: 600 26px/1.12 var(--serif);
+}
+.tour-head span,
+.tours small {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.tour-head .icon-btn {
+  flex-shrink: 0;
+}
+.tour-menu {
+  padding: 0 21px 16px;
+  overflow: auto;
+}
+.tour-menu ol {
+  list-style: none;
+  padding: 0;
+}
+.tour-menu li {
+  display: flex;
+  align-items: center;
+  border-top: 1px solid var(--line);
+}
+.tour-choice {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: 1;
+  cursor: pointer;
+  padding: 13px 6px;
+  border: 0;
+  color: inherit;
+  text-align: left;
+  background: none;
+  font: inherit;
+}
+.tour-choice:hover,
+.tour-choice:focus-visible {
+  background: var(--raised);
+}
+.tour-choice small {
+  display: block;
+}
+.tour-choice span:last-child {
+  margin-left: auto;
+  color: var(--accent);
+  white-space: nowrap;
+}
+.tour-number {
+  color: var(--ink-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.tour-stage {
+  position: relative;
+  overflow: hidden;
+  flex: 1;
+  min-height: 130px;
+  isolation: isolate;
+  background: var(--desk);
+}
+.tour-stage iframe {
+  border: 0;
+  pointer-events: none;
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+.tour-stage > span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--desk);
+}
+.tour-ring {
+  position: absolute;
+  border: 3px solid #ecac20;
+  border-radius: 10px;
+  box-shadow:
+    0 0 0 2px #51390d70,
+    0 0 0 300vmax rgb(16 27 31/0.25);
+  pointer-events: none;
+}
+.tour-narration {
+  position: relative;
+  justify-content: space-between;
+  padding: 16px clamp(16px, 4vw, 64px);
+  flex-wrap: wrap;
+  gap: 12px;
+  max-height: 55dvh;
+  overflow: auto;
+}
+.tour-caption {
+  flex: 1 1 440px;
+  max-width: 800px;
+}
+.tour-caption h3 {
+  margin: 4px 0;
+}
+.tour-caption small {
+  font-weight: 600;
+  color: var(--accent);
+}
+.tour-caption p {
+  margin: 0;
+  font-size: 15px;
+}
+.tour-narration progress {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  width: 100%;
+  appearance: none;
+  border: 0;
+  accent-color: var(--accent);
+}
+.tour-narration progress::-webkit-progress-bar {
+  background: var(--line);
+}
+.tour-narration progress::-webkit-progress-value {
+  background: var(--accent);
+}
+.tour-controls {
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+.tour-controls select {
+  font: inherit;
+  color: inherit;
+  background: var(--paper);
+  border: 1px solid var(--line-2);
+  border-radius: 7px;
+  padding: 6px;
+}
+.tour-controls .btn {
+  min-width: 68px;
+}
+@media (max-width: 600px) {
+  .tour-head {
+    padding: 8px 10px;
+    font-size: 13px;
+  }
+  .tour-controls {
+    gap: 5px;
+    margin: auto;
+  }
+  .tour-controls .btn {
+    min-width: 0;
+    padding: 8px;
+  }
+  .tour-choice {
+    gap: 8px;
+  }
+  .tour-caption h3 {
+    font-size: 22px;
+  }
+  .tour-caption p {
+    font-size: 14px;
+  }
+}
+.tour-groups {
+  display: flex;
+  gap: 3px;
+  margin: 14px 0 4px;
+  flex-wrap: wrap;
+}
+.tour-groups button {
+  border: 0;
+  border-radius: 9px;
+  padding: 8px 11px;
+  font: 500 13px var(--sans);
+  cursor: pointer;
+  background: transparent;
+  color: var(--ink-2);
+}
+.tour-groups button:hover {
+  background: var(--desk);
+}
+.tour-groups button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.tour-caption p.tour-next {
+  margin-top: 8px;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.tour-next strong {
+  color: var(--accent);
+  margin-right: 6px;
+}

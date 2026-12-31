@@ -1,3 +1,4 @@
+import { trainingFrame } from "../training/boot";
 import { capital, counted, tally } from "../../shared/counts";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import type { TraceEntry } from "../../shared/schemas";
@@ -189,7 +190,7 @@ export function Backstage() {
           ))}
         </div>
         <Divider key={shape} expanded={expanded} share={shares[shape]} set={(share) => setShares((s) => ({ ...s, [shape]: share }))} />
-        <div className="bs-detail">{selected ? <LiveDetail key={selected.id} id={selected.id} now={now} /> : <div className="muted pad">Select an exchange to see it in full.</div>}</div>
+        <div className="bs-detail">{selected ? trainingFrame ? <Detail e={selected} now={now} /> : <LiveDetail key={selected.id} id={selected.id} now={now} /> : <div className="muted pad">Select an exchange to see it in full.</div>}</div>
       </div>
     </section>
   );

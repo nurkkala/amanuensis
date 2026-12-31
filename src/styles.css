@@ -183,6 +183,7 @@ a {
 }
 
 .topbar {
+  overflow-x: auto;
   display: flex;
   align-items: center;
   gap: 2px;
@@ -195,6 +196,10 @@ a {
 .topbar,
 .statusbar {
   container-type: inline-size;
+}
+@container (max-width: 910px) {
+  .app:not(.writing-desk) .topbar > .btn { padding-inline: 5px; }
+  .app:not(.writing-desk) .topbar > .icon-btn { width: 28px; }
 }
 @container (max-width: 610px) {
   .statusbar .usage-meter,

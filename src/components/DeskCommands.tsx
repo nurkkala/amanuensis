@@ -86,6 +86,7 @@ export function commands() {
     task("Manage reviewer profiles", "Profiles"),
     task("Compare reviewers", "Reviewers", "panel"),
     task("Debate a passage", "Debate","editorial roundtable"),
+    { name: "Guided tours", words: "training walkthrough demos help", run: () => window.dispatchEvent(new Event("am-tours")) },
     task("Manage editions", "Editions"),
     task("Organize companion chapters", "Project"),
     task("Recover conflicting notes", "Notes"),

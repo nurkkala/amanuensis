@@ -1,3 +1,4 @@
+import { trainingFrame } from "../training/boot";
 import type { TraceEntry } from "../../shared/schemas";
 import { createStore } from "./store";
 
@@ -28,7 +29,7 @@ function upsert(entry: TraceEntry) {
 
 /** Start listening (idempotent). The server keeps the last 400 exchanges in memory. */
 export function connectTrace() {
-  if (source) return;
+  if (trainingFrame || source) return;
   source = new EventSource("/api/trace/stream?view=summary");
   source.onopen = () => traceStore.set({ connected: true });
   source.onerror = () => traceStore.set({ connected: false });

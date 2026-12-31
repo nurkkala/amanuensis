@@ -1,3 +1,4 @@
+import { showTours } from "./Help";
 import { deskMode } from "../lib/deskMode";
 import { DocHeader } from "./DocHeader";
 import { ProposalElsewhere, ProposalFollowUp, ProposalModel, ProposalText, ProposalWarnings } from "./ProposalParts";
@@ -159,7 +160,8 @@ function EmptyState() {
     <div className="empty">
       <Icon name="nib" size={40} />
       <h1>Amanuensis</h1>
-      <p>A writing desk with a scholar at your elbow.</p>
+      <p>New here? Build a tiny course from a blank page.</p>
+      <button className="btn btn-primary" onClick={showTours}>Take a guided tour</button>
     </div>
   );
 }
@@ -495,6 +497,7 @@ function wireActions(editor: Editor) {
   slashActions.research = () => researchSelection();
   slashActions.preset = (_e, id) => void runPreset(id);
   slashActions.alignment = () => void checkAlignment();
+  slashActions.parts = () => partLevels(app.get().meta) ?? [];
   slashActions.mode = () => app.get().meta.mode;
   slashActions.outline = (e) => {
     const pos = e.state.selection.from;
