@@ -121,7 +121,7 @@ test("share a library source across project chapters", async ({ page }) => {
   await page.getByText("Save membership").click();
   await page.getByPlaceholder("Search project sources").fill("numerical analysis");
   await page.getByText("Search libraries").click();
-  await expect(page.locator(".workshop details").first()).toContainText("A local source");
+  await expect(page.locator(".workshop details").filter({hasText:"A local source"})).toHaveCount(1);
   await page.getByText("Copy to Sources").click();
   await expect.poll(async () => (await (await page.request.get("/api/library/" + original)).json()).length).toBe(1);
 });

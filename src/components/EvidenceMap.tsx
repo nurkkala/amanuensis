@@ -1,3 +1,4 @@
+import { ToolIntro } from "./ToolIntro";
 import { deskMode } from "../lib/deskMode";
 import { useEffect, useMemo, useState } from "react";
 import { Background, Controls, Position, ReactFlow, type Node } from "@xyflow/react";
@@ -181,6 +182,7 @@ export default function EvidenceMap({ close,initial="All",pos }: { close: () => 
   const problems = findings.filter((f) => f.level !== "note");
   return (
     <div className="evidence">
+      <ToolIntro id={mode==="Preflight"||mode==="Sources"||mode==="Argument"?mode:"All"}/>
       <div className="evidence-tools">
         {!deskMode && ["All", "Review", "Sources", "Structure", "Argument", "Preflight"].map((label, i) => (
           <button key={label} className="btn btn-small" aria-pressed={mode === label} onClick={() => setMode(label)}>

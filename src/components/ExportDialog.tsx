@@ -1,3 +1,4 @@
+import { ToolIntro } from "./ToolIntro";
 import { capital, counted } from "../../shared/counts";
 import { levelName, outcomesLevel } from "../../shared/curriculum";
 import { useEffect, useRef, useState } from "react";
@@ -107,6 +108,7 @@ function ExportBody({ docId, close }: { docId: string; close: () => void }) {
       }}
     >
       <div className="modal-body export-body">
+        <ToolIntro id="export"/>
         <div className="export-formats" role="radiogroup" aria-label="Format">
           {FORMATS.map((f) => (
             <button key={f.id} type="button" role="radio" aria-checked={format === f.id} className={`mode-card ${format === f.id ? "on" : ""}`} onClick={() => set({ format: f.id })}>

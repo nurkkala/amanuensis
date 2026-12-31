@@ -141,7 +141,14 @@ export function respond(path: string, init?: RequestInit) {
       savedText: markdown,
       checkpoint: { at: Date.now() - 86400000, chapters: [{ id, markdown: earlier, links, order: 0 }] },
     });
-  if (path === "/api/export/" + id) return json({ options: { numbered: true } });
+  if (path === "/api/export/" + id)
+    return json({
+      options: { numbered: true, format: "markdown" },
+      engines: [],
+      templates: [],
+      styles: [],
+      document: { curriculum: true, remoteImageHosts: [] },
+    });
   if (path === "/api/studio/figures/" + id) return json({ figures: [] });
   if (path === "/api/privacy/pending") return json(pending);
   if (path === "/api/privacy/decision" && JSON.parse(String(init?.body)).allow === false) {

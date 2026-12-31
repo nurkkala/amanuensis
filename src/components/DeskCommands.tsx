@@ -1,160 +1,185 @@
 import { useState } from "react";
-import { app, editorRef, type Tab } from "../lib/app";
+import { app, editorRef } from "../lib/app";
 import { sections } from "../lib/outline";
+import { categories, searchTools, tools, type CapabilityId, type DeskAction } from "../lib/capabilities";
+import { discovery, enableTips, watch, readGuide } from "../lib/discovery";
+import { useStore } from "../lib/store";
 import { openDialog } from "./common";
 import { evidence, trace, publish } from "./openTrace";
-import type { TraceTab } from "./Workshop";
+import "../styles/discovery.css";
 
-type Command = { name: string; words?: string; run: () => void };
-
-export function commands() {
+export function runTool(id: CapabilityId, brief?: string) {
   const editor = editorRef.current;
-  if (!editor) return;
+  if (!editor || app.get().proposal) return;
   const { from } = editor.state.selection;
-  const heading = sections(editor.state.doc).findLastIndex((h) => h.pos <= from && h.end > from);
-  const course = app.get().meta.mode === "curriculum";
-  const panel = (tab: Tab) => () => app.set({ tab });
-  const task = (name: string, tab: TraceTab, words = ""): Command => ({
-    name,
-    words: tab + " " + words,
-    run: () => trace(tab, heading),
-  });
-  const path = (name: string, kind: "path" | "impact" | "coverage", words: string): Command => ({
-    name,
-    words,
-    run: () => {
-      app.set({ tab: "write" });
-      window.dispatchEvent(new CustomEvent("am-path", { detail: kind }));
-    },
-  });
-  const actions: Command[] = [
-    {
-      name: "Organize the outline",
-      run: panel("outline"),
-      words: "move reorder headings structure",
-    },
-    {
-      name: "Find sources and references",
-      run: panel("sources"),
-      words: "library citations papers",
-    },
-    {
-      name: "Read editorial notes",
-      run: panel("margin"),
-      words: "annotations claims fact check",
-    },
-    {
-      name: "Check the manuscript",
-      run: panel("checks"),
-      words: "repeats style consistency",
-    },
-    {
-      name: "Research and saved reports",
-      run: panel("research"),
-      words: "web",
-    },
-    ...(course
-      ? [
-          {
-            name: "Plan a private unit",
-            words: "local outcomes cloud research",
-            run: () => window.dispatchEvent(new Event("am-private")),
-          },
-          task("Visualize cognitive load","Concept load","heatmap practice concepts"),
-          task("Simulate a student attempting a lab","Try a lab","adversarial learner exercise"),
-          task("Check assessment quality","Assessment quality","reasoning alignment"),
-          path("Assessment coverage", "coverage", "unassessed learning outcomes graph"),
-          task("Check learning outcome alignment", "Outcomes", "assessments"),
-          task("Create teaching materials", "Materials", "lab rubric slides question bank exercise handout"),
-        ]
-      : []),
-    path("Learning pathway", "path", "prerequisites graph sequence"),
-    path("Change impact", "impact", "dependencies graph checkpoint"),
-    task("Explore terms across documents", "Atlas", "dependency definitions graph impact"),
-    task("Replay passage history","Replay","time travel concept version lesson"),
-    task("Compare conflicting claims","Contradictions","inconsistent meanings"),
-    task("Compare drafts", "Branches", "versions"),
-    task("Follow changes since a checkpoint", "Changes", "dependencies evidence propagation table cells conclusions"),
-    task("Follow the reading order", "Reading", "prerequisites"),
-    task(course ? "Walk through as a learner" : "Walk through as a reader", "Learner"),
-    task("Propose changes across sections", "Revisions", "rewrite project"),
-    task("Save editorial preferences", "Memory", "style"),
-    task("Arrange sections visually", "Canvas", "cards what-if planning lessons sequence"),
-    task("Trace calculations", "Variables", "formulas"),
-    task("Run experiments", "Experiments", "code lab live calculations computational documents"),
-    task("Investigate inconsistencies", "Debug", "curriculum debugger circular prerequisites orphaned concepts"),
-    task("Manage reviewer profiles", "Profiles"),
-    task("Compare reviewers", "Reviewers", "panel"),
-    task("Debate a passage", "Debate","editorial roundtable"),
-    { name: "Guided tours", words: "training walkthrough demos help", run: () => window.dispatchEvent(new Event("am-tours")) },
-    task("Manage editions", "Editions"),
-    task("Organize companion chapters", "Project"),
-    task("Recover conflicting notes", "Notes"),
-    {
-      name: "Explore evidence",
-      run: () => evidence("All", from),
-      words: "map graph references",
-    },
-    { name: "Follow the argument", run: () => evidence("Argument", from) },
-    { name: "Find passages by source", run: () => evidence("Sources", from) },
-    {
-      name: "Check before publishing",
-      run: () => evidence("Preflight"),
-      words: "export preflight",
-    },
-    { name: "Export manuscript", run: publish, words: "word pdf" },
-    {
-      name: "Inspect activity",
-      run: panel("scenes"),
-      words: "tokens costs models llm behind the scenes",
-    },
-  ];
+  switch (id) {
+    case "sources":
+    case "research":
+    case "scenes":
+    case "checks":
+    case "outline":
+    case "margin":
+      return app.set({ tab: id, focus: false });
+    case "All":
+    case "Argument":
+    case "Sources":
+    case "Preflight":
+      return evidence(id, from);
+    case "export":
+      return publish();
+    case "private":
+    case "review":
+    case "revise":
+    case "draft":
+    case "combine":
+    case "graph":
+    case "overview":
+    case "path":
+    case "impact":
+    case "coverage":
+    case "evidence":
+      app.set({ tab: "write", focus: false });
+      window.dispatchEvent(new CustomEvent<DeskAction>("am-desk-tool", { detail: id }));
+      return;
+    default: {
+      const heading = sections(editor.state.doc).findLastIndex((h) => h.pos <= from && h.end > from);
+      trace(id, heading, undefined, undefined, undefined, brief);
+    }
+  }
+}
+export function commands() {
+  if (!editorRef.current || app.get().proposal) return;
   return openDialog({
-    title: "Find a task",
-    body: (close) => <Finder actions={actions} close={() => close(null)} />,
+    title: "Browse all tools",
+    body: (close) => <Finder curriculum={app.get().meta.mode === "curriculum"} close={() => close(null)} />,
   });
 }
-
-function Finder({ actions, close }: { actions: Command[]; close: () => void }) {
-  const [query, set] = useState("");
-  const [all, expand] = useState(false);
-  const matches = actions.filter((action) =>
-    query
-      .trim()
-      .toLowerCase()
-      .split(/\s+/)
-      .every((w) => (action.name + " " + (action.words ?? "")).toLowerCase().includes(w)),
-  );
-  const results = all || query.trim() ? matches : matches.slice(0, 6);
-  const select = (action: Command) => {
+type Category = (typeof categories)[number];
+const hints: Record<Category, string> = {
+  Write: "Draft, revise or combine passages",
+  Improve: "Check the manuscript or ask a reader",
+  Understand: "Follow ideas and dependencies",
+  Teach: "Check pacing and practice",
+  Assess: "Match assessments to outcomes",
+  Verify: "Trace evidence and sources",
+  Organize: "Arrange sections and compare drafts",
+  Publish: "Check and export a finished copy",
+};
+function Finder({ curriculum, close }: { curriculum: boolean; close: () => void }) {
+  const [query, filter] = useState("");
+  const [group, select] = useState<Category>();
+  const enabled = useStore(discovery, (s) => s.enabled);
+  const search = query.trim();
+  const toursOnly = /^(?:guided tours?|tours?|training|demos?|help|walkthrough)$/i.test(search);
+  const matches = searchTools(query, curriculum);
+  const results = search ? matches : matches.filter((k) => tools[k].category === group);
+  function open(id: CapabilityId) {
     close();
-    action.run();
-  };
+    runTool(id);
+  }
   return (
     <div className="modal-body desk-finder">
       <input
         autoFocus
         className="input"
         type="search"
-        placeholder="Search for a task…"
-        aria-label="Search for a task"
+        placeholder="Search tools or ask a question…"
+        aria-label="Search tools"
         value={query}
-        onChange={(e) => set(e.target.value)}
+        onChange={(e) => filter(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === "Enter" && results[0]) select(results[0]);
+          if (e.key === "Enter") {
+            if (toursOnly) {
+              close();
+              watch();
+            } else if (results[0]) open(results[0]);
+          }
         }}
       />
-      {results.map((action) => (
-        <button className="passage-link" key={action.name} onClick={() => select(action)}>
-          {action.name}
-        </button>
-      ))}
-      {!results.length && <p>No matching task. Try a shorter phrase.</p>}
-      {matches.length > results.length && (
-        <button className="btn btn-small" onClick={() => expand(true)}>
-          Show all tasks
-        </button>
+      {!search && !group ? (
+        <div className="tool-categories">
+          {categories
+            .filter((c) => matches.some((k) => tools[k].category === c))
+            .map((c) => (
+              <button key={c} onClick={() => select(c)}>
+                <strong>{c}</strong>
+                <small>{hints[c]}</small>
+              </button>
+            ))}
+        </div>
+      ) : (
+        <>
+          <div className="tool-group">
+            <button
+              className="desk-back"
+              onClick={() => {
+                select(undefined);
+                filter("");
+              }}
+            >
+              ‹ All categories
+            </button>
+            <strong>{search ? "Search results" : group}</strong>
+          </div>
+          {results.map((id) => (
+            <div className="tool-result" key={id}>
+              <button data-tool={id} onClick={() => open(id)}>
+                {tools[id].question}
+                <small>
+                  {tools[id].name} · {tools[id].access}
+                </small>
+              </button>
+              <button
+                aria-label={"Watch " + tools[id].name}
+                title={"Watch " + tools[id].name}
+                onClick={() => {
+                  close();
+                  watch(id);
+                }}
+              >
+                Watch
+              </button>
+              <button
+                aria-label={"Read about " + tools[id].name}
+                title={"Read about " + tools[id].name}
+                onClick={() => {
+                  close();
+                  readGuide(id);
+                }}
+              >
+                Guide
+              </button>
+            </div>
+          ))}
+          {toursOnly && (
+            <button
+              className="passage-link"
+              onClick={() => {
+                close();
+                watch();
+              }}
+            >
+              Open guided tours
+            </button>
+          )}
+          {!toursOnly && !results.length && <p>No matching tools. Try a shorter phrase or choose a category.</p>}
+        </>
       )}
+      <footer>
+        <label>
+          <input type="checkbox" checked={enabled} onChange={(e) => enableTips(e.target.checked)} /> Occasional tool
+          tips
+        </label>
+        <button
+          className="desk-back"
+          onClick={() => {
+            close();
+            watch();
+          }}
+        >
+          Guided tours
+        </button>
+      </footer>
     </div>
   );
 }

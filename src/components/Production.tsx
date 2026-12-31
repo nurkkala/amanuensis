@@ -1,3 +1,4 @@
+import { deskMode } from "../lib/deskMode";
 import { Replay, Contradictions } from "./ReviewHistory";
 import { Heatmap, Quality, LabTrial } from "./CurriculumReview";
 import { conventions } from "../lib/continuity";
@@ -140,43 +141,47 @@ export function Production(props: WorkshopProps & { tool: Tool }) {
         Atlas,
         Debate,
       }[tool];
+  const controls = (
+    <div className="wkrow">
+      {(!deskMode || task) && <h3>{task ? "Repair plan" : tool}</h3>}
+      {task && (
+        <button className="btn" onClick={() => prepare("")}>
+          Back to {tool}
+        </button>
+      )}
+      <span className="grow" />
+      <button
+        className="btn btn-small"
+        title="Includes saved resources, private answers and editorial rules"
+        onClick={() =>
+          download(
+            id + "-author-records.json",
+            JSON.stringify(
+              records,
+              (_key, v) => (Array.isArray(v) ? v.filter((x) => x?.kind !== "Private unit") : v),
+              2,
+            ),
+          )
+        }
+      >
+        Download records
+      </button>
+      {(task || (tool !== "Experiments" && tool !== "Replay" && tool !== "Concept load")) && (
+        <ModelPicker
+          role="writer"
+          value={backend}
+          onChange={choose}
+          until="you leave this tool"
+          sends="the source described below and manuscript context, except for isolated learner attempts"
+          compact
+        />
+      )}
+    </div>
+  );
+  const localMap = deskMode && tool === "Concept load" && !task;
   return (
     <div className="production">
-      <div className="wkrow">
-        <h3>{task ? "Repair plan" : tool}</h3>
-        {task && (
-          <button className="btn" onClick={() => prepare("")}>
-            Back to {tool}
-          </button>
-        )}
-        <span className="grow" />
-        <button
-          className="btn btn-small"
-          title="Includes saved resources, private answers and editorial rules"
-          onClick={() =>
-            download(
-              id + "-author-records.json",
-              JSON.stringify(
-                records,
-                (_key, v) => (Array.isArray(v) ? v.filter((x) => x?.kind !== "Private unit") : v),
-                2,
-              ),
-            )
-          }
-        >
-          Download records
-        </button>
-        {(task || (tool !== "Experiments" && tool !== "Replay")) && (
-          <ModelPicker
-            role="writer"
-            value={backend}
-            onChange={choose}
-            until="you leave this tool"
-            sends="the source described below and manuscript context, except for isolated learner attempts"
-            compact
-          />
-        )}
-      </div>
+      {!localMap && controls}
       <Body
         {...props}
         {...{
@@ -190,6 +195,7 @@ export function Production(props: WorkshopProps & { tool: Tool }) {
           plan: prepare,
         }}
       />
+      {localMap && controls}
     </div>
   );
 }

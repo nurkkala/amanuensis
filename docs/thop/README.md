@@ -163,9 +163,23 @@ If a formula, diagram, or converter fails, inspect the input and correct the rep
 
 See [src/lib/export.ts · make](../../src/lib/export.ts), [server/export/pipeline.ts · exportDocument](../../server/export/pipeline.ts), and [server/routes/export.ts](../../server/routes/export.ts).
 
+## Choosing help for the current passage
+
+The writing desk reads the current selection and the nearest heading’s role. A selection takes precedence over the containing passage. A curriculum lesson offers pacing, practice and rewriting. A lab offers a beginner’s attempt, alignment and rewriting. The configurable curriculum hierarchy determines which level owns learning outcomes. Other writing modes use paragraph, section and document actions. No model chooses the actions.
+
+The desk shows one observation at a time. Important notes and local inconsistencies take priority. A return reminder or a recurring edit can also take precedence over a workload suggestion. For the open course the desk checks the current Markdown snapshot after a 300 ms pause. It counts first encounters with definitions, mentions and prerequisites. A teaching passage qualifies if it introduces four terms or if it adds at least two and seven or more are awaiting practice. The observation gives two examples and replaces a duplicate shortcut. The full heatmap can also use project documents and confirmed practice links. From a unit or lesson heading the heatmap selects the first teaching passage with the highest score within that heading. It stops at the next peer or enclosing level and never crosses into another chapter. A missed definition or implicit practice can change these estimates.
+
+A quiet desk can offer a tool after 4.5 seconds. An active text field, hidden desk or open dialog suppresses the offer. The browser record `am-tool-discovery` stores a preference, tool identifiers, a timestamp and visit counts capped at three. The desk offers at most one tip per 24 hours. It skips previously shown, dismissed and opened tools and checks for completed tours. Disabling tips leaves document observations intact. The practice frame cannot increment the author’s visit counts.
+
+The [tool catalog](../../src/lib/capabilities.ts) supplies questions, access labels, destinations, applicable modes, guide headings and tour links. The desk matches a limited set of complete questions and explicit commands locally. It displays the interpreted action before submission. Unrecognized prose continues through the usual writing workflow. A match opens a view or prepares a request. It cannot submit a model request or bypass the access check.
+
+See [passage choices](../../src/lib/discovery.ts), [the writing desk](../../src/components/Companion.tsx), [tool routing](../../src/components/DeskCommands.tsx) and [catalog checks](../../src/lib/capabilities.test.ts).
+
 ## Help and guided tours
 
 The Help menu loads an HTML reader on demand. It renders the same Markdown sources used for the [user guide](../user-guide.md) and this book. The build includes the screenshots and diagrams. The reader sanitizes the HTML, makes a section index from the headings and keeps jumps within the open book. Following a source link opens GitHub separately.
+
+The reader adds demonstration links to corresponding user guide headings. Short tours pair a situation with the actual directory category and a control in the practice desk. Finishing offers an explicit handoff for a compatible open manuscript. The parent opens the tool against the current editor selection or returns to a tool left open underneath. No practice text transfers to the author’s document.
 
 The tour player creates a second instance of the application in an embedded browser frame. The first tour starts with an empty practice library and creates a course through the document dialog. The remaining tours use a bundled copy of the database course. A tour may add a fictional earlier draft, a disagreement or a changed number. The parent operates the frame and highlights the result. The author controls playback in the parent.
 

@@ -187,3 +187,8 @@
 .load-map button[aria-pressed=true] {outline:3px solid #d58420;outline-offset:1px}
 .production article pre,.production details pre {white-space:pre-wrap;overflow-wrap:anywhere}
 .prod-bars button[aria-pressed=true] {outline:2px solid var(--accent);outline-offset:2px}
+
+/* Individual tools on the desk have no navigation rail. */
+.writing-desk .workshop:not(:has(> nav)) {
+  grid-template-columns: 0 minmax(0, 1fr);
+}

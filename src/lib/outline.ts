@@ -105,8 +105,10 @@ export function findSection(title: string): SectionInfo | undefined {
 let arrival: Animation | undefined;
 export function jumpToSection(pos: number) {
   const editor = ed();
-  // Tiptap otherwise scrolls the caret to the nearest edge on the next frame.
-  editor.chain().focus(null, { scrollIntoView: false }).setTextSelection(pos + 1).run();
+  // Tiptap’s focus command waits a frame and can steal the next keystroke
+  // from the assistant or Contents. Focus the view synchronously instead.
+  editor.commands.setTextSelection(pos + 1);
+  editor.view.focus();
   requestAnimationFrame(() => {
     if (editor.isDestroyed || editor.state.selection.from !== pos + 1) return;
     const dom = editor.view.nodeDOM(pos);

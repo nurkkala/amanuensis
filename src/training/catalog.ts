@@ -1,10 +1,11 @@
+import { ids, tools, tourFor, type CapabilityId } from "../lib/capabilities";
 type Target = { selector: string; contains?: string };
 type Action =
   | { kind: "write"; value: string }
   | { kind: "pick" | "click" | "type" | "choose"; target: Target; value?: string }
   | { kind: "warning" };
 export type Step = { preview: string; title: string; text: string; target: Target; actions: Action[] };
-export const groups = ["Start here", "Writing and revision", "Curriculum", "Advanced"] as const;
+export const groups = ["Start here", "Writing and revision", "Curriculum", "Advanced", "Quick tours"] as const;
 export type Tour = { group: (typeof groups)[number]; id: string; version: number; title: string; steps: Step[] };
 const find = (selector: string, contains?: string): Target => ({ selector, contains });
 const click = (selector: string, contains?: string): Action => ({ kind: "click", target: find(selector, contains) });
@@ -21,8 +22,8 @@ const write = (value: string): Action => ({ kind: "write", value });
 const pick = (title: string): Action => ({ kind: "pick", target: find(".slash button", title) });
 const ask = (q: string) => type("#workspace-ask", q);
 const send = click(".desk-send:not(:disabled)");
-const finder = click('.companion [aria-label="Find a task"]');
-const query = '[aria-label="Search for a task"]';
+const finder = click('.companion [aria-label="Browse all tools"]');
+const query = '[aria-label="Search tools"]';
 const sequence = '[aria-label="Lesson sequence"]';
 const lab = "Resolve the packing slip";
 const lesson = "Give every fact a home";
@@ -116,7 +117,7 @@ export const tours: Tour[] = [
   {
     id: "desk",
     group: "Start here",
-    version: 2,
+    version: 3,
     title: "Find your way around the desk",
     steps: [
       step(
@@ -142,11 +143,11 @@ export const tours: Tour[] = [
       step(
         "Look at how the assistant follows the passage.",
         "Work from the passage",
-        "The assistant follows your selection. Use it for a quick question, or open Find a task with the magnifying glass.",
-        ".companion-head",
+        "The lab offers a beginner’s perspective and a check against learning outcomes. A lesson would offer help with pacing instead. Browse all tools goes further.",
+        ".desk-starters",
       ),
       step(
-        "Open Find a task and search for assessment.",
+        "Choose Browse all tools and search for assessment.",
         "Find a specialist tool",
         "Search by what you want to do. Here, searching for assessment shows several ways to check what learners can demonstrate.",
         ".desk-finder",
@@ -354,7 +355,7 @@ export const tours: Tour[] = [
   {
     id: "load",
     group: "Curriculum",
-    version: 2,
+    version: 3,
     title: "Spot a jump in concept load",
     steps: [
       step(
@@ -364,11 +365,11 @@ export const tours: Tour[] = [
         ".desk-input",
       ),
       step(
-        "Type “concept load” in the assistant.",
+        "Ask “Is this lesson too dense?” in the assistant.",
         "Look for unfamiliar terms",
-        "Open concept load to see where learners meet several ideas between opportunities to practice.",
+        "The label below your question says Open locally. Amanuensis matched your words to Concept load. Pressing Enter opens the tool without sending anything to a model.",
         ".desk-input",
-        ask("concept load"),
+        ask("Is this lesson too dense?"),
       ),
       step(
         "Open the heatmap.",
@@ -857,3 +858,74 @@ export const tours: Tour[] = [
   },
 ];
 export const readingTime = (s: Step) => Math.max(6500, 1500 + 340 * (s.title + " " + s.text).split(/\s+/).length);
+
+// Short tours use the same category and destination as the live directory.
+const situations: Partial<Record<CapabilityId, string>> = {
+  draft: "The gallery story needs a transition into the first lesson. You want to propose just one new paragraph.",
+  combine: "Two paragraphs tell the same story about a packing slip. You want to keep the useful details from each.",
+  private:
+    "Your school owns the learning outcomes. Only a carefully reviewed set of public topic names may leave your computer.",
+  review:
+    "The course is drafted. Before refining individual sentences, you want another reader’s view of the whole course.",
+  checks: "You suspect you used two different spellings of a database term in distant lessons.",
+  margin:
+    "You’ve returned to the gallery story after a review. You want to see which suggestions still need a decision.",
+  Profiles: "An experienced developer and a first-time student may read the same SQL very differently.",
+  Reviewers: "Two reviewers have read the gallery example. You want to compare their concerns before rewriting it.",
+  path: "A student needs to understand a primary key before choosing a foreign key. You want to check the order.",
+  impact: "You’re about to change how the gallery identifies works. Later exercises may rely on the old explanation.",
+  Atlas: "You’ve split the course into separate files. You want to know which chapter first defines a key.",
+  Reading:
+    "The gallery lessons build on each other. A reference to an unfamiliar term could signal a missing explanation.",
+  Learner: "Imagine reading the database course without prior experience. You want to find what the text assumes.",
+  Materials: "Students will work on the gallery problem in pairs. You want a handout they can take away.",
+  coverage:
+    "Every learning outcome needs a way for students to demonstrate it. You want to see which ones still lack evidence.",
+  Outcomes:
+    "A lesson asks students to defend a key. You want to connect this outcome to the practice and assessment that require it.",
+  evidence: "A reader asks how you know a claim in the passage is true. Start with what you’ve already recorded.",
+  All: "Before submitting the course for review, you want to check its claims against their supporting material.",
+  Argument: "Your conclusion recommends a particular key. You want to revisit the reasoning that led you there.",
+  Sources: "A source is being revised. You want to see which parts of the course may need to change with it.",
+  sources: "You remember a useful paper about databases and want to locate it before citing it.",
+  research: "You want to check earlier research about the topic before repeating a search.",
+  Variables:
+    "Imagine a worked example that calculates storage per artwork. You want to check which values feed the result.",
+  outline:
+    "The story, units and lessons should appear in a deliberate sequence. Check which topics belong to each lesson.",
+  Branches: "You’ve tried two openings to the gallery story. You want to compare the alternatives before choosing one.",
+  Project: "You want to review the course alongside a separate companion chapter. First establish their reading order.",
+  Notes: "You’ve edited course notes in two tabs. If the copies disagree, you want to recover the useful parts.",
+  Preflight: "The course is nearly ready for students. You want one last check before making a copy.",
+  Editions: "A lab needs an answer key for the instructor and a version that students can solve independently.",
+  export:
+    "A colleague wants a copy of the course. You need to decide whether they will edit it or read it as published.",
+};
+for (const id of ids) {
+  const item = tools[id];
+  if (item.tour) continue;
+  const target = '[data-tool="' + id + '"]';
+  const destination = item.target!;
+  tours.push({
+    id: tourFor(id),
+    version: 1,
+    title: item.question,
+    group: "Quick tours",
+    steps: [
+      step("", item.name, situations[id] ?? "", ".ProseMirror h1"),
+      step(
+        "Choose Browse all tools, then " + item.category + ".",
+        "Find the question",
+        "In " +
+          item.category +
+          ", look for “" +
+          item.question +
+          "” The smaller line gives the name of the tool and tells you how it runs.",
+        target,
+        finder,
+        click(".tool-categories strong", item.category),
+      ),
+      step("Open " + item.name + ".", item.name, item.description, destination, click(target)),
+    ],
+  });
+}

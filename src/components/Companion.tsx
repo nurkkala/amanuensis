@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import type { Editor } from "@tiptap/core";
 import { annoState } from "../editor/annotations";
 import {
@@ -27,13 +27,17 @@ import type { sendChat } from "./Assistant";
 import { Ago } from "./Ago";
 import { Icon, Markdown, Spinner } from "./common";
 import { ChatSourceChip } from "./Library";
-import { commands } from "./DeskCommands";
+import { questionFor, tools, type DeskAction } from "../lib/capabilities";
+import { locationFor, starters, watch, tried, skipTip, useTip } from "../lib/discovery";
+import { workload } from "../lib/curriculumReview";
+import { ToolIntro } from "./ToolIntro";
+import { commands, runTool } from "./DeskCommands";
 
 import { DiffView } from "./DiffView";
 import { PassageButtons } from "./PassageChange";
 import { RevisionChoices } from "./RevisionChoices";
 import DeskCombine from "./DeskCombine";
-import { evidence as openEvidence, publish, trace } from "./openTrace";
+import { trace } from "./openTrace";
 import { stamp, savedPassage, localConcern, wordingChoices } from "../lib/deskContext";
 import { ProposalElsewhere, ProposalWarnings } from "./ProposalParts";
 import "../styles/desk.css";
@@ -198,7 +202,7 @@ export default function Companion({ editor, id, send, stop }: Props) {
   const [threadId, begin] = useState("");
   const [privateOpened, openPrivate] = useState(false);
 
-  const [snapshot, update] = useState(() => sync.id === id ? currentMarkdown() : "");
+  const [snapshot, update] = useState(() => (sync.id === id ? currentMarkdown() : ""));
   const log = useRef<HTMLDivElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   const curriculum = meta.mode === "curriculum";
@@ -214,6 +218,7 @@ export default function Companion({ editor, id, send, stop }: Props) {
   const previous = thread.at(-2);
   const plan = coordinated(input);
   const task = plan ? "Revisions" : localTask(input);
+  const match = !p && !task ? questionFor(input, curriculum) : undefined;
   const request = editorialRequest(input);
   const following = request.kind === "follow" && !task;
   const saved = useMemo(
@@ -252,7 +257,9 @@ export default function Companion({ editor, id, send, stop }: Props) {
     }, 300);
     return () => clearTimeout(t);
   }, [doc, id, meta]);
-  const steps = useMemo(() => course([{ id, markdown: snapshot, order: 0, links: [] }]).steps, [id, snapshot]);
+  const localCourse = useMemo(() => course([{ id, markdown: snapshot, order: 0, links: [] }]), [id, snapshot]);
+  const { steps } = localCourse;
+  const loads = useMemo(() => (curriculum ? workload(localCourse) : []), [localCourse, curriculum]);
   // Follow names from an opening example even when they have no formal definition.
   const index = useMemo(() => {
     const examples = steps[0]?.text.match(/\b[A-Z][a-z]+(?: [A-Z][a-z]+){1,3}\b/g) ?? [];
@@ -297,6 +304,15 @@ export default function Companion({ editor, id, send, stop }: Props) {
   const convention = recurring && !dismissed.includes("desk:" + hash(recurring.rule)) ? recurring : undefined;
   const reminder = !note && !concern && recent && (recent.related || recent.last !== here) ? recent : undefined;
   const suggestion = !note && !concern && !reminder && convention;
+  const load = loads.find((row) => row.step === here);
+  const dense =
+    !note &&
+    !concern &&
+    !reminder &&
+    !suggestion &&
+    load &&
+    here?.stage === "Teaching" &&
+    (load.fresh.length >= 4 || (load.fresh.length >= 2 && load.pending.length >= 7));
   const thought =
     note?.suggestion?.explanation ||
     concern?.text ||
@@ -305,6 +321,8 @@ export default function Companion({ editor, id, send, stop }: Props) {
         ? "You revised “" + reminder.changed!.title + "”. Check whether “" + reminder.related.title + "” still fits."
         : "You left off in “" + reminder.last!.title + "”.")) ||
     (suggestion && suggestion.rule) ||
+    (dense &&
+      `I found ${load.fresh.length} new terms here, including “${load.fresh.slice(0, 2).join("” and “")}”. Where could students practice them?`) ||
     (elsewhere
       ? "“" +
         localTerm +
@@ -315,16 +333,34 @@ export default function Companion({ editor, id, send, stop }: Props) {
         "”."
       : outcomes[0] || current?.intent);
   const thoughtId = "desk:" + hash(suggestion ? suggestion.rule : here?.key + ":" + thought);
+  const where = locationFor(current, preferred, curriculum);
+  const observing = thought && !dismissed.includes(thoughtId);
+  const tip = useTip(
+    where,
+    curriculum,
+    !observing && !input && !busy && !thread.length && !p && view.kind === "conversation" && tab === "write",
+    doc,
+    heading,
+  );
+  const choicesHere = starters(where, editor.isEmpty, observing && dense ? "Concept load" : undefined);
+  const example = note
+    ? "margin"
+    : concern
+      ? collision
+        ? "Contradictions"
+        : "path"
+      : reminder
+        ? undefined
+        : suggestion
+          ? "Memory"
+          : dense
+            ? "Concept load"
+            : elsewhere
+              ? "graph"
+              : outcomes.length
+                ? "overview"
+                : undefined;
   useEffect(() => {
-    const navigate = (e: Event) => {
-      show({ kind: (e as CustomEvent<"coverage" | "impact" | "path">).detail });
-    };
-    window.addEventListener("am-path", navigate);
-    const plan = () => {
-      openPrivate(true);
-      show({ kind: "private" });
-    };
-    window.addEventListener("am-private", plan);
     const overview = () => show({ kind: "overview" });
     const evidence = () => show({ kind: "evidence" });
     window.addEventListener("am-evidence", evidence);
@@ -337,8 +373,6 @@ export default function Companion({ editor, id, send, stop }: Props) {
     window.addEventListener("am-overview", overview);
     window.addEventListener("am-ask", ask);
     return () => {
-      window.removeEventListener("am-path", navigate);
-      window.removeEventListener("am-private", plan);
       window.removeEventListener("am-evidence", evidence);
       window.removeEventListener("am-overview", overview);
       window.removeEventListener("am-ask", ask);
@@ -366,10 +400,42 @@ export default function Companion({ editor, id, send, stop }: Props) {
     update(currentMarkdown());
     show({ kind: "graph", term });
   }
+  function performDesk(action: DeskAction, fromQuestion = false) {
+    switch (action) {
+      case "graph":
+        return graph();
+      case "private":
+        openPrivate(true);
+        return show({ kind: "private" });
+      case "combine":
+        return show({ kind: "combine", unit: "paragraphs", ask: "Combine these paragraphs." });
+      case "review":
+      case "revise":
+      case "draft":
+        if (!fromQuestion && input.trim()) return toast("Finish or clear the current request first.");
+        tried(action);
+        includeWeb(false);
+        if (action === "review")
+          return prepare(
+            "Read this manuscript as a critical reader. Suggest the three most valuable improvements and point to specific passages.",
+            "Document",
+          );
+        if (action === "draft") return prepare("Draft a paragraph introducing ");
+        return prepare("Revise this passage for clarity. Preserve my voice and meaning.", preferred);
+      default:
+        return show({ kind: action });
+    }
+  }
+  const handleTool = useEffectEvent((event: Event) => performDesk((event as CustomEvent<DeskAction>).detail));
+  useEffect(() => {
+    const launch = (event: Event) => handleTool(event);
+    window.addEventListener("am-desk-tool", launch);
+    return () => window.removeEventListener("am-desk-tool", launch);
+  }, []);
   const intent = following ? "revise" : request.kind === "overview" && !curriculum ? "ask" : request.kind;
   const trust = useStore(access, (s) => s.trust);
   const settings = useStore(app, (s) => s.settings);
-  const local = !!task || ["graph", "overview", "evidence", "combine"].includes(intent);
+  const local = !!match || !!task || ["graph", "overview", "evidence", "combine"].includes(intent);
   const validReply =
     latest?.role === "assistant" && !latest.streaming && !latest.error && !!latest.content && !latest.applied;
   const targetTitle = usePrevious
@@ -438,15 +504,12 @@ export default function Companion({ editor, id, send, stop }: Props) {
       }
       return;
     }
-    if (intent !== "ask" || task) includeWeb(false);
-    if (task) {
+    if (intent !== "ask" || task || match) includeWeb(false);
+    if (task || match) {
       type("");
       choose("");
-      if (task === "coverage" || task === "impact" || task === "path") show({ kind: task });
-      else if (task === "scenes") app.set({ tab: "scenes" });
-      else if (task === "export") publish();
-      else if (task === "preflight") openEvidence("Preflight");
-      else trace(task, heading, undefined, undefined, undefined, plan ? text : undefined);
+      if (match === "review" || match === "revise" || match === "draft") performDesk(match, true);
+      else runTool(task === "preflight" ? "Preflight" : (task ?? match!), plan ? text : undefined);
       return;
     }
     if (request.kind === "combine") {
@@ -540,12 +603,12 @@ export default function Companion({ editor, id, send, stop }: Props) {
         </button>
         {!p && (
           <button
-            className="icon-btn"
-            title="Find a task (⌘⇧P)"
-            aria-label="Find a task"
+            className="browse-tools"
+            title="Browse all tools (⌘⇧P)"
+            aria-label="Browse all tools"
             onClick={() => void commands()}
           >
-            <Icon name="search" size={16} />
+            Browse all tools
           </button>
         )}
         {messages.length > 0 && !p && (
@@ -561,6 +624,7 @@ export default function Companion({ editor, id, send, stop }: Props) {
               ‹ Back to conversation
             </button>
             <Suspense fallback={<Spinner />}>
+              <ToolIntro id="private" />
               <Private id={id} expanded />
             </Suspense>
           </div>
@@ -572,8 +636,22 @@ export default function Companion({ editor, id, send, stop }: Props) {
             <button className="desk-back" onClick={() => show(conversation)}>
               ‹ Back to conversation
             </button>
+            {view.kind !== "history" && <ToolIntro id={view.kind} />}
             {view.kind === "combine" ? (
-              <DeskCombine unit={view.unit} items={mergeItems} submit={merge} />
+              <>
+                <select
+                  aria-label="Passages to combine"
+                  value={view.unit}
+                  onChange={(e) =>
+                    show({ kind: "combine", unit: e.target.value, ask: "Combine these " + e.target.value + "." })
+                  }
+                >
+                  <option value="paragraphs">Paragraphs</option>
+                  <option value="sections">Sections</option>
+                  {curriculum && <option value="lessons">Lessons</option>}
+                </select>
+                <DeskCombine key={view.unit} unit={view.unit} items={mergeItems} submit={merge} />
+              </>
             ) : view.kind === "overview" ||
               view.kind === "coverage" ||
               view.kind === "impact" ||
@@ -647,22 +725,28 @@ export default function Companion({ editor, id, send, stop }: Props) {
           <>
             <small>In this passage</small>
             <h2>{title}</h2>
-            {thought && !dismissed.includes(thoughtId) ? (
+            {observing ? (
               <section className="desk-thought">
                 <small>
-                  {note
-                    ? "An editorial note"
-                    : concern
-                      ? "Worth checking"
-                      : reminder
-                        ? <>Last visit · <Ago at={reminder.at} /></>
-                        : suggestion
-                          ? "A pattern in your edits"
-                          : elsewhere
-                            ? "A connection"
-                            : outcomes.length
-                              ? "Learning outcome"
-                              : "Purpose"}
+                  {note ? (
+                    "An editorial note"
+                  ) : concern ? (
+                    "Worth checking"
+                  ) : reminder ? (
+                    <>
+                      Last visit · <Ago at={reminder.at} />
+                    </>
+                  ) : suggestion ? (
+                    "A pattern in your edits"
+                  ) : dense ? (
+                    "Concept load"
+                  ) : elsewhere ? (
+                    "A connection"
+                  ) : outcomes.length ? (
+                    "Learning outcome"
+                  ) : (
+                    "Purpose"
+                  )}
                 </small>
                 <p>{thought}</p>
                 <div className="row">
@@ -694,6 +778,10 @@ export default function Companion({ editor, id, send, stop }: Props) {
                     >
                       Review convention →
                     </button>
+                  ) : dense ? (
+                    <>
+                      <button onClick={() => runTool("Concept load")}>Explore concept load →</button>
+                    </>
                   ) : elsewhere ? (
                     <button onClick={() => graph()}>Follow this term →</button>
                   ) : (
@@ -719,6 +807,7 @@ export default function Companion({ editor, id, send, stop }: Props) {
                       Discuss
                     </button>
                   )}
+                  {example && <button onClick={() => watch(example)}>Show me an example</button>}
                   <button
                     onClick={() =>
                       reminder
@@ -734,24 +823,29 @@ export default function Companion({ editor, id, send, stop }: Props) {
                   </button>
                 </div>
               </section>
+            ) : tip ? (
+              <section className="desk-thought">
+                <small>Try {tools[tip].name}</small>
+                <p>{tools[tip].question}</p>
+                <div className="row">
+                  <button onClick={() => runTool(tip)}>Open tool</button>
+                  <button onClick={() => watch(tip)}>Show me an example</button>
+                  <button onClick={() => skipTip(tip)}>Dismiss</button>
+                </div>
+              </section>
             ) : (
               <p>What would you like to work on here?</p>
             )}
             <div className="desk-starters">
-              <button onClick={() => prepare("Revise this passage for clarity. Preserve my voice and meaning.", scope)}>
-                Revise {ranges.Selection ? "selection" : scope.toLowerCase()}
-              </button>
-              <button onClick={() => graph()}>Explore connections</button>
-              <button
-                onClick={() =>
-                  prepare(
-                    "Read this manuscript as a critical reader. Suggest the three most valuable improvements and point to specific passages.",
-                    "Document",
-                  )
-                }
-              >
-                Review manuscript
-              </button>
+              {choicesHere.map((key) => (
+                <button key={key} data-starter={key} title={tools[key].name} onClick={() => runTool(key)}>
+                  {key === "revise"
+                    ? "Revise " + preferred.toLowerCase()
+                    : key === "review" || key === "draft" || key === "outline"
+                      ? tools[key].name
+                      : tools[key].question}
+                </button>
+              ))}
             </div>
             {lastThread?.thread && (
               <button
@@ -801,7 +895,9 @@ export default function Companion({ editor, id, send, stop }: Props) {
         {input.trim() && !thinking && unconfirmed && (
           <div className="desk-permission" role="status">
             <strong>Nothing sent.</strong> Confirm that you control {unconfirmed.model} in this tab before sending.
-            <button type="button" className="btn btn-small" onClick={reviewAccess}>Review model access</button>
+            <button type="button" className="btn btn-small" onClick={reviewAccess}>
+              Review model access
+            </button>
           </div>
         )}
         <div className="desk-compose">
@@ -866,21 +962,23 @@ export default function Companion({ editor, id, send, stop }: Props) {
         <small>
           {p
             ? "Refine the proposed wording"
-            : task
-              ? plan
-                ? "Prepare a coordinated revision plan locally"
-                : "Open locally · " + task
-              : intent === "combine"
-                ? "Choose passages locally"
-                : local
-                  ? "Search this document locally"
-                  : intent === "revise"
-                    ? "Preview replacement"
-                    : intent === "draft"
-                      ? "Preview insertion at cursor"
-                      : web
-                        ? "Ask with web research"
-                        : "Ask about the text"}{" "}
+            : match
+              ? "Open locally · " + tools[match].name
+              : task
+                ? plan
+                  ? "Prepare a coordinated revision plan locally"
+                  : "Open locally · " + task
+                : intent === "combine"
+                  ? "Choose passages locally"
+                  : local
+                    ? "Search this document locally"
+                    : intent === "revise"
+                      ? "Preview replacement"
+                      : intent === "draft"
+                        ? "Preview insertion at cursor"
+                        : web
+                          ? "Ask with web research"
+                          : "Ask about the text"}{" "}
           {input.trim() && !local && !unconfirmed && !thinking ? "· Press Enter or ↑ to send" : "· ⌘K"}
         </small>
         <details>

@@ -63,7 +63,9 @@ test("the writing desk traces terms locally, previews edits and keeps the classi
   await page.locator(".modal-body .atlas-map").getByRole("button", { name: "Teaching · Start with one row" }).click();
   await expect(main.locator("h3").filter({ hasText: "Start with one row" })).toBeInViewport();
   await aside.getByText("‹ Back to conversation").click();
-  await aside.getByText("Review manuscript").click();
+  await aside.getByText("Browse all tools").click();
+  await page.locator(".tool-categories").getByText("Improve").click();
+  await page.locator('[data-tool="review"]').click();
   await expect(page.getByLabel("Passage to include")).toHaveValue("Document");
   await field.press("Enter");
   await expect(aside).toContainText("One suggestion here.");
@@ -77,8 +79,9 @@ test("the writing desk traces terms locally, previews edits and keeps the classi
   await aside.getByText("Continue conversation").click();
   await expect(aside).toContainText("How could I address that?");
   await aside.getByText("New conversation").click();
-  await aside.getByRole("button", { name: "Find a task" }).click();
-  await page.getByText("Plan a private unit", { exact: true }).click();
+  await aside.getByRole("button", { name: "Browse all tools" }).click();
+  await page.locator(".tool-categories").getByText("Write").click();
+  await page.locator('[data-tool="private"]').click();
   await expect(page.getByPlaceholder("Private unit name")).toBeEnabled();
   await expect(field).toBeHidden();
   await aside.getByText("‹ Back to conversation").click();
@@ -126,13 +129,13 @@ test("new default follows local evidence and keeps help accessible on a smaller 
   await expect(page.locator(".evidence-inspect")).toContainText("A study of parallelism");
   await page.keyboard.press("Escape");
   await page.keyboard.press("ControlOrMeta+Shift+p");
-  const search = page.getByLabel("Search for a task");
+  const search = page.getByLabel("Search tools");
   await search.fill("reading order");
   await search.press("Enter");
   await expect(page.locator(".workshop")).toBeVisible();
   await expect(page.getByLabel("Trace tools")).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Find a task" }).click();
+  await page.getByRole("button", { name: "Browse all tools" }).click();
   await search.fill("activity");
   await search.press("Enter");
   await page.getByText("‹ Back", { exact: true }).click();

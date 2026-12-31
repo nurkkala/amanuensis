@@ -2,6 +2,7 @@ import { course, type Course, type Step } from "./course";
 import { demand } from "./teaching";
 import { edition, type Book, type Part } from "./production";
 import type { CourseChapter } from "../../shared/workshop";
+import { levelsAboveOutcomes, outcomesLevel } from "../../shared/curriculum";
 import { assessmentCoverage } from "./deskPaths";
 
 export function workload(model: Course) {
@@ -46,6 +47,22 @@ export function workload(model: Course) {
       load: waiting.size + row.depth + row.density,
     };
   });
+}
+
+// A lesson heading often contains only outcomes. Start with the busiest
+// teaching passage inside it, keeping the first one on a tie.
+export function initialLoad(rows: ReturnType<typeof workload>, id: string, heading?: number) {
+  const start = rows.findIndex(({ step }) => step.chapter.id === id && step.heading === heading);
+  if (start < 0) return { index: 0 };
+  const root = rows[start].step;
+  if (!root.kind || ![outcomesLevel(), ...levelsAboveOutcomes()].some((k) => k === root.kind)) return { index: start };
+  let index = start;
+  for (let i = start + 1; i < rows.length; i++) {
+    const { step, load } = rows[i];
+    if (step.chapter.id !== id || step.depth <= root.depth) break;
+    if (step.stage === "Teaching" && load > rows[index].load) index = i;
+  }
+  return { index, within: index !== start ? root.title : undefined };
 }
 
 export function faults(model: Course) {

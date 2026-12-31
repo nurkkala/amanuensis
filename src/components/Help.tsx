@@ -1,4 +1,4 @@
-import { lazy, Suspense, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import "../styles/help.css";
 
 const Manual = lazy(() => import("./Manual"));
@@ -10,6 +10,23 @@ export function showTours() {
 export function Help() {
   const menu = useRef<HTMLDivElement>(null);
   const [guide, setGuide] = useState<"guide" | "theory">();
+  const [section, setSection] = useState("");
+  useEffect(() => {
+    const show = (event: Event) => {
+      setSection((event as CustomEvent<string>).detail);
+      setGuide("guide");
+    };
+    const close = () => {
+      setGuide(undefined);
+      setSection("");
+    };
+    window.addEventListener("am-guide", show);
+    window.addEventListener("am-close-guide", close);
+    return () => {
+      window.removeEventListener("am-guide", show);
+      window.removeEventListener("am-close-guide", close);
+    };
+  }, []);
   return (
     <>
       <button
@@ -53,7 +70,14 @@ export function Help() {
       </div>
       {guide && (
         <Suspense fallback={null}>
-          <Manual initial={guide} close={() => setGuide(undefined)} />
+          <Manual
+            initial={guide}
+            section={section}
+            close={() => {
+              setGuide(undefined);
+              setSection("");
+            }}
+          />
         </Suspense>
       )}
     </>

@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import type { Studio } from "./Production";
 import { course } from "../lib/course";
 import { assessmentCoverage } from "../lib/deskPaths";
-import { workload, assessmentFit, trialText } from "../lib/curriculumReview";
+import { initialLoad, workload, assessmentFit, trialText } from "../lib/curriculumReview";
 
 function useCourse({ id, text, desk }: Studio) {
   return useMemo(
@@ -14,12 +14,8 @@ function useCourse({ id, text, desk }: Studio) {
 export function Heatmap(s: Studio) {
   const model = useCourse(s);
   const rows = useMemo(() => workload(model), [model]);
-  const [at, choose] = useState(() =>
-    Math.max(
-      0,
-      rows.findIndex((r) => r.step.chapter.id === s.id && r.step.heading === s.heading),
-    ),
-  );
+  const [initial] = useState(() => initialLoad(rows, s.id, s.heading));
+  const [at, choose] = useState(initial.index);
   const row = rows[at];
   if (!row) return <p>Add headings and define terms to see the reading sequence.</p>;
   const peak = Math.max(1, ...rows.map((r) => r.load));
@@ -29,6 +25,9 @@ export function Heatmap(s: Studio) {
         Read left to right in course order. Darker tiles mark more terms awaiting practice, denser introductions or
         deeper prerequisites. These are estimates of demand, not measurements of learners.
       </p>
+      {initial.within && at === initial.index && (
+        <p>Selected the highest estimated load for a teaching passage in “{initial.within}”.</p>
+      )}
       <div className="load-map" aria-label="Concept load by section">
         {rows.map((r, i) => {
           const label = i + 1 + " · " + r.step.section + " · " + r.load + " load · " + r.pending.length + " waiting";

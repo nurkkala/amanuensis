@@ -1,13 +1,45 @@
+import { available, ids, tools, tourFor } from "../lib/capabilities";
+import type { TourRequest } from "../lib/discovery";
+import { runTool } from "../components/DeskCommands";
+import { app } from "../lib/app";
 import { useEffectEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "../components/common";
 import { groups, readingTime, tours, type Tour } from "./catalog";
 import { perform, progress, remember, spotlight } from "./playback";
 import "./tours.css";
 
-export default function Tours({ close }: { close: () => void }) {
+export default function Tours({
+  close,
+  request,
+  canTry,
+}: {
+  close: () => void;
+  request: TourRequest;
+  canTry: boolean;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [selected, select] = useState<{ tour: Tour; start: number }>();
-  const [group, setGroup] = useState<Tour["group"]>("Start here");
+  const direct = tours.find((t) => t.id === request.id);
+  const [selected, select] = useState<{ tour: Tour; start: number } | undefined>(
+    direct ? { tour: direct, start: 0 } : undefined,
+  );
+  const tool =
+    selected &&
+    (selected.tour === direct && request.source ? request.source : ids.find((id) => tourFor(id) === selected.tour.id));
+  const returning = request.returnToTool && selected?.tour === direct;
+  const tryTool =
+    tool &&
+    canTry &&
+    available(tool, app.get().meta.mode === "curriculum") &&
+    (returning || !document.querySelector(".modal"))
+      ? () => {
+          close();
+          if (!returning) {
+            window.dispatchEvent(new Event("am-close-guide"));
+            runTool(tool);
+          }
+        }
+      : undefined;
+  const [group, setGroup] = useState<Tour["group"]>(direct?.group ?? "Start here");
   const [search, filter] = useState("");
   const [saved, persist] = useState(true);
   const [speed, setSpeed] = useState(1);
@@ -73,7 +105,15 @@ export default function Tours({ close }: { close: () => void }) {
       </div>
       {!saved && <small role="status">This browser couldn’t save your progress.</small>}
       {selected ? (
-        <Player {...selected} speed={speed} setSpeed={setSpeed} list={list} persist={persist} />
+        <Player
+          {...selected}
+          tryTool={tryTool}
+          tryLabel={returning && tool ? "Return to " + tools[tool].name : "Try this on my document"}
+          speed={speed}
+          setSpeed={setSpeed}
+          list={list}
+          persist={persist}
+        />
       ) : (
         <div className="tour-menu">
           <p>
@@ -139,6 +179,8 @@ export default function Tours({ close }: { close: () => void }) {
 }
 
 type PlayerProps = {
+  tryTool?: () => void;
+  tryLabel: string;
   tour: Tour;
   start: number;
   speed: number;
@@ -146,7 +188,7 @@ type PlayerProps = {
   list: () => void;
   persist: (ok: boolean) => void;
 };
-function Player({ tour, start, list, speed, setSpeed, persist }: PlayerProps) {
+function Player({ tour, start, list, speed, setSpeed, persist, tryTool, tryLabel }: PlayerProps) {
   const [index, change] = useState(start);
   const [paused, pause] = useState(true);
   const [ready, show] = useState(false);
@@ -299,7 +341,12 @@ function Player({ tour, start, list, speed, setSpeed, persist }: PlayerProps) {
               >
                 Replay
               </button>
-              <button className="btn btn-primary" onClick={list}>
+              {tryTool && (
+                <button className="btn btn-primary" onClick={tryTool}>
+                  {tryLabel}
+                </button>
+              )}
+              <button className="btn" onClick={list}>
                 Choose another tour
               </button>
             </>

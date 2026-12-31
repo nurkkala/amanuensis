@@ -2,7 +2,7 @@ import { test, expect } from "vitest";
 import { course } from "./course";
 import { chapterFromMarkdown, extract, linkFor } from "./coverage";
 import { moveLesson, partition } from "./production";
-import { assessmentFit, workload, sequence, trialText, faults } from "./curriculumReview";
+import { assessmentFit, initialLoad, workload, sequence, trialText, faults } from "./curriculumReview";
 import { localTask } from "./deskIntent";
 
 const markdown = `# Intro {.unit}
@@ -91,4 +91,17 @@ test("reasoning and navigation", () => {
   expect(assessmentFit("Defend a primary key", "Name a primary key.").prompts.join(" ")).toContain("less reasoning");
   expect(localTask("show the cognitive load heatmap")).toBe("Concept load");
   expect(localTask("simulate this lab")).toBe("Try a lab");
+});
+
+test("concept load starts inside the selected lesson and preserves a specific topic", () => {
+  const rows = workload(course([doc]));
+  const heading = (title: string) => rows.find((row) => row.step.title === title)!.step.heading;
+  rows.forEach((row) => {
+    row.load = ({ Rows: 4, Secret: 1, Try: 10, Join: 20 } as Record<string, number>)[row.step.title] ?? 0;
+  });
+  const lesson = initialLoad(rows, "demo", heading("Identify"));
+  expect(lesson.within).toBe("Identify");
+  expect(rows[lesson.index].step.title).toBe("Rows");
+  expect(rows[initialLoad(rows, "demo", heading("Secret")).index].step.title).toBe("Secret");
+  expect(initialLoad(rows, "missing", 1)).toEqual({ index: 0 });
 });

@@ -1,3 +1,4 @@
+import type { TourRequest } from "./lib/discovery";
 import { Help } from "./components/Help";
 import {access} from "./lib/privacy";
 import {identity,localCandidate} from "../shared/privacy";
@@ -42,17 +43,19 @@ export function App() {
   const markdown = useStore(raw, (s) => s.text !== null) && !!docId;
   const tab = useStore(app, (s) => s.tab);
   const writing = !preview && !markdown;
-  const [training, openTours] = useState(false);
+  const [training, openTours] = useState<TourRequest>();
   useEffect(()=>{
-    const show=()=>openTours(true);
+    const show=(e:Event)=>openTours((e as CustomEvent<TourRequest>).detail??{});
     window.addEventListener("am-tours",show);
     return ()=>window.removeEventListener("am-tours",show);
   },[]);
   const [panel, setPanel] = useState(true);
   useEffect(()=>{
     const ask=()=>{setPanel(true); app.set({focus:false,tab:"write"}); requestAnimationFrame(()=>document.getElementById("workspace-ask")?.focus());};
+    const reveal=()=>setPanel(true);
+    window.addEventListener("am-desk-tool",reveal);
     window.addEventListener("am-ask",ask);
-    return ()=>window.removeEventListener("am-ask",ask);
+    return ()=>{window.removeEventListener("am-ask",ask);window.removeEventListener("am-desk-tool",reveal)};
   },[]);
   const proposalId = useStore(app,s=>s.proposal?.id);
   useEffect(()=>{
@@ -202,7 +205,8 @@ export function App() {
       {studioOpen && <Suspense fallback={null}><StudioHost /></Suspense>}
       <DialogHost />
       <Toast />
-      {training && !trainingFrame && <Suspense fallback={null}><Tours close={()=>openTours(false)} /></Suspense>}
+      {training && !trainingFrame && <Suspense fallback={null}><Tours request={training} close={()=>openTours(undefined)}
+        canTry={!!docId && deskMode && writing && !proposalId} /></Suspense>}
     </div>
   );
 }

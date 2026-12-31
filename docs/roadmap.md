@@ -131,6 +131,16 @@ These are available on the writing desk. Enter the phrases in quotes in **Ask Am
 
 Start with [the five course checks](user-guide.md#test-a-lesson-before-teaching-it) on a copy of Relational Database Design. A useful next evaluation is to compare the findings with what actual learners do in the lab.
 
+## Passage-based discovery
+
+- [x] Offer one observation and a short set of actions chosen from the passage, with a local check for dense introductions and pending practice.
+- [x] Make the complete directory browsable by question, category and writing mode.
+- [x] Route common questions locally and show the interpretation before submission.
+- [x] Explain analyses in place and collapse familiar introductions.
+- [x] Link tools, self-paced tours and the illustrated manual in both directions, with an optional return to live work.
+- [x] Offer occasional browser-local tips with dismissal and an off switch.
+- [x] Check the shared catalog for searchable questions, guide headings and playable demonstrations.
+
 ## Guided tour coverage
 
 The [guide](user-guide.md#help-and-guided-tours) describes manual steps and optional autoplay. Each new workflow needs a scene that explains the author's problem before the first action, a preview of each next action and a result the author can interpret. Extend an existing tour when that explains the feature better than another menu entry. Track outstanding topics here.
@@ -141,6 +151,7 @@ The [guide](user-guide.md#help-and-guided-tours) describes manual steps and opti
 | Writing and revision | Follow a concept to its definition, Review a teaching convention, Coordinate edits across sections, Compare conflicting statements, Replay a passage across drafts | 3, 4, 11, 13 |
 | Curriculum | Trace a learning outcome, Try a different lesson order, Spot a jump in concept load, Try a lab as a beginner, Check assessment quality, Investigate a course warning | 5–9 |
 | Advanced | Recalculate the course timetable, Follow a changed number through the text, Convene an editorial roundtable | 10, 12, 14 |
+| Quick tours | 30 demonstrations, including combining passages, private planning, assessment coverage, evidence, revisions across drafts and export | [Tool catalog](../src/lib/capabilities.ts) |
 
 The first course begins with an empty library. Later examples use a practice copy of the database course. The following topics remain in the training backlog.
 

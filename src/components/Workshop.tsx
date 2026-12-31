@@ -1,3 +1,4 @@
+import { ToolIntro } from "./ToolIntro";
 import { deskMode } from "../lib/deskMode";
 import { FocusGraph, type Connection } from "./FocusGraph";
 import { useEffect, useMemo, useState } from "react";
@@ -146,6 +147,7 @@ export default function TracePanel({
       {error && <p role="alert">{error}</p>}
       {busy && <small role="status">Working…</small>}
       <fieldset key={tab} disabled={busy}>
+        <ToolIntro id={tab}/>
         {props ? Body ? <Body {...props} /> : <Production key={tab} tool={tab as Tool} {...props} /> : !error && "Opening…"}
       </fieldset>
     </div>

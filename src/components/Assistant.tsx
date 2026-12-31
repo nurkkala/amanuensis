@@ -1,3 +1,4 @@
+import { ToolIntro } from "./ToolIntro";
 import { loadUsage, usageStore } from "../lib/usage";
 import { ResearchTab } from "./ResearchTab";
 import { capital, counted, everyOne, tally } from "../../shared/counts";
@@ -88,6 +89,7 @@ export function Assistant({hidden=false}:{hidden?:boolean}) {
             </> : title}
           </header>
           <Suspense fallback={<Spinner/>}>
+            {(tab==="scenes"||tab==="checks"||tab==="research"||tab==="sources"||tab==="margin"||tab==="outline") && <ToolIntro id={tab}/>}
             {tab==="scenes" ? <Backstage/> : <div className="tab-body">
               {tab==="margin" && <Margin annos={annos}/>}
               {tab==="outline" && <OutlineTab/>}

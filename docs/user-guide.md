@@ -8,7 +8,7 @@ The editor and document store run on your machine. **Claude and Codex send promp
 
 **[Watch a guided tour](#help-and-guided-tours)** · **[Start with the writing desk](#the-writing-desk)** · [Test a lesson](#test-a-lesson-before-teaching-it) · [New tools](roadmap.md#fourteen-writing-desk-additions) · [Inspect model activity](#activity) · [Theory of Operation](thop/README.md)
 
-The writing desk opens by default. **Classic** in the toolbar opens the older interface for the same manuscript. Instructions that mention the Write, Explore, Review or Publish sidebar tabs, Trace, or Evidence map describe Classic. In the writing desk, use **Find a task** (⌘⇧P) to reach individual tools by name.
+The writing desk opens by default. **Classic** in the toolbar opens the older interface for the same manuscript. Instructions that mention the Write, Explore, Review or Publish sidebar tabs, Trace, or Evidence map describe Classic. In the writing desk, use **Browse all tools** (⌘⇧P) to reach individual tools by name.
 
 **Contents**
 
@@ -57,9 +57,13 @@ By default every AI job runs on the `claude` command-line tool, using your Claud
 
 Open **Help** in the top bar. **User guide** and **Theory of Operation** open as illustrated HTML inside the app. Use the section list to jump within a book. On narrow screens use the section picker. Choose the other book in the header to switch. Both books and their illustrations work offline. Links to GitHub, source files and other websites need a connection.
 
-Choose **Help → Guided tours**. With an empty library, **Take a guided tour** opens the same menu. You can also search for “guided tours” in **Find a task**.
+Choose **Help → Guided tours**. With an empty library, **Take a guided tour** opens the same menu. You can also search for “guided tours” in **Browse all tools**.
 
-Start with **Build your first course**. It opens an empty practice library and builds *Light and Shadow*, a five-minute experiment with a lamp and a paper star. The other tours use a temporary copy of *Relational Database Design*. Choose **Start here**, **Writing and revision**, **Curriculum** or **Advanced**, or search all four groups by topic.
+Start with **Build your first course**. It opens an empty practice library and builds *Light and Shadow*, a five-minute experiment with a lamp and a paper star. The other tours use a temporary copy of *Relational Database Design*. Choose **Start here**, **Writing and revision**, **Curriculum**, **Advanced** or **Quick tours**. Search reaches every group.
+
+**Quick tours** demonstrate one question at a time. Each begins with a situation, shows where the tool lives and highlights the control to use. To see a demonstration while reading this guide in the app, expand **Watch a demonstration** under a heading. You can also choose **Watch** beside a question in **Browse all tools**.
+
+After **Finish**, choose **Try this on my document** to open the corresponding tool for your own writing. This choice appears when a compatible manuscript is open in Write on the writing desk. A tour opened from an existing tool can return you there. Drafting and revision shortcuts prepare an editable request. You still choose whether to send it.
 
 To try the first tour’s steps in your own library, choose **New document**, enter a title and choose **Curriculum → Course**. Leave the description blank and select **Create**. In Write, type `/unit` on a blank line, choose **Unit heading** and enter the title. Press Enter and repeat with `/lesson` and **Lesson heading**. The desk adds the numbers. Below the lesson, write “Learning outcomes” followed by a bulleted list. Add an activity that lets students demonstrate the outcome.
 
@@ -85,6 +89,26 @@ A tour can show a simulated reply, an earlier draft, or a deliberate mistake. It
 Progress belongs to this browser at this app address. Anyone sharing the same browser profile sees the same progress. **Resume** returns to an unfinished step. **Restart** begins again. Completing the last step marks a tour **Seen**, and you can replay it. **Updated** means the tour has changed since you watched it. Clearing site data removes that record.
 
 ## The writing desk
+
+### Start with the passage
+
+Put the cursor in a lesson in *Relational Database Design*. Look for **Am I introducing too much at once?** in the right panel. Choose it to open **Concept load**. From a lesson heading, the heatmap starts at the teaching passage with the highest estimated load in that lesson. From a topic it stays on the topic. Select a dark tile, check the new terms, and decide whether one of them deserves a worked example. If the desk has already flagged a cluster of new terms, choose **Explore concept load** in that observation.
+
+Move to a lab. The same space now offers **Can a beginner start this lab?** Move to an assessment to check whether it measures the intended outcome. Select a few words to work on just that selection. A blank page offers drafting and outlining.
+
+The desk shows at most one observation and two or three starting points. **Dismiss** clears the observation. If the desk is quiet, it may occasionally offer a tool you haven’t used. Choose **Show me an example** to watch it on a practice copy. Turn off **Occasional tool tips** at the bottom of **Browse all tools** to stop these suggestions. Passage observations remain available.
+
+### Browse all tools
+
+Use ⌘⇧P or the link beside Amanuensis. Choose **Write** for drafting and combining passages, **Improve** for reviews, **Understand** for connections, **Verify** for evidence, **Organize** for structure or **Publish** for the final copy. Courses also offer **Teach** for pacing and practice, and **Assess** for learning outcome alignment. Search works across categories.
+
+![The Teach category offers five questions, with links to demonstrations and the guide.](images/browse-teach.png)
+
+Each question has a tool name and an access label. **Local** opens an analysis on your system. **Model on request** means some actions can use your configured model. **External approval** flags tools that can include external research. Opening a tool never grants permission to send text. Use **Guide** for the relevant section of this book. Inside an analysis, expand the question for an explanation, **Show me how** and **User guide**. After three visits the explanation starts collapsed.
+
+You can also type “Is this lesson too dense?” or “Where might a student get overwhelmed?” in the assistant. When the label reads **Open locally · Concept load**, Enter opens the heatmap. Check the label before sending other wording. If you want a discussion, try “Please explain how to spread these terms over two lessons.”
+
+### Ask for a change
 
 **Revise paragraph** prepares a request. Review the wording and passage before pressing Enter or clicking the up arrow. If you see **Nothing sent**, choose **Review model access**. Confirm **I control this model** only if you know the named server runs offline under your control. Choose **Done**. Your request and passage are still there. Press Enter to send when ready. Reloading clears the confirmation. Local searches and graphs work without it.
 
@@ -116,7 +140,7 @@ Two similar accepted choices can surface a suggested teaching convention. **Revi
 
 The desk can point out a prerequisite defined later or a term given different definitions. These observations come from the manuscript itself. Follow the link to compare the wording. **Dismiss** remembers your choice for that observation.
 
-**What’s included?** explains what the model receives. Questions can include relevant library excerpts and up to three previous exchanges in the current conversation. Rewrites and drafts include nearby text and can include the latest reply. Document descriptions and outlines also travel with model requests. The web research checkbox applies to one question. Keep proprietary outcomes outside the manuscript in **Find a task → Plan a private unit**. See [private planning](#private-curriculum-planning-and-cloud-approval).
+**What’s included?** explains what the model receives. Questions can include relevant library excerpts and up to three previous exchanges in the current conversation. Rewrites and drafts include nearby text and can include the latest reply. Document descriptions and outlines also travel with model requests. The web research checkbox applies to one question. Keep proprietary outcomes outside the manuscript in **Browse all tools → Write → Plan a private unit**. See [private planning](#private-curriculum-planning-and-cloud-approval).
 
 **Learning outcomes** at the foot of Contents opens the current lesson. Choose an outcome to see the passages that support it. The arrows from **Teaching** and **Practice** lead to the outcome. The arrows from the outcome lead to **Form** and **Sum** assessments. Numbers count confirmed links. A gap means there is no current confirmed link for that stage. The material may already exist.
 
@@ -132,7 +156,7 @@ Try these local requests beside your manuscript. Each graph uses the open text a
 
 To open a specialist tool directly, type “Open teaching materials”, “Open coordinated revisions”, “Open editorial memory”, “Open preflight” or “Open export”. Opening a tool leaves your manuscript unchanged.
 
-**Find a task** is the magnifying glass beside Amanuensis. Search by words like “sources”, “changes”, “materials”, “project” or “preflight”. The pulse button beside it opens **Behind the scenes** (⌘⌥B). Open it while a model is working to follow the response. Return to the conversation with **Back** or the same shortcut.
+Choose **Browse all tools** beside Amanuensis. Search by words like “sources”, “changes”, “materials”, “project” or “preflight”. The pulse button beside it opens **Behind the scenes** (⌘⌥B). Open it while a model is working to follow the response. Return to the conversation with **Back** or the same shortcut.
 
 **To change the width of a column**, drag the line between it and the editor. Double-click the line to go back to the usual width. The widths are remembered in this browser.
 
@@ -172,7 +196,11 @@ Choose **New sample course** at the bottom of the document sidebar. Amanuensis o
 
 ### Test a lesson before teaching it
 
-Open the sample and type any of these requests in **Ask Amanuensis**. Opening a tool runs locally. The first four steps work without a model.
+In the sample course, open **Two artists, one name**. Choose **Am I introducing too much at once?** The selected tile takes you to **Put candidate keys on trial**. The text introduces *candidate key* and *primary key*. A third idea, *grain*, is still waiting for practice. Try asking students to state what one row represents before they test possible keys.
+
+![Concept load for the first lesson selects the topic on candidate keys and lists the three terms awaiting practice.](images/lesson-load.png)
+
+You can also type any of these requests in **Ask Amanuensis**. Opening a tool runs locally. The first four steps work without a model.
 
 1. Ask for **concept load**. Select a dark tile to see the terms students have encountered and which ones still await practice. Look for a short exercise that could clear several of them. A higher score is a reason to read the passage again.
 2. Open the **curriculum debugger**. Follow circular prerequisites through the named passages. Check for unused definitions, assessments scheduled before practice, and outcomes with teaching but no confirmed assessment. Check existing links before adding content.
@@ -1259,7 +1287,7 @@ Settings are saved in `data/settings.json`, readable only by you. Keys are maske
 | ⌘⌥P | Preview, and back to writing |
 | ⌘\\ | Show or hide documents |
 | ⌘⌥B | Behind the scenes, and back to the previous view |
-| ⌘⇧P | Find a task in the writing desk |
+| ⌘⇧P | Browse all tools in the writing desk |
 | ⌘, | Settings |
 
 On Windows and Linux, use Ctrl in place of ⌘.

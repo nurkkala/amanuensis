@@ -1,3 +1,5 @@
+import { ids, tools } from "../lib/capabilities";
+import { watch } from "../lib/discovery";
 import { useLayoutEffect, useRef, useState } from "react";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
@@ -30,6 +32,21 @@ function render(text: string, folder: string) {
         .toLowerCase()
         .replace(/[^\p{L}\p{N} _-]/gu, "")
         .replaceAll(" ", "-");
+    const demos = folder ? [] : ids.filter((k) => "manual-" + tools[k].guide === heading.id);
+    if (demos.length) {
+      const details = document.createElement("details");
+      details.className = "manual-tours";
+      const summary = document.createElement("summary");
+      summary.textContent = "Watch a demonstration";
+      details.append(summary);
+      for (const k of demos) {
+        const button = document.createElement("button");
+        button.dataset.watch = k;
+        button.textContent = tools[k].question;
+        details.append(button);
+      }
+      heading.after(details);
+    }
     if (heading.tagName === "H2") sections.push({ title, id: heading.id });
   }
   for (const a of fragment.querySelectorAll("a")) {
@@ -54,7 +71,7 @@ function render(text: string, folder: string) {
   return { html: content.innerHTML, sections };
 }
 const books = { guide: render(guide, ""), theory: render(theory, "thop/") };
-export default function Manual({ initial, close }: { initial: Book; close: () => void }) {
+export default function Manual({ initial, close, section }: { initial: Book; section: string; close: () => void }) {
   const [book, open] = useState(initial);
   const other = book === "guide" ? "theory" : "guide";
   const { html, sections } = books[book];
@@ -69,7 +86,8 @@ export default function Manual({ initial, close }: { initial: Book; close: () =>
   useLayoutEffect(() => {
     article.current!.scrollTop = 0;
     highlight("");
-  }, [book]);
+    if (book === "guide" && section) jump("manual-" + section);
+  }, [book, section]);
   function jump(id: string) {
     if (id) document.getElementById(id)?.scrollIntoView({ block: "start" });
     else article.current!.scrollTop = 0;
@@ -120,6 +138,9 @@ export default function Manual({ initial, close }: { initial: Book; close: () =>
           );
         }}
         onClick={(e) => {
+          const id = (e.target as HTMLElement).closest<HTMLElement>("[data-watch]")?.dataset.watch;
+          const key = ids.find((k) => k === id);
+          if (key) return watch(key);
           const href = (e.target as Element).closest("a")?.getAttribute("href");
           if (!href?.startsWith("#")) return;
           e.preventDefault();
