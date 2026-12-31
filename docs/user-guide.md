@@ -76,7 +76,9 @@ To try the first tour’s steps in your own library, choose **New document**, en
 
 Every tour opens with a short scenario and waits for you. **Up next** tells you what the desk will do. Choose **Next** to watch it perform that action. The gold frame identifies what to look at and the caption explains why it matters. Use **Back** to revisit a step. Select **Finish** after the last step.
 
-For hands-free playback, choose **Autoplay**. You can change the speed or **Pause** to return to manual steps. Switching tabs pauses autoplay. **All tours** returns to the menu. Close with **×** or Escape.
+Choose **End tour** in the upper right or press **Escape** at any time to return to your desk. You can resume from the last step you saw. **All tours** takes you back to the tour menu.
+
+For hands-free playback, choose **Autoplay**. You can change the speed or **Pause** to return to manual steps. Switching tabs pauses autoplay.
 
 A tour can show a simulated reply, an earlier draft, or a deliberate mistake. It cannot grant real model access. The tour discards the practice desk when you leave. Your real desk stays open underneath.
 

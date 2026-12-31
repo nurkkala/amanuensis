@@ -46,8 +46,12 @@ dialog.tours::backdrop {
   font-size: 12px;
   color: var(--ink-2);
 }
-.tour-head .icon-btn {
+.tour-head button {
   flex-shrink: 0;
+}
+.tour-head strong {
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 .tour-menu {
   padding: 0 21px 16px;

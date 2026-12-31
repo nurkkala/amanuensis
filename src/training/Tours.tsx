@@ -61,9 +61,15 @@ export default function Tours({ close }: { close: () => void }) {
             {seen} of {tours.length} seen
           </span>
         )}
-        <button className="icon-btn" aria-label="Close tours" onClick={close}>
-          <Icon name="x" />
-        </button>
+        {selected ? (
+          <button className="btn btn-small" title="Return to your desk (Esc)" onClick={close}>
+            <Icon name="x" size={14} /> End tour
+          </button>
+        ) : (
+          <button className="icon-btn" aria-label="Close tours" onClick={close}>
+            <Icon name="x" />
+          </button>
+        )}
       </div>
       {!saved && <small role="status">This browser couldn’t save your progress.</small>}
       {selected ? (

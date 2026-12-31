@@ -174,7 +174,7 @@ The tour player creates a second instance of the application in an embedded brow
 | Open a document | Create a temporary manuscript or load bundled Markdown | Load the selected file from the local server |
 | Read or write browser preferences | Use a temporary store in the frame | Use the browser’s persistent store |
 | Request a rewrite | Return scripted text and a sample exchange | Check permissions before contacting a provider |
-| Leave a tour | Discard the frame | Keep the current document and record tour progress locally |
+| Choose End tour or press Escape | Stop playback, cancel pending actions and discard the frame | Return to the current document and retain the last displayed step without marking an unfinished tour as seen |
 
 The frame installs its own storage and request handlers before the editor starts. Unrecognized requests through the frame’s fetch handler fail locally. The live activity streams stay disconnected. The frame shares the application’s origin, so engineers must also check new network and storage mechanisms when adding features. The browser tests watch for requests from the frame to the application API.
 

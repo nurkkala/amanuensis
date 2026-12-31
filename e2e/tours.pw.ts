@@ -141,10 +141,40 @@ test("splash invitation, automatic pacing, pause, resume after reload, back, res
   await button("‹ All tours").click();
   await button("Restart").click();
   await expect(dialog.locator("h3")).toHaveText(tours[0].steps[0].title);
-  await button("Close tours").click();
+  await expect(button("End tour")).toBeInViewport();
+  await button("End tour").click();
+  await expect(dialog).toHaveCount(0);
   await page.evaluate(() => localStorage.setItem("am-tour:first", JSON.stringify({ version: 0, seen: true, step: 0 })));
   await invite.click();
   await expect(item).toContainText("Updated");
+});
+
+test("ending a running tour restores the desk and keeps the last displayed step", async ({ page }) => {
+  await page.goto("/");
+  const draft = page.getByLabel("Ask Amanuensis", { exact: true });
+  await draft.fill("Keep this unsent question");
+  const open = async () => {
+    await page.getByRole("button", { name: "Help", exact: true }).click();
+    await page.getByRole("button", { name: "Guided tours", exact: true }).click();
+  };
+  await open();
+  const first = page.locator(".tour-menu li").first();
+  await first.getByRole("button").first().click();
+  const player = page.locator("dialog.tours");
+  const next = player.getByRole("button", { name: "Next", exact: true });
+  await next.click();
+  await expect(next).toBeEnabled();
+  await player.getByRole("button", { name: "Autoplay" }).click();
+  await player.getByRole("button", { name: "End tour" }).click();
+  await expect(player).toHaveCount(0);
+  await expect(draft).toHaveValue("Keep this unsent question");
+  await open();
+  await expect(first).toContainText("Resume");
+  await first.getByRole("button").first().click();
+  await expect(player.locator("h3")).toHaveText(tours[0].steps[1].title);
+  await page.keyboard.press("Escape");
+  await expect(player).toHaveCount(0);
+  await expect(draft).toHaveValue("Keep this unsent question");
 });
 
 test("the course shown in training can be written and reopened outside the player", async ({ page, request }) => {
