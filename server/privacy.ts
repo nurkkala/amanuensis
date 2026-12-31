@@ -83,7 +83,7 @@ export async function approve(destination: string, content: string, web: boolean
 export async function authorizeModel(b: BackendConfig, content: string, web: boolean, signal?: AbortSignal) {
   if (b.kind === "demo") return;
   if (localCandidate(b)) {
-    if (scope.getStore()?.trust !== identity(b)) throw Error("Confirm control of this model in the top bar before use.");
+    if (scope.getStore()?.trust !== identity(b)) throw Error("Nothing sent. Confirm control of this model under Local only in the top bar, then try again.");
     return;
   }
   const name = b.kind === "claude-cli" ? "Claude CLI" : b.kind === "codex-cli" ? "Codex CLI" : b.baseUrl;

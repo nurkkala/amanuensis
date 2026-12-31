@@ -1,4 +1,4 @@
-import { access } from "../lib/privacy";
+import { access, reviewAccess } from "../lib/privacy";
 import { localCandidate, identity } from "../../shared/privacy";
 import { backendIdFor } from "../../shared/schemas";
 import type { Role } from "../../shared/schemas";
@@ -53,7 +53,7 @@ export function ModelPicker({
           {local
             ? identity(config) === trust
               ? "Trusted local"
-              : "Confirm in Local only"
+              : <>Confirmation required <button type="button" className="btn btn-small" onClick={reviewAccess}>Review model access</button></>
             : ask
               ? "⚠ External · approval required"
               : "External · blocked"}

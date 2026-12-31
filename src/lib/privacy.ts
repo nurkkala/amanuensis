@@ -1,3 +1,5 @@
+import { identity, localCandidate } from "../../shared/privacy";
+import { backendIdFor, type Settings, type Role } from "../../shared/schemas";
 import { createStore } from "./store";
 export const access = createStore({
   ask: false,
@@ -20,4 +22,14 @@ export async function guardedRequest(url: string, options: RequestInit) {
   } finally {
     access.set((s) => ({ active: s.active - 1 }));
   }
+}
+
+export function needsConfirmation(settings: Settings | null, role: Role, override: string | undefined, trust: string) {
+  if (!settings) return;
+  const backend = settings.backends.find((b) => b.id === (override || backendIdFor(settings.roles, role)));
+  return backend && localCandidate(backend) && identity(backend) !== trust ? backend : undefined;
+}
+
+export function reviewAccess() {
+  window.dispatchEvent(new Event("am-model-access"));
 }

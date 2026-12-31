@@ -38,6 +38,11 @@ export function Privacy() {
     };
   }, []);
   useEffect(() => {
+    const review = () => set(true);
+    window.addEventListener("am-model-access", review);
+    return () => window.removeEventListener("am-model-access", review);
+  }, []);
+  useEffect(() => {
     if (open) control.current?.showModal();
   }, [open]);
   useEffect(() => {

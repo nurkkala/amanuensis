@@ -19,6 +19,7 @@ import { conflicts, conventions } from "../lib/continuity";
 import { coordinated, editorialRequest, localTask, findTerm, namedScope } from "../lib/deskIntent";
 import { jumpToSection, outcomesOf, sections } from "../lib/outline";
 import { currentMarkdown, sync } from "../lib/saving";
+import { access, needsConfirmation, reviewAccess } from "../lib/privacy";
 import { traceStore } from "../lib/trace";
 import { hash, uid, useStore } from "../lib/store";
 import { manuscript, contextAt, combineRanges, type Target } from "../lib/workspace";
@@ -366,6 +367,8 @@ export default function Companion({ editor, id, send, stop }: Props) {
     show({ kind: "graph", term });
   }
   const intent = following ? "revise" : request.kind === "overview" && !curriculum ? "ask" : request.kind;
+  const trust = useStore(access, (s) => s.trust);
+  const settings = useStore(app, (s) => s.settings);
   const local = !!task || ["graph", "overview", "evidence", "combine"].includes(intent);
   const validReply =
     latest?.role === "assistant" && !latest.streaming && !latest.error && !!latest.content && !latest.applied;
@@ -406,6 +409,7 @@ export default function Companion({ editor, id, send, stop }: Props) {
   }
   function merge(items: Target[]) {
     if (view.kind !== "combine" || sync.id !== id || editor.state.doc !== doc || thinking) return;
+    if (needsConfirmation(settings, "writer", undefined, trust)) return reviewAccess();
     const selected = combineRanges(items);
     if (!selected.length) return;
     if (selected.map((b) => selectionMarkdown(editor, b.from, b.to)).join("\n\n").length > 120000)
@@ -422,9 +426,11 @@ export default function Companion({ editor, id, send, stop }: Props) {
       { replace: true, blocks: selected, onApplied: applied(view.ask, label) },
     );
   }
+  const unconfirmed = (p || !local) && needsConfirmation(settings, "writer", p?.backend, trust);
   function submit() {
     const text = input.trim();
     if (!text || thinking || sync.id !== id) return;
+    if (unconfirmed) return reviewAccess();
     if (p) {
       if (p.status === "done") {
         p.refine?.(text);
@@ -792,6 +798,12 @@ export default function Companion({ editor, id, send, stop }: Props) {
           </small>
         )}
         {!p && !local && <ChatSourceChip />}
+        {input.trim() && !thinking && unconfirmed && (
+          <div className="desk-permission" role="status">
+            <strong>Nothing sent.</strong> Confirm that you control {unconfirmed.model} in this tab before sending.
+            <button type="button" className="btn btn-small" onClick={reviewAccess}>Review model access</button>
+          </div>
+        )}
         <div className="desk-compose">
           <textarea
             id="workspace-ask"
@@ -869,7 +881,7 @@ export default function Companion({ editor, id, send, stop }: Props) {
                       : web
                         ? "Ask with web research"
                         : "Ask about the text"}{" "}
-          · ⌘K
+          {input.trim() && !local && !unconfirmed && !thinking ? "· Press Enter or ↑ to send" : "· ⌘K"}
         </small>
         <details>
           <summary>What’s included?</summary>

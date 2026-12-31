@@ -55,3 +55,49 @@ test("returning to a document remembers the last passage locally", async ({ requ
   await page.getByRole("button", { name: /Return to passage/ }).click();
   await expect(page.locator(".companion h2").first()).toContainText("Second");
 });
+
+test("Revise paragraph explains missing local access and keeps the draft until an explicit send", async ({
+  page,
+  request,
+}) => {
+  const { id } = await (await request.post("/api/docs", { data: { title: "Local writer", mode: "technical" } })).json();
+  await request.put("/api/docs/" + id, { data: { markdown: "# Keys\n\nA longer explanation." } });
+  await page.route("**/api/settings", async (route) => {
+    const settings = await (await route.fetch()).json();
+    settings.roles.writer = "local";
+    await route.fulfill({ json: settings });
+  });
+  const calls: string[] = [];
+  await page.route("**/api/transform", (route) => {
+    calls.push(route.request().postDataJSON().selection);
+    return route.fulfill({
+      contentType: "text/event-stream",
+      body: 'data: {"type":"text","text":"Shorter."}\n\ndata: {"type":"done"}\n\n',
+    });
+  });
+  await page.goto("/?doc=" + id);
+  await page.locator(".ProseMirror").first().getByText("A longer explanation.").click();
+  await page.getByRole("button", { name: "Revise paragraph" }).click();
+  const notice = page.locator(".desk-permission");
+  await expect(notice).toContainText("Nothing sent.");
+  await expect(notice).toContainText("controlled");
+  const input = page.getByLabel("Ask Amanuensis", { exact: true });
+  const draft = await input.inputValue();
+  await input.fill("Where do I introduce primary keys?");
+  await expect(notice).toHaveCount(0);
+  await input.fill(draft);
+  await input.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Model access" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByText("Done", { exact: true }).click();
+  await notice.getByRole("button").click();
+  await dialog.getByText(/I control this model/).click();
+  await dialog.getByText("Done", { exact: true }).click();
+  await expect(notice).toHaveCount(0);
+  await expect(input).toHaveValue(draft);
+  await expect(page.getByLabel("Passage to include")).toHaveValue("Paragraph");
+  expect(calls).toEqual([]);
+  await input.press("Enter");
+  await expect(page.locator(".desk-revision")).toContainText("Shorter.");
+  expect(calls).toEqual(["A longer explanation."]);
+});
