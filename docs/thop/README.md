@@ -77,7 +77,7 @@ The editor shows additions and deletions. For a merge it checks each original pa
 
 ## Returning to unfinished work
 
-The browser remembers the last passage and a [fingerprint](#glossary) per section in local storage. The bookmark contains no prose. When a teaching passage changed during the previous visit, the desk looks for a later activity that shares a defined term or belongs to the same lesson. It offers a place to check. Clearing browser storage removes the bookmark. Multiple tabs can replace one another’s last position.
+The browser remembers the last passage and a [fingerprint](#glossary) per section in local storage. The bookmark contains no prose. The [shared clock](../../src/components/Ago.tsx) checks elapsed time every ten seconds. Hovering over the relative time or giving it keyboard focus shows the saved timestamp in the browser’s local time zone. When a teaching passage changed during the previous visit, the desk looks for a later activity that shares a defined term or belongs to the same lesson. It offers a place to check. Clearing browser storage removes the bookmark. Multiple tabs can replace one another’s last position.
 
 The desk compares short statements with similar subjects and predicates. A changed number or negation can prompt a comparison. A repeated substitution or an approved style request in distinct passages can suggest a convention. Only a saved rule changes future instructions. See [src/lib/continuity.ts](../../src/lib/continuity.ts).
 

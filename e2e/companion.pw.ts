@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { exactTime } from "../src/lib/when";
 
 test("a coordinated request waits for approval and accepts feedback on a plan", async ({ page, request }) => {
   const { id } = await (await request.post("/api/docs", { data: { title: "Plans", mode: "technical" } })).json();
@@ -40,7 +41,17 @@ test("returning to a document remembers the last passage locally", async ({ requ
   await expect(page.locator(".companion h2").first()).toContainText("Second");
   await page.reload();
   await doc.getByText("An introduction.").click();
-  await expect(page.locator(".desk-thought")).toContainText("Last visit");
+  const visit = page.locator(".desk-thought small");
+  await expect(visit).toHaveText("Last visit · just now");
+  const time = visit.locator("time");
+  const { locale, timeZone } = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions());
+  const exact = exactTime(Date.parse((await time.getAttribute("datetime"))!), locale, timeZone);
+  await time.hover();
+  await expect(page.getByRole("tooltip")).toHaveText(exact);
+  await page.mouse.move(0, 0);
+  await expect(page.getByRole("tooltip")).toBeHidden();
+  await time.focus();
+  await expect(page.getByRole("tooltip")).toHaveText(exact);
   await page.getByRole("button", { name: /Return to passage/ }).click();
   await expect(page.locator(".companion h2").first()).toContainText("Second");
 });

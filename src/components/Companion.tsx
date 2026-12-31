@@ -23,6 +23,7 @@ import { traceStore } from "../lib/trace";
 import { hash, uid, useStore } from "../lib/store";
 import { manuscript, contextAt, combineRanges, type Target } from "../lib/workspace";
 import type { sendChat } from "./Assistant";
+import { Ago } from "./Ago";
 import { Icon, Markdown, Spinner } from "./common";
 import { ChatSourceChip } from "./Library";
 import { commands } from "./DeskCommands";
@@ -648,7 +649,7 @@ export default function Companion({ editor, id, send, stop }: Props) {
                     : concern
                       ? "Worth checking"
                       : reminder
-                        ? "Last visit · " + new Date(reminder.at).toLocaleDateString()
+                        ? <>Last visit · <Ago at={reminder.at} /></>
                         : suggestion
                           ? "A pattern in your edits"
                           : elsewhere
