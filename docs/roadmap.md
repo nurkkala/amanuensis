@@ -72,7 +72,7 @@ Further verification requires real provider responses, instructor assessment of 
 
 ## Concept navigation
 
-The [Atlas walkthrough](user-guide.md#follow-a-concept-in-atlas) covers the live Explore sidebar, directed concept and passage graphs, and multi-step impact analysis. Atlas uses document and heading boundaries, with the configured curriculum levels available as scopes.
+The [Connections walkthrough](user-guide.md#follow-a-concept-across-documents) covers the writing desk, directed concept and passage graphs, and multi-step impact analysis. Connections uses document and heading boundaries, with the configured curriculum levels available as scopes.
 
 Graph views available from the writing desk
 
@@ -98,7 +98,7 @@ The [writing desk](user-guide.md#the-writing-desk) is the default. The conversat
 - Can an author predict what a request will do from the target and preview? Common English requests use local rules. Other wording falls back to conversation. Check requests that could mean either adding or replacing text.
 - Can a writer follow a term, evidence or learning outcome through a directed graph and return to the same conversation? Preserve React Flow for dependencies and relationships where arrows help.
 - Can an author trust the assistant with private material? Verify the actual model exchange in Behind the scenes and exercise cancellation before approving any external request.
-- Which specialist tools still require too much navigation? Keep Classic available during evaluation. In particular, review the older publishing, coordinated revision and teaching material workflows before removing them.
+- Which specialist tools still require too much navigation? In particular, review the older publishing, coordinated revision and teaching material workflows before removing them.
 
 ## Writing desk follow-up · December 30, 2026
 
@@ -106,7 +106,7 @@ The [writing desk](user-guide.md#the-writing-desk) is the default. The conversat
 - The desk recognizes common follow-up edits and verifies the saved target before requesting a preview. Merging uses an explicit passage picker. Individual changes are selectable for separable edits within one range. Applied requests appear in conversation history.
 - The desk can surface late prerequisites and differing definitions. Dismissals persist. Repeated short wording changes contribute to reviewable editorial preferences. Resume reopens the most recent thread.
 - Assessment coverage, learning pathways and change impact are available through conversation or task search. Dependencies are possible effects for review. Teaching and assessment links require confirmation.
-- Keep Classic available during evaluation. Test longer conversations, additional providers, screen readers and target LMS imports. Review the quality of teaching suggestions with instructors before treating the curriculum tools as validated.
+- Test longer conversations, additional providers, screen readers and target LMS imports. Review the quality of teaching suggestions with instructors before treating the curriculum tools as validated.
 
 ## Fourteen writing desk additions
 
@@ -149,9 +149,9 @@ The [guide](user-guide.md#help-and-guided-tours) describes manual steps and opti
 |---|---|---|
 | Start here | Build your first course, Find your way around the desk, Revise a passage and inspect the reply, Pick up where you left off, Inspect a cloud request safely | 1, 2 |
 | Writing and revision | Follow a concept to its definition, Review a teaching convention, Coordinate edits across sections, Compare conflicting statements, Replay a passage across drafts | 3, 4, 11, 13 |
-| Curriculum | Trace a learning outcome, Try a different lesson order, Spot a jump in concept load, Try a lab as a beginner, Check assessment quality, Investigate a course warning | 5–9 |
+| Curriculum | Trace a learning outcome, Try a different lesson order, Spot a jump in concept load, Check preparation before a lab, Try a lab as a beginner, Check assessment quality, Investigate a course warning | 5–9 |
 | Advanced | Recalculate the course timetable, Follow a changed number through the text, Convene an editorial roundtable | 10, 12, 14 |
-| Quick tours | 30 demonstrations, including combining passages, private planning, assessment coverage, evidence, revisions across drafts and export | [Tool catalog](../src/lib/capabilities.ts) |
+| Quick tours | 34 demonstrations, including combining passages, private planning, assessment coverage, evidence, revisions across drafts and export | [Tool catalog](../src/lib/capabilities.ts) |
 
 The first course begins with an empty library. Later examples use a practice copy of the database course. The following topics remain in the training backlog.
 
@@ -165,3 +165,22 @@ The first course begins with an empty library. Later examples use a practice cop
 - [ ] Prepare student and instructor materials, check numbering in Preview and review publication options.
 
 When a tour changes meaning or order, increase its version in [the catalog](../src/training/catalog.ts). Run the [browser tests](../e2e/tours.pw.ts) against the built app. They enumerate the catalog, verify the introductory scene and each highlighted step, and check that the practice frame issues no requests to the application API.
+
+## Question-driven writing desk
+
+The writing desk replaces the older interface throughout. The [user guide](user-guide.md#ask-about-a-passage) walks through the curator’s lab. The [Theory of Operation](thop/README.md#how-the-desk-investigates-a-question) describes what the local checks and model can read.
+
+| Step | Implemented behavior | Verification |
+|---|---|---|
+| 1 | Route recognized questions locally and show the intended action before submission. | [Catalog and question routing](../src/lib/capabilities.test.ts) |
+| 2 | Resolve a passage, curriculum section or manuscript. Offer project context explicitly. | [Scope and project review](../e2e/workspace.pw.ts) |
+| 3 | Show a finding, supporting passages and a next step for writing, readiness, connections, alignment, evidence and impact. | [Local checks](../src/lib/investigations.test.ts) and [desk workflows](../e2e/writingDesk.pw.ts) |
+| 4 | Check lab preparation against earlier teaching, practice, concept load and learning outcomes. Separate declarations from inferences. | [Curator’s lab and reading order](../src/lib/investigations.test.ts) |
+| 5 | Connect definitions, use, prerequisites and impact to the text through navigable graphs. | [Connections and library navigation](../e2e/atlas.pw.ts) |
+| 6 | Connect analysis to a passage and keep individual review decisions accessible. | [Findings and decisions](../e2e/workspace.pw.ts) and [individual suggestions](../e2e/reviewSteps.pw.ts) |
+| 7 | Let an optional model request up to three named reads. Record calls and results and require fresh approval per outbound request. | [Read limits](../server/investigate.test.ts) and [privacy boundaries](../server/privacy.test.ts) |
+| 8 | Preview a rewrite or warm-up at the original target. The author decides whether to edit, apply or discard. | [Exercise insertion and anchored edits](../e2e/investigation.pw.ts) |
+| 9 | Recheck after editing or undo. Compare cleared, new and remaining findings against the opening state. | [Recheck scenarios](../e2e/investigation.pw.ts) |
+| 10 | Retire Classic and keep the remaining workflows, guide and tours accessible from one desk. | [Retired links](../e2e/writingDesk.pw.ts) and [every guided tour](../e2e/tours.pw.ts) |
+
+Automated model tests use scripted responses. Instructors still need to judge whether matched exercises actually prepare students for a task.

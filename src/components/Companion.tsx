@@ -44,6 +44,9 @@ import { stamp, savedPassage, localConcern, wordingChoices } from "../lib/deskCo
 import { ProposalWarnings } from "./ProposalParts";
 import "../styles/desk.css";
 
+import type { InvestigationTarget } from "./Investigation";
+const Investigation = lazy(() => import("./Investigation"));
+const Findings = lazy(() => import("./ReviewFindings"));
 const Paths = lazy(() => import("./DeskPaths"));
 const Private = lazy(() => import("./PrivateUnit").then((m) => ({ default: m.PrivateUnit })));
 const Evidence = lazy(() => import("./DeskEvidence"));
@@ -55,6 +58,8 @@ type Props = {
   stop: () => void;
 };
 type View =
+  | { kind: "investigation"; target: InvestigationTarget; key: string }
+  | { kind: "findings" }
   | { kind: "review"; replyId: string }
   | { kind: "combine"; unit: string; ask: string }
   | { kind: "path" | "coverage" | "impact" }
@@ -421,6 +426,46 @@ export default function Companion({ editor, id, send, stop }: Props) {
   }
   function performDesk(action: DeskAction, fromQuestion = false) {
     switch (action) {
+      case "writing":
+      case "readiness":
+      case "dependencies":
+      case "alignment": {
+        const q = fromQuestion ? input.trim() : tools[action].question;
+        const focus =
+          action === "readiness"
+            ? "Section"
+            : (fromQuestion && namedScope(q)) ||
+              choice ||
+              (action === "writing"
+                ? fromQuestion
+                  ? inferred
+                  : preferred
+                : ranges.Section
+                  ? "Section"
+                  : "Document");
+        if (action !== "readiness" && !ranges[focus]) {
+          if (fromQuestion) type(q);
+          return toast("Select the intended passage first.");
+        }
+        const index =
+          focus === "Document"
+            ? model.headings.length
+              ? 0
+              : -1
+            : model.headings.findIndex((h) => h.pos === ranges[focus]?.[0]?.from);
+        tried(action);
+        return show({
+          kind: "investigation",
+          key: uid(),
+          target: {
+            mode: action,
+            question: q,
+            scope: focus,
+            blocks: ranges[focus] ?? [],
+            heading: index < 0 ? heading : index,
+          },
+        });
+      }
       case "graph":
         return graph();
       case "private":
@@ -532,7 +577,11 @@ export default function Companion({ editor, id, send, stop }: Props) {
     if (task || match) {
       type("");
       choose("");
-      if (match === "review" || match === "revise" || match === "draft") performDesk(match, true);
+      if (
+        match &&
+        ["review", "revise", "draft", "writing", "readiness", "alignment", "dependencies"].includes(match)
+      )
+        performDesk(match as DeskAction, true);
       else runTool(task === "preflight" ? "Preflight" : (task ?? match!), plan ? text : undefined);
       return;
     }
@@ -654,6 +703,16 @@ export default function Companion({ editor, id, send, stop }: Props) {
             </Suspense>
           </div>
         )}
+        {view.kind === "investigation" && (
+          <div hidden={!!p}>
+            <button className="desk-back" onClick={() => show(conversation)}>
+              ‹ Back to conversation
+            </button>
+            <Suspense fallback={<Spinner />}>
+              <Investigation key={view.key} editor={editor} id={id} target={view.target} applied={applied} />
+            </Suspense>
+          </div>
+        )}
         {review && (
           <div hidden={!!p}>
             <button className="desk-back" onClick={() => show(conversation)}>
@@ -673,13 +732,19 @@ export default function Companion({ editor, id, send, stop }: Props) {
         )}
         {p ? (
           <Revision p={p} />
-        ) : view.kind === "private" || view.kind === "review" ? null : view.kind !== "conversation" ? (
+        ) : view.kind === "private" ||
+          view.kind === "review" ||
+          view.kind === "investigation" ? null : view.kind !== "conversation" ? (
           <>
             <button className="desk-back" onClick={() => show(conversation)}>
               ‹ Back to conversation
             </button>
             {view.kind !== "history" && <ToolIntro id={view.kind} />}
-            {view.kind === "combine" ? (
+            {view.kind === "findings" ? (
+              <Suspense fallback={<Spinner />}>
+                <Findings id={id} editor={editor} prepare={prepare} />
+              </Suspense>
+            ) : view.kind === "combine" ? (
               <>
                 <select
                   aria-label="Passages to combine"

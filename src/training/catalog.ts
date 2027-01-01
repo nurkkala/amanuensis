@@ -8,10 +8,19 @@ export type Step = { preview: string; title: string; text: string; target: Targe
 export const groups = ["Start here", "Writing and revision", "Curriculum", "Advanced", "Quick tours"] as const;
 export type Tour = { group: (typeof groups)[number]; id: string; version: number; title: string; steps: Step[] };
 const find = (selector: string, contains?: string): Target => ({ selector, contains });
-const click = (selector: string, contains?: string): Action => ({ kind: "click", target: find(selector, contains) });
+const click = (selector: string, contains?: string): Action => ({
+  kind: "click",
+  target: find(selector, contains),
+});
 const type = (selector: string, value: string): Action => ({ kind: "type", target: find(selector), value });
 const choose = (selector: string, value: string): Action => ({ kind: "choose", target: find(selector), value });
-const step = (preview: string, title: string, text: string, where: string | Target, ...actions: Action[]): Step => ({
+const step = (
+  preview: string,
+  title: string,
+  text: string,
+  where: string | Target,
+  ...actions: Action[]
+): Step => ({
   preview,
   title,
   text,
@@ -143,7 +152,7 @@ export const tours: Tour[] = [
       step(
         "Look at how the assistant follows the passage.",
         "Work from the passage",
-        "The lab offers a beginner’s perspective and a check against learning outcomes. A lesson would offer help with pacing instead. Browse all tools goes further.",
+        "The lab offers a readiness check and a beginner’s perspective. A lesson would offer help with pacing instead. Browse all tools goes further.",
         ".desk-starters",
       ),
       step(
@@ -391,6 +400,50 @@ export const tours: Tour[] = [
         "Now select the packing slip lab. Compare the terms practiced here with the ones still waiting. Check the actual instructions before adding work.",
         find(".production article", lab),
         click('.load-map [aria-label*="Resolve the packing slip"]'),
+      ),
+    ],
+  },
+  {
+    id: "readiness",
+    group: "Curriculum",
+    version: 1,
+    title: "Check preparation before a lab",
+    steps: [
+      step(
+        "",
+        "Is the class ready?",
+        "The gallery lab asks students to test proposed placements. Before writing more instruction, check what students have seen and practiced.",
+        ".desk-input",
+      ),
+      step(
+        "Go to the curator’s lab.",
+        "Start with the task",
+        "The task has no Requires line. Look for clues in the lesson that introduces the associative table.",
+        find(".ProseMirror h3", "Test the curator"),
+        type(".desk-find input", "Test the curator"),
+        click(".contents nav button", "Test the curator"),
+      ),
+      step(
+        "Ask whether the class is ready.",
+        "Check the scope",
+        "The assistant recognizes a local check. It can use the text and saved links without asking a model.",
+        ".desk-input",
+        ask("Are my students ready for this lab?"),
+      ),
+      step(
+        "Run the local check.",
+        "Read the finding",
+        "A matching term is a clue. Read the earlier exercise to decide whether it really prepares students for this task.",
+        ".investigation",
+        send,
+        choose("[aria-label='Task to check']", "Test the curator"),
+      ),
+      step(
+        "Show the connections.",
+        "Follow the evidence",
+        "Dashed lines mark inferences. Follow a passage to verify the match. You can preview a warm-up separately or write it yourself.",
+        ".investigation .atlas-map",
+        click(".investigation summary", "Show connections"),
       ),
     ],
   },
@@ -863,18 +916,26 @@ export const readingTime = (s: Step) => Math.max(6500, 1500 + 340 * (s.title + "
 // Short tours use the same category and destination as the live directory.
 const situations: Partial<Record<CapabilityId, string>> = {
   draft: "The gallery story needs a transition into the first lesson. You want to propose just one new paragraph.",
-  combine: "Two paragraphs tell the same story about a packing slip. You want to keep the useful details from each.",
+  combine:
+    "Two paragraphs tell the same story about a packing slip. You want to keep the useful details from each.",
   private:
     "Your school owns the learning outcomes. Only a carefully reviewed set of public topic names may leave your computer.",
   review:
     "The course is drafted. Before refining individual sentences, you want another reader’s view of the whole course.",
   checks: "You suspect you used two different spellings of a database term in distant lessons.",
+  writing: "The opening story has to make sense on a first reading. Find sentences that may need a second look.",
+  alignment: "Students must justify their choice of a key. Check for a confirmed assessment as well as practice.",
+  dependencies:
+    "You are about to change an explanation. Look for other sections that use its terms before you revise it.",
+  findings: "Several reviewers have left feedback. Pick one finding to investigate or defer it for later.",
   margin:
     "You’ve returned to the gallery story after a review. You want to see which suggestions still need a decision.",
   Profiles: "An experienced developer and a first-time student may read the same SQL very differently.",
-  Reviewers: "Two reviewers have read the gallery example. You want to compare their concerns before rewriting it.",
+  Reviewers:
+    "Two reviewers have read the gallery example. You want to compare their concerns before rewriting it.",
   path: "A student needs to understand a primary key before choosing a foreign key. You want to check the order.",
-  impact: "You’re about to change how the gallery identifies works. Later exercises may rely on the old explanation.",
+  impact:
+    "You’re about to change how the gallery identifies works. Later exercises may rely on the old explanation.",
   Atlas: "You’ve split the course into separate files. You want to know which chapter first defines a key.",
   Reading:
     "The gallery lessons build on each other. A reference to an unfamiliar term could signal a missing explanation.",
@@ -894,8 +955,10 @@ const situations: Partial<Record<CapabilityId, string>> = {
     "Imagine a worked example that calculates storage per artwork. You want to check which values feed the result.",
   outline:
     "The story, units and lessons should appear in a deliberate sequence. Check which topics belong to each lesson.",
-  Branches: "You’ve tried two openings to the gallery story. You want to compare the alternatives before choosing one.",
-  Project: "You want to review the course alongside a separate companion chapter. First establish their reading order.",
+  Branches:
+    "You’ve tried two openings to the gallery story. You want to compare the alternatives before choosing one.",
+  Project:
+    "You want to review the course alongside a separate companion chapter. First establish their reading order.",
   Notes: "You’ve edited course notes in two tabs. If the copies disagree, you want to recover the useful parts.",
   Preflight: "The course is nearly ready for students. You want one last check before making a copy.",
   Editions: "A lab needs an answer key for the instructor and a version that students can solve independently.",

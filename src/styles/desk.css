@@ -565,3 +565,20 @@
 .review-discuss .chat-jump {justify-self:center}
 .companion-body:has(.revision-choice textarea) > .desk-input {display:none}
 .desk-revision .revision-choice .row:not(:has(.btn-primary)) {position:static}
+
+.investigation, .review-findings, .desk-reader {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.investigation > *, .desk-reader > *, .review-findings details > * {
+  margin-block: .6rem;
+  max-width: 100%;
+}
+.investigation summary, .desk-reader summary, .review-findings summary {
+  cursor: pointer;
+  font-weight: 550;
+}
+.desk-reader { margin-block: 1rem; }
+.desk-reader textarea { width:100%; resize:vertical; }
+.review-findings .desk-row { display:flex; flex-wrap:wrap; gap:.5rem; }
+.review-findings select { max-width:100%; }

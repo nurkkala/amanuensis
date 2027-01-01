@@ -1,10 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { Node } from "@tiptap/pm/model";
-import type { Desk } from "../../shared/workshop";
+import {useDesk} from "./useDesk";
 import { changes, course, type Course, type Step } from "../lib/course";
 import { assessmentCoverage, pathways } from "../lib/deskPaths";
 import { currentMarkdown, sync } from "../lib/saving";
-import { deskFor } from "../lib/workspace";
 import { ConceptMap, type Arc } from "./ConceptMap";
 import DeskOverview from "./DeskOverview";
 import { Spinner } from "./common";
@@ -27,31 +26,8 @@ const title = {
 
 export default function DeskPaths(props: Props) {
   const { id, doc, kind } = props;
-  const [data, set] = useState<Desk>();
-  const [failed, fail] = useState(false);
-  useEffect(() => {
-    let live = true,
-      revision = 0;
-    function refresh() {
-      const serial = ++revision;
-      deskFor(id, true)
-        .then((d) => {
-          if (live && serial === revision) {
-            set(d);
-            fail(false);
-          }
-        })
-        .catch(() => {
-          if (live && serial === revision) fail(true);
-        });
-    }
-    refresh();
-    window.addEventListener("am-trace-update", refresh);
-    return () => {
-      live = false;
-      window.removeEventListener("am-trace-update", refresh);
-    };
-  }, [id]);
+  const data=useDesk(id);
+  const failed=data===null;
   const model = useMemo(
     () =>
       data && doc && sync.id === id

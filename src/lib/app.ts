@@ -1,4 +1,3 @@
-import { deskMode } from "./deskMode";
 import type { ElsewhereEdit } from "../../shared/rewrite";
 import { assessmentOf, docLevel, kindWord, levelOf, setHierarchy } from "../../shared/curriculum";
 import { parseAttrs } from "./pandoc";
@@ -11,7 +10,7 @@ import type { Accepted } from "./settled";
 import { backendName } from "./models";
 import { createStore } from "./store";
 
-export type Tab = "write" | "explore" | "review" | "publish" | "margin" | "outline" | "checks" | "research" | "chat" | "sources" | "scenes";
+export type Tab = "write" | "margin" | "outline" | "checks" | "research" | "chat" | "sources" | "scenes";
 
 export interface ResearchItem {
   id: string;
@@ -131,7 +130,7 @@ export const app = createStore<AppState>({
   focus: false,
   preview: false,
   theme: (localStorage.getItem("am-theme") as "light" | "dark") ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"),
-  sidebar: deskMode ? (localStorage.getItem("am-desk-sidebar") ?? (window.innerWidth > 900 ? "1" : "0")) === "1" : localStorage.getItem("am-sidebar") !== "0",
+  sidebar: (localStorage.getItem("am-desk-sidebar") ?? (typeof window !== "undefined" && window.innerWidth > 900 ? "1" : "0")) === "1",
   words: 0,
   toast: "",
 });

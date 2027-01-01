@@ -67,7 +67,6 @@ export async function requestReview(markdown: string, scope: string, backend: st
   const focus =
     "Scope: " + scope + ". Assess only the supplied material. Identify each issue by an exact heading when possible. " + instruction;
   app.set((s) => ({
-    tab: "review",
     research: [{ id, title, kind: "docreview", passage: "", anchor: null, status: "running" }, ...s.research],
   }));
   try {

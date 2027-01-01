@@ -25,6 +25,14 @@ app.post("/test", async (req, res) => {
     res.status(403).json(false);
   }
 });
+app.post("/investigation", async (req, res) => {
+  const { investigate } = await import("./investigate");
+  try {
+    res.json(await investigate(backendById("claude-cli"), req.body, new AbortController().signal));
+  } catch {
+    res.status(403).json(false);
+  }
+});
 const server = app.listen(0, "127.0.0.1");
 await once(server, "listening");
 afterAll(() => {
@@ -48,7 +56,9 @@ it("fails closed for cloud, unconfirmed loopback, remote services and cloud-tagg
   expect((await post("/test", { local: true }, { "x-local-model": identity(local) })).ok).toBe(true);
   expect(localCandidate({ ...local, baseUrl: "http://localhost.example.com" })).toBe(false);
   expect(localCandidate({ ...local, model: "foo:cloud" })).toBe(false);
-  expect(() => checkTitles("- Compute speedup using protected methods", ["Compute speedup using protected methods"])).toThrow();
+  expect(() =>
+    checkTitles("- Compute speedup using protected methods", ["Compute speedup using protected methods"]),
+  ).toThrow();
 });
 it("requires a fresh tab-bound decision and refuses cancellation", async () => {
   const task = post("/test", {}, { "x-cloud": "ask" });
@@ -59,6 +69,39 @@ it("requires a fresh tab-bound decision and refuses cancellation", async () => {
   await post("/privacy/decision", { id, allow: false });
   expect((await task).status).toBe(403);
   expect((await post("/privacy/decision", { id, allow: true })).status).toBe(409);
+});
+it("requires a new approval before each requested read leaves the local server", async () => {
+  const { ClaudeCliBackend } = await import("./backends/cli");
+  const spy = vi.spyOn(ClaudeCliBackend.prototype, "generateJson").mockResolvedValue({
+    data: { tool: "findDefinitions", answer: "" },
+    sources: [],
+  });
+  const packet = {
+    question: "Is the term defined?",
+    focus: "Introduction",
+    facts: [
+      { tool: "findDefinitions", result: "unreleased definition" },
+      { tool: "inspectPassage", result: "other content" },
+    ],
+  };
+  try {
+    expect((await post("/investigation", packet)).status).toBe(403);
+    const request = post("/investigation", packet, { "x-cloud": "ask" });
+    await vi.waitFor(async () => expect(await pending()).toBeTruthy());
+    const first = (await pending())!;
+    expect(first.content).not.toContain("unreleased definition");
+    expect(spy).not.toHaveBeenCalled();
+    await post("/privacy/decision", { id: first.id, allow: true });
+    await vi.waitFor(async () => expect((await pending())?.content).toContain("unreleased definition"));
+    const second = (await pending())!;
+    expect(second.id).not.toBe(first.id);
+    expect(second.content).not.toContain("other content");
+    await post("/privacy/decision", { id: second.id, allow: false });
+    expect((await request).status).toBe(403);
+    expect(spy).toHaveBeenCalledTimes(1);
+  } finally {
+    spy.mockRestore();
+  }
 });
 it("sends only approved titles, even with private outcomes and rules available", async () => {
   const data = {

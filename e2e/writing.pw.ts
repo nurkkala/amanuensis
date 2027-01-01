@@ -1,10 +1,11 @@
+import {openTool} from "./openTool";
 import { test, expect, type Page } from "@playwright/test";
 
 async function openEvidenceTrial(page: Page) {
   const docs: { id: string; title: string }[] = await (await page.request.get("/api/docs")).json();
   const id = docs.find((d) => d.title === "Evidence trial")!.id;
   await page.addInitScript((id) => localStorage.setItem("am-doc", id), id);
-  await page.goto("/?classic=1");
+  await page.goto("/");
   return id;
 }
 
@@ -13,7 +14,7 @@ test("open a local file, inspect evidence and navigate back", async ({ page }) =
   page.on("pageerror", (e) => errors.push(e.message));
   await openEvidenceTrial(page);
   await expect(page.locator(".ProseMirror").first()).toContainText("Throughput rose");
-  await page.getByRole("button", { name: "Evidence map", exact: true }).click();
+  await openTool(page,"All");
   await expect(page.locator(".react-flow__node")).toHaveCount(2);
   await expect(page.locator(".react-flow__edge")).toHaveCount(1);
   await expect(page.locator(".evidence-inspect")).toContainText("A study of parallelism");
@@ -23,7 +24,7 @@ test("open a local file, inspect evidence and navigate back", async ({ page }) =
   await page.getByRole("button", { name: /Structure ·/ }).click();
   await expect(page.locator(".evidence-row")).toHaveCount(2);
   await page.getByRole("button", { name: /Review ·/ }).click();
-  await page.getByRole("searchbox").fill("fig:missing");
+  await page.getByLabel("Filter map").fill("fig:missing");
   await expect(page.locator(".evidence-node").last()).toContainText("Missing target");
   await page.getByRole("button", { name: /Preflight/ }).click();
   await expect(page.getByText(/Current document checks/)).toBeVisible();
@@ -51,8 +52,7 @@ test("two tabs preserve notes on conflict", async ({ page, context }) => {
   expect((await (await page.request.get(url)).json()).state.chat[0].content).toBe("first");
   await page.reload();
   await expect(page.locator(".ProseMirror").first()).toContainText("Throughput");
-  await page.getByRole("button", { name: "Trace", exact: true }).click();
-  await page.getByRole("button", { name: /Notes · 1/ }).click();
+  await openTool(page,"Notes");
   await page.getByText("Merge and archive").click();
   await expect(page.locator(".workshop")).toContainText("No pending copies");
   expect((await (await page.request.get(url)).json()).state.chat.map((m: { content: string }) => m.content)).toEqual(["first", "second"]);
@@ -60,29 +60,32 @@ test("two tabs preserve notes on conflict", async ({ page, context }) => {
 
 test("Activity streams a demo request and clears the history", async ({ page }) => {
   await openEvidenceTrial(page);
-  await page.getByRole("tab", { name: "Activity" }).click();
+  await openTool(page,"scenes");
   const response = await page.request.post("/api/review", { data: { context: { outline: [] }, passage: "A number of cores run together." } });
   expect(response.ok()).toBeTruthy();
+  await page.locator(".bs-row").filter({hasText:/Review the paragraph|review/i}).first().click();
   await expect(page.locator(".bs-detail")).toContainText("A number of cores run together.");
   await page.getByRole("button", { name: "Delete every entry" }).click();
   await expect(page.locator(".bs-row")).toHaveCount(0);
 });
 
 test("run a reading analysis, save quantities and selectively merge a branch", async ({ page }) => {
-  await openEvidenceTrial(page);
+  // Tours keep Evidence trial open as a read-only control in other workers.
+  const {id}=await (await page.request.post("/api/docs",{data:{title:"Branch trial",mode:"technical"}})).json();
+  await page.request.put("/api/docs/"+id,{data:{markdown:"# Results\n\nThroughput rose 42%."}});
+  await page.goto("/?doc="+id);
   await expect(page.locator(".ProseMirror").first()).toContainText("Throughput");
   const button = (name: string) => page.getByRole("button", { name, exact: true });
-  await button("Trace").click();
-  await button("Reading").click();
+  await openTool(page,"Reading");
   await expect(page.locator(".workshop")).toContainText("words per sentence");
-  await button("Variables").click();
+  await openTool(page,"Variables");
   await button("Try example").click();
   await expect(page.locator(".workshop")).toContainText("3.43");
   await page.locator(".focus-graph button").filter({ hasText: "speedup" }).click();
   await expect(page.locator(".focus-graph .react-flow__node-input")).toContainText("3.43");
   await button("Save variables").click();
   await expect(page.locator(".workshop")).toHaveCount(0);
-  await button("Trace").click();
+  await openTool(page,"Branches");
   await page.getByPlaceholder("Branch name").fill("Alternative");
   const draft = page.getByLabel("Branch Markdown");
   await expect(draft).toHaveValue(/speedup/);
@@ -96,8 +99,7 @@ test("run a reading analysis, save quantities and selectively merge a branch", a
   await expect(page.locator(".ProseMirror .computed-value").first()).toHaveAttribute("data-value", "3.43");
   await page.reload();
   await expect(page.locator(".ProseMirror .computed-value").first()).toHaveAttribute("data-value", "3.43");
-  await button("Trace").click();
-  await button("Reviewers").click();
+  await openTool(page,"Reviewers");
   await button("Run selected reviews").click();
   await expect(page.locator(".workshop p strong").first()).toHaveText("Skeptic");
 });
@@ -115,8 +117,7 @@ test("share a library source across project chapters", async ({ page }) => {
       })
     ).ok(),
   ).toBeTruthy();
-  await page.getByRole("button", { name: "Trace", exact: true }).click();
-  await page.getByRole("button", { name: "Project", exact: true }).click();
+  await openTool(page,"Project");
   await page.getByPlaceholder("Project name").fill("Parallelism");
   await page.getByText("Save membership").click();
   await page.getByPlaceholder("Search project sources").fill("numerical analysis");
@@ -132,7 +133,7 @@ test("reject malformed review requests before invoking a backend", async ({ requ
 
 test("offline guard blocks external services and keeps local editing", async ({ page }) => {
   test.skip(!process.env.AMANUENSIS_OFFLINE);
-  const response = await page.goto("/?classic=1");
+  const response = await page.goto("/");
   expect(response?.headers()["content-security-policy"]).toContain("default-src 'self'");
   await expect(page.getByText("Offline", { exact: true }).first()).toBeVisible();
   expect((await page.request.post("/api/backends/test", { data: {} })).status()).toBe(403);
@@ -146,22 +147,22 @@ test("confirm a learning outcome and flag a revised quiz for review", async ({ p
   const url = "/api/docs/" + id;
   expect((await request.put(url, { data: { markdown } })).ok()).toBeTruthy();
   await page.addInitScript((id) => localStorage.setItem("am-doc", id), id);
-  await page.goto("/?classic=1");
+  await page.goto("/");
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await expect(page.locator(".ProseMirror").first()).toContainText("Diagnose");
-  await button("Trace").click();
+  await openTool(page,"Outcomes");
   await button("Formative · Diagnose a race condition. · Review").click();
   await button("Confirm formative").click();
   await expect(page.locator(".outcomes")).toContainText("recall");
   if (process.env.OUTCOME_SHOT) await page.screenshot({ path: process.env.OUTCOME_SHOT });
   await page.reload();
   await expect(page.locator(".ProseMirror").first()).toContainText("Diagnose");
-  await button("Trace").click();
+  await openTool(page,"Outcomes");
   await expect(button("Formative · Diagnose a race condition. · ✓ 1")).toBeVisible();
   expect((await request.put(url, { data: { markdown: markdown.replace("Define", "Explain") } })).ok()).toBeTruthy();
   await page.reload();
   await expect(page.locator(".ProseMirror").first()).toContainText("Explain");
-  await button("Trace").click();
+  await openTool(page,"Outcomes");
   await expect(page.locator(".outcomes")).toContainText("Passage changed");
   await page.getByText("Show outcome graph").click();
   await page.locator(".focus-graph button").filter({ hasText: "Recheck · Quiz" }).click();
@@ -177,17 +178,17 @@ test("follow learner progress and compare a course checkpoint", async ({ page, r
   const put = async (markdown: string) => expect((await request.put("/api/docs/" + id, { data: { markdown } })).ok()).toBeTruthy();
   await put(body);
   await page.addInitScript((id) => localStorage.setItem("am-doc", id), id);
-  await page.goto("/?classic=1");
+  await page.goto("/");
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   for (const label of ["U1 L1 Lab 1", "U1 L1 Form 1", "U1 L1 Sum 1"])
     await expect(page.locator(".section-pill span", { hasText: label })).toBeVisible();
-  await button("Trace").click();
-  await button("Reading").click();
+  await page.locator(".ProseMirror h4").filter({hasText:"Trace"}).click();
+  await openTool(page,"Reading");
   const graph = page.locator(".focus-graph");
   await expect(graph.locator(".react-flow__edge-path").first()).toHaveAttribute("d", /^M.+C/);
   await graph.getByText("thread · Overview").click();
   await expect(graph).toContainText("Used in");
-  await button("Learner").click();
+  await openTool(page,"Learner");
   await page.getByLabel("Stop after section").selectOption("3");
   await expect(page.locator(".course-view")).toContainText("1 open question");
   await page.getByLabel("Prior concepts").fill("queue");
@@ -195,14 +196,13 @@ test("follow learner progress and compare a course checkpoint", async ({ page, r
   await expect(graph).toContainText("Prior knowledge");
   await graph.getByText("thread · Overview").click();
   await expect(page.getByLabel("Stop after section")).toHaveValue("2");
-  await button("Changes").click();
+  await openTool(page,"Changes");
   await button("Save checkpoint").click();
   await expect(page.locator(".course-view")).toContainText("No tracked changes");
   await put(body.replace("one sequence", "an ordered sequence"));
   await page.reload();
   await expect(page.locator(".ProseMirror").first()).toContainText("ordered sequence");
-  await button("Trace").click();
-  await button("Changes").click();
+  await openTool(page,"Changes");
   await expect(page.locator(".course-view")).toContainText("Passage changed");
   await expect(page.locator(".course-view")).toContainText("Requires thread");
   await page.getByText("Show impact graph").first().click();

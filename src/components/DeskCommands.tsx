@@ -32,6 +32,11 @@ export function runTool(id: CapabilityId, brief?: string) {
     case "revise":
     case "draft":
     case "combine":
+    case "readiness":
+    case "writing":
+    case "dependencies":
+    case "alignment":
+    case "findings":
     case "graph":
     case "overview":
     case "path":

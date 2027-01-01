@@ -8,7 +8,7 @@ The editor and document store run on your machine. **Claude and Codex send promp
 
 **[Watch a guided tour](#help-and-guided-tours)** · **[Start with the writing desk](#the-writing-desk)** · [Test a lesson](#test-a-lesson-before-teaching-it) · [New tools](roadmap.md#fourteen-writing-desk-additions) · [Inspect model activity](#activity) · [Theory of Operation](thop/README.md)
 
-The writing desk opens by default. **Classic** in the toolbar opens the older interface for the same manuscript. Instructions that mention the Write, Explore, Review or Publish sidebar tabs, Trace, or Evidence map describe Classic. In the writing desk, use **Browse all tools** (⌘⇧P) to reach individual tools by name.
+Use the [writing desk](#the-writing-desk) for all documents. Start with a question or press ⌘⇧P for **Browse all tools**. Older links open the same desk.
 
 **Contents**
 
@@ -25,7 +25,7 @@ The writing desk opens by default. **Classic** in the toolbar opens the older in
 11. [Your style guide](#your-style-guide)
 12. [Kinds of writing](#kinds-of-writing)
 13. [Curriculum tools](#curriculum-tools)
-14. [Research](#research), [Evidence map](#evidence-map), [Trace](#trace) and [Offline writing](#offline-writing)
+14. [Research](#research), [Evidence map](#evidence-map), [Specialist tools](#specialist-tools) and [Offline writing](#offline-writing)
 15. [Your library](#your-library)
 16. [References and citations](#references-and-citations)
 17. [Chat](#chat)
@@ -94,15 +94,36 @@ Progress belongs to this browser at this app address. Anyone sharing the same br
 
 Put the cursor in a lesson in *Relational Database Design*. Look for **Am I introducing too much at once?** in the right panel. Choose it to open **Concept load**. From a lesson heading, the heatmap starts at the teaching passage with the highest estimated load in that lesson. From a topic it stays on the topic. Select a dark tile, check the new terms, and decide whether one of them deserves a worked example. If the desk has already flagged a cluster of new terms, choose **Explore concept load** in that observation.
 
-Move to a lab. The same space now offers **Can a beginner start this lab?** Move to an assessment to check whether it measures the intended outcome. Select a few words to work on just that selection. A blank page offers drafting and outlining.
+Move to a lab. Start with **Are my students ready for this lab?** Move to an assessment to check whether it measures the intended outcome. Select a few words to work on just that selection. A blank page offers drafting and outlining.
 
 The desk shows at most one observation and two or three starting points. **Dismiss** clears the observation. If the desk is quiet, it may occasionally offer a tool you haven’t used. Choose **Show me an example** to watch it on a practice copy. Turn off **Occasional tool tips** at the bottom of **Browse all tools** to stop these suggestions. Passage observations remain available.
+
+### Ask about a passage
+
+Put the cursor in a passage and press ⌘K. Look below the question before pressing Enter. **Open locally** identifies a question the desk can answer using your files. Other wording can start a model conversation. Use **Browse all tools** if you want to pick a check directly.
+
+| What you want to know | Try asking | What to inspect |
+|---|---|---|
+| Writing | Is this easy to read? | Sentences of 30 words or more. Length alone cannot tell you whether a sentence is clear. |
+| Readiness | Are my students ready for this lab? | Earlier definitions and exercises, new terms awaiting practice and the lesson’s outcomes. |
+| Connections | Where do I introduce primary keys? | Follow a definition or use to the text. **Explore impact and other documents** widens the search. |
+| Alignment | Are these learning outcomes covered? | Confirmed teaching, practice, formative assessment and summative assessment links. |
+| Evidence | What supports this passage? | Saved claims and citations. A link alone does not verify a claim. |
+| Impact | What depends on this lesson? | Other passages that use the lesson’s terms or rely on its confirmed links. **Change impact** compares against a saved checkpoint. |
+
+In *Relational Database Design*, find **Test the curator’s proposals** in Contents. Choose the readiness question. The task has no explicit prerequisites. Expand **How did you check?** for the terms and their origins. The desk looks back to **From a line to a table** for clues. Expand **Supporting passages** to see where *associative table* came from. **Show connections** draws the links. Dashed lines mark inferences. A text match can miss practice described in different words or count a passing mention. Read the exercise before deciding what students need.
+
+Try writing a warm-up immediately before the lab. Give its heading the Exercise role and mention the term in the instructions. The check updates while it is open. **Preview an exercise before this task** asks the writer model to draft one using the task and surrounding context. Inspect or edit the proposal, then choose **Insert draft** or **Discard**. After insertion or undo, compare the cleared, new and remaining items. If a heading moved or changed and the passage is unavailable, select it again. **Try as a beginner** opens the separate simulation setup.
+
+The desk starts with the current manuscript. Where available, **Include project chapters** extends the local check to the project in reading order. To ask for a second opinion, expand **Ask a model about these findings** and **Review available material**. The model gets the question, focus and available read names. It can request up to three results, one per round. Results can contain text, learning outcomes and other chapter material. Each subsequent request includes earlier results. Check the destination and the outgoing preview every time. Keep proprietary material under local control. See **Behind the scenes** for the actual requests and reads. Model answers are advisory and disappear when the available findings change.
+
+For a saved list of decisions, open **Review findings**. **Request a review** lets you choose a reader and either the current manuscript or all project chapters. Choose **Get suggestions** to send that scope to the writer model. Filter by status and source, open one finding, and decide whether to inspect, resolve, defer or dismiss it.
 
 ### Browse all tools
 
 Use ⌘⇧P or the link beside Amanuensis. Choose **Write** for drafting and combining passages, **Improve** for reviews, **Understand** for connections, **Verify** for evidence, **Organize** for structure or **Publish** for the final copy. Courses also offer **Teach** for pacing and practice, and **Assess** for learning outcome alignment. Search works across categories.
 
-![The Teach category offers five questions, with links to demonstrations and the guide.](images/browse-teach.png)
+![The Teach category offers questions, with links to demonstrations and the guide.](images/browse-teach.png)
 
 Each question has a tool name and an access label. **Local** opens an analysis on your system. **Model on request** means some actions can use your configured model. **External approval** flags tools that can include external research. Opening a tool never grants permission to send text. Use **Guide** for the relevant section of this book. Inside an analysis, expand the question for an explanation, **Show me how** and **User guide**. After three visits the explanation starts collapsed.
 
@@ -152,7 +173,7 @@ Try “Move the explanation of candidate keys into Lesson 1 and update the affec
 
 Two similar accepted choices can surface a suggested teaching convention. **Review convention** shows the supporting decisions and an editable rule. Choose a scope and **Save rule** to activate it. Opening or dismissing the suggestion leaves your instructions unchanged.
 
-**Review manuscript** prepares a request for up to three improvements. Edit the question before sending. **New conversation** starts fresh. The clock button opens saved conversations for this manuscript. Expand one and choose **Continue conversation**. Older messages from Classic remain available for reading. **Resume** reopens the most recent conversation. When the last question’s passage still matches, the editor returns to it.
+**Review manuscript** prepares a request for up to three improvements. Edit the question before sending. **New conversation** starts fresh. The clock button opens saved conversations for this manuscript. Expand one and choose **Continue conversation**. Older messages remain available for reading. **Resume** reopens the most recent conversation. When the last question’s passage still matches, the editor returns to it.
 
 A revision shows one change at a time. **Apply** immediately changes just the displayed passage. **Edit** lets you adjust the proposed wording and compare it again before you choose **Apply**. **Ignore** keeps the original. Use ⌘Z or Ctrl+Z to undo one applied edit at a time. A merge or a rewrite that needs to stay together appears as one change. You can ask for a different version before the first decision.
 
@@ -517,59 +538,28 @@ You can always ask directly: **Review paragraph** in Annotations (⌘⇧↵), or
 
 ## The writing workspace
 
-This section covers Classic. See [the writing desk](#the-writing-desk) for the default interface.
+Open **Review findings** from **Browse all tools → Improve**.
 
-Click a paragraph or select text. The margin follows the current heading and shows its purpose, nearby evidence, open findings, calculated quantities and related learning outcomes when available. In a curriculum, a confirmed link means the author has accepted the relationship. It says nothing about a student's performance.
-
-| Perspective | What to do |
-|---|---|
-| Write | Start a question, combine text, draft at the cursor or review the manuscript. Click an outcome to inspect its links. |
-| Explore | Follow **Trace this** from a passage. Inspect concept connections, evidence, formulas and structure. Use Changes to save a checkpoint for later comparisons. |
-| Review | Filter findings by source and status. Inspect a finding, ask for an explanation or prepare a revision. Reports includes the complete reviews. |
-| Publish | Revisit open and deferred items, run Preflight, compare prior versions or export. |
-
-**Review** brings together checks, annotations, evidence warnings, reading dependencies, alignment gaps and model reports. Findings with a known location appear in manuscript order. Reports without a unique heading may have no jump target. A model report is a snapshot. Rerun it after substantial edits. Resolve, defer or dismiss an item to share its status with other browsers connected to the same local server. Changes refresh on focus and every five seconds. Use the status filter to reopen it. These decisions leave the manuscript and the underlying checks alone. Unique findings follow matching wording. Duplicates retain a position key. Changed wording can reopen an issue.
+**Review findings** brings together checks, annotations, evidence warnings, reading dependencies, alignment gaps and model reports. Findings with a known location appear in manuscript order. Reports without a unique heading may have no jump target. A model report is a snapshot. Rerun it after substantial edits. Resolve, defer or dismiss an item to share its status with other browsers connected to the same local server. Changes refresh on focus and every five seconds. Use the status filter to reopen it. These decisions leave the manuscript and the underlying checks alone. Unique findings follow matching wording. Duplicates retain a position key. Changed wording can reopen an issue.
 
 ### Ask, draft or revise
 
-Press ⌘K to focus the composer. Choose the action and check the scope before sending. The default scope follows your selection or cursor. A section includes its subheadings. Lesson and Unit appear inside recognized curriculum headings. For a question or review, Project includes the current manuscript and the saved bodies of its companion chapters in reading order. It becomes available when you have at least one companion.
-
-- **Ask** sends a standalone question. The answer appears in the margin and in Chat. Open **More tools → Chat** for a continuing conversation with the whole document. For more than 120,000 characters, use Review or narrow the question.
-- **Draft** proposes an insertion at the cursor. **Revise** previews replacement text. Use **Try again** or refine the proposal before accepting.
-- **Review** produces suggestions. Choose **Manuscript suggestions**, select a reviewer such as Educator or Skeptic, edit the request and choose **Get suggestions**. Find the overall assessment and individual findings in Review.
-- **Combine** makes one proposal from several passages. See the example below.
-
-The model selector controls requests from this composer. Requests include the document description and outline. Questions can include relevant library excerpts. Drafts and revisions include surrounding text. For curriculum passages, the optional checkbox includes learning outcomes and their confirmed stages. The margin updates locally. The existing automatic watcher follows its own Settings.
+Press ⌘K and [ask for a change](#ask-for-a-change). Check the passage and model before sending. A section includes its subheadings. Lesson and Unit appear inside recognized curriculum headings. For a project review, see [Ask about a passage](#ask-about-a-passage).
 
 ### Combine paragraphs or lessons
 
-1. Choose **Write → Combine paragraphs** or **Combine lessons** in the side panel. Lessons appear when the manuscript contains at least two recognized lesson headings. The paragraph picker lists top-level prose paragraphs.
-2. Check the passages to include. They can be separated by material you want to keep. Lesson selections include their nested activities.
-3. Optionally specify what matters, for example “Keep both examples, remove the duplicate introduction and retain the formative assessment.”
-4. Choose **Preview merge**. Check the wording, citations, headings, formulas and learning outcomes. **Replace selection** puts the result at the first selected location and removes the other selected passages. Material between them stays in place. Undo reverses the merge in one step.
-5. Recheck affected learning outcome links after merging lessons. A renamed or moved heading may need a new link.
+1. Ask “Combine these paragraphs” or “Combine these lessons”. Include any special instructions in the same request.
+2. Choose the passages. They can be separated by material you want to keep. Lessons include nested activities.
+3. Choose **Preview merge**. Check the wording, citations, headings, formulas and learning outcomes. **Apply** puts the result at the first selected location and removes the other selected passages. Material between them stays in place. Undo reverses the merge.
+4. Recheck affected learning outcome links after merging lessons.
 
 ## Asking for help
 
-Select text and use the toolbar:
-
-- **Improve**: clearer, tighter and more precise, in your voice.
-- **Check**: fact-check the selection.
-- **Research**: find evidence and sources for it (results go to the Research tab).
-- **Ask…** (⌘K) opens the composer. Choose Revise for a request such as “rewrite as a numbered procedure”.
-- **More**: Simplify, Formalize, Shorten, Expand, Add example, To LaTeX, To table, [Draw a figure…](#drawing-a-figure), and the curriculum tools in curriculum documents.
-
-Use ⌘K and choose **Draft** for new material at the cursor. ⌘J continues writing from the cursor.
-
-A rewrite produces a **proposal** next to the text. Nothing changes until you choose: **Replace selection** or **Insert** (⌘↵), **Try again**, **Copy**, or close it (Esc). It opens at the end of what you selected, and the page moves there if that is out of sight. If you scroll away, a button at the bottom of the page says when the new text is ready and takes you back to it. To combine sections, tick them in the [Outline tab](#the-outline-tab). Rewrites of part of a sentence are joined seamlessly to the words around them.
+Select text and use **Ask**, **Revise** or **Evidence**. Press ⌘K to write your own request. Begin with “Draft” for new material at the cursor.
 
 ### Working on a rewrite
 
-- **Changes** marks up what's different from your text: removals struck through, additions highlighted. **Result** shows how the new text will look, and **Edit** lets you change it yourself before accepting. When the text is changed out of recognition (a sentence made into a table, say), only Result and Edit are offered.
-- **Ask for a change to this version** by typing ("keep the second sentence", "mention the timeout") or choosing **Shorter**, **Simpler** or **Closer to the original**. Edits you've made by hand are kept. Each request makes a new version; ‹ and › step between them.
-- **Missing from this version** appears if the rewrite lost a citation, link, cross-reference, label, footnote, picture or equation. **Put them back** asks for a version that has them. A citation that isn't in your references is pointed out too, since an AI can make one up.
-- **Next request** picks another model for this card: for **Try again**, for changes you ask for, and for matching changes. The card says which model wrote the version you see. The choice ends when you close the card.
-- **Find matching changes elsewhere** reads the rest of the document for places that no longer agree with the rewrite, such as a renamed term or a changed number. In Classic, **Apply** adds a related change to the preview, **Edit** lets you adjust it and **Ignore** sets it aside. **Replace selection** saves the main rewrite and approved matches together. One ⌘Z undoes the set.
+Read each proposed change in the sidebar. **Apply** changes the manuscript immediately, **Edit** lets you adjust the wording and **Ignore** skips it. Undo reverses an applied edit. To refine the proposal, type a request such as “keep the second sentence”. Check citations, links, figures and equations before accepting. [Ask for a change](#ask-for-a-change) explains how the target is chosen.
 
 ### Working on several paragraphs
 
@@ -789,13 +779,13 @@ These tools are also in the toolbar's **More** menu.
 
 ---
 
-## Trace
+## Specialist tools
 
-Open **Write → Trace** with a manuscript open. Everything here works on the local files. **Run selected reviews** sends your current manuscript to each chosen model, including any unsaved text. Check the model choices before running a panel.
+Choose a tool in **Browse all tools** with a manuscript open. Everything here works on the local files. **Run selected reviews** sends your current manuscript to each chosen model, including any unsaved text. Check the model choices before running a panel.
 
 ### Authoring and teaching tools
 
-The side panel groups the following tools by activity. You can also open **Trace** and choose any tool in the left column. Switching tools does not apply a draft. Check the model selector before requesting an AI response. Demo provides sample responses for testing.
+Use **Browse all tools** to search by name or question. Switching tools does not apply a draft. Check the model selector before requesting an AI response. Demo provides sample responses for testing.
 
 #### Write
 
@@ -817,9 +807,9 @@ The side panel groups the following tools by activity. You can also open **Trace
 
 Time estimates assume 175 words per minute, 25 minutes per lab and 10 minutes per assessment. A line such as `Duration: 35 min` sets the duration for an activity or the total budget for a lesson. These defaults are estimates. Adjust the budget to your teaching context.
 
-##### Follow a concept in Atlas
+##### Follow a concept across documents
 
-Open **Explore** in the sidebar. The concept map indexes the current document locally as you write. **Here** lists terms found in the section at the cursor. You can also search from anywhere. Choose **Expand in Atlas** to keep the selected term and get a larger map, or open **Trace → Explore → Atlas** directly.
+Open **Explore connections**. Choose a term and follow **Explore impact and other documents**. You can also open **Terms across documents** directly.
 
 Try this in *Relational Database Design*.
 
@@ -827,7 +817,7 @@ Try this in *Relational Database Design*.
 2. Select **foreign key**, then **Passages**. Follow **Defines** to *Which table carries the reference?* or **Uses** to a later discussion. Select a passage to read it. **Open in Write** jumps to its heading, even in another document.
 3. Choose **Impact**. Start at **foreign key** and follow the arrows backward to see which other concepts and passages might need revision. In this course, a change could reach *transaction* through both *associative table* and *schema*.
 
-![Atlas impact graph with two paths from transaction to foreign key](images/atlas-impact.png)
+![Concept impact graph with two paths from transaction to foreign key](images/atlas-impact.png)
 
 Read each arrow from its starting node toward the arrowhead.
 
@@ -841,9 +831,9 @@ Read each arrow from its starting node toward the arrowhead.
 
 Use **Why these connections?** for the source of each link. **Check introduction order** lists missing definitions and early mentions, including previews in learning outcomes. These are prompts for review. A preview can be deliberate. **Impact** follows requirements and definition mentions, showing the shortest paths for up to 16 related concepts and listing affected sections below.
 
-**Scope** narrows the search to a lesson, unit or other section and its subsections. A document is one manuscript file. A project's reading order comes from its member documents. A chapter can be a heading within a book. Atlas uses the actual section titles. **Index library** includes other local manuscripts and makes no assumptions about their relative reading order. Reindex after changes to other files.
+**Scope** narrows the search to a lesson, unit or other section and its subsections. A document is one manuscript file. A project's reading order comes from its member documents. A chapter can be a heading within a book. Connections uses the actual section titles. **Index library** includes other local manuscripts and makes no assumptions about their relative reading order. Reindex after changes to other files.
 
-To make a connection explicit, put `Foreign key means a reference to a key in another table.` or `Foreign key: a reference to a key in another table.` on its own line. Add `Requires: primary key, cardinality` to a section that needs those concepts. Atlas recognizes simple plurals and selected bold definitions. It skips fenced code. Search and graph navigation use no model. If definitions differ, **Compare definitions** sends the selected definitions, titles and manuscript context to the configured writer under the usual release controls.
+To make a connection explicit, put `Foreign key means a reference to a key in another table.` or `Foreign key: a reference to a key in another table.` on its own line. Add `Requires: primary key, cardinality` to a section that needs those concepts. Connections recognizes simple plurals and selected bold definitions. It skips fenced code. Search and graph navigation use no model. If definitions differ, **Compare definitions** sends the selected definitions, titles and manuscript context to the configured writer under the usual release controls.
 
 Type **live calculations** to open Experiments. Try a program with `tasks: 2` and `total: tasks * 6` on separate lines. In your manuscript, use `Try {{tasks}} jobs.` in an exercise, `Result = {{total}}` in the answer key and `{{total|number}}` for a numeric chart value. Move the slider to four tasks. **Live manuscript** shows the updated lines, including the result of 24. Ordinary code stays literal. **Reset sweep** returns to the program. **Use this value** updates the program in the tool. Only applying the manuscript preview saves those variables to the document.
 
@@ -867,25 +857,25 @@ Type **editorial roundtable** to open Debate. Choose the reading, select roles a
 
 The LMS download is an IMS content package containing a manifest and one sanitized HTML page. It bundles supported local raster images. Remote images, SVG, interactive assets, grade reporting and SCORM tracking are excluded. Import graded items separately from Materials. Verify compatibility in the intended LMS before distribution. Other editions download as Markdown. **Save edition** records a snapshot. Regenerate it after editing the source.
 
-**Persistence.** Back up the Markdown and the hidden `documents/.amanuensis/` directory together. Each manuscript's plans, profiles, materials, experiments, layouts, editions, discussions and document rules are stored in its `production.json`. Also back up `data/editorial.json` and `data/projects/` for global and project rules. **Download records** exports a private JSON copy including instructor material and rules. Private units are excluded from that download and remain in the local sidecar. Keep it separate from student downloads. If another tab has saved a newer version, copy your pending edits, reopen Trace and reconcile the changes.
+**Persistence.** Back up the Markdown and the hidden `documents/.amanuensis/` directory together. Each manuscript's plans, profiles, materials, experiments, layouts, editions, discussions and document rules are stored in its `production.json`. Also back up `data/editorial.json` and `data/projects/` for global and project rules. **Download records** exports a private JSON copy including instructor material and rules. Private units are excluded from that download and remain in the local sidecar. Keep it separate from student downloads. If another tab has saved a newer version, copy your pending edits, reopen the tool and reconcile the changes.
 
 **Changes** compares the current course with a saved checkpoint. It matches changed numeric table cells by section, column headers and unique first-column labels. Ask for **evidence propagation**. Follow **Repeats** arrows to occurrences of the old value and **May affect** arrows to likely conclusions. These include comparisons naming the row and conclusions following a match. Tick individual matches in the current manuscript and choose **Preview selected corrections** to check them together. Rewrite conclusions by hand. This search uses text cues. It cannot establish causation or infer arbitrary mathematical relationships. Use Variables for derived values. The figure refresh queue opens tracked diagrams with changed or missing sources in Figure Studio. After revising a figure, use **Compare with the saved figure** to see both versions before applying the change.
 
 ### Choose a review tool
 
-Use **Review** to work through findings across the manuscript. Open **Annotations** for passage-level suggestions. **Evidence map** lets you follow a claim back to its sources. Use **Trace** to compare versions, coordinate work across chapters and connect a review to a revision. A research paper might use Variables for repeated measurements, Reviewers for a statistical critique, then Branches to try a revised discussion. A technical manual might use Project to share terminology and Reading to find terms introduced too late.
+Use **Review findings** to work through findings across the manuscript. Open **Annotations** for passage-level suggestions. **Evidence map** lets you follow a claim back to its sources. Use **Browse all tools** to compare versions, coordinate work across chapters and connect a review to a revision. A research paper might use Variables for repeated measurements, Reviewers for a statistical critique, then Branches to try a revised discussion. A technical manual might use Project to share terminology and Reading to find terms introduced too late.
 
-Trace opens on **Branches** for general writing and **Outcomes** for curriculum documents. **Reviewers** and **Run AI alignment review** save their reports in **Research**. Opening Trace or confirming a link does not call a model.
+Open **Branches** to try an alternative draft or **Outcomes** for curriculum evidence. Reviewer reports are available through **Browse all tools**. Confirming a link is local.
 
 ### Map learning outcomes
 
-Open **Write → Trace → Outcomes**. Each row represents a stated learning outcome. Each column shows one stage of learning. Select a cell to read its passages.
+Open **Browse all tools** and search for **Outcomes**. Each row represents a stated learning outcome. Each column shows one stage of learning. Select a cell to read its passages.
 
 - **Gap** means no current link has been confirmed. **Review** means there is a candidate with shared vocabulary. A check mark counts confirmed links.
 - Expand a section to inspect the actual text. Search across chapters to find other evidence. **Confirm** associates the section with the selected stage. **Unlink** removes the association and leaves the text intact. Edit each link in the manuscript that states the outcome.
 - **Run AI alignment review** sends the current manuscript to the configured reviewer. The latest report can suggest a passage when a stated outcome and its quote still match. A quote with multiple matches needs manual review. **Draft with AI** opens an editable proposal for the selected stage.
 - Filter by missing stage or design warning. For example, a task that asks learners to recall a definition may fall short of an outcome that asks them to diagnose a problem. The warnings use wording and section order. Check them against the task.
-- Reopen Trace after revising material. Affected links move to **Recheck** and stop counting toward coverage. Inspect the passage and reconfirm it, or remove the old link and connect the new material. A changed outcome may need fresh links. The map also lists parts without stated outcomes and unlinked activities.
+- Reopen the outcome links after revising material. Affected links move to **Recheck** and stop counting toward coverage. Inspect the passage and reconfirm it, or remove the old link and connect the new material. A changed outcome may need fresh links. The map also lists parts without stated outcomes and unlinked activities.
 
 Use a bulleted or numbered list under **Learning outcomes**, or lead into it with “By the end of this lesson, you will be able to:”. Give sections distinctive names. Use `{.practice}` on a practice heading or start its title with “Lab” or “Exercise”. Mark assessments in **Outline**. The map uses the configured outcome level and the reading order from **Project**. Confirmations are stored in `coverage.json` beside the document’s other records. Back up the hidden folder with your Markdown.
 
@@ -893,7 +883,7 @@ Use a bulleted or numbered list under **Learning outcomes**, or lead into it wit
 
 ### Explore connections
 
-Open **Write → Trace**. Each graph starts with the selected item on the left. Follow a labeled line to a related item on the right. Use **More links** to browse groups of four.
+Choose a tool in **Browse all tools**. Each graph starts with the selected item on the left. Follow a labeled line to a related item on the right. Use **More links** to browse groups of four.
 
 - **Reading** opens on the first section with a concept link. Choose a term to see the section that defines it and other places that use it. Dashed lines flag terms used before their definition. **Show connected section** takes you back from an isolated heading.
 - **Outcomes** shows **Show outcome graph** below the matrix. Select a stage in the graph to inspect its passage or look for evidence. Dashed lines mark gaps and links awaiting review.
@@ -918,17 +908,17 @@ Each kind starts at 1 within its parent. Nest a lab under the first topic to get
 
 ### Walk through a course
 
-In **Trace → Learner**, choose where to stop. Check which terms the text has introduced and which confirmed learning activities the reader has reached. Enter prior concepts separated by commas to see which questions remain. Try writing separate paragraphs such as `Requires: Queue, Thread`, `Queue: an ordered collection.` and `Misconception: Each thread needs its own core.` The walkthrough uses wording and section order. It cannot measure mastery.
+In **Learner**, choose where to stop. Check which terms the text has introduced and which confirmed learning activities the reader has reached. Enter prior concepts separated by commas to see which questions remain. Try writing separate paragraphs such as `Requires: Queue, Thread`, `Queue: an ordered collection.` and `Misconception: Each thread needs its own core.` The walkthrough uses wording and section order. It cannot measure mastery.
 
 The optional **Ask AI as this reader** sends the profile, prior knowledge and project text through the selected section to your configured writer. The response appears in Research.
 
 ### Trace changes across chapters
 
-Open **Trace → Changes → Save checkpoint** before revising. This stores the saved chapters and outcome links alongside the current document. Return from the same document after editing. Inspect each direct change and follow suggested connections to other passages, including those in later chapters. Check inferred relationships against the text. **Update checkpoint → Replace checkpoint** sets the new baseline for future comparisons.
+Open **Changes → Save checkpoint** before revising. This stores the saved chapters and outcome links alongside the current document. Return from the same document after editing. Inspect each direct change and follow suggested connections to other passages, including those in later chapters. Check inferred relationships against the text. **Update checkpoint → Replace checkpoint** sets the new baseline for future comparisons.
 
 ### Compare two drafts
 
-In **Branches**, give the draft a name and edit its Markdown. Choose **Save branch**. You can now close Trace, edit the main manuscript as usual and reopen the branch from the dropdown.
+In **Branches**, give the draft a name and edit its Markdown. Choose **Save branch**. You can now close Branches, edit the main manuscript as usual and reopen the branch from the dropdown.
 
 The comparison uses the manuscript at the time you started the branch, the current manuscript and the branch. Select individual changes or the non-overlapping changes under one heading. Check **Exact lines** for changes to formatting, spacing and front matter. An overlap needs an explicit choice. Selecting it replaces the displayed current passage with the branch version. Save the branch before choosing **Merge selected changes**. History keeps the previous manuscript. The branch remains available.
 
@@ -1124,31 +1114,19 @@ Claude Code and Codex search the web themselves. For local models, Amanuensis al
 
 ## Chat
 
-The **Chat** tab is a conversation with Amanuensis about the whole document: ask for feedback, explanations, alternatives or new material. With **Web** on, it can search the web while answering. When it proposes text for the document, you can **Copy** it or use **Insert at cursor** for new material. If the passage rewrites text you already have, it offers to [replace that text](#replacing-what-a-reply-rewrites) as well. Diagrams and code blocks in the passage go in with it.
+Press ⌘K and ask a question. The scope menu follows the selection or cursor unless you choose another scope. Check **What’s included?** before sending. A question that shows **Open locally** runs on your files. For model conversations, the configured writer answers. **Request web** can add an external research step. [Privacy and safety](#privacy-and-safety) explains when approval is required.
 
-The menu above the message box picks the model that answers. It starts as the [Writer](#jobs). Another choice lasts until you start a new chat or open another document, and Settings stay as they are. If you pick Claude or Codex, the menu says what is sent with each message. Every reply names the model that wrote it.
-
-The same model draws the diagrams in a reply. For a better one, click **Redraw in figure studio** under it. The studio opens with the chat's diagram as version 1 and has the model chosen for [Figures](#jobs) redraw it. If the diagram is part of a passage, **Use in passage** puts the new one back in the reply, ready for **Insert at cursor**. Otherwise **Insert** puts it in the document at the cursor.
+Scroll up to read earlier messages while a reply arrives. Use the jump to the end button to catch up. Start a new conversation to change subjects. You can reopen a thread from conversation history.
 
 ### Replacing what a reply rewrites
 
 When a reply starts with one matching heading, **Preview section replacement** compares the proposed body with the text up to the next heading. This catches edits that only remove material. Read the struck-through passages before choosing **Apply**. Use **Edit** to change the wording first. The heading, its attributes, the opening purpose note and any subsections stay in place. **Close** leaves the manuscript unchanged. If the text already matches, **Already in the document** appears without an insert button.
 
-For paragraph rewrites, the first button is **Replace**. When the passage changes several parts, the button says how many and makes all the changes. Amanuensis finds the paragraphs by comparing the wording, so this works with any model, wherever your cursor is.
-
-- **Compare** shows the change, with removals struck through and additions highlighted.
-- With several parts, **One by one…** takes its place. Each changed passage has its own **Apply**, **Edit** and **Ignore** buttons. **Undo** takes a decision back while the window is open. The parts you ignore are still offered in the chat afterward.
-- New paragraphs go beside the ones they came with, and text for a section that has only its heading goes under that heading (**Add to “…”**).
-- Paragraphs that stay the same are left alone, and a redrawn figure keeps its label and caption.
-- After **Replace** in the chat, one ⌘Z undoes all of it. Changes made one by one are undone one by one.
-
-For a complete rewrite without a matching heading, use **Revise** with the **Section** scope to choose the target before generating text.
-
-**Chat, or select first?** For one passage, select it and choose **Improve** or use ⌘K and choose **Revise** to preview a replacement. Use the chat for changes that touch several places, or when you want to talk it over first.
+Use **Preview changes** when a reply contains matching passages, or **Preview a revision** to work from a suggestion. Inspect each change before applying it. If the assistant cannot safely identify a target, select the intended passage and ask for a revision.
 
 ### Changing the outline
 
-Chat can also **change the outline**. Ask for something like "move the quick reference before the capstone and add a glossary at the end", and the reply includes an **Outline changes** card listing each change: add, move, rename, split, delete, or a new purpose note. Click **Apply** on the ones you want, or **Apply all**. Nothing changes until you do, deleting a section that has text asks first, and ⌘Z undoes.
+Use Contents to move a section by dragging its heading. To review a larger change, [open the outline](#the-outline-tab) or ask for coordinated revisions. Check the affected headings before saving.
 
 ---
 
@@ -1213,12 +1191,12 @@ Only images in the document's own images folder can go into an export. Scripts a
 
 ## Activity
 
-The **Behind the scenes** pulse button beside Amanuensis (⌘⌥B) opens **Activity**. It shows every exchange between Amanuensis and its AI models and tools, as it happens. It's useful for understanding what Amanuensis is doing, why something is slow, or what exactly it asked.
+The **Behind the scenes** pulse button beside Amanuensis (⌘⌥B) opens the activity log. It shows every exchange between Amanuensis and its AI models and tools, as it happens. It's useful for understanding what Amanuensis is doing, why something is slow, or what exactly it asked.
 
 - Exchanges are grouped by what you did: a paragraph review, a fact-check, a rewrite, an outline proposal.
 - For each you can see the exact command that was run, the instructions and prompt sent to the model, the format its answer had to follow, its raw output (streaming in while it works), the final result, how long it took and how many tokens it used.
 - For local models it also shows the web searches and page reads that Amanuensis did on the model's behalf.
-- The pulse button lights up during requests. Classic shows a count on the Activity tab.
+- The pulse button lights up during requests.
 - **Follow** jumps to each new exchange; the corners icon makes the view fill the window; drag the line between the list and the details to resize them (double-click it for the usual size); the bin deletes every entry.
 - **Delete one entry** with the × that appears when you point at it, or with the Delete key while it's selected. An entry still in progress can't be deleted. Deleting entries doesn't change your token and cost figures.
 
@@ -1228,7 +1206,7 @@ Activity keeps up to 400 exchanges in memory. Older finished exchanges expire wh
 
 ## Tokens, cost and limits
 
-In the writing desk, open **Behind the scenes → Usage** for token counts, costs and limits. In Classic, the status bar shows how much of each subscription is used and how many tokens Amanuensis has used today. A subscription's meter follows whichever of its limits is closest to running out. It turns amber with a ⚠ at 75%, and red at 90%. Click it for the **Usage** dashboard:
+In the writing desk, open **Behind the scenes → Usage** for token counts, costs and limits.
 
 - **Subscriptions**: each limit, how much is used, and when it resets. These cover everything on your account, including work outside Amanuensis. Claude reports its figures with each answer, so they're as of your last request here, and appear after the first one. Codex is asked every 15 minutes, which uses none of your allowance; **Refresh** asks at once.
 - **Tokens, requests and cost** for today, 7 days, 30 days, or everything, with a chart by provider and tables by model and by kind of work.
@@ -1363,6 +1341,6 @@ Alongside your documents, the folder holds `assets/` (images), `.amanuensis/` (h
 
 **Suggestions stopped appearing.** Check the status bar: watching may be off. Also check that the paragraph reads as finished; in "on pauses" mode, half-written sentences are left alone.
 
-**Something is slow or fails.** Open the Activity tab (⌘⌥B) to see the exact request, the model's raw output and any error.
+**Something is slow or fails.** Open Behind the scenes (⌘⌥B) to see the exact request, the model's raw output and any error.
 
 **A document changed unexpectedly.** ⌘Z undoes edits while the document is open, and [History](#history) has earlier versions. Deleted documents are in the **Trash**.

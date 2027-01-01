@@ -1,8 +1,10 @@
+import {openTool} from "./openTool";
 import { test, expect } from "@playwright/test";
 import { strFromU8, unzipSync } from "fflate";
 
 test("fresh sample courses have independent coverage and a student-only SQLite kit", async ({ page, request }) => {
-  await page.goto("/?classic=1");
+  await page.goto("/");
+  await page.locator(".book-switch").click();
   const created = page.waitForResponse("**/api/samples/gallery");
   await page.getByRole("button", { name: "New sample course" }).click();
   const { id } = await (await created).json();
@@ -55,9 +57,9 @@ test("fresh sample courses have independent coverage and a student-only SQLite k
     await diagram.scrollIntoViewIfNeeded();
     await expect.poll(() => diagram.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
   }
-  await page.getByRole("button", { name: "Trace", exact: true }).click();
+  await openTool(page,"Outcomes");
   await expect(page.locator(".workshop")).toContainText("8 of 8 linked at all four stages");
-  await page.locator(".workshop").getByRole("button", { name: "Learner", exact: true }).click();
+  await openTool(page,"Learner");
   await expect(page.getByLabel("Stop after section")).toContainText("Opening Scene");
   const another = await (await request.post("/api/samples/gallery", { data: {} })).json();
   // Earlier tests may already have created copies in this isolated library.
@@ -98,7 +100,7 @@ test("Preview and its printable document use dotted activity numbers", async ({ 
     "---\ntitle: Activity numbers\nmode: curriculum\ncurriculum-level: course\n---\n\n# Unit content {.unit}\n\n## Keys {.lesson}\n\n### Identify {.exercise}\n\n### Build {.lab}\n\n### Check {.assessment .formative}\n\n### Submit {.assessment .summative}";
   await request.put("/api/docs/" + id, { data: { markdown } });
   await page.addInitScript((id) => localStorage.setItem("am-doc", id), id);
-  await page.goto("/?classic=1");
+  await page.goto("/");
   await expect(page.locator(".section-pill").last()).toHaveText("U1 L1 Sum 1");
   await page.getByRole("tab", { name: "Preview" }).click();
   const body = page.frameLocator('iframe[title="The finished document"]').locator("body");

@@ -175,7 +175,7 @@ See [src/lib/export.ts · make](../../src/lib/export.ts), [server/export/pipelin
 
 ## Choosing help for the current passage
 
-The writing desk reads the current selection and the nearest heading’s role. A selection takes precedence over the containing passage. A curriculum lesson offers pacing, practice and rewriting. A lab offers a beginner’s attempt, alignment and rewriting. The configurable curriculum hierarchy determines which level owns learning outcomes. Other writing modes use paragraph, section and document actions. No model chooses the actions.
+The writing desk reads the current selection and the nearest heading’s role. A selection takes precedence over the containing passage. A curriculum lesson offers pacing, practice and rewriting. A lab offers a readiness check, a beginner’s attempt and rewriting. The configurable curriculum hierarchy determines which level owns learning outcomes. Other writing modes use paragraph, section and document actions. No model chooses the actions.
 
 The desk shows one observation at a time. Important notes and local inconsistencies take priority. A return reminder or a recurring edit can also take precedence over a workload suggestion. For the open course the desk checks the current Markdown snapshot after a 300 ms pause. It counts first encounters with definitions, mentions and prerequisites. A teaching passage qualifies if it introduces four terms or if it adds at least two and seven or more are awaiting practice. The observation gives two examples and replaces a duplicate shortcut. The full heatmap can also use project documents and confirmed practice links. From a unit or lesson heading the heatmap selects the first teaching passage with the highest score within that heading. It stops at the next peer or enclosing level and never crosses into another chapter. A missed definition or implicit practice can change these estimates.
 
@@ -184,6 +184,18 @@ A quiet desk can offer a tool after 4.5 seconds. An active text field, hidden de
 The [tool catalog](../../src/lib/capabilities.ts) supplies questions, access labels, destinations, applicable modes, guide headings and tour links. The desk matches a limited set of complete questions and explicit commands locally. It displays the interpreted action before submission. Unrecognized prose continues through the usual writing workflow. A match opens a view or prepares a request. It cannot submit a model request or bypass the access check.
 
 See [passage choices](../../src/lib/discovery.ts), [the writing desk](../../src/components/Companion.tsx), [tool routing](../../src/components/DeskCommands.tsx) and [catalog checks](../../src/lib/capabilities.test.ts).
+
+## How the desk investigates a question
+
+The browser routes recognized questions through the [catalog](../../src/lib/capabilities.ts) and the [desk](../../src/components/Companion.tsx). Old interface query flags have no effect. Unrecognized requests still use the ordinary conversation or editing path. The local label beneath the input lets the author see the distinction before submission.
+
+The [analysis](../../src/lib/investigations.ts) produces a finding, a next step, supporting passages and a bounded set of named read results. Writing uses a sentence length heuristic. Connections uses the concept index. Evidence uses saved claims and sources. Alignment counts only current links. Impact can use definitions even without a [checkpoint](#glossary).
+
+Readiness starts at one lab or exercise. Its Requires lines carry more weight than terms inferred from earlier teaching in the same lesson. Definition and practice matches must precede the task. Practice matches after a definition take precedence over earlier mentions. The desk also checks pending concept load and links to learning outcomes. A matching phrase in a practice activity does not establish student mastery.
+
+The [sidebar](../../src/components/Investigation.tsx) keeps the target while the author inspects other passages. It tracks selected text through editor transactions and compares the current findings with those at opening. Including project chapters changes the baseline. Saving a link refreshes the local data. Previewing a warm-up goes through the regular proposal path and uses the task and nearby context. Accepting it inserts before the heading. Undo runs the check again.
+
+**Ask a model about these findings** sends a separate [validated packet](../../shared/investigation.ts) to the local server. The [reader](../../server/investigate.ts) gives the configured writer the question, focus and read names. Each read can retrieve one precomputed result of up to 4,000 characters. The next model call includes all results so far. The loop allows three different reads and one final answer. Invalid choices end the request. Each model call passes through ordinary privacy controls. Read results appear beside model exchanges in Behind the scenes. The reader has no file, web or edit operations.
 
 ## Help and guided tours
 

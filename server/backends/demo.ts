@@ -48,6 +48,12 @@ export class DemoBackend implements Backend {
     const passage = req.prompt.match(/<passage>\n([\s\S]*?)\n<\/passage>/)?.[1] ?? "";
     let data: unknown;
     switch (req.name) {
+      case "investigation": {
+        const {available,results}=JSON.parse(req.prompt);
+        const tool=results.length<2 && available[0];
+        data=tool?{tool,answer:""}:{tool:"answer",answer:"Demo · " + results[0].result.slice(0,250) + " Compare this finding with the passage before revising."};
+        break;
+      }
       case "claim_pairs":
         data = { pairs: [] };
         break;

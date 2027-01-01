@@ -1,3 +1,4 @@
+import { investigationRequest, investigationReply } from "./investigation.js";
 import { ElsewhereSchema, NoteReplySchema, PartsSchema } from "./rewrite.js";
 import { generation, planSchema, claimSchema } from "./production.js";
 import { OutlineSchema, OutlineGapsSchema, RestructureSchema } from "./schemas.js";
@@ -25,6 +26,7 @@ const turn = z.object({ role: z.enum(["user", "assistant"]), content: text });
 const backend = text.optional();
 const section = z.object({ title: text, intent: text, level: z.number(), kind: text.optional() }).loose();
 export const contracts = new Map<string, [z.ZodType, z.ZodType]>([
+  ["/api/investigate", [investigationRequest, investigationReply]],
   [
     "/api/review",
     [

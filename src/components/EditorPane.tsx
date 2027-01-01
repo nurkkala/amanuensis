@@ -1,14 +1,13 @@
 import { showTours } from "./Help";
-import { deskMode } from "../lib/deskMode";
 import { DocHeader } from "./DocHeader";
-import { ProposalElsewhere, ProposalFollowUp, ProposalModel, ProposalText, ProposalWarnings } from "./ProposalParts";
+
 import { partLevels } from "../../shared/curriculum";
 import type { Editor } from "@tiptap/core";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import { imageHandlers } from "../editor/imagePaste";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+
 
 import { SafetyBars } from "./SafetyBars";
 import { annoState, dispatchAnno } from "../editor/annotations";
@@ -17,25 +16,25 @@ import { buildExtensions, mathHandlers } from "../editor/extensions";
 import { sectionNoteHandlers } from "../editor/sectionNote";
 import { draftSection, expandSection, onDocLoaded, proposeOutline, sections, setIntent } from "../lib/outline";
 import { slashActions, slashState } from "../editor/slash";
-import { acceptProposal, checkAlignment, checkSelection, closeProposal, PRESETS, presetsFor, propose, researchSelection, runPreset, watcher } from "../lib/amanuensis";
+import { checkAlignment, PRESETS, presetsFor, propose, researchSelection, runPreset, watcher } from "../lib/amanuensis";
 import { app, editorRef, reportError, toast } from "../lib/app";
-import { edited, isPlacing, onEditorTransaction, onShown, openDocument, raw, releaseDocument, sync, watchWindow } from "../lib/saving";
+import { edited, isPlacing, onEditorTransaction, onShown, openDocument, releaseDocument, sync, watchWindow } from "../lib/saving";
 import { useStore } from "../lib/store";
 import { ClaimCard, SuggestionCard } from "./cards";
 import { pickReference } from "./ReferencePicker";
 import { pickCrossRef } from "./CrossRefPicker";
-import { Figure, insertImageDialog } from "./FigureDialogs";
+import { insertImageDialog } from "./FigureDialogs";
 import { insertDiagram, loadNumbering, updateEquation } from "../lib/authoring";
 import { newFigure, studio } from "../lib/studio/open";
 import { figureMemory } from "../lib/studio/memory";
-import { figureIn } from "../lib/codeinfo";
+
 import { crossRefIndex, idOf, isLabel, jumpToLabel } from "../editor/crossrefs";
 import { cleanLabel, makeLabel } from "../lib/crossref";
 import { parseCitation } from "../lib/pandoc";
 import { pickedSection } from "../editor/picks";
 import { refreshPills } from "../editor/pills";
 import { ParagraphPicker } from "./ParagraphPicker";
-import { Icon, MathPreview, openDialog, promptText, Spinner } from "./common";
+import { Icon, MathPreview, openDialog, promptText } from "./common";
 
 import "../lib/curriculum";
 import "./AssessmentDialog";
@@ -133,7 +132,6 @@ export function EditorPane() {
         <SelectionBar editor={editor} />
         <SlashMenu />
         <AnnoPopover editor={editor} pageRef={pageRef} />
-        {!deskMode && <ProposalCard editor={editor} pageRef={pageRef} />}
       </div>
     </div>
   );
@@ -226,27 +224,14 @@ function SelectionBar({ editor }: { editor: Editor }) {
         <Icon name="sigma" size={15} />
       </button>
       <span className="sep" />
-      {deskMode ? <>
+      <>
         <button className="ai" onClick={() => askAmanuensis(editor)}>Ask</button>
         <button className="ai" onClick={() => run("improve")}>Revise</button>
         <button className="ai" onClick={() => {
           askAmanuensis(editor);
           requestAnimationFrame(()=>window.dispatchEvent(new Event("am-evidence")));
         }}>Evidence</button>
-      </> : <>
-      <button className="ai" onClick={() => run("improve")}>
-        <Icon name="sparkle" size={14} /> Improve
-      </button>
-      <button className="ai" onClick={() => checkSelection()} title="Fact-check the selection">
-        Check
-      </button>
-      <button className="ai" onClick={() => researchSelection()} title="Find evidence and sources">
-        Research
-      </button>
-      <button className="ai" onClick={() => askAmanuensis(editor)} title="Ask anything (⌘K)">
-        Ask…
-      </button>
-      </>}
+      </>
       <div className="bubble-more">
         <button className="ai" onClick={() => setMore(!more)} aria-expanded={more}>
           More ▾
@@ -355,97 +340,6 @@ function AnnoPopover({ editor, pageRef }: { editor: Editor; pageRef: React.RefOb
 }
 
 // ------------------------------------------------------------------ proposals
-
-function ProposalCard({ editor, pageRef }: { editor: Editor; pageRef: React.RefObject<HTMLDivElement | null> }) {
-  const p = useStore(app, (s) => s.proposal);
-  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
-  useLayoutEffect(() => {
-    if (!p || !pageRef.current) return setPos(null);
-    const c = editor.view.coordsAtPos(Math.min(p.to, editor.state.doc.content.size));
-    const r = pageRef.current.getBoundingClientRect();
-    setPos({ top: c.bottom - r.top + 12, left: 0 });
-    // Only on open: the card stays put while text streams in.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [p?.id]);
-  useEffect(() => {
-    if (!p) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (app.get().preview || raw.get().text !== null) return;
-      if (e.key === "Escape") closeProposal();
-      if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && p.status === "done") {
-        e.preventDefault();
-        acceptProposal(p.replace ? "replace" : "insert");
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [p]);
-  // The card opens at the end of the selection, which can be screens away: go to it, and point to it whenever it's out of sight.
-  const card = useRef<HTMLDivElement>(null);
-  const [away, setAway] = useState<"up" | "down" | null>(null);
-  const show = () => card.current?.scrollIntoView({ block: card.current.offsetHeight < window.innerHeight * 0.7 ? "center" : "start", behavior: "smooth" });
-  const opened = !!pos;
-  useEffect(() => {
-    const el = card.current;
-    if (!el) return setAway(null);
-    const scroller = el.closest(".page-scroll");
-    if (scroller && el.getBoundingClientRect().top > scroller.getBoundingClientRect().bottom - 120) show();
-    const seen = new IntersectionObserver(([e]) => setAway(e.isIntersecting ? null : e.boundingClientRect.top < (e.rootBounds?.top ?? 0) ? "up" : "down"), { root: scroller, rootMargin: "-40px 0px" });
-    seen.observe(el);
-    return () => seen.disconnect();
-  }, [p?.id, opened]);
-  const theme = useStore(app, (s) => s.theme);
-  if (!p || !pos) return null;
-  const figure = p.status === "done" ? figureIn(p.text) : null;
-  return (
-    <>
-    {away && createPortal(
-      <button className="proposal-away" onClick={show}>
-        {p.status === "streaming" ? <Spinner /> : <Icon name="nib" size={14} />}
-        {p.status === "streaming" ? "Writing…" : p.status === "error" ? "That didn't work" : "The new text is ready"} <span>{away === "up" ? "↑" : "↓"} Show</span>
-      </button>,
-      pageRef.current!.closest(".page-scroll")!.parentElement!,
-    )}
-    <div className="proposal" style={pos} ref={card}>
-      <div className="proposal-head">
-        <Icon name="nib" size={15} />
-        <span className="proposal-label">{p.label}</span>
-        <span className="muted small proposal-instr">{p.label === "Ask" || p.again ? p.instruction : ""}</span>
-        <span className="grow" />
-        {p.status === "streaming" && <Spinner />}
-        <button className="icon-btn subtle" onClick={closeProposal} aria-label="Discard">
-          <Icon name="x" size={14} />
-        </button>
-      </div>
-      <div className="proposal-body">
-        {p.status === "error" ? <div className="error-box">{p.error}</div> : figure ? <Figure {...figure} theme={theme} /> : p.again && !p.text ? <div className="muted">Drawing…</div> : <ProposalText key={p.id} p={p} />}
-      </div>
-      <ProposalWarnings p={p} />
-      <ProposalFollowUp key={p.id} p={p} />
-      <ProposalElsewhere p={p} />
-      <ProposalModel p={p} />
-      <div className="proposal-actions">
-        {p.replace && (
-          <button className="btn btn-small btn-primary" disabled={p.status !== "done"} onClick={() => acceptProposal("replace")}>
-            Replace selection
-          </button>
-        )}
-        <button className={`btn btn-small ${p.replace ? "" : "btn-primary"}`} disabled={p.status !== "done"} onClick={() => acceptProposal("insert")}>
-          {p.replace ? "Insert below" : p.insertAt !== undefined ? "Insert under heading" : "Insert"}
-        </button>
-        <button className="btn btn-small" disabled={p.status === "streaming"} onClick={() => p.again ? p.again() : propose(p.instruction, p.label, { replace: p.replace, ...(p.blocks ? { blocks: [{ from: p.from, to: p.to }, ...(p.also ?? [])] } : { range: { from: p.from, to: p.to } }), insertAt: p.insertAt, finish: p.finish, backend: p.backend })}>
-          Try again
-        </button>
-        <button className="btn btn-small btn-ghost" onClick={() => navigator.clipboard.writeText(p.text).then(() => toast("Copied"))}>
-          Copy
-        </button>
-        <span className="grow" />
-        <span className="muted small">⌘↵ accept · esc discard</span>
-      </div>
-    </div>
-    </>
-  );
-}
 
 // ------------------------------------------------------------------ dialogs wired to slash commands and math clicks
 

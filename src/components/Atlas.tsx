@@ -2,50 +2,15 @@ import { useMemo, useRef, useState } from "react";
 import { levelName, levelsAboveOutcomes, outcomesLevel } from "../../shared/curriculum";
 import { buildAtlas, normalizeTerm, subtree, type AtlasIndex, type Hit } from "../lib/atlas";
 import { course, type Step } from "../lib/course";
-import { app, documentSignal, editorRef, toast } from "../lib/app";
+import { documentSignal, editorRef } from "../lib/app";
 import { api } from "../lib/api";
-import { readyToLeave, sync } from "../lib/saving";
-import { jumpToSection, jumpWhenOpened, sections } from "../lib/outline";
-import { parseAttrs } from "../lib/pandoc";
-import { hideMarkdown } from "./MarkdownView";
+import {sections} from "../lib/outline";
+import {visitStep} from "./visitStep";
 import { ConceptMap, type Arc } from "./ConceptMap";
 import { create, type Studio } from "./Production";
-import { trace } from "./openTrace";
 import "../styles/atlas.css";
 
 const locationOf = (p: Step) => p.chapter.title + " · " + p.section;
-async function go(step: Step, close?: () => void) {
-  const id = step.chapter.id;
-  const changing = id !== sync.id;
-  if (changing && !(await readyToLeave())) return;
-  function reveal() {
-    if (sync.id !== id || !editorRef.current) return;
-    const editor = editorRef.current;
-    if (step.heading < 0) {
-      editor.chain().focus().setTextSelection(1).scrollIntoView().run();
-      return;
-    }
-    const doc = editor.state.doc,
-      list = sections(doc);
-    const found = step.sectionId
-      ? list.find((h) => parseAttrs(doc.nodeAt(h.pos)?.attrs.pandocAttrs).id === step.sectionId)
-      : list[step.heading];
-    if (!found || (!step.sectionId && found.title !== step.title))
-      return toast("This section changed. Reopen the graph to refresh it.");
-    jumpToSection(found.pos);
-  }
-  close?.();
-  hideMarkdown();
-  app.set({ preview: false });
-  if (!changing) {
-    requestAnimationFrame(reveal);
-    return;
-  }
-  jumpWhenOpened(id, reveal);
-  localStorage.setItem("am-doc", id);
-  app.set({ docId: id });
-}
-
 export function Atlas(s: Studio) {
   const lastTerm = useRef(s.concept);
   const [library, setLibrary] = useState<Step[]>();
@@ -133,11 +98,6 @@ export function Atlas(s: Studio) {
   );
 }
 
-export function SidebarAtlas({ steps, id, heading }: { steps: Step[]; id: string; heading: number }) {
-  const index = useMemo(() => buildAtlas(steps.filter((p) => p.chapter.id === id)), [steps, id]);
-  return <Explorer index={index} heading={heading} scope="document" />;
-}
-
 function Explorer({
   index,
   studio,
@@ -147,13 +107,12 @@ function Explorer({
   scope,
 }: {
   index: AtlasIndex;
-  studio?: Studio;
+  studio: Studio;
   heading: number;
   initial?: string;
   retain?: (value: string) => void;
   scope: string;
 }) {
-  const compact = !studio;
   const [query, search] = useState(initial ?? "");
   const [picked, choose] = useState(initial ?? "");
   const [mode, display] = useState("Concepts");
@@ -163,7 +122,7 @@ function Explorer({
   const [report, review] = useState("");
   const q = normalizeTerm(query);
   const nearby = index.terms.filter((t) =>
-    index.hits.get(t)?.some((h) => h.step.heading === heading && (!studio || h.step.chapter.id === studio.id)),
+    index.hits.get(t)?.some((h) => h.step.heading === heading && (h.step.chapter.id === studio.id)),
   );
   const matches = index.terms.filter((t) => t.includes(q) || t + "s" === q);
   const term = matches.includes(picked) ? picked : matches.includes(q) ? q : (!q && nearby[0]) || matches[0];
@@ -188,7 +147,7 @@ function Explorer({
     retain?.(next);
     reset();
   }
-  const open = (p: Step) => void go(p, studio?.close);
+  const open = (p: Step) => void visitStep(p, studio.close);
   const arcs: Arc[] = related.map((r) => {
     const incoming = r.to === term,
       other = incoming ? r.from : r.to;
@@ -235,14 +194,9 @@ function Explorer({
     </div>
   );
   return (
-    <section className={"atlas" + (compact ? " atlas-small" : "")} aria-label="Concept explorer">
+    <section className="atlas" aria-label="Concept explorer">
       <div className="atlas-bar">
         <strong>{scope === "library" ? "Library connections" : "Concept map"}</strong>
-        {compact && (
-          <button className="btn btn-small" onClick={() => trace("Atlas", heading, undefined, undefined, term)}>
-            Expand in Atlas ↗
-          </button>
-        )}
       </div>
       <div className="atlas-bar">
         <input
@@ -330,7 +284,7 @@ function Explorer({
               </p>
               {impact.paths.length > 0 && (
                 <>
-                  <ConceptMap key={term} term={term} compact={compact} arcs={[]} impact={impact} focus={focus} />
+                  <ConceptMap key={term} term={term} compact={false} arcs={[]} impact={impact} focus={focus} />
                   <small>
                     Shortest paths back to {term}. Solid arrows show a section requirement. Dashed arrows show a mention in a
                     definition.{impact.terms.length > 16 ? " Graph limited to the first 16 related concepts." : ""}
@@ -375,7 +329,7 @@ function Explorer({
                 </div>
               )}
               {showing.length > 0 ? (
-                <ConceptMap key={[scope, term, mode, filter].join("|")} term={term} arcs={showing} compact={compact} />
+                <ConceptMap key={[scope, term, mode, filter].join("|")} term={term} arcs={showing} compact={false} />
               ) : (
                 <p>No matching passages.</p>
               )}
@@ -417,7 +371,7 @@ function Explorer({
               </details>
             </>
           )}
-          {studio && meanings.size > 1 && defs && (
+          {meanings.size > 1 && defs && (
             <>
               <p>Compare sends these definitions and document titles to the selected writer.</p>
               <button

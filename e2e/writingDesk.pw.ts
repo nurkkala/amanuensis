@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("the writing desk traces terms locally, previews edits and keeps the classic editor available", async ({
+test("the writing desk traces terms locally, previews edits and ignores retired Classic links", async ({
   page,
   request,
 }) => {
@@ -100,8 +100,11 @@ test("the writing desk traces terms locally, previews edits and keeps the classi
   await aside.locator(".desk-revision").getByRole("button",{name:"Apply",exact:true}).click();
   await expect(main).toContainText("The courier arrives.");
   await expect(main).not.toContainText("The courier is at the door.");
-  await page.getByText("Classic", { exact: true }).click();
-  await expect(page.getByRole("tab", { name: "Explore" })).toBeVisible();
+  await expect(page.getByText("Classic", { exact: true })).toHaveCount(0);
+  await expect(page.locator(".save-saved")).toContainText(/Saved/);
+  await page.goto("/?classic=1&doc="+id);
+  await expect(page.getByRole("tab", { name: "Explore" })).toHaveCount(0);
+  await expect(field).toBeVisible();
   await expect(main).toContainText("The courier arrives.");
   expect(errors).toEqual([]);
 });

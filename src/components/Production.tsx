@@ -1,5 +1,4 @@
 import { PlanChoices } from "./PlanChoices";
-import { deskMode } from "../lib/deskMode";
 import { Replay, Contradictions } from "./ReviewHistory";
 import { Heatmap, Quality, LabTrial } from "./CurriculumReview";
 import { conventions } from "../lib/continuity";
@@ -144,7 +143,7 @@ export function Production(props: WorkshopProps & { tool: Tool }) {
       }[tool];
   const controls = (
     <div className="wkrow">
-      {(!deskMode || task) && <h3>{task ? "Repair plan" : tool}</h3>}
+      {task && <h3>Repair plan</h3>}
       {task && (
         <button className="btn" onClick={() => prepare("")}>
           Back to {tool}
@@ -179,7 +178,7 @@ export function Production(props: WorkshopProps & { tool: Tool }) {
       )}
     </div>
   );
-  const localMap = deskMode && tool === "Concept load" && !task;
+  const localMap = tool === "Concept load" && !task;
   return (
     <div className="production">
       {!localMap && controls}

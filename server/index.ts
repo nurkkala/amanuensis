@@ -104,7 +104,9 @@ app.post(
 
 // ---------------------------------------------------------------- Amanuensis
 
+import { investigate } from "./investigate.js";
 const role = (r: Role) => backendFor(r);
+app.post("/api/investigate",json((req,_res,signal)=>investigate(role("writer"), req.body,signal),"Investigate a passage"));
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x) => typeof x === "string") : []);
 const settledOf = (b: Record<string, unknown>): Settled => ({

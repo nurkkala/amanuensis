@@ -17,7 +17,7 @@ test("the sidebar follows the current passage and routes plain questions without
     ["From records to relations", "Canvas"],
     ["Two artists, one name", "Concept load"],
     ["Start with one row", "path"],
-    ["Resolve the packing slip", "Try a lab"],
+    ["Resolve the packing slip", "readiness"],
     ["Accession policy", "Assessment quality"],
   ]) {
     await page.getByLabel("Find a passage").fill(title);

@@ -1,3 +1,4 @@
+import {openTool} from "./openTool";
 import { audit } from "./accessibility";
 import { test, expect, type Page } from "@playwright/test";
 async function open(page: Page) {
@@ -10,7 +11,7 @@ async function open(page: Page) {
     "---\ntitle: Desk test\nmode: curriculum\n---\n\n## Foundations {.unit}\n\n### First {.lesson}\n\nFirst idea.\n\nKeep this passage.\n\nThird idea.\n\n### Second {.lesson}\n\nNever move this.\n\n### Third {.lesson}\n\nLast idea.";
   expect((await page.request.put("/api/docs/" + id, { data: { markdown } })).ok()).toBeTruthy();
   await page.addInitScript((id) => localStorage.setItem("am-doc", id), id);
-  await page.goto("/?classic=1");
+  await page.goto("/");
   const editor = page.locator(".ProseMirror").first();
   await expect(editor).toContainText("First idea.");
   await editor.getByText("First idea.").click();
@@ -33,12 +34,13 @@ test("preview and apply nonadjacent paragraph and lesson merges", async ({ page 
   });
   for (const type of ["paragraphs", "lessons"]) {
     if (type === "lessons") await editor.getByText("One integrated paragraph.").click();
-    await button("Combine " + type).click();
-    const items = page.locator(".desk-picks input");
-    await expect(items.nth(0)).toBeChecked();
+    await page.locator("#workspace-ask").fill("Combine these " + type + ".");
+    await page.locator(".desk-send").click();
+    const items = page.locator(".desk-choice input");
+    await items.nth(0).check();
     await items.nth(2).check();
-    await button("Preview merge").click();
-    await expect(button("Replace selection")).toBeEnabled();
+    await button("Preview merge (2)").click();
+    await expect(button("Apply")).toBeEnabled();
     expect(source).not.toContain("Never move");
     await expect(editor).not.toContainText("Joint lesson");
     if (type === "paragraphs") {
@@ -49,7 +51,7 @@ test("preview and apply nonadjacent paragraph and lesson merges", async ({ page 
       expect(source).toContain("### Third");
       expect(source).toContain("One integrated paragraph.");
     }
-    await button("Replace selection").click();
+    await button("Apply").click();
     await expect(editor).toContainText(type === "paragraphs" ? "One integrated paragraph." : "Joint lesson");
     await expect(editor).toContainText(type === "paragraphs" ? "Keep this passage." : "Never move this.");
   }
@@ -66,12 +68,13 @@ test("scope questions to a lesson and route manuscript feedback to the queue", a
   await page.keyboard.press("ControlOrMeta+k");
   const input = page.getByLabel("Ask Amanuensis", { exact: true });
   await expect(input).toBeFocused();
-  await page.getByLabel("Scope", { exact: true }).selectOption("Lesson");
+  await page.getByLabel("Passage to include", { exact: true }).selectOption("Lesson");
   await input.fill("What needs more detail?");
-  for (const name of ["Explore", "Publish", "Write"]) await aside.getByRole("tab", { name, exact: true }).click();
+  await openTool(page,"checks");
+  await aside.getByText("‹ Back",{exact:true}).click();
   await expect(input).toHaveValue("What needs more detail?");
   const question = page.waitForRequest("**/api/chat");
-  await button("Ask").click();
+  await page.locator(".desk-send").click();
   const sent = (await question).postDataJSON();
   expect(sent.markdown).toContain("Third idea.");
   expect(sent.markdown).not.toContain("Never move this.");
@@ -92,7 +95,8 @@ test("scope questions to a lesson and route manuscript feedback to the queue", a
       },
     }),
   );
-  await button("Manuscript suggestions").click();
+  await openTool(page,"findings");
+  await aside.getByText("Request a review").click();
   await page.getByLabel("Reviewer perspective").selectOption("Educator");
   const request = page.waitForRequest("**/api/docreview");
   await button("Get suggestions").click();
@@ -125,30 +129,32 @@ test("project scope includes chapter bodies in order only when selected", async 
     ).toBeTruthy();
   }
   await page.reload();
-  const scope = page.getByLabel("Scope", { exact: true });
+  await openTool(page,"findings");
+  await page.getByText("Request a review").click();
+  const scope=page.getByLabel("Review scope");
   await scope.selectOption("Project");
-  await page.getByLabel("AI action").selectOption("Review");
+
   await expect(scope).toHaveValue("Project");
   const send = page.waitForRequest("**/api/docreview");
   await page.getByRole("button", { name: "Get suggestions" }).click();
   expect((await send).postDataJSON().markdown).toMatch(/Other chapter content\.[\s\S]*Last idea\./);
-  await expect(page.locator(".desk-content")).toContainText("Demo mode");
+  await expect(page.locator(".review-findings")).toContainText("Demo mode");
 });
 
 test("an explicit scope never widens when the cursor leaves a lesson", async ({ page }) => {
   const editor = await open(page);
-  const scope = page.getByLabel("Scope", { exact: true });
+  const scope = page.getByLabel("Passage to include", { exact: true });
   await scope.selectOption("Lesson");
   await page.getByLabel("Ask Amanuensis", { exact: true }).fill("Evaluate this example.");
   await editor.locator("h2").first().click();
-  await expect(page.locator(".desk-composer")).toContainText("Lesson unavailable");
-  await expect(page.locator(".desk-composer button[type=submit], .desk-composer .btn-primary").first()).toBeDisabled();
+  await expect(page.locator(".desk-input")).toContainText("Lesson unavailable");
+  await expect(page.locator(".desk-send").first()).toBeDisabled();
   await scope.selectOption("Unit");
-  await expect(page.locator(".desk-composer .btn-primary")).toBeEnabled();
+  await expect(page.locator(".desk-send")).toBeEnabled();
 });
 test("private outcomes stay separate and cloud release requires positive consent", async ({ page }) => {
   const editor = await open(page);
-  await page.getByText("Private unit · outcomes to research").click();
+  await openTool(page,"private");
   await page.getByPlaceholder("Private unit name").fill("Private lesson");
   await page.getByLabel("1 · Private learning outcomes").fill("SECRET assess different frameworks");
   await page.getByRole("button", { name: "Add lesson", exact: true }).click();
@@ -158,7 +164,7 @@ test("private outcomes stay separate and cloud release requires positive consent
   await expect(page.getByText("Saved on this computer.")).toBeVisible();
   await expect(editor).not.toContainText("SECRET");
   await page.reload();
-  await page.getByText("Private unit · outcomes to research").click();
+  await openTool(page,"private");
   await page.getByLabel("Saved private units").selectOption({ label: "Private lesson" });
   await expect(page.getByLabel("1 · Private learning outcomes")).toHaveValue(/SECRET/);
   let allowed: boolean | undefined;
@@ -211,10 +217,8 @@ test("project plan applies and reverses two selected files", async ({ page }) =>
       },
     });
   });
-  const trace = page.getByRole("button", { name: "Trace", exact: true });
   async function go() {
-    await trace.click();
-    await page.locator(".workshop").getByRole("button", { name: "Revisions", exact: true }).click();
+    await openTool(page,"Revisions");
     await page.getByText("Project revisions · 2 manuscripts").click();
   }
   await go();
@@ -237,7 +241,7 @@ test("local planning and one-time release use isolated model inputs", async ({ p
   await page.getByRole("button", { name: "Local only", exact: true }).click();
   await page.getByRole("button", { name: /I control this model/ }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Done" }).click();
-  await page.getByText("Private unit · outcomes to research").click();
+  await openTool(page,"private");
   await page.getByPlaceholder("Private unit name").fill("PRIVATE course");
   await page.getByLabel("1 · Private learning outcomes").fill("PRIVATE OBJECT 789");
   await page.getByRole("button", { name: /Plan lessons/ }).click();
@@ -268,7 +272,7 @@ test("local planning and one-time release use isolated model inputs", async ({ p
   await page.getByText("Save reading notes").click();
   await expect(page.getByText("Saved on this computer.")).toBeVisible();
   await page.reload();
-  await page.getByText("Private unit · outcomes to research").click();
+  await openTool(page,"private");
   await page.getByLabel("Saved private units").selectOption({ label: "PRIVATE course" });
   await page.getByText("Concurrency / Load balancing").click();
   await expect(page.getByLabel("My private reading notes")).toHaveValue("Private synthesis");
@@ -283,10 +287,10 @@ test("a chat rewrite can remove a redundant paragraph without inserting another 
     body: "data: " + JSON.stringify({ type: "text", text }) + '\n\ndata: {"type":"done"}\n\n',
   }));
   await page.keyboard.press("ControlOrMeta+k");
-  await page.getByLabel("Scope", { exact: true }).selectOption("Lesson");
-  await page.getByLabel("Ask Amanuensis", { exact: true }).fill("Remove repetition.");
-  await page.locator("aside.assistant").getByRole("button", { name: "Ask", exact: true }).click();
-  const block = page.locator(".insert-block").last();
+  await page.getByLabel("Passage to include", { exact: true }).selectOption("Lesson");
+  await page.getByLabel("Ask Amanuensis", { exact: true }).fill("What wording would remove repetition?");
+  await page.locator(".desk-send").click();
+  const block = page.locator(".desk-answer").last();
   await block.getByText("Preview section replacement").click();
   await expect(page.locator(".diff-view del")).toContainText("Keep this passage.");
   await expect(editor).toContainText("Keep this passage.");

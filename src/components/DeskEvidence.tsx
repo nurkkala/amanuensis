@@ -1,3 +1,5 @@
+import { evidenceAnswer } from "../lib/investigations";
+import { AskReader } from "./Interpretation";
 import type { Editor } from "@tiptap/core";
 import { useMemo } from "react";
 import { annoState } from "../editor/annotations";
@@ -15,10 +17,18 @@ export default function DeskEvidence({ editor, from, to }: { editor: Editor; fro
   const doc = editor.state.doc;
   const passages = useMemo(() => evidenceMap(doc, refs, items, annos), [doc, refs, items, annos]);
   const nearby = passages.filter((p) => p.pos >= from && p.pos < to);
+  const answer = evidenceAnswer(nearby);
   return (
     <>
       <h2>Evidence here</h2>
-      {!nearby.length && <p>No saved claims, citations or references in this passage. Try selecting another paragraph.</p>}
+      {!!nearby.length && (
+        <p>
+          {answer.answer} {answer.next}
+        </p>
+      )}
+      {!nearby.length && (
+        <p>No saved claims, citations or references in this passage. Try selecting another paragraph.</p>
+      )}
       {nearby.map((p, i) => (
         <button
           className="passage-link"
@@ -48,6 +58,13 @@ export default function DeskEvidence({ editor, from, to }: { editor: Editor; fro
           {p.title}
         </button>
       ))}
+      {!!nearby.length && (
+        <AskReader
+          facts={answer.facts}
+          question="What supports this passage?"
+          focus="Saved evidence for this passage"
+        />
+      )}
     </>
   );
 }

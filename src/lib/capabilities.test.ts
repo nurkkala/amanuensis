@@ -80,7 +80,7 @@ test("only two or three starters appear, specific to the current passage", () =>
   expect(locationFor(lesson, "Selection", true)).toBe("selection");
   expect(locationFor(lesson, "Paragraph", false)).toBe("paragraph");
   expect(starters("lesson", false)[0]).toBe("Concept load");
-  expect(starters("lab", false)[0]).toBe("Try a lab");
+  expect(starters("lab", false)[0]).toBe("readiness");
   expect(starters("assessment", false)[0]).toBe("Assessment quality");
 });
 test("quiet suggestions skip seen, dismissed and used tools, and respect the daily limit", () => {

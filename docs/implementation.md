@@ -34,7 +34,7 @@ The structure view follows actual headings and assessment labels. It does not in
 
 ## Trace and publication tools
 
-The [user guide](user-guide.md#trace) includes examples. The numbered roadmap in the original review now has an implementation at each priority.
+The [user guide](user-guide.md#specialist-tools) includes examples. The numbered roadmap in the original review now has an implementation at each priority.
 
 | Area | Implementation | Boundaries |
 |---|---|---|

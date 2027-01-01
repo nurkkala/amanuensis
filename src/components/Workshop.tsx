@@ -1,5 +1,4 @@
 import { ToolIntro } from "./ToolIntro";
-import { deskMode } from "../lib/deskMode";
 import { FocusGraph, type Connection } from "./FocusGraph";
 import { useEffect, useMemo, useState } from "react";
 import { parse, stringify } from "yaml";
@@ -75,7 +74,7 @@ export default function TracePanel({
     window.addEventListener("beforeunload", before);
     return () => window.removeEventListener("beforeunload", before);
   }, [guard]);
-  const [tab, select] = useState<(typeof tabs)[number]>(
+  const [tab] = useState<(typeof tabs)[number]>(
     () => initial ?? (app.get().meta.mode === "curriculum" ? "Outcomes" : "Branches"),
   );
   const [desk, set] = useState<Desk>();
@@ -119,31 +118,6 @@ export default function TracePanel({
   const Body = standard[tab as keyof typeof standard];
   return (
     <div className="workshop">
-      {!deskMode && <nav aria-label="Trace tools">
-        {Object.entries(groups).map(([group, links]) => (
-          <section key={group}>
-            <strong>{group}</strong>
-            {links.map((t) => (
-              <button
-                key={t}
-                className={"btn btn-small " + (tab === t ? "btn-primary" : "btn-ghost")}
-                aria-current={tab === t ? "page" : undefined}
-                disabled={busy}
-                onClick={() => {
-                  if (t === tab) return;
-                  if (guard.dirty && !window.confirm("Discard unsaved Trace edits?")) return;
-                  guard.dirty = false;
-                  select(t);
-                  fail("");
-                }}
-              >
-                {t}
-                {t === "Notes" && desk?.conflicts.length ? " · " + desk.conflicts.length : ""}
-              </button>
-            ))}
-          </section>
-        ))}
-      </nav>}
       {error && <p role="alert">{error}</p>}
       {busy && <small role="status">Working…</small>}
       <fieldset key={tab} disabled={busy}>

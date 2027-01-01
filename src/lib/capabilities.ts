@@ -15,6 +15,11 @@ export type DeskAction =
   | "revise"
   | "review"
   | "draft"
+  | "writing"
+  | "readiness"
+  | "alignment"
+  | "dependencies"
+  | "findings"
   | "combine"
   | "graph"
   | "overview"
@@ -63,6 +68,68 @@ const connections = "explore-connections";
 // The keys are also routing destinations. Every Trace tab must have a description.
 // A tool without a dedicated long tour gets its own short walkthrough.
 export const tools: Record<CapabilityId, ReturnType<typeof tool>> = {
+  writing: tool(
+    "Improve",
+    "Readability",
+    "Is this easy to read?",
+    "Find long sentences locally. Read the originals before deciding whether to preview a clearer version.",
+    "ask-about-a-passage",
+    {
+      target: ".investigation",
+      words: "writing clarity length",
+      examples:
+        /^(?:how (?:can|could) i make this(?: paragraph| selection| section| lesson| unit| manuscript)? easier to read|is this (?:paragraph |passage |section )?(?:clear|readable|easy to follow))$/,
+    },
+  ),
+  readiness: tool(
+    "Teach",
+    "Lab readiness",
+    "Are my students ready for this lab?",
+    "Check earlier definitions, practice, concept load and confirmed outcome links. Inferred prerequisites are marked separately.",
+    "ask-about-a-passage",
+    {
+      tour: "readiness",
+      course: true,
+      words: "prepared prerequisites exercise",
+      examples:
+        /^(?:are (?:my |the )?(?:students|learners|they) (?:ready|prepared) for (?:this|the) (?:lab|exercise|task)|(?:check )?(?:lab|exercise) readiness|what (?:do|should) (?:students|learners) (?:need to )?know before this (?:lab|exercise))$/,
+    },
+  ),
+  alignment: tool(
+    "Assess",
+    "Learning alignment",
+    "Am I teaching and assessing each outcome?",
+    "Check each learning outcome for confirmed teaching, practice and assessment links. Inspect gaps in the original passages.",
+    "ask-about-a-passage",
+    {
+      target: ".investigation",
+      course: true,
+      words: "alignment outcomes",
+      examples:
+        /^(?:are (?:my |the |these )?(?:learning )?outcomes (?:covered|aligned|assessed)|what (?:learning )?outcomes (?:are missing|lack practice))$/,
+    },
+  ),
+  dependencies: tool(
+    "Understand",
+    "Passage impact",
+    "What would change if I removed this section?",
+    "Follow the current definitions and confirmed links to other passages, even before making a checkpoint.",
+    "ask-about-a-passage",
+    {
+      target: ".investigation",
+      words: "impact dependencies affected",
+      examples:
+        /^(?:what depends on this|what (?:else )?(?:would|will|could) (?:break|change|be affected) if i (?:change|remove|revise) this)(?: section| passage| lesson| topic| unit)?$/,
+    },
+  ),
+  findings: tool(
+    "Improve",
+    "Review findings",
+    "Which suggestions still need a decision?",
+    "Collect manuscript reviews, saved checks and editorial notes. Revisit previous decisions or request a fresh review.",
+    "ask-about-a-passage",
+    { target: ".review-findings", access: model, words: "review queue reviewer perspective project" },
+  ),
   revise: tool(
     "Write",
     "Revise a passage",
@@ -196,7 +263,7 @@ export const tools: Record<CapabilityId, ReturnType<typeof tool>> = {
   impact: tool(
     "Understand",
     "Change impact",
-    "What depends on this passage?",
+    "What changed since my checkpoint?",
     "Trace connections to later material and open a passage to decide whether it needs another look.",
     connections,
     { target: "[aria-label='Changed section']", words: "dependencies graph checkpoint" },
@@ -344,7 +411,8 @@ export const tools: Record<CapabilityId, ReturnType<typeof tool>> = {
       course: true,
       access: model,
       words: "check alignment matrix practice",
-      examples: /^which (?:learning )?outcome does this(?: lab| exercise| activity)? (?:practi[cs]e|support|assess)$/,
+      examples:
+        /^which (?:learning )?outcome does this(?: lab| exercise| activity)? (?:practi[cs]e|support|assess)$/,
     },
   ),
   evidence: tool(

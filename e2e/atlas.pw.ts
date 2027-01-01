@@ -1,23 +1,24 @@
+import {openTool} from "./openTool";
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
-test("follow a concept from Explore into Atlas and back to the definition", async ({ page, request }) => {
+test("follow a concept from Connections into the expanded graph and back to the definition", async ({ page, request }) => {
   const { id } = await (await request.post("/api/docs", { data: { title: "Concept graph", mode: "curriculum" } })).json();
   await request.put("/api/docs/" + id, { data: { markdown: readFileSync("examples/relational-design/course.md", "utf8") } });
   await page.addInitScript((id) => localStorage.setItem("am-doc", id), id);
-  await page.goto("/?classic=1");
+  await page.goto("/");
   const editor = page.locator(".ProseMirror").first();
   await expect(editor).toContainText("The courier");
   await expect(editor.locator("h1").first().locator(".heading-label")).toHaveCount(0);
   await editor.locator("p").filter({ hasText: "Primary key means" }).first().click();
-  await page.getByRole("tab", { name: "Explore", exact: true }).click();
-  const side = page.locator(".desk-content .atlas");
-  await side.getByLabel("Find concept").fill("key");
+  await openTool(page,"graph");
+  const side = page.locator(".companion .desk-graph");
+  await side.getByLabel("Find a concept").fill("key");
   await expect(side).toContainText("No standalone definition");
   const arrow = ".react-flow__edge-path[marker-end]";
   await expect(side.locator(arrow).first()).toHaveAttribute("d", /^M.+C/);
 
-  await side.getByText("Expand in Atlas").click();
+  await side.getByText(/Explore impact and other documents/).click();
   const wide = page.locator(".workshop .atlas");
   await expect(wide.locator(arrow)).toHaveCount(4);
 
@@ -50,10 +51,9 @@ test("follow a definition across local documents", async ({ page, request }) => 
     docs.push(id);
   }
   await page.addInitScript((id) => localStorage.setItem("am-doc", id), docs[0]);
-  await page.goto("/?classic=1");
+  await page.goto("/");
   await expect(page.locator(".ProseMirror").first()).toContainText("Use a quasiparticle");
-  await page.getByRole("button", { name: "Trace", exact: true }).click();
-  await page.locator(".workshop").getByRole("button", { name: "Atlas", exact: true }).click();
+  await openTool(page,"Atlas");
   await page.getByRole("button", { name: "Index library", exact: true }).click();
   const wide = page.locator(".workshop .atlas");
   await expect(wide).toContainText("Library connections");

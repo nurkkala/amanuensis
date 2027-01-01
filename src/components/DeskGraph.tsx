@@ -1,3 +1,6 @@
+import { conceptAnswer } from "../lib/investigations";
+import { AskReader } from "./Interpretation";
+import { trace } from "./openTrace";
 import { GraphDetails } from "./FocusGraph";
 import { useState } from "react";
 import type { AtlasIndex } from "../lib/atlas";
@@ -15,6 +18,7 @@ export default function DeskGraph({ index, initial, visit, close }: Props) {
   const hits = [...(index.hits.get(term) ?? [])].sort(
     (a, b) => Number(b.relation === "Defines") - Number(a.relation === "Defines"),
   );
+  const answer = conceptAnswer(term, hits);
   const arcs: Arc[] = hits.map((h) => ({
     incoming: true,
     title: h.step.title,
@@ -77,8 +81,20 @@ export default function DeskGraph({ index, initial, visit, close }: Props) {
         </>
       ) : term && arcs.length ? (
         <>
+          <p>
+            {answer.answer} {answer.next}
+          </p>
           <ConceptMap key={term} compact={!close} term={term} arcs={arcs} />
           <small>Follow a section to read it. Arrows point from the section to the term it defines or uses.</small>
+          <button
+            className="passage-link"
+            onClick={() => {
+              close?.();
+              trace("Atlas", undefined, undefined, undefined, term);
+            }}
+          >
+            Explore impact and other documents ↗
+          </button>
           {related.length > 0 && (
             <GraphDetails label="Related concepts">
               <ConceptMap
@@ -88,7 +104,13 @@ export default function DeskGraph({ index, initial, visit, close }: Props) {
                 arcs={related.map((r) => {
                   const incoming = r.to === term;
                   const other = incoming ? r.from : r.to;
-                  return { incoming, title: other, label: r.label, detail: r.evidence.title, open: () => set(other) };
+                  return {
+                    incoming,
+                    title: other,
+                    label: r.label,
+                    detail: r.evidence.title,
+                    open: () => set(other),
+                  };
                 })}
               />
             </GraphDetails>
@@ -112,6 +134,9 @@ export default function DeskGraph({ index, initial, visit, close }: Props) {
                 </button>
               ))}
             </details>
+          )}
+          {!close && (
+            <AskReader facts={answer.facts} question={"Where should I introduce " + term + "?"} focus={term} />
           )}
         </>
       ) : (
