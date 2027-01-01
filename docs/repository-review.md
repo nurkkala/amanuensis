@@ -353,6 +353,7 @@ Computer checks, the author's judgments and results from learners look different
 | Outcome IDs | The course number, then the location in the style of the pills: `NET-101-U1-L2-O4`. Written into the document when the outcome is created. Never changed or reused, even if the lesson moves. |
 | Outcome level | Lessons only |
 | SQL checks | Release 2 |
+| Linked values and labels | Release 1, limited to one folder |
 | Comparing offerings | A light improvement loop, low priority |
 | Repository | Public, under the MIT license |
 
@@ -368,18 +369,18 @@ Today an outcome link matches the outcome's exact wording (`sameOutcome` in `src
 - One edition builder, used by preview, export and checks. A student edition is one kind of audience edition.
 - A Ready to publish list. Blockers are separate from questions about teaching.
 - Numbered releases that keep the exact text, questions and scoring.
+- Linked values and labels: a sentence is flagged when a value, limit or button name it mentions no longer matches its source. Amanuensis reads one folder the author picks. A change asks for a review and never edits the text.
 - Five places as navigation: Write, Review, Outcomes, Sources and Publish. No tool is removed.
 
-*Done when* it finds practice removed and assessments misplaced on purpose, leaks no instructor material, recovers an old release exactly, and works on one real course and on the user guide. The target for extra work is under two minutes a lesson, which is untested.
+*Done when* it finds practice removed and assessments misplaced on purpose, leaks no instructor material, flags a changed value and a renamed button, recovers an old release exactly, and works on one real course and on the user guide. The target for extra work is under two minutes a lesson, which is untested.
 
 **Release 2: practice, checks and evidence**
 
 - SQL checks with declared starter data, expected results and expected errors. Each run uses a throwaway database and a time limit.
-- Alerts when a linked value changes, starting with named values in one folder. A change asks for a review and never edits the text.
 - Review questions from earlier lessons, with worked feedback.
 - Observations, observed tasks and comments from learners. Scores are optional and stay hidden for small groups.
 
-*Done when* wrong output and unintended failures are caught, a changed value flags its sentences, and evidence stays attached to the release people used.
+*Done when* wrong output and unintended failures are caught, and evidence stays attached to the release people used.
 
 **Release 3: improve the next offering**
 
@@ -407,7 +408,7 @@ What this changes in the design:
 - **Nothing may assume a course.** The guide has no outcomes, and Ready to publish must not ask for any.
 - **A match is a suggestion.** A phrase can match unrelated text, and most unmatched phrases are fine. The author confirms which ones are promises.
 - **Menu paths need splitting,** so that each part of "Help → Browse all tools" is checked.
-- **Manuals get little from Release 1 as planned.** Linked values and labels would help them most. *Proposed:* move linked values and labels from Release 2 to Release 1, limited to one folder.
+- **Manuals got little from Release 1 as first planned.** Linked values and labels help them most, so those moved from Release 2 to Release 1, limited to one folder.
 
 ### Dropped
 
