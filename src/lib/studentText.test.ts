@@ -95,6 +95,8 @@ it("points out text that may still hold an answer", () => {
   const unsure = [
     "a) x b) y **Answer: b**",
     "The correct answer is b.",
+    "Final answer = 42",
+    "Answer – b",
     "**Solution** Use a join.",
     "## Solution architecture\n\nRead this.",
     "## Marking scheme\n\nTwo points.",

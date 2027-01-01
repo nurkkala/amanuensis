@@ -168,7 +168,8 @@ export function privateTitle(title: string) {
 
 const answerWord = String.raw`(?:answers?(?: keys?)?|solutions?)`;
 const hints = [
-  new RegExp(`\\b${answerWord}(?:\\*\\*|__)?\\s*:(?![\\s\\\\_.*]*_)`, "i"),
+  new RegExp(`\\b${answerWord}(?:\\*\\*|__)?\\s*[:=](?![\\s\\\\_.*]*_)`, "i"),
+  new RegExp(`^[\\s>]*${answerWord}\\s+[–—]\\s`, "i"),
   /\bcorrect (?:answer|choice|option|response)s? (?:is|are|was|were)\b/i,
   new RegExp(`^[\\s>]*(?:(?:[-*+]|\\d+[.)])\\s+)*(?:\\*\\*|__)(?:\\w+ )?${answerWord}\\b`, "i"),
   new RegExp(`^ {0,3}#{1,6}\\s+(?!answer (?:the|these|this|each|every|all|in|with)\\b)(?:${answerWord}\\b|.*\\b${answerWord}\\W*(?:\\{.*)?$)`, "i"),
