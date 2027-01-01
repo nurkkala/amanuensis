@@ -90,7 +90,30 @@ test("quiet suggestions skip seen, dismissed and used tools, and respect the dai
   expect(tipFor("section", false, { ...s, enabled: false }, time)).toBeUndefined();
   expect(tipFor("section", false, { ...s, last: time - 3600000 }, time)).toBeUndefined();
   expect(
-    tipFor("section", false, { ...s, skipped: ["Replay"], shown: ["Contradictions"], opened: { Branches: 1 } }, time),
+    tipFor(
+      "section",
+      false,
+      { ...s, skipped: ["Replay"], shown: ["Contradictions"], opened: { Branches: 1 } },
+      time,
+    ),
   ).toBe("Revisions");
   expect(tipFor("lesson", true, s, time)).not.toBe("Concept load");
+});
+
+test("student readiness shorthand only resolves in a curriculum task", () => {
+  for (const q of [
+    "are student ready for this?",
+    "Are my students ready?",
+    "Is a student prepared for it?",
+    "Are they ready for that?",
+    "Are our learners prepared for this?",
+  ]) {
+    expect(questionFor(q, true, true)).toBe("readiness");
+    expect(questionFor(q, true)).toBeUndefined();
+    expect(questionFor(q, false, true)).toBeUndefined();
+  }
+  expect(questionFor("Are students ready for the exercise?", true)).toBe("readiness");
+  expect(questionFor("Is this ready for students?", true, true)).toBe("Preflight");
+  expect(questionFor("Are students ready for this exam?", true, true)).toBeUndefined();
+  expect(questionFor("Are students ready for this? Write an introduction.", true, true)).toBeUndefined();
 });

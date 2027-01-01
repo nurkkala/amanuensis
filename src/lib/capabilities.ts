@@ -99,7 +99,6 @@ export const tools: Record<CapabilityId, ReturnType<typeof tool>> = {
         /^do (?:my |the )?(?:students|learners|they) have (?:enough|the (?:necessary|required)) (?:background|practice|preparation|prior knowledge) (?:for|to (?:tackle|do|complete|attempt)) (?:this|the) (?:lab|exercise|task)$/,
         /^have (?:my |the )?(?:students|learners|they) practi[cs]ed (?:what (?:this|the) (?:lab|exercise|task) requires|enough for this (?:lab|exercise))$/,
         /^(?:can|could) (?:my |the )?(?:students|learners|they) (?:handle|tackle|complete) this (?:lab|exercise)$/,
-        /^are (?:my |the )?(?:students|learners|they) (?:ready|prepared) for (?:this|the) (?:lab|exercise|task)$/,
         /^(?:check )?(?:lab|exercise) readiness$/,
         /^what (?:do|should) (?:students|learners) (?:need to )?know before this (?:lab|exercise)$/,
       ],
@@ -597,9 +596,15 @@ const normalized = (s: string) =>
     .replace(/[?.!]+$/, "")
     .replace(/\s+/g, " ");
 const questions = new Map(ids.map((id) => [normalized(tools[id].question), id]));
-export function questionFor(text: string, curriculum: boolean) {
+// An explicit task can open the picker anywhere in a course. Resolve "this"
+// and "it" only when the current passage belongs to a lab or exercise.
+const readiness =
+  /^(?:are|is) (?:(?:my |the |a |our |these )?(?:students?|learners?|class)|they) (?:ready|prepared)(?: for (?:this|that|it|(?:this|the) (?<task>lab|exercise|task)))?$/;
+export function questionFor(text: string, curriculum: boolean, inTask = false) {
   const q = normalized(text).replace(/^(?:(?:could|can|would) you (?:please )?(?:tell me |check )?|please )/, "");
   if (!q || q.length > 180) return;
+  const ready = curriculum && readiness.exec(q);
+  if (ready && (inTask || ready.groups?.task)) return "readiness";
   const requested = q.match(/^(?:please )?(?:open|show)(?: me)? (?:the )?(.+)$/)?.[1];
   const id =
     questions.get(q) ??

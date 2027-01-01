@@ -70,7 +70,9 @@ function diagram(
   const order = calls.length
     ? flow.investigation
       ? "Read sequence"
-      : "Start order"
+      : calls.length === 1 && calls[0].kind === "model"
+        ? "1 model call"
+        : "Start order"
     : flow.status === "running"
       ? "Waiting for activity"
       : "No exchanges recorded";

@@ -14,14 +14,21 @@ test("Live flow distinguishes suggestions, local findings and the model's actual
   await page.getByRole("button", { name: "Contents", exact: true }).click();
   await page.getByLabel("Find a passage").fill(title);
   await page.locator(".contents nav button").filter({ hasText: title }).first().click();
+  await page.locator(".ProseMirror h3").filter({ hasText: title }).locator(".section-pill").click();
+  await expect(page.getByLabel("Passage to include")).toHaveValue("Selection");
+  await expect(page.locator('[data-starter="revise"]')).toHaveText("Revise selection");
+  await expect(page.locator('[data-starter="readiness"]')).toHaveText("Are my students ready for this lab?");
   const graph = page.locator(".live-flow");
   await expect(graph).toHaveCount(0);
   const toggle = page.getByRole("button", { name: "Live flow", exact: true });
   await toggle.click();
   await expect(graph).toContainText("Available here");
+  await expect(graph).toContainText("Lab readiness");
   const ask = page.locator("#workspace-ask");
-  await ask.fill("Are my students ready for this lab?");
+  await ask.fill("are student ready for this?");
   await expect(graph).toContainText("Preview");
+  await expect(graph).toContainText("Lab readiness");
+  await expect(page.locator(".desk-input")).toContainText("Open locally · Lab readiness");
   await expect(graph.locator(".react-flow__edge-path[marker-end]")).toHaveCount(1);
   await page.locator(".desk-send").click();
   await expect(graph).toContainText("Local");
@@ -65,4 +72,18 @@ test("Live flow distinguishes suggestions, local findings and the model's actual
   await page.keyboard.press("Escape");
   await toggle.click();
   await expect(graph).toHaveCount(0);
+});
+
+test("a free-form question shows a single direct call without invented checks", async ({ page, request }) => {
+  const { id } = await (await request.post("/api/samples/gallery", { data: {} })).json();
+  await page.goto("/?doc=" + id);
+  await page.getByRole("button", { name: "Live flow", exact: true }).click();
+  const ask = page.locator("#workspace-ask");
+  await ask.fill("How could I make this story more surprising?");
+  const graph = page.locator(".live-flow");
+  await expect(graph).toContainText("Conversation");
+  await ask.press("Enter");
+  await expect(graph).toContainText("Done · 1 model call", { timeout: 12000 });
+  await expect(graph.locator(".react-flow__edge-path[marker-end]")).toHaveCount(1);
+  await expect(graph).not.toContainText("Prerequisites");
 });

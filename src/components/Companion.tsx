@@ -202,7 +202,15 @@ export default function Companion({ editor, id, send, stop }: Props) {
   const p = useStore(app, (s) => s.proposal);
   const { doc } = editor.state;
   const model = useMemo(() => manuscript(doc), [doc]);
-  const { current, ranges, heading, from, to } = contextAt(editor, model);
+  const { current, path, ranges, heading, from, to } = contextAt(editor, model);
+  const curriculum = meta.mode === "curriculum";
+  const activity = path.findLast((h) => h.activity || h.assessment);
+  const lab =
+    activity &&
+    locationFor(activity, "Section", curriculum) === "lab" &&
+    (!ranges.Selection || ranges.Selection.every((r) => activity.pos <= r.from && r.to <= activity.end))
+      ? activity
+      : undefined;
   const [view, show] = useState<View>(conversation);
   const mergeItems = useMemo(() => {
     if (view.kind !== "combine") return [];
@@ -223,7 +231,6 @@ export default function Companion({ editor, id, send, stop }: Props) {
 
   const [snapshot, update] = useState(() => (sync.id === id ? currentMarkdown() : ""));
   const area = useRef<HTMLTextAreaElement>(null);
-  const curriculum = meta.mode === "curriculum";
   const busy = messages.some((m) => m.streaming);
   const options = Object.keys(ranges);
   const [held, hold] = useState("");
@@ -238,7 +245,7 @@ export default function Companion({ editor, id, send, stop }: Props) {
   const wholeReply = previous?.target?.scope === "Document";
   const plan = coordinated(input);
   const task = plan ? "Revisions" : localTask(input);
-  const match = !p && !task ? questionFor(input, curriculum) : undefined;
+  const match = !p && !task ? questionFor(input, curriculum, !!lab) : undefined;
   const request = editorialRequest(input);
   const following = request.kind === "follow" && !task;
   const saved = useMemo(
@@ -373,7 +380,7 @@ export default function Companion({ editor, id, send, stop }: Props) {
         "”."
       : outcomes[0] || current?.intent);
   const thoughtId = "desk:" + hash(suggestion ? suggestion.rule : here?.key + ":" + thought);
-  const where = locationFor(current, preferred, curriculum);
+  const where = lab ? "lab" : locationFor(current, preferred, curriculum);
   const observing = thought && !dismissed.includes(thoughtId);
   const tip = useTip(
     where,
@@ -465,11 +472,13 @@ export default function Companion({ editor, id, send, stop }: Props) {
           return toast("Select the intended passage first.");
         }
         const index =
-          focus === "Document"
-            ? model.headings.length
-              ? 0
-              : -1
-            : model.headings.findIndex((h) => h.pos === ranges[focus]?.[0]?.from);
+          action === "readiness" && lab
+            ? model.headings.indexOf(lab)
+            : focus === "Document"
+              ? model.headings.length
+                ? 0
+                : -1
+              : model.headings.findIndex((h) => h.pos === ranges[focus]?.[0]?.from);
         tried(action);
         return show({
           kind: "investigation",
