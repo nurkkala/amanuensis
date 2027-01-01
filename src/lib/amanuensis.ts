@@ -578,7 +578,7 @@ export function showVersion(at: number) {
 }
 
 /** Where the words of a matching change are now: once in the document, and outside the passage being rewritten. */
-function placeElsewhere(old: string, p: { from: number; to: number; also?: { from: number; to: number }[] }) {
+export function placeElsewhere(old: string, p: { from: number; to: number; also?: { from: number; to: number }[] }) {
   const found = allBlocks(ed().state.doc).flatMap((b) => {
     const r = locate(b, old);
     return r ? [{ ...r, again: b.text.indexOf(old, b.text.indexOf(old) + 1) >= 0 }] : [];
@@ -605,15 +605,15 @@ export async function findElsewhere() {
     const { edits } = await api.elsewhere(docContext(), document, p.original, text, proposalCtl?.signal, p.backend);
     // The model's quotes are only trusted where the document really has them, once.
     const now = app.get().proposal;
-    if (now && mine()) patchProposal(id, { elsewhere: { status: "done", edits: edits.filter((e) => e.old.trim() && e.old !== e.new && placeElsewhere(e.old, now)).map((e) => ({ ...e, keep: true })) } });
+    if (now && mine()) patchProposal(id, { elsewhere: { status: "done", edits: edits.filter((e) => e.old.trim() && e.old !== e.new && placeElsewhere(e.old, now)).map((e) => ({ ...e, keep: false })) } });
   } catch (err) {
     if (mine()) patchProposal(id, { elsewhere: { status: "error", edits: [], error: (err as Error).message } });
   }
 }
 
-export function keepElsewhere(index: number, keep: boolean) {
+export function keepElsewhere(index: number, keep: boolean, text?: string) {
   const p = app.get().proposal;
-  if (p?.elsewhere) patchProposal(p.id, { elsewhere: { ...p.elsewhere, edits: p.elsewhere.edits.map((e, i) => (i === index ? { ...e, keep } : e)) } });
+  if (p?.elsewhere) patchProposal(p.id, { elsewhere: { ...p.elsewhere, edits: p.elsewhere.edits.map((e, i) => (i === index ? { ...e, keep, new: text ?? e.new } : e)) } });
 }
 
 export function selectionMarkdown(editor: Editor, from: number, to: number) {
@@ -629,7 +629,13 @@ export function selectionMarkdown(editor: Editor, from: number, to: number) {
 
 export function acceptProposal(how: "replace" | "insert") {
   const p = app.get().proposal;
-  if (!p || !p.text.trim()) return;
+  if (!p || !p.text.trim() || !applyProposal(p, how)) return;
+  closeProposal();
+  p.onApplied?.(p);
+}
+
+/** Commit exactly this change. The caller advances or closes the review. */
+export function applyProposal(p: Proposal, how: "replace" | "insert") {
   const editor = ed();
   if (how === "insert" && p.insertionDoc && !editor.state.doc.eq(p.insertionDoc))
     return toast("The manuscript changed. Choose a new insertion point and try again.");
@@ -643,7 +649,7 @@ export function acceptProposal(how: "replace" | "insert") {
   const inline = !/\n\s*\n/.test(text) && !/^(#|[-*+] |\d+\. |>|```|\$\$|\|)/m.test(text);
   if (how === "insert" && p.insertAt !== undefined) {
     editor.chain().focus().insertContentAt(p.insertAt, text, { contentType: "markdown" }).run();
-  } else if (how === "replace" && p.from !== p.to) {
+  } else if (how === "replace" && (p.from !== p.to || p.blocks)) {
     // The rewrite and its matching changes go in as one step, last first so that places stay right.
     const others = (p.elsewhere?.edits ?? []).filter((e) => e.keep).map((e) => ({ at: placeElsewhere(e.old, p), text: e.new }));
     const edits = [{ at: { from: p.from, to: p.to } as { from: number; to: number } | null, text }, ...(p.also ?? []).map((at) => ({ at, text: "" })), ...others].flatMap((e) => (e.at ? [{ from: e.at.from, to: e.at.to, text: e.text }] : [])).sort((a, b) => b.from - a.from);
@@ -656,15 +662,14 @@ export function acceptProposal(how: "replace" | "insert") {
       if (e.text) chain.insertContentAt({ from: e.from, to: e.to }, e.text, { contentType: "markdown" });
       else chain.deleteRange({ from: e.from, to: e.to });
     }
-    chain.run();
+    if (!chain.run()) return toast("Could not apply this change. Check the passage and try again.");
     if (others.length) toast(`Changed here and in ${counted(changed, "other place")}.${changed < others.length ? ` ${capital(inWords(others.length - changed))} no longer matched and ${others.length - changed === 1 ? "was" : "were"} left alone.` : ""}`);
   } else if (inline && p.from === p.to) {
     editor.chain().focus().insertContentAt(p.to, text, { contentType: "markdown" }).run();
   } else {
     insertAfter(text, { from: p.from, to: p.to });
   }
-  closeProposal();
-  p.onApplied?.(p);
+  return true;
 }
 
 export function closeProposal() {

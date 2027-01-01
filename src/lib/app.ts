@@ -68,6 +68,7 @@ export interface Proposal {
 
 export interface ChatMessage {
   reviewDone?: number[];
+  reviewDismissed?: number[];
   thread?:string;
   target?: { scope: string; title: string; blocks: {from:number;to:number}[]; stamp: string };
   applied?: boolean;

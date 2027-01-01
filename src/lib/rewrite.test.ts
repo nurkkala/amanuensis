@@ -77,15 +77,16 @@ describe("a rewrite's card", () => {
     await findElsewhere();
     expect(asked.mock.calls[0][1]).toBe("[…]\n\nA node is utilized fully.\n\nNodes are cheap. Nodes are cheap.");
     expect(app.get().proposal!.elsewhere!.edits.map((e) => e.old)).toEqual(["is utilized fully"]);
+    keepElsewhere(0, true);
     acceptProposal("replace");
     expect(editor.getText({ blockSeparator: "\n" })).toBe("The scheduler uses nodes.\nA node is used fully.\nNodes are cheap. Nodes are cheap.");
     editor.commands.undo();
     expect(editor.getText({ blockSeparator: "\n" })).toContain("scheduler utilizes nodes.\nA node is utilized fully.");
   });
-  it("leaves out the ones the author unticks", async () => {
+  it("leaves out matching changes unless the author opts in", async () => {
     vi.spyOn(api, "elsewhere").mockResolvedValue({ edits: [{ old: "is utilized fully", new: "is used fully", why: "" }] });
     await findElsewhere();
-    keepElsewhere(0, false);
+    expect(app.get().proposal!.elsewhere!.edits[0].keep).toBe(false);
     acceptProposal("replace");
     expect(editor.getText()).toContain("A node is utilized fully.");
   });

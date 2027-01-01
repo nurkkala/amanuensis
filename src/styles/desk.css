@@ -549,3 +549,19 @@
 .review-body pre {white-space: pre; overflow-x: auto}
 .review-steps .desk-reply-actions, .review-steps > p, .review-steps h2 {margin: 0}
 .review-steps small {color:var(--ink-2)}
+.review-where > small, .review-where > strong {display:block; margin-bottom:5px}
+.review-where > details {margin: 6px 0 0}
+.review-where > details button {margin-bottom: 8px}
+.review-steps .review-target .desk-back {margin: 0}
+.review-discuss {display:grid; gap:10px; padding:12px; border-left: 3px solid var(--accent)}
+.review-discuss button {justify-self:start}
+.revision-choice {display:grid; min-width:0; gap:12px}
+.revision-choice > * {min-width:0}
+.revision-choice > small {color:var(--ink-2)}
+.revision-choice .desk-back, .desk-log .revision-choice details {margin:0}
+.revision-choice > button {justify-self:start}
+.revision-choice details button {display:block; margin-top:10px}
+.review-dialogue {overflow:auto; max-height:36vh}
+.review-discuss .chat-jump {justify-self:center}
+.companion-body:has(.revision-choice textarea) > .desk-input {display:none}
+.desk-revision .revision-choice .row:not(:has(.btn-primary)) {position:static}

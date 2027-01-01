@@ -159,7 +159,7 @@ export const tours: Tour[] = [
   {
     id: "revision",
     group: "Start here",
-    version: 2,
+    version: 3,
     title: "Revise a passage and inspect the reply",
     steps: [
       step(
@@ -198,11 +198,11 @@ export const tours: Tour[] = [
         send,
       ),
       step(
-        "Discard the edit and locate the activity button.",
+        "Ignore the edit and locate the activity button.",
         "Keep the original",
-        "Discard leaves the opening alone. The activity button shows the exchanges behind the proposal.",
+        "Ignore leaves the opening alone. Apply saves one change, and Edit lets you adjust it first. The activity button shows the exchanges behind the proposal.",
         ".desk-activity",
-        click(".desk-revision button", "Discard"),
+        click(".desk-revision button", "Ignore"),
       ),
       step(
         "Open Behind the scenes to inspect the exchange.",
@@ -529,7 +529,7 @@ export const tours: Tour[] = [
   {
     id: "plan",
     group: "Writing and revision",
-    version: 2,
+    version: 3,
     title: "Coordinate edits across sections",
     steps: [
       step(
@@ -564,11 +564,12 @@ export const tours: Tour[] = [
         click(".production button", "Generate plan"),
       ),
       step(
-        "Select just the opening change for preview.",
+        "Apply just the opening change to the preview.",
         "Keep just one",
-        "Select the opening question. Only selected edits enter the preview. Refine this plan lets you ask for another pass before applying anything.",
+        "Apply puts the first change in the preview. Edit lets you adjust a change before including it. Ignore leaves it out. Saving the preview updates the manuscript.",
         find(".production summary", "Refine this plan"),
-        click('.production article input[type="checkbox"]'),
+        click(".production article button", "Apply"),
+        click(".production article button", "Ignore"),
       ),
     ],
   },
@@ -908,7 +909,7 @@ for (const id of ids) {
   const destination = item.target!;
   tours.push({
     id: tourFor(id),
-    version: id === "review" ? 3 : 1,
+    version: id === "review" ? 4 : 1,
     title: item.question,
     group: "Quick tours",
     steps: [
@@ -931,29 +932,28 @@ for (const id of ids) {
             step(
               "Send the practice request for a whole manuscript review.",
               "Choose a starting point",
-              "The reviewer suggests two improvements. Work through suggestions lets you act on one while keeping the other for later.",
+              "The reviewer suggests two improvements. Scroll up during a long reply to pause following it. Jump to latest takes you back. Work through suggestions lets you handle one at a time.",
               find(".desk-reply-actions button", "Work through suggestions"),
               send,
             ),
             step(
               "Open Work through suggestions.",
               "Make the suggestion your own",
-              "Edit the instruction if you like. The reviewer named the opening, so the desk offers a shortcut to it. You can also select your own passage.",
+              "The desk found the quoted sentence in the opening. Read what the reviewer noticed and why it matters. Change the suggested action if you like.",
               ".review-steps textarea",
               click(".desk-reply-actions button", "Work through suggestions"),
             ),
             step(
-              "Go to the suggested section.",
+              "Show the quoted passage in Write.",
               "Check the passage",
-              "Check the section name and expand Passage to revise to read the original with its formatting. You can also edit by hand and choose Mark done.",
+              "These words stay highlighted when you click in the sidebar or type in the prompt. Discuss opens a question about the suggestion. Dismiss sets it aside.",
               ".review-target",
-              click(".review-steps button", "Go to"),
-              click(".review-target summary"),
+              click(".review-steps button", "Show in manuscript"),
             ),
             step(
               "Preview the first change.",
               "Decide whether to keep it",
-              "The new question invites the reader to choose a print. Compare it with the original before deciding whether to apply the change.",
+              "The new question invites the reader to choose a print. Edit adjusts the wording. Apply saves this change immediately. Ignore leaves the original in place.",
               ".desk-revision .diff-view",
               click(".review-steps button", "Preview revision"),
             ),
@@ -962,7 +962,7 @@ for (const id of ids) {
               "Continue at your own pace",
               "The first suggestion is done. You can tackle the second, revisit the first or return to the conversation.",
               ".review-steps",
-              click(".desk-revision button", "Apply revision"),
+              click(".desk-revision button", "Apply"),
             ),
           ]
         : []),

@@ -1,3 +1,4 @@
+import { useChatScroll } from "./useChatScroll";
 import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import type { Editor } from "@tiptap/core";
 import { annoState } from "../editor/annotations";
@@ -40,7 +41,7 @@ import { ReviewSteps } from "./ReviewSteps";
 import DeskCombine from "./DeskCombine";
 import { trace } from "./openTrace";
 import { stamp, savedPassage, localConcern, wordingChoices } from "../lib/deskContext";
-import { ProposalElsewhere, ProposalWarnings } from "./ProposalParts";
+import { ProposalWarnings } from "./ProposalParts";
 import "../styles/desk.css";
 
 const Paths = lazy(() => import("./DeskPaths"));
@@ -63,15 +64,15 @@ const conversation = { kind: "conversation" } as const;
 
 function Revision({ p }: { p: Proposal }) {
   const done = p.status === "done";
+  const individual = done && p.original && p.replace && p.versions;
   return (
     <section className="desk-revision">
       <small>{p.label}</small>
       <h2>{p.replace ? "Proposed revision" : "Proposed addition"}</h2>
-      {done ? (
+      {individual ? (
+        <RevisionChoices key={[p.id, p.at, p.elsewhere?.status].join("-")} p={p} />
+      ) : done ? (
         <>
-          {p.original && !p.also && p.versions && (
-            <RevisionChoices key={p.id + "-" + p.at} before={p.original} after={p.text} />
-          )}
           <DiffView before={p.original ?? ""} after={p.text} empty="No wording changed." />
           {p.versions && p.versions.length > 1 && (
             <div className="row">
@@ -89,13 +90,6 @@ function Revision({ p }: { p: Proposal }) {
             </div>
           )}
           <ProposalWarnings p={p} />
-          {p.original && p.text && p.original !== p.text && (
-            <details>
-              <summary>Check related wording</summary>
-              <small>This check includes the whole manuscript.</small>
-              <ProposalElsewhere p={p} />
-            </details>
-          )}
           <details>
             <summary>Read the result</summary>
             <Markdown text={p.text} />
@@ -119,20 +113,22 @@ function Revision({ p }: { p: Proposal }) {
           <Spinner /> Preparing a preview…
         </>
       )}
-      <div className="row">
-        <button className="btn btn-small" onClick={closeProposal}>
-          {done ? "Discard" : "Cancel"}
-        </button>
-        {done && (
-          <button
-            className="btn btn-primary btn-small"
-            disabled={!p.text.trim() || p.original === p.text}
-            onClick={() => acceptProposal(p.replace ? "replace" : "insert")}
-          >
-            {p.replace ? "Apply revision" : "Insert draft"}
+      {!individual && (
+        <div className="row">
+          <button className="btn btn-small" onClick={closeProposal}>
+            {done ? "Discard" : "Cancel"}
           </button>
-        )}
-      </div>
+          {done && (
+            <button
+              className="btn btn-primary btn-small"
+              disabled={!p.text.trim() || p.original === p.text}
+              onClick={() => acceptProposal(p.replace ? "replace" : "insert")}
+            >
+              {p.replace ? "Apply revision" : "Insert draft"}
+            </button>
+          )}
+        </div>
+      )}
     </section>
   );
 }
@@ -210,7 +206,6 @@ export default function Companion({ editor, id, send, stop }: Props) {
   const [privateOpened, openPrivate] = useState(false);
 
   const [snapshot, update] = useState(() => (sync.id === id ? currentMarkdown() : ""));
-  const log = useRef<HTMLDivElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   const curriculum = meta.mode === "curriculum";
   const busy = messages.some((m) => m.streaming);
@@ -232,7 +227,12 @@ export default function Companion({ editor, id, send, stop }: Props) {
   const following = request.kind === "follow" && !task;
   const saved = useMemo(
     () =>
-      following && !wholeReply && latest?.role === "assistant" && !latest.error && !latest.streaming && !latest.applied
+      following &&
+      !wholeReply &&
+      latest?.role === "assistant" &&
+      !latest.error &&
+      !latest.streaming &&
+      !latest.applied
         ? savedPassage(doc, previous)
         : undefined,
     [following, wholeReply, latest, previous, doc],
@@ -242,7 +242,11 @@ export default function Companion({ editor, id, send, stop }: Props) {
   const scope =
     choice ||
     namedScope(input) ||
-    (usePrevious ? "Previous passage" : inferred === "Document" && request.kind === "revise" ? "Passage" : inferred);
+    (usePrevious
+      ? "Previous passage"
+      : inferred === "Document" && request.kind === "revise"
+        ? "Passage"
+        : inferred);
   const blocks = usePrevious ? saved?.blocks : ranges[scope];
   const lastThread = messages.findLast((m) => m.thread && m.role === "user");
   const dismissed = useStore(app, (s) => s.dismissed);
@@ -260,7 +264,10 @@ export default function Companion({ editor, id, send, stop }: Props) {
   const outcomes = useMemo(() => (curriculum && lesson ? outcomesOf(doc, lesson) : []), [doc, lesson, curriculum]);
   const notes = annoState(editor).annos.filter(
     (a) =>
-      !a.withdrawn && a.suggestion && a.from >= (current?.pos ?? 0) && a.from < (current?.bodyEnd ?? doc.content.size),
+      !a.withdrawn &&
+      a.suggestion &&
+      a.from >= (current?.pos ?? 0) &&
+      a.from < (current?.bodyEnd ?? doc.content.size),
   );
   const important = notes.find((a) => a.suggestion?.severity === "important");
   const selected = doc.textBetween(from, to, " ");
@@ -331,7 +338,11 @@ export default function Companion({ editor, id, send, stop }: Props) {
     concern?.text ||
     (reminder &&
       (reminder.related
-        ? "You revised “" + reminder.changed!.title + "”. Check whether “" + reminder.related.title + "” still fits."
+        ? "You revised “" +
+          reminder.changed!.title +
+          "”. Check whether “" +
+          reminder.related.title +
+          "” still fits."
         : "You left off in “" + reminder.last!.title + "”.")) ||
     (suggestion && suggestion.rule) ||
     (dense &&
@@ -391,12 +402,7 @@ export default function Companion({ editor, id, send, stop }: Props) {
       window.removeEventListener("am-ask", ask);
     };
   }, []);
-  useEffect(() => {
-    const el = log.current;
-    if (!el) return;
-    if (view.kind !== "conversation" || p?.id) el.scrollTop = 0;
-    else if (messages.at(-1)?.streaming || messages.at(-1)?.applied) el.scrollTop = el.scrollHeight;
-  }, [messages, view, p?.id, p?.status]);
+  const scroll = useChatScroll(!p && view.kind === "conversation" && threadId ? threadId : undefined, latest);
   function visit(step: Step) {
     const h = sections(editor.state.doc)[step.heading];
     if (!h || h.title !== step.title) return toast("That section changed. Search for it again.");
@@ -430,7 +436,7 @@ export default function Companion({ editor, id, send, stop }: Props) {
         includeWeb(false);
         if (action === "review")
           return prepare(
-            "Read this manuscript as a critical reader. Suggest the three most valuable improvements as a numbered list. For each, quote the exact section title, explain the problem, and recommend one concrete change.",
+            "Read this manuscript as a critical reader. Suggest up to three improvements. For each, name the section, quote the exact passage, explain the problem and its effect on the reader, and recommend one change.",
             "Document",
           );
         if (action === "draft") return prepare("Draft a paragraph introducing ");
@@ -500,7 +506,12 @@ export default function Companion({ editor, id, send, stop }: Props) {
         : "Return a single section with the heading level and attributes of the first. Preserve learning outcomes.";
     show(conversation);
     void propose(
-      view.ask + "\nCombine only the selected " + view.unit + ". " + directive + " Keep distinct information once.",
+      view.ask +
+        "\nCombine only the selected " +
+        view.unit +
+        ". " +
+        directive +
+        " Keep distinct information once.",
       label,
       { replace: true, blocks: selected, onApplied: applied(view.ask, label) },
     );
@@ -572,7 +583,8 @@ export default function Companion({ editor, id, send, stop }: Props) {
       const label = targetScope + " · " + targetTitle;
       const instruction = validReply
         ? (following
-            ? "Revise the supplied passage in line with the requested suggestion. Preserve unrelated content. " + text
+            ? "Revise the supplied passage in line with the requested suggestion. Preserve unrelated content. " +
+              text
             : text) +
           "\n\nPrevious editorial reply for context only, use it if relevant to this request:\n" +
           latest.content.slice(0, 6000)
@@ -630,7 +642,7 @@ export default function Companion({ editor, id, send, stop }: Props) {
           </button>
         )}
       </header>
-      <div className="desk-log" ref={log}>
+      <div className="desk-log" {...scroll.log}>
         {privateOpened && (
           <div hidden={!!p || view.kind !== "private"}>
             <button className="desk-back" onClick={() => show(conversation)}>
@@ -650,6 +662,8 @@ export default function Companion({ editor, id, send, stop }: Props) {
             <ReviewSteps
               key={review.id}
               reply={review}
+              send={send}
+              stop={stop}
               editor={editor}
               headings={model.headings}
               ranges={ranges}
@@ -797,7 +811,12 @@ export default function Companion({ editor, id, send, stop }: Props) {
                   {note ? (
                     <button
                       onClick={() =>
-                        editor.chain().focus().setTextSelection({ from: note.from, to: note.to }).scrollIntoView().run()
+                        editor
+                          .chain()
+                          .focus()
+                          .setTextSelection({ from: note.from, to: note.to })
+                          .scrollIntoView()
+                          .run()
                       }
                     >
                       Show passage
@@ -912,6 +931,7 @@ export default function Companion({ editor, id, send, stop }: Props) {
           </>
         )}
       </div>
+      {scroll.button}
       <div
         className="desk-input"
         hidden={
@@ -1031,9 +1051,9 @@ export default function Companion({ editor, id, send, stop }: Props) {
         <details>
           <summary>What’s included?</summary>
           <p>
-            Questions include the chosen passage, relevant library excerpts and up to three previous exchanges in this
-            conversation. Revisions and drafts include nearby text and up to 6,000 characters from the last reply. Both
-            include the document description and outline. Graphs and course navigation run locally.
+            Questions include the chosen passage, relevant library excerpts and up to three previous exchanges in
+            this conversation. Revisions and drafts include nearby text and up to 6,000 characters from the last
+            reply. Both include the document description and outline. Graphs and course navigation run locally.
           </p>
           {!p && !local && intent === "ask" && (
             <label>

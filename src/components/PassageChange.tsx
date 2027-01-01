@@ -4,7 +4,7 @@ import { closeHistory } from "@tiptap/pm/history";
 import { Fragment, Node as PMNode } from "@tiptap/pm/model";
 import { TextSelection } from "@tiptap/pm/state";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { counted, everyOne } from "../../shared/counts";
+import { counted } from "../../shared/counts";
 import { insertAfter, selectionMarkdown } from "../lib/amanuensis";
 import { editorRef, toast } from "../lib/app";
 import { withLibraryCitations } from "../lib/library";
@@ -128,7 +128,7 @@ interface Part extends Change {
   state: "open" | "made" | "ignored";
 }
 
-/** Each change with its own Replace and Ignore. They act at once; the window closes after the last one. */
+/** Each change with its own Apply, Edit and Ignore. They act at once; the window closes after the last one. */
 export function Changes({ editor, doc, changes, close, sectionPreview }: { sectionPreview?: boolean; editor: Editor; doc: PMNode; changes: Change[]; close: () => void }) {
   const seen = useRef(doc);
   const kept = useRef(false);
@@ -141,9 +141,18 @@ export function Changes({ editor, doc, changes, close, sectionPreview }: { secti
       return { ...c, was, before, after, lost: dropped(before, after), state: "open" };
     }),
   );
-  const decide = (which: number[], state: Part["state"]) => {
+  const [drafts, edit] = useState<Record<number,string>>({});
+  const decide = (index: number, state: Part["state"]) => {
     let next = parts;
-    if (state === "made" || which.some((i) => parts[i].state === "made")) {
+    const draft = drafts[index];
+    if (draft !== undefined && state === "made") {
+      const parsed = read(editor, draft);
+      if (!parsed || !draft.trim()) return toast("Enter the proposed wording before applying.");
+      next = parts.map((p,i)=> i === index ?
+        {...p, after:draft, nodes:Array.from(parsed.content.content), lost:dropped(p.before,draft)} : p);
+    }
+    if (draft !== undefined) edit(without(drafts,index));
+    if (state === "made" || parts[index].state === "made") {
       if (editor.state.doc !== seen.current) {
         close();
         return toast("The document has changed. Look at the changes again.");
@@ -151,26 +160,27 @@ export function Changes({ editor, doc, changes, close, sectionPreview }: { secti
       if (!kept.current) keepBefore("Before a rewrite");
       kept.current = true;
       const { tr } = editor.state;
-      // Last to first, so that the positions still hold. The parts after each one move by what it grew.
-      for (const i of [...which].sort((a, b) => b - a)) {
-        const p = next[i];
-        const nodes = Fragment.fromArray(state === "made" ? p.nodes : p.was);
-        tr.replaceWith(p.from, p.to, nodes);
-        const to = p.from + nodes.size;
-        const grown = to - p.to;
-        next = next.map((q, j) => (j < i ? q : j === i ? { ...q, to } : { ...q, from: q.from + grown, to: q.to + grown }));
-      }
+      const part = next[index];
+      const nodes = Fragment.fromArray(state === "made" ? part.nodes : part.was);
+      tr.replaceWith(part.from, part.to, nodes);
+      const to = part.from + nodes.size;
+      const grown = to - part.to;
+      next = next.map((q,j)=>j < index ? q : j === index ? {...q,to} : {...q,from:q.from+grown,to:q.to+grown});
       editor.view.dispatch(closeHistory(tr));
       seen.current = editor.state.doc;
     }
-    next = next.map((p, i) => (which.includes(i) ? { ...p, state } : p));
+    next = next.map((p, i) => (index === i ? { ...p, state } : p));
     setParts(next);
     if (next.some((p) => p.state === "open")) return;
     close();
     const made = next.filter((p) => p.state === "made").length;
-    if (made) toast(`Changed ${counted(made, "part")}. ⌘Z undoes ${made === 1 || which.length === made ? "it" : "them one at a time"}.`);
+    if (made) toast(`Changed ${counted(made, "part")}. ⌘Z undoes ${made === 1 ? "it" : "them one at a time"}.`);
   };
-  const open = parts.flatMap((p, i) => (p.state === "open" ? [i] : []));
+  function without(values:Record<number,string>,i:number) {
+    const next={...values};
+    delete next[i];
+    return next;
+  }
   return (
     <>
       <div className="modal-body">
@@ -183,23 +193,29 @@ export function Changes({ editor, doc, changes, close, sectionPreview }: { secti
               </span>
               {p.state === "open" ? (
                 <>
-                  <button className="btn btn-small" onClick={() => decide([i], "ignored")}>
+                  <button className="btn btn-small" onClick={() => decide(i, "ignored")}>
                     Ignore
                   </button>
-                  <button className="btn btn-small btn-primary" onClick={() => decide([i], "made")}>
-                    {sectionPreview ? "Replace section" : p.was.length ? "Replace" : "Add"}
+                  <button className="btn btn-small" onClick={()=>edit(drafts[i] === undefined ? {...drafts,[i]:p.after} : without(drafts,i))}>
+                    {drafts[i] === undefined ? "Edit" : "Cancel edit"}
+                  </button>
+                  <button className="btn btn-small btn-primary" disabled={drafts[i] !== undefined && !drafts[i].trim()} onClick={() => decide(i, "made")}>
+                    Apply
                   </button>
                 </>
               ) : (
                 <>
                   <span className="muted small">{p.state === "ignored" ? "Ignored" : p.was.length ? "Replaced" : "Added"}</span>
-                  <button className="btn btn-small btn-ghost" onClick={() => decide([i], "open")}>
+                  <button className="btn btn-small btn-ghost" onClick={() => decide(i, "open")}>
                     Undo
                   </button>
                 </>
               )}
             </div>
-            {p.state === "open" && ((sectionPreview || (p.before && comparable(p.before, p.after))) ? <DiffView before={p.before} after={p.after} /> : <Markdown text={p.after} />)}
+            {p.state === "open" && drafts[i] !== undefined ? <>
+              <DiffView before={p.before} after={drafts[i]}/>
+              <textarea aria-label="Edit proposed passage" rows={6} className="input" value={drafts[i]} onChange={e=>edit({...drafts,[i]:e.target.value})}/>
+            </> : p.state === "open" && ((sectionPreview || (p.before && comparable(p.before, p.after))) ? <DiffView before={p.before} after={p.after} /> : <Markdown text={p.after} />)}
             {p.state === "open" && p.lost.length > 0 && (
               <p className="small passage-lost">
                 <b>Missing from the new text:</b> {p.lost.map((d) => `${DETAIL_NAME[d.kind]} ${d.source.slice(0, 60)}`).join(", ")}
@@ -212,11 +228,6 @@ export function Changes({ editor, doc, changes, close, sectionPreview }: { secti
         <button className="btn" onClick={close}>
           Close
         </button>
-        {open.length > 1 && (
-          <button className="btn" onClick={() => decide(open, "made")}>
-            {open.length === parts.length ? `Make ${everyOne(open.length, "change")}` : `Make the other ${counted(open.length, "change")}`}
-          </button>
-        )}
       </div>
     </>
   );

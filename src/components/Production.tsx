@@ -1,3 +1,4 @@
+import { PlanChoices } from "./PlanChoices";
 import { deskMode } from "../lib/deskMode";
 import { Replay, Contradictions } from "./ReviewHistory";
 import { Heatmap, Quality, LabTrial } from "./CurriculumReview";
@@ -217,8 +218,8 @@ export function Preview({ studio, next }: { studio: Studio; next: string }) {
       {impact ? (
         <details>
           <summary>
-            {impact.length} changed sections · {new Set(impact.flatMap((e) => e.impacts.map((i) => i.step.key))).size}{" "}
-            related sections
+            {impact.length} changed sections ·{" "}
+            {new Set(impact.flatMap((e) => e.impacts.map((i) => i.step.key))).size} related sections
           </summary>
           {impact.map((e) => (
             <p key={(e.after ?? e.before)!.key}>
@@ -231,8 +232,12 @@ export function Preview({ studio, next }: { studio: Studio; next: string }) {
         <p>Check the proposed Markdown.</p>
       )}
       <DiffView before={text} after={next} />
-      <button className="btn btn-primary" disabled={!impact || !next.trim()} onClick={() => run(() => apply(next))}>
-        Apply selected changes
+      <button
+        className="btn btn-primary"
+        disabled={!impact || !next.trim()}
+        onClick={() => run(() => apply(next))}
+      >
+        Save previewed changes
       </button>{" "}
       <small>Saves the previous version in History.</small>
     </section>
@@ -240,12 +245,14 @@ export function Preview({ studio, next }: { studio: Studio; next: string }) {
 }
 function Revisions(s: Studio) {
   const [instruction, ask] = useState(s.prompt);
+  const [generation, reset] = useState(0);
   const [plan, set] = useState<Plan>();
   const [follow, refine] = useState("");
   const [keep, select] = useState<number[]>([]);
   const { book, text, items, run, save, backend } = s;
   const load = (p: Plan) => {
     set(validatePlan(p, book));
+    reset((n) => n + 1);
     select([]);
   };
   async function generate(reconsider = false) {
@@ -276,8 +283,8 @@ function Revisions(s: Studio) {
   return (
     <>
       <p>
-        Describe a coordinated change. The writer reads this manuscript and returns a plan. Select individual edits to
-        preview their combined effect.
+        Describe a coordinated change. The writer reads this manuscript and returns a plan. Review one edit at a
+        time, then save the combined preview.
       </p>
       {s.desk.project && <ProjectEdits s={s} instruction={instruction} />}
       <textarea
@@ -328,24 +335,20 @@ function Revisions(s: Studio) {
               Request another preview
             </button>
             <p>
-              The writer receives the original manuscript and previous plan. Review the new choices before applying.
+              The writer receives the original manuscript and previous plan. Review the new choices before
+              applying.
             </p>
           </details>
-          {plan.edits.map((e) => (
-            <article key={e.index}>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={keep.includes(e.index)}
-                  onChange={(ev) => select(ev.target.checked ? [...keep, e.index] : keep.filter((n) => n !== e.index))}
-                />{" "}
-                {book.parts[e.index].title}
-              </label>
-              <p>{e.reason}</p>
-              <DiffView before={book.parts[e.index].text} after={e.replacement} />
-            </article>
-          ))}
-          <Preview studio={s} next={revised(book, plan, keep)} />
+          <PlanChoices
+            key={generation}
+            plan={plan}
+            source={(i) => book.parts[i]}
+            update={(next, approved) => {
+              set(next);
+              select(approved);
+            }}
+          />
+          {keep.length > 0 && <Preview studio={s} next={revised(book, plan, keep)} />}
         </>
       )}
     </>
@@ -357,13 +360,15 @@ function Memory({ records, save, run, draft, prompt }: Studio) {
   const [editing, edit] = useState<Entry>();
   const suggestions = conventions(app.get().accepted, app.get().chat).filter(
     (item) =>
-      !Object.values(records).some((r) => r.items.some((saved) => saved.kind === "Rule" && saved.body === item.rule)),
+      !Object.values(records).some((r) =>
+        r.items.some((saved) => saved.kind === "Rule" && saved.body === item.rule),
+      ),
   );
   return (
     <>
       <p>
-        Active rules accompany writing requests. Document instructions take precedence over project and global rules.
-        Review a suggestion before saving it.
+        Active rules accompany writing requests. Document instructions take precedence over project and global
+        rules. Review a suggestion before saving it.
       </p>
       {suggestions.map(({ rule, evidence }) => (
         <article key={rule}>
@@ -387,11 +392,13 @@ function Memory({ records, save, run, draft, prompt }: Studio) {
         </article>
       ))}
       <div className="desk-actions">
-        {["Use learning outcome instead of objective.", "Teach with an example before the abstraction."].map((rule) => (
-          <button key={rule} onClick={() => set(rule)}>
-            {rule}
-          </button>
-        ))}
+        {["Use learning outcome instead of objective.", "Teach with an example before the abstraction."].map(
+          (rule) => (
+            <button key={rule} onClick={() => set(rule)}>
+              {rule}
+            </button>
+          ),
+        )}
       </div>
       <details>
         <summary>Supporting editorial decisions · {app.get().accepted.length}</summary>

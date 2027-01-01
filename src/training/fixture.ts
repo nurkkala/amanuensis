@@ -199,7 +199,7 @@ export function respond(path: string, init?: RequestInit) {
   }
   if (path === "/api/chat" && tour === "quick-review") {
     const text =
-      "1. **Two prints called Low Tide** — Ask the reader which print to send before you explain the mistake.\n\n2. **Field kit** — List the materials needed before the first lab.";
+      "### Suggestion 1\n\nWhere: Two prints called Low Tide\n\nQuote: The courier is at the door.\n\nWhat: The reader has no decision to make yet.\n\nWhy: A decision gives the reader a reason to look for a unique identifier.\n\nSuggested action: Ask which print to send.\n\n### Suggestion 2\n\nWhere: Field kit\n\nWhat: The materials are scattered.\n\nWhy: Learners may miss a tool.\n\nSuggested action: List the materials needed before the first lab.";
     return new Response("data: " + JSON.stringify({ type: "text", text }) + '\n\ndata: {"type":"done"}\n\n', {
       headers: { "content-type": "text/event-stream" },
     });

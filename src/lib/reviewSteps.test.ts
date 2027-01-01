@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { reviewSteps, mentionedHeading } from "./reviewSteps";
+import { reviewSteps, reviewFinding, mentionedHeading } from "./reviewSteps";
 import { namedScope } from "./deskIntent";
 
 test("the review keeps each suggestion separate and leaves the closing invitation out", () => {
@@ -12,9 +12,9 @@ test("the review keeps each suggestion separate and leaves the closing invitatio
     "Try A.",
     "Try B.",
   ]);
-  expect(reviewSteps("# Review\n\n## 1. Opening\n\nAdd context.\n\n## 2. Field kit\n\n- Explain assumptions.")).toEqual(
-    ["Opening\nAdd context.", "Field kit\n- Explain assumptions."],
-  );
+  expect(
+    reviewSteps("# Review\n\n## 1. Opening\n\nAdd context.\n\n## 2. Field kit\n\n- Explain assumptions."),
+  ).toEqual(["Opening\nAdd context.", "Field kit\n- Explain assumptions."]);
   expect(reviewSteps("A first paragraph.\n\nA second one.")).toEqual(["A first paragraph.", "A second one."]);
 });
 test("heading shortcuts require a unique phrase and avoid ambiguous matches", () => {
@@ -25,4 +25,18 @@ test("heading shortcuts require a unique phrase and avoid ambiguous matches", ()
   expect(mentionedHeading("A simple testing idea", headings)).toBeUndefined();
   expect(namedScope("Review my entire document.")).toBe("Document");
   expect(namedScope("Review my book title.")).toBe("");
+});
+
+test("one labelled finding keeps its five fields together despite blank lines and formatting", () => {
+  const reply =
+    "### Suggestion 1\n\n**Where:** Opening\n\n**Quote:** “The fox jumps.”\n\nWhat: Too vague.\n\nWhy: Readers need a cue.\n\nSuggested action: Give it a color.";
+  expect(reviewSteps(reply).map(reviewFinding)).toEqual([
+    {
+      where: "Opening",
+      quote: "The fox jumps.",
+      what: "Too vague.",
+      why: "Readers need a cue.",
+      action: "Give it a color.",
+    },
+  ]);
 });

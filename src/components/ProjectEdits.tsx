@@ -1,3 +1,4 @@
+import { PlanChoices } from "./PlanChoices";
 import { useEffect, useMemo, useState } from "react";
 import { planSchema, type Plan } from "../../shared/production";
 import type { Studio } from "./Production";
@@ -10,6 +11,7 @@ import { DiffView } from "./DiffView";
 type Undo = { rev: string; files: string[] };
 export function ProjectEdits({ s, instruction }: { s: Studio; instruction: string }) {
   const [undo, setUndo] = useState<Undo | null>(null);
+  const [generation, reset] = useState(0);
   const [plan, load] = useState<Plan>();
   const [selected, pick] = useState<number[]>([]);
   const url = "/api/batch/" + s.id;
@@ -27,12 +29,16 @@ export function ProjectEdits({ s, instruction }: { s: Studio; instruction: strin
   const sections = files.flatMap((d) => d.book.parts.map((p) => ({ id: d.id, part: p })));
   function show(p: Plan) {
     const indexes = new Set(p.edits.map((e) => e.index));
-    if (indexes.size !== p.edits.length || [...indexes].some((i) => !sections[i])) throw Error("Invalid project edit targets.");
+    if (indexes.size !== p.edits.length || [...indexes].some((i) => !sections[i]))
+      throw Error("Invalid project edit targets.");
     load(p);
+    reset((n) => n + 1);
     pick([]);
   }
   async function generate() {
-    const source = JSON.stringify(sections.map(({ id, part }, index) => ({ id, index, path: part.path, text: part.text })));
+    const source = JSON.stringify(
+      sections.map(({ id, part }, index) => ({ id, index, path: part.path, text: part.text })),
+    );
     const answer = await call(
       "POST",
       "/api/compose",
@@ -68,7 +74,10 @@ export function ProjectEdits({ s, instruction }: { s: Studio; instruction: strin
   async function submit(revert: boolean) {
     if (sync.id !== s.id || currentMarkdown() !== s.text || !(await sync.flush()) || currentMarkdown() !== s.text)
       throw Error("Save first and reopen Trace.");
-    if (!revert && proposed.some((e) => readFrontMatter(e.after).source.error || !readFrontMatter(e.after).body.trim()))
+    if (
+      !revert &&
+      proposed.some((e) => readFrontMatter(e.after).source.error || !readFrontMatter(e.after).body.trim())
+    )
       throw Error("Invalid or empty chapter.");
     if (
       !window.confirm(
@@ -96,8 +105,8 @@ export function ProjectEdits({ s, instruction }: { s: Studio; instruction: strin
     <details>
       <summary>Project revisions · {files.length} manuscripts</summary>
       <p>
-        Include all project chapters in one request. Choose individual changes below. Undo is available from the originating
-        manuscript.
+        Include all project chapters in one request. Choose individual changes below. Undo is available from the
+        originating manuscript.
       </p>
       <button className="btn" disabled={!instruction.trim()} onClick={() => s.run(generate)}>
         Plan across files
@@ -108,14 +117,15 @@ export function ProjectEdits({ s, instruction }: { s: Studio; instruction: strin
         </button>
       )}
       <p>
-        Mark reusable sections with a standalone <code>{"<!-- reuse: parallel-example -->"}</code> below each heading. Matching
-        markers link copies.
+        Mark reusable sections with a standalone <code>{"<!-- reuse: parallel-example -->"}</code> below each
+        heading. Matching markers link copies.
       </p>
       {shared.map((a) => {
         const others = shared.filter((b) => b.key === a.key && a.index !== b.index);
         return (
           <article key={a.index}>
-            {a.key} · {a.id} / {a.part.title} → {others.map((b) => b.id + " / " + b.part.title).join(", ") || "No other copies"}
+            {a.key} · {a.id} / {a.part.title} →{" "}
+            {others.map((b) => b.id + " / " + b.part.title).join(", ") || "No other copies"}
             <button
               className="btn"
               disabled={!others.length || !a.part.depth || others.some((b) => !b.part.depth)}
@@ -138,19 +148,18 @@ export function ProjectEdits({ s, instruction }: { s: Studio; instruction: strin
       {plan && (
         <>
           <p>{plan.summary}</p>
-          {plan.edits.map((e) => (
-            <article key={e.index}>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={selected.includes(e.index)}
-                  onChange={(ev) => pick(ev.target.checked ? [...selected, e.index] : selected.filter((i) => i !== e.index))}
-                />
-                {sections[e.index].id} / {sections[e.index].part.path} · {e.reason}
-              </label>
-              <DiffView before={sections[e.index].part.text} after={e.replacement} />
-            </article>
-          ))}
+          <PlanChoices
+            key={generation}
+            plan={plan}
+            source={(i) => ({
+              title: sections[i].id + " / " + sections[i].part.path,
+              text: sections[i].part.text,
+            })}
+            update={(next, approved) => {
+              load(next);
+              pick(approved);
+            }}
+          />
           {proposed.map((e) => (
             <details key={e.id}>
               <summary>Combined changes · {e.id}</summary>
@@ -158,7 +167,7 @@ export function ProjectEdits({ s, instruction }: { s: Studio; instruction: strin
             </details>
           ))}
           <button className="btn" disabled={!proposed.length} onClick={() => s.run(() => submit(false))}>
-            Apply to {proposed.length} files
+            Save to {proposed.length} {proposed.length === 1 ? "file" : "files"}
           </button>
         </>
       )}

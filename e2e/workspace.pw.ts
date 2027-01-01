@@ -220,9 +220,10 @@ test("project plan applies and reverses two selected files", async ({ page }) =>
   await go();
   await page.getByLabel("Revision request").fill("Change examples");
   await page.getByRole("button", { name: "Plan across files" }).click();
-  for (const el of [0, 1]) await page.locator(".production article input").nth(el).check();
+  await page.locator(".plan-choice").getByText("Apply",{exact:true}).click();
+  await page.locator(".plan-choice").getByText("Apply",{exact:true}).click();
   page.on("dialog", (d) => d.accept());
-  await page.getByText("Apply to 2 files").click();
+  await page.getByText("Save to 2 files").click();
   await expect(editor).toContainText("Changed here");
   const read = async () => (await (await page.request.get("/api/docs/" + mate.id)).json()).markdown;
   expect(await read()).toContain("Changed here");
@@ -289,7 +290,12 @@ test("a chat rewrite can remove a redundant paragraph without inserting another 
   await block.getByText("Preview section replacement").click();
   await expect(page.locator(".diff-view del")).toContainText("Keep this passage.");
   await expect(editor).toContainText("Keep this passage.");
-  await page.getByRole("button", { name: "Replace section", exact: true }).click();
+  const review=page.locator(".passage-change");
+  await review.getByText("Edit",{exact:true}).click();
+  await review.getByLabel("Edit proposed passage").fill("First idea.\n\nAn extra idea.");
+  await expect(review).toContainText("An extra idea.");
+  await review.getByText("Cancel edit").click();
+  await review.getByText("Apply",{exact:true}).click();
   await expect(editor).not.toContainText("Keep this passage.");
   await expect(editor.getByText("First idea.")).toHaveCount(1);
   await expect(editor).toContainText("Never move this.");

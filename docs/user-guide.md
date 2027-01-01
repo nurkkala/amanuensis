@@ -113,10 +113,12 @@ You can also type “Is this lesson too dense?” or “Where might a student ge
 Choose **Review manuscript** from **Browse all tools → Improve**, check **Whole manuscript** and send your request. The reply is advice. Your draft stays as written.
 
 1. Under the reply, choose **Work through suggestions**. For a saved review, open **Conversation history**, expand the conversation and choose **Continue conversation**. You can use the original reply without requesting another review.
-2. Choose one suggestion. Edit **What should change?** to explain what you want to keep or change. A long answer can split imperfectly. The original remains in the conversation.
-3. Choose **Go to** when the review names a recognizable heading, choose a section from the list, or select text in Write. With no selection, a chosen section targets its own body, excluding the heading and subsections. Clicking in a paragraph targets just that paragraph. Check the title and number against Write. Expand **Passage to revise** to read the original text with its tables, lists and emphasis. Short passages open automatically. In a course, standalone **Requires** and **Prerequisites** lines appear separately above the passage. They remain part of the revision request. Images appear as text labels.
-4. Edit by hand and choose **Mark done**, or choose **Preview revision** to request a comparison. **Discard** leaves the passage alone. **Apply revision** changes it and marks the suggestion done. Use **Reopen** to reconsider a completed item. Completion is recorded with the saved reply. Undoing a text edit leaves that record intact.
+2. Choose a suggestion. **Where** shows the heading and the quoted words. **Show in manuscript** centers and highlights the passage in Write. **What** describes the problem and **Why** explains its effect on the reader. You can change the **Suggested action** before asking for a revision.
+3. If the quote is missing, repeated, or no longer matches, the assistant waits for you. Choose a section or highlight the intended text and click **Use selection in Write**. A section includes its own text and excludes its heading, purpose note and subsections. You can also override a match under **Choose a different passage**. Moving the cursor alone never chooses a target.
+4. Choose **Discuss** to ask a question or **Preview revision** to compare wording. **Dismiss** sets the suggestion aside. If you edit the manuscript yourself, choose **Mark done**. **Reopen** brings a suggestion back. These decisions stay with the saved reply. Undoing a text edit leaves that record intact.
 5. If several sections must change together, choose **Plan changes across sections**. Check what will be included before requesting the plan.
+
+Expand **Passage to revise** for long selections. Tables, lists and emphasis are preserved. In a course, standalone **Requires** and **Prerequisites** lines appear separately and remain part of the revision request. Images appear as text labels. Older reviews may lack quotes or explanations. You can still choose the passage yourself.
 
 The review does not make the whole manuscript the automatic target for “Apply that suggestion.” Outside this workflow, **Revise paragraph** uses the paragraph at the cursor. **Revise section** includes its subsections. Always check the passage selector before sending.
 
@@ -130,11 +132,15 @@ The review does not make the whole manuscript the automatic target for “Apply 
 
 **Amanuensis** stays beside the manuscript. Press ⌘K and write a request. The label below the box shows how the desk interpreted it. Check the passage selector before sending. Use Shift-Enter for another line.
 
+Select words in Write, then click in the prompt box. The highlight stays visible while you type or use sidebar controls. Check that the passage selector says **Selection**. Click elsewhere in the manuscript to release the selection.
+
+While the assistant writes, scroll up to reread an earlier paragraph. The reply continues to arrive without moving you. Choose **↓ Jump to latest** or scroll back to the bottom to follow it again.
+
 | Try this | What happens |
 |---|---|
 | “Where do I introduce primary keys?” | A local graph connects the term to passages that define or use it. Follow a node to its section or choose **Expand**. |
 | “What supports this claim?” | Inspect saved sources and existing checks for the passage. |
-| “Rewrite this paragraph for a novice.” | Read the proposed changes. Refine the wording in conversation, edit the proposal yourself, discard it or choose **Apply revision**. |
+| “Rewrite this paragraph for a novice.” | Read each proposed change. Choose **Apply**, **Edit** or **Ignore**. |
 | “Do what you just suggested.” | For a passage, review a replacement even if you moved the cursor. If the passage changed or the review covered the whole document, choose a target. |
 | “Actually, combine those two lessons.” | Choose two or more lessons. **Preview merge** shows what will replace the first and remove the others. You can also combine paragraphs or sections. Intervening passages stay in place. |
 | “Draft an exercise for this lesson.” | Inspect a proposed addition. **Insert draft** places it at the cursor. |
@@ -142,13 +148,15 @@ The review does not make the whole manuscript the automatic target for “Apply 
 
 When you return, **Last visit** can take you to your earlier passage or suggest a related lab or assessment after a lesson edit. The time updates as you write. Hover over it or focus it with Tab to see the exact local date, time and time zone. The bookmark stays in this browser. Dismiss it to keep writing. The desk checks for opposing statements and conflicting numbers locally. Compare the original words before deciding whether a difference matters.
 
-Try “Move the explanation of candidate keys into Lesson 1 and update the affected exercises.” Review the request before choosing **Generate plan**. This includes the whole manuscript. **Refine this plan** sends the previous plan with the original manuscript and your follow-up. Select the edits you want and read the combined preview. Check both ends of a move before applying.
+Try “Move the explanation of candidate keys into Lesson 1 and update the affected exercises.” Review the request before choosing **Generate plan**. This includes the whole manuscript. **Refine this plan** sends the previous plan with the original manuscript and your follow-up. Choose **Apply** for each edit you want in the combined preview. Check both ends of a move before choosing **Save previewed changes**.
 
 Two similar accepted choices can surface a suggested teaching convention. **Review convention** shows the supporting decisions and an editable rule. Choose a scope and **Save rule** to activate it. Opening or dismissing the suggestion leaves your instructions unchanged.
 
-**Review manuscript** prepares a request for three improvements. Edit the question before sending. **New conversation** starts fresh. The clock button opens saved conversations for this manuscript. Expand one and choose **Continue conversation**. Older messages from Classic remain available for reading. **Resume** reopens the most recent conversation. When the last question’s passage still matches, the editor returns to it.
+**Review manuscript** prepares a request for up to three improvements. Edit the question before sending. **New conversation** starts fresh. The clock button opens saved conversations for this manuscript. Expand one and choose **Continue conversation**. Older messages from Classic remain available for reading. **Resume** reopens the most recent conversation. When the last question’s passage still matches, the editor returns to it.
 
-**Choose individual changes** appears for a single passage with separable Markdown edits. Uncheck changes to leave the original wording in place. Review the updated preview before applying. **Check related wording** offers a separate, whole-manuscript model request to look for related edits. Undo the applied set together with ⌘Z or Ctrl+Z. The conversation records applied requests. Short word substitutions can inform suggestions in **Editorial memory**. You choose which rules to save.
+A revision shows one change at a time. **Apply** immediately changes just the displayed passage. **Edit** lets you adjust the proposed wording and compare it again before you choose **Apply**. **Ignore** keeps the original. Use ⌘Z or Ctrl+Z to undo one applied edit at a time. A merge or a rewrite that needs to stay together appears as one change. You can ask for a different version before the first decision.
+
+**Check related wording** offers a separate, whole-manuscript model request. If you accept a primary change, each related change comes up for its own decision. The conversation records applied requests. Short word substitutions can inform suggestions in **Editorial memory**. You choose which rules to save.
 
 The desk can point out a prerequisite defined later or a term given different definitions. These observations come from the manuscript itself. Follow the link to compare the wording. **Dismiss** remembers your choice for that observation.
 
@@ -561,7 +569,7 @@ A rewrite produces a **proposal** next to the text. Nothing changes until you ch
 - **Ask for a change to this version** by typing ("keep the second sentence", "mention the timeout") or choosing **Shorter**, **Simpler** or **Closer to the original**. Edits you've made by hand are kept. Each request makes a new version; ‹ and › step between them.
 - **Missing from this version** appears if the rewrite lost a citation, link, cross-reference, label, footnote, picture or equation. **Put them back** asks for a version that has them. A citation that isn't in your references is pointed out too, since an AI can make one up.
 - **Next request** picks another model for this card: for **Try again**, for changes you ask for, and for matching changes. The card says which model wrote the version you see. The choice ends when you close the card.
-- **Find matching changes elsewhere** reads the rest of the document for places that no longer agree with the rewrite, such as a renamed term or a changed number. Untick any you don't want; the rest are made along with the rewrite when you choose **Replace selection**, and one ⌘Z undoes them all.
+- **Find matching changes elsewhere** reads the rest of the document for places that no longer agree with the rewrite, such as a renamed term or a changed number. In Classic, **Apply** adds a related change to the preview, **Edit** lets you adjust it and **Ignore** sets it aside. **Replace selection** saves the main rewrite and approved matches together. One ⌘Z undoes the set.
 
 ### Working on several paragraphs
 
@@ -791,9 +799,9 @@ The side panel groups the following tools by activity. You can also open **Trace
 
 #### Write
 
-**Revisions** lets you ask for several connected changes at once. Try “Introduce dispatch overhead earlier, revise the photo example, and update the exit ticket.” The writer receives the current manuscript body split into numbered sections. A section includes its heading and stops at the next heading. Review each rationale and proposed replacement. An empty replacement deletes that section's text. Tick the edits you want and review the combined diff and related passages. **Apply selected changes** saves a History version and updates this manuscript. The plan is retained. If the manuscript changes, generate a new plan. For the default plan, linked chapters appear only in impact analysis.
+**Revisions** lets you ask for several connected changes at once. Try “Introduce dispatch overhead earlier, revise the photo example, and update the exit ticket.” The writer receives the current manuscript body split into numbered sections. A section includes its heading and stops at the next heading. Review each rationale and proposed replacement. An empty replacement deletes that section's text. Choose **Apply** to add an edit to the preview, **Edit** to adjust its Markdown first or **Ignore** to leave the section alone. Use the menu to revisit decisions. Review the combined changes and related passages. **Save previewed changes** saves a History version and updates this manuscript. The plan is retained. If the manuscript changes, generate a new plan. For the default plan, linked chapters appear only in impact analysis.
 
-**Project revisions** appears inside Revisions after you join a project. Enter the request in the main revision field, expand Project revisions and choose **Plan across files**. This sends each chapter body, section path and document ID to the selected writer. Select the replacements you want, inspect the combined changes and confirm. The server checks all selected files before writing. **Reverse last batch** is available in the originating manuscript while all affected files still match. History keeps individual originals. There is no filesystem-wide atomic transaction. After a disk failure or interruption, check History before continuing.
+**Project revisions** appears inside Revisions after you join a project. Enter the request in the main revision field, expand Project revisions and choose **Plan across files**. This sends each chapter body, section path and document ID to the selected writer. Review each replacement, inspect the combined changes and confirm the number of files to save. The server checks all selected files before writing. **Reverse last batch** is available in the originating manuscript while all affected files still match. History keeps individual originals. There is no filesystem-wide atomic transaction. After a disk failure or interruption, check History before continuing.
 
 **Reusable sections** use a standalone `<!-- reuse: dispatch-example -->` marker under the heading of each copy. Give related copies the same key. Project revisions lists backlinks. Choose **Use as source** to preview the body in the other marked sections, preserving each heading. Check relative links and citations. Copies update only when you apply the changes.
 
@@ -1124,12 +1132,12 @@ The same model draws the diagrams in a reply. For a better one, click **Redraw i
 
 ### Replacing what a reply rewrites
 
-When a reply starts with one matching heading, **Preview section replacement** compares the proposed body with the text up to the next heading. This catches edits that only remove material. Read the struck-through passages before choosing **Replace section**. The heading, its attributes, the opening purpose note and any subsections stay in place. **Close** leaves the manuscript unchanged. If the text already matches, **Already in the document** appears without an insert button.
+When a reply starts with one matching heading, **Preview section replacement** compares the proposed body with the text up to the next heading. This catches edits that only remove material. Read the struck-through passages before choosing **Apply**. Use **Edit** to change the wording first. The heading, its attributes, the opening purpose note and any subsections stay in place. **Close** leaves the manuscript unchanged. If the text already matches, **Already in the document** appears without an insert button.
 
 For paragraph rewrites, the first button is **Replace**. When the passage changes several parts, the button says how many and makes all the changes. Amanuensis finds the paragraphs by comparing the wording, so this works with any model, wherever your cursor is.
 
 - **Compare** shows the change, with removals struck through and additions highlighted.
-- With several parts, **One by one…** takes its place. Every changed paragraph has its own **Replace** and **Ignore** buttons, which act right away; **Undo** takes a decision back while the window is open. The parts you ignore are still offered in the chat afterward.
+- With several parts, **One by one…** takes its place. Each changed passage has its own **Apply**, **Edit** and **Ignore** buttons. **Undo** takes a decision back while the window is open. The parts you ignore are still offered in the chat afterward.
 - New paragraphs go beside the ones they came with, and text for a section that has only its heading goes under that heading (**Add to “…”**).
 - Paragraphs that stay the same are left alone, and a redrawn figure keeps its label and caption.
 - After **Replace** in the chat, one ⌘Z undoes all of it. Changes made one by one are undone one by one.

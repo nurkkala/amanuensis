@@ -2108,7 +2108,8 @@ select.input {
   animation: rise 0.15s ease-out;
 }
 
-::selection {
+::selection,
+.ProseMirror .write-selection {
   background: color-mix(in srgb, var(--accent) 24%, transparent);
 }
 
@@ -3095,3 +3096,17 @@ button.kind-chip:hover {
 [data-section-tone="practice"] { --accent: light-dark(#17623e, #85dbab); }
 [data-section-tone="assessment"] { --accent: light-dark(#854900, #ffc465); }
 :is(.section-pill, .kind-chip)[data-section-tone] { --accent-ink: light-dark(white, #14171d); }
+
+.chat-jump {
+  position: relative;
+  height: 0;
+  z-index: 2;
+  align-self: center;
+}
+.chat-jump button {
+  transform: translateY(calc(-100% - 8px));
+  border-radius: 20px;
+  box-shadow: 0 2px 9px #0002;
+  white-space: nowrap;
+  background: var(--paper);
+}

@@ -110,6 +110,7 @@ const SavedResearchSchema = z.looseObject({
   alignment: z.preprocess(fromObjectives, AlignmentSchema.loose().optional()).catch(undefined),
 });
 const ChatSchema = z.looseObject({
+  reviewDismissed: z.array(z.number().int().nonnegative()).optional().catch(undefined),
   reviewDone: z.array(z.number().int().nonnegative()).optional().catch(undefined),
   applied: z.boolean().optional().catch(undefined),
   target: z.object({

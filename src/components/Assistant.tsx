@@ -1,3 +1,4 @@
+import { useChatScroll } from "./useChatScroll";
 import { ToolIntro } from "./ToolIntro";
 import { loadUsage, usageStore } from "../lib/usage";
 import { ResearchTab } from "./ResearchTab";
@@ -6,7 +7,7 @@ import { authorText } from "../lib/models";
 import { Ago } from "./Ago";
 import { ModelPicker } from "./ModelPicker";
 import type { Editor } from "@tiptap/core";
-import { lazy, Suspense, useEffect, useReducer, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useReducer, useState } from "react";
 import { annoState, dispatchAnno, type Annotation } from "../editor/annotations";
 import { checkAlignment, cite, reviewDocument, reviewParagraphAtCursor } from "../lib/amanuensis";
 import { stream } from "../lib/api";
@@ -264,11 +265,9 @@ function ChatTab() {
   const [input, setInput] = useState("");
   const [web, setWeb] = useState(true);
   const backend = useStore(app, (s) => (s.settings?.backends.some((b) => b.id === s.chatBackend) ? s.chatBackend : ""));
-  const endRef = useRef<HTMLDivElement>(null);
+  const scroll = useChatScroll("classic", messages);
   const busy = messages.some((m) => m.streaming);
-  useEffect(() => {
-    endRef.current?.scrollIntoView({ block: "end" });
-  }, [messages]);
+
 
   const send = async () => {
     const text = input.trim();
@@ -280,7 +279,7 @@ function ChatTab() {
 
   return (
     <div className="chat">
-      <div className="chat-log">
+      <div className="chat-log" {...scroll.log}>
         {messages.length === 0 && (
           <div className="hint-box">
             <Icon name="chat" size={22} />
@@ -297,8 +296,8 @@ function ChatTab() {
         {messages.map((m) => (
           <ChatBubble key={m.id} m={m} />
         ))}
-        <div ref={endRef} />
       </div>
+      {scroll.button}
       <div className="chat-input">
         <ChatSourceChip />
         <ModelPicker role="writer" value={backend} onChange={(chatBackend) => app.set({ chatBackend })} until="you start a new chat or open another document" sends="this conversation, the whole document and passages from its library" compact />

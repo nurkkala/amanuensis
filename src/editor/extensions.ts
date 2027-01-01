@@ -7,7 +7,7 @@ import Superscript from "@tiptap/extension-superscript";
 import { TableKit } from "@tiptap/extension-table";
 import TaskItem from "@tiptap/extension-task-item";
 import TaskList from "@tiptap/extension-task-list";
-import { CharacterCount, Placeholder } from "@tiptap/extensions";
+import { CharacterCount, Placeholder, Selection } from "@tiptap/extensions";
 import StarterKit from "@tiptap/starter-kit";
 import katex from "katex";
 import { Annotations } from "./annotations";
@@ -85,6 +85,7 @@ export function buildExtensions(): Extensions {
       },
       showOnlyCurrent: true,
     }),
+    Selection.configure({ className: "write-selection" }),
     CharacterCount,
     Variables,
     Annotations,

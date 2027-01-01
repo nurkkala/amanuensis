@@ -97,7 +97,7 @@ test("the writing desk traces terms locally, previews edits and keeps the classi
   await expect(aside.locator(".diff-view del").first()).toBeVisible();
   await expect(main).toContainText("The courier is at the door.");
   await shot("preview");
-  await aside.getByText("Apply revision").click();
+  await aside.locator(".desk-revision").getByRole("button",{name:"Apply",exact:true}).click();
   await expect(main).toContainText("The courier arrives.");
   await expect(main).not.toContainText("The courier is at the door.");
   await page.getByText("Classic", { exact: true }).click();
@@ -259,9 +259,13 @@ test("a follow-up stays with the original passage and a partial rewrite is one u
   expect(body.selection).toContain("The red fox");
   expect(body.selection).not.toContain("Leave this");
   expect(body.instruction).toContain("Change both colors.");
-  await page.getByText("Choose individual changes", { exact: false }).click();
-  await page.getByLabel("Include this change").last().uncheck();
-  await page.getByRole("button", { name: "Apply revision" }).click();
+  const changes=page.locator(".desk-revision");
+  await expect(changes).toContainText("Change 1 of 2");
+  await expect(changes.getByRole("checkbox")).toHaveCount(0);
+  await changes.getByText("Apply",{exact:true}).click();
+  await expect(main.locator("p")).toHaveText(["The gray fox jumps.", "The green frog leaps.", "Leave this alone."]);
+  await expect(changes).toContainText("Change 2 of 2");
+  await changes.getByText("Ignore",{exact:true}).click();
   await expect(main.locator("p")).toHaveText(["The gray fox jumps.", "The green frog leaps.", "Leave this alone."]);
   await expect(main).toBeFocused();
   await page.keyboard.press("ControlOrMeta+z");
@@ -291,7 +295,7 @@ test("merge preview replaces just the chosen paragraphs and leaves the interveni
   await page.getByLabel("3. Beta.").check();
   await page.getByText("Preview merge (2)").click();
   await expect(main.locator("p")).toHaveText(["Alpha.", "Leave this.", "Beta."]);
-  await page.getByRole("button", { name: "Apply revision" }).click();
+  await page.locator(".desk-revision").getByRole("button", { name: "Apply",exact:true }).click();
   await expect(main.locator("p")).toHaveText(["Both.", "Leave this."]);
   await expect(main).toBeFocused();
   await page.keyboard.press("ControlOrMeta+z");

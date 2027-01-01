@@ -30,8 +30,8 @@ test("save, reload and inspect authoring tools", async ({ page, request }) => {
   await page.getByLabel("Revision request").fill("Rework these topics");
   await click("Generate plan");
   await expect(page.locator(".production")).toContainText("sample edits");
-  await page.locator(".production article input").first().check();
-  await expect(button("Apply selected changes")).toBeVisible();
+  await page.locator(".plan-choice").getByText("Apply",{exact:true}).click();
+  await expect(button("Save previewed changes")).toBeVisible();
   await click("Canvas");
   await click("First");
   await page
@@ -94,8 +94,8 @@ test("save, reload and inspect authoring tools", async ({ page, request }) => {
   await click("Revisions");
   await page.getByText("Saved plans").click();
   await click("Rework these topics");
-  await page.locator(".production article input").first().check();
-  await click("Apply selected changes");
+  await page.locator(".plan-choice").getByText("Apply",{exact:true}).click();
+  await click("Save previewed changes");
   await expect(page.locator(".ProseMirror").first()).toContainText("What evidence supports");
   expect(errors).toEqual([]);
 });

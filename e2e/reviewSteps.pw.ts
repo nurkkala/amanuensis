@@ -5,7 +5,10 @@ const event = (text: string) => ({
   body: "data: " + JSON.stringify({ type: "text", text }) + '\n\ndata: {"type":"done"}\n\n',
 });
 
-test("a review becomes individual suggestions with bounded previews and saved progress", async ({ page, request }) => {
+test("a review becomes individual suggestions with bounded previews and saved progress", async ({
+  page,
+  request,
+}) => {
   const { id } = await (
     await request.post("/api/docs", { data: { title: "Review example", mode: "technical" } })
   ).json();
@@ -44,30 +47,34 @@ test("a review becomes individual suggestions with bounded previews and saved pr
   await expect(panel).toContainText("0 of 2 done");
   const preview = panel.getByText("Preview revision");
   await expect(preview).toBeDisabled();
-  await panel.getByText(/Go to “Opening”/).click();
+  await panel.getByText(/Use section “1 — Opening”/).click();
   await expect(panel.locator(".review-target")).toContainText("The frog leaps.");
   await expect(panel.locator(".review-target")).not.toContainText("Do not touch this.");
   expect(calls).toHaveLength(0);
-  await panel.getByLabel("What should change?").fill("Make the fox red.");
+  await panel.getByLabel("Suggested action").fill("Make the fox red.");
   await preview.click();
-  await expect(page.getByText("Apply revision", { exact: true })).toBeEnabled();
+  await expect(page.locator(".desk-revision").getByText("Apply", { exact: true })).toBeEnabled();
   await expect(field).toHaveValue("");
   expect(calls[0].selection.trim()).toBe("The fox jumps.\n\nThe frog leaps.");
   expect(calls[0].instruction).toContain("Make the fox red.");
   expect(calls[0].instruction).not.toContain("Closing");
-  await page.getByText("Discard", { exact: true }).click();
+  await page.locator(".desk-revision").getByText("Ignore", { exact: true }).click();
   await expect(panel).toContainText("0 of 2 done");
   await expect(main).toContainText("The fox jumps.");
   await main.getByText("The fox jumps.").click();
-  await expect(panel.locator(".review-target")).toContainText("Current paragraph");
+  await expect(panel.locator(".review-target")).toContainText("The frog leaps.");
+  await main.getByText("The fox jumps.").click({ clickCount: 3 });
+  await panel.getByText("Choose a different passage").click();
+  await panel.getByText("Use selection in Write").click();
+  await expect(panel.locator(".review-target")).toContainText("Selection");
   await preview.click();
-  await page.getByText("Apply revision", { exact: true }).click();
+  await page.locator(".desk-revision").getByText("Apply", { exact: true }).click();
   expect(calls[1].selection.trim()).toBe("The fox jumps.");
   await expect(main).toContainText("The red fox jumps.");
   await expect(main).toContainText("The frog leaps.");
   await expect(main).toContainText("Do not touch this.");
   await expect(panel).toContainText("1 of 2 done");
-  await expect(panel.getByLabel("What should change?")).toHaveValue(/Closing/);
+  await expect(panel.getByLabel("Suggested action")).toHaveValue(/Closing/);
   await panel.getByText("Plan changes across sections…").click();
   await expect(page.getByLabel("Revision request")).toHaveValue(/Closing/);
   await page.keyboard.press("Escape");
@@ -164,7 +171,7 @@ Leave this assessment alone.`;
   await field.press("Enter");
   await page.getByRole("button", { name: "Work through suggestions" }).click();
   const name = "U1 L1 Lab 1 — Trace a schedule";
-  await page.getByRole("button", { name: "Go to “" + name + "” →" }).click();
+  await page.getByRole("button", { name: "Use section “" + name + "”" }).click();
   const panel = page.locator(".review-target");
   await expect(panel.locator("strong").first()).toHaveText(name);
   await expect(page.getByLabel("Section to revise").locator("option:checked")).toHaveText(name);
@@ -185,4 +192,213 @@ Leave this assessment alone.`;
   expect(sent).toContain("| Time (ms)");
   expect(sent).toContain("**Self-check.**");
   expect(sent).not.toContain("Leave this assessment");
+});
+
+test("a verified quote stays put through discussion, cursor moves, editing and dismissal", async ({
+  page,
+  request,
+}) => {
+  const { id } = await (await request.post("/api/docs", { data: { title: "Anchors", mode: "technical" } })).json();
+  await request.put("/api/docs/" + id, {
+    data: { markdown: "# Opening\n\nBefore. The fox jumps. After.\n\n# Elsewhere\n\nThe fox jumps." },
+  });
+  const reply = `### Suggestion 1
+
+Where: Opening
+
+Quote: The fox jumps.
+
+What: The fox has no color.
+
+Why: Readers need to distinguish two foxes.
+
+Suggested action: Give the fox a color.
+
+### Suggestion 2
+
+Quote: After.
+
+What: A fragment.
+
+Why: It interrupts the story.
+
+Suggested action: Complete the thought.`;
+  let calls = 0;
+  await page.route("**/api/chat", (r) => r.fulfill(event(++calls === 1 ? reply : "A color distinguishes them.")));
+  await page.route("**/api/transform", (r) => r.fulfill(event("The red fox jumps.")));
+  await page.goto("/?doc=" + id);
+  const main = page.locator(".ProseMirror").first();
+  const field = page.locator("#workspace-ask");
+  await field.fill("Review my entire document.");
+  await field.press("Enter");
+  await page.getByText("Work through suggestions").click();
+  const panel = page.locator(".review-steps");
+  await expect(panel).toContainText("Readers need to distinguish two foxes.");
+  await expect(panel.locator(".review-body")).toHaveText("The fox jumps.");
+  await panel.getByText("Show in manuscript").click();
+  await expect.poll(() => page.evaluate(() => getSelection()?.toString())).toBe("The fox jumps.");
+  await main.getByText("The fox jumps.", { exact: true }).click();
+  await panel.getByText("Discuss", { exact: true }).click();
+  expect(calls).toBe(1);
+  const chat = page.waitForRequest("**/api/chat");
+  await panel.getByText("Send question").click();
+  expect((await chat).postDataJSON().markdown).toBe("The fox jumps.");
+  await expect(panel).toContainText("A color distinguishes them.");
+  const transform = page.waitForRequest("**/api/transform");
+  await panel.getByText("Preview revision").click();
+  expect((await transform).postDataJSON().selection).toBe("The fox jumps.");
+  const preview = page.locator(".desk-revision");
+  await preview.getByText("Edit", { exact: true }).click();
+  await preview.getByLabel("Edit proposed text").fill("The silver fox jumps.");
+  await expect(main).not.toContainText("silver");
+  await preview.getByText("Apply", { exact: true }).click();
+  await expect(main.locator("p")).toHaveText(["Before. The silver fox jumps. After.", "The fox jumps."]);
+  await panel.getByText("Dismiss", { exact: true }).click();
+  await expect(panel).toContainText("All suggestions reviewed");
+  await expect(panel).toContainText("Dismissed");
+  await panel.getByText("Reopen").click();
+  await expect(panel).toContainText("1 of 2 done");
+  expect(calls).toBe(2);
+});
+
+test("a streaming answer pauses when the reader scrolls up and resumes on demand", async ({ page, request }) => {
+  const { id } = await (
+    await request.post("/api/docs", { data: { title: "Scrolling", mode: "technical" } })
+  ).json();
+  await page.addInitScript(() => {
+    const original = window.fetch;
+    window.fetch = (url, init) => {
+      if (!String(url).endsWith("/api/chat")) return original(url, init);
+      const body = new ReadableStream({
+        start(controller) {
+          function send(chunk: object) {
+            controller.enqueue(new TextEncoder().encode("data: " + JSON.stringify(chunk) + "\n\n"));
+          }
+          send({ type: "text", text: "A long paragraph of commentary for the author.\n\n".repeat(65) });
+          window.addEventListener("chunk", () => {
+            send({ type: "text", text: "Additional notes.\n\n".repeat(32) });
+          });
+          window.addEventListener("complete", () => {
+            send({ type: "done" });
+            controller.close();
+          });
+        },
+      });
+      return Promise.resolve(new Response(body, { headers: { "content-type": "text/event-stream" } }));
+    };
+  });
+  await page.goto("/?doc=" + id);
+  const field = page.locator("#workspace-ask");
+  await field.fill("How can I improve my writing?");
+  await field.press("Enter");
+  const log = page.locator(".desk-log");
+  const jump = page.getByRole("button", { name: /Jump to latest/ });
+  const top = () => log.evaluate((el) => el.scrollTop);
+  const gap = () => log.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop);
+  await expect.poll(top).toBeGreaterThan(500);
+  await log.evaluate((el) => (el.scrollTop = 100));
+  await expect(jump).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event("chunk")));
+  await expect(log).toContainText("Additional notes.");
+  expect(await top()).toBe(100);
+  await jump.click();
+  await expect.poll(gap).toBeLessThan(5);
+  await expect(jump).toBeHidden();
+  const before = await top();
+  await page.evaluate(() => window.dispatchEvent(new Event("chunk")));
+  await expect.poll(top).toBeGreaterThan(before);
+  await log.evaluate((el) => (el.scrollTop = 175));
+  await expect(jump).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event("complete")));
+  await expect(log).toContainText("New conversation");
+  expect(await top()).toBe(175);
+  await jump.click();
+  await expect.poll(gap).toBeLessThan(5);
+});
+
+test("independent sentence and related changes each get a decision and their own undo", async ({
+  page,
+  request,
+}) => {
+  const { id } = await (
+    await request.post("/api/docs", { data: { title: "Decisions", mode: "technical" } })
+  ).json();
+  await request.put("/api/docs/" + id, {
+    data: { markdown: "# One\n\nThe red fox jumps. The green frog leaps.\n\n# Two\n\nFind the red animal." },
+  });
+  await page.route("**/api/transform", (r) => r.fulfill(event("The silver fox jumps. The blue frog leaps.")));
+  await page.route("**/api/rewrite/elsewhere", (r) =>
+    r.fulfill({ json: { edits: [{ old: "red animal", new: "silver animal", why: "Match the new color." }] } }),
+  );
+  await page.goto("/?doc=" + id);
+  const main = page.locator(".ProseMirror").first();
+  await main.getByText("The red fox jumps. The green frog leaps.").click();
+  const field = page.locator("#workspace-ask");
+  await field.fill("Revise this paragraph.");
+  await field.press("Enter");
+  const preview = page.locator(".desk-revision");
+  await expect(preview).toContainText("Change 1 of 2");
+  await preview.getByText("Check related wording").click();
+  await preview.getByText("Find matching changes elsewhere").click();
+  await expect(preview).toContainText("Change 1 of 3");
+  const apply = preview.getByRole("button", { name: "Apply", exact: true });
+  await apply.click();
+  await expect(main.locator("p")).toHaveText([
+    "The silver fox jumps. The green frog leaps.",
+    "Find the red animal.",
+  ]);
+  await preview.getByText("Edit", { exact: true }).click();
+  await preview.getByLabel("Edit proposed text").fill("The brown frog leaps.");
+  await apply.click();
+  await expect(preview).toContainText("Match the new color.");
+  await expect(main.locator("p")).toHaveText([
+    "The silver fox jumps. The brown frog leaps.",
+    "Find the red animal.",
+  ]);
+  await preview.getByText("Ignore", { exact: true }).click();
+  await expect(main).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(main.locator("p")).toHaveText([
+    "The silver fox jumps. The green frog leaps.",
+    "Find the red animal.",
+  ]);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(main.locator("p")).toHaveText(["The red fox jumps. The green frog leaps.", "Find the red animal."]);
+});
+
+test("Write keeps the exact selection visible while the author works in the prompt and sidebar", async ({
+  page,
+  request,
+}) => {
+  const { id } = await (
+    await request.post("/api/docs", { data: { title: "Selection", mode: "technical" } })
+  ).json();
+  await request.put("/api/docs/" + id, {
+    data: { markdown: "# Color\n\nSilver foxes live here.\n\nOther words." },
+  });
+  await page.route("**/api/chat", (r) => r.fulfill(event("This color works.")));
+  await page.goto("/?doc=" + id);
+  const main = page.locator(".ProseMirror").first();
+  await main.getByText("Silver foxes live here.").click();
+  await page.keyboard.press("Home");
+  for (let i = 0; i < 6; i++) await page.keyboard.press("Shift+ArrowRight");
+  await expect.poll(() => page.evaluate(() => getSelection()?.toString())).toBe("Silver");
+  const field = page.locator("#workspace-ask");
+  await field.click();
+  const highlight = main.locator(".write-selection");
+  await expect(highlight).toHaveText("Silver");
+  await expect(highlight).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await field.pressSequentially("What do you think of this word?");
+  const scope = page.getByLabel("Passage to include");
+  await expect(scope).toHaveValue("Selection");
+  await scope.focus();
+  await expect(highlight).toHaveText("Silver");
+  await field.click();
+  const chat = page.waitForRequest("**/api/chat");
+  await field.press("Enter");
+  expect((await chat).postDataJSON().markdown).toBe("Silver");
+  await expect(page.locator(".desk-log")).toContainText("This color works.");
+  await expect(highlight).toHaveText("Silver");
+  await main.getByText("Other words.").click();
+  await expect(highlight).toHaveCount(0);
 });

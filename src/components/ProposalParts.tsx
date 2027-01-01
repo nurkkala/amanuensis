@@ -70,9 +70,9 @@ export function ProposalWarnings({ p }: { p: Proposal }) {
           <span>
             <b>Missing from this version:</b> {list}
           </span>
-          <button className="btn btn-small" onClick={() => p.refine?.(`Put these back exactly as written, where they belong, and change nothing else:\n${lost.map((d) => d.source).join("\n")}`)}>
+          {p.refine && <button className="btn btn-small" onClick={() => p.refine?.(`Put these back exactly as written, where they belong, and change nothing else:\n${lost.map((d) => d.source).join("\n")}`)}>
             Put {lost.length === 1 ? "it" : "them"} back
-          </button>
+          </button>}
         </div>
       )}
       {unknown.length > 0 && (
@@ -161,16 +161,26 @@ export function ProposalElsewhere({ p }: { p: Proposal }) {
       )}
       {e.status === "error" && <span className="error-box">{e.error}</span>}
       {e.status === "done" && !e.edits.length && <span className="muted small">Nothing else needs to change.</span>}
-      {e.edits.length > 0 && <div className="small muted">Checked changes will be applied with this revision.</div>}
-      {e.edits.map((x, i) => (
-        <label key={i}>
-          <input type="checkbox" checked={x.keep} onChange={(ev) => keepElsewhere(i, ev.target.checked)} />
-          <span>
-            <del>{x.old}</del> <ins>{x.new}</ins>
-            <span className="muted small"> {x.why}</span>
-          </span>
-        </label>
-      ))}
+      {e.edits.length > 0 && <div className="small muted">Apply adds a change to the preview. Replace selection saves the approved changes together.</div>}
+      {e.edits.map((x,i)=><Related key={i} change={x} index={i}/>)}
     </div>
   );
+}
+
+function Related({change,index}:{change:{old:string; new:string; why:string; keep:boolean};index:number}) {
+  const [value,edit]=useState<string>();
+  const [ignored,ignore]=useState(false);
+  return <div>
+    <DiffView before={change.old} after={value??change.new}/>
+    <p>{change.why}</p>
+    {value!==undefined && <textarea aria-label="Edit related wording" value={value} onChange={e=>edit(e.target.value)}/>}
+    {change.keep || ignored ? <>
+      <small>{ignored ? "Ignored" : "In preview"}</small>
+      <button className="btn btn-small" onClick={()=>{keepElsewhere(index,false);ignore(false)}}>Reopen</button>
+    </> : <div className="row">
+      <button className="btn btn-small" onClick={()=>{keepElsewhere(index,true,value);edit(undefined)}}>Apply</button>
+      <button className="btn btn-small" onClick={()=>edit(value===undefined ? change.new : undefined)}>{value===undefined ? "Edit" : "Cancel edit"}</button>
+      <button className="btn btn-small" onClick={()=>{ignore(true);edit(undefined)}}>Ignore</button>
+    </div>}
+  </div>
 }
