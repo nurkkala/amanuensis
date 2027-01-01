@@ -54,5 +54,5 @@ writeFileSync(
     watch: { mode: "off" },
   }),
 );
-Object.assign(process.env, { AMANUENSIS_DOCS: docs, AMANUENSIS_DATA: root, PORT: "18987" });
+Object.assign(process.env, { AMANUENSIS_DOCS: docs, AMANUENSIS_DATA: root, PORT: process.env.AMANUENSIS_E2E_PORT ?? "18987" });
 await import("../server/index.js");
