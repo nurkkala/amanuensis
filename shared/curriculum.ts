@@ -258,7 +258,7 @@ export const ASSESSMENT_TYPES: AssessmentType[] = [
     label: "Quiz",
     usual: "either",
     hint: "Short questions with answers",
-    how: `3 to 5 questions (up to 10 if summative) that test the outcomes, not trivia or wording: mostly multiple choice with four options (a–d) whose wrong answers are plausible and reflect real misconceptions, plus one short-answer or scenario question that asks the learner to apply the idea. End with an "Answers" list giving each correct answer and a one-sentence explanation of why it is right and the tempting distractor is wrong.`,
+    how: `3 to 5 questions (up to 10 if summative) that test the outcomes, not trivia or wording: mostly multiple choice with four options (a–d) whose wrong answers are plausible and reflect real misconceptions, plus one short-answer or scenario question that asks the learner to apply the idea. End with the answers: a numbered list giving each correct answer and a one-sentence explanation of why it is right and the tempting distractor is wrong.`,
   },
   { id: "exam", label: "Exam", usual: "summative", hint: "A longer written test", how: `Instructions (time allowed, materials permitted, marks), then sections that mix question types and cover the outcomes in proportion to their importance, with the marks for each question. End with an answer key and marking notes.` },
   { id: "practical", label: "Practical", usual: "summative", hint: "Do the task, observed or checked", how: `A realistic hands-on task the learner completes without step-by-step help: the scenario, the starting state and tools with versions, what they must achieve, the time allowed, and how the result is checked (observable pass criteria).` },
@@ -288,6 +288,8 @@ export function assessmentInstruction(o: { purpose: AssessmentPurpose; type: Ass
     o.purpose === "formative"
       ? `It is formative: low stakes, not graded. Say what learners and the instructor should do with the result, and give feedback that helps with each likely difficulty.`
       : `It is summative: it judges whether learners have met the outcomes.${o.type && ["quiz", "exam"].includes(o.type.id) ? " Say what score counts as meeting them." : " Include a rubric as a table: a row for each outcome or criterion, and columns describing observable performance at three or four levels, with the level that counts as meeting it."}`,
+    // Student editions leave out headings marked this way.
+    `Put every answer, answer key, marking note and other text meant only for the instructor at the end, under one heading "Answers {.solution}" ${o.depth ? "at heading level " + Math.min(6, o.depth + 1) : "one level below the assessment's own"}. Leave the heading out if there is none.`,
     o.notes?.trim() ? `The author also asks: ${o.notes.trim()}` : "",
   ]
     .filter(Boolean)
