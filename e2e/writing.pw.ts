@@ -132,7 +132,7 @@ test("reject malformed review requests before invoking a backend", async ({ requ
 });
 
 test("offline guard blocks external services and keeps local editing", async ({ page }) => {
-  test.skip(!process.env.AMANUENSIS_OFFLINE);
+  test.skip(process.env.AMANUENSIS_OFFLINE !== "1");
   const response = await page.goto("/");
   expect(response?.headers()["content-security-policy"]).toContain("default-src 'self'");
   await expect(page.getByText("Offline", { exact: true }).first()).toBeVisible();

@@ -267,7 +267,8 @@ describe("a long document", () => {
   it("is checked in a moment", () => {
     const t = performance.now();
     instantChecks(d, "engineering", emptyGuide());
-    expect(performance.now() - t).toBeLessThan(3000); // about 0.1 s in practice
+    // About 0.1 s on a laptop. Shared GitHub runners have taken 5 s.
+    expect(performance.now() - t).toBeLessThan(process.env.CI ? 15000 : 3000);
   });
 });
 
