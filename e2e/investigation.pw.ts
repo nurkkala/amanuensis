@@ -234,7 +234,14 @@ test("local follow-ups stay on the lab, model follow-ups share only the reviewed
     history: [{ question: "Have they practiced what this lab requires?", answer: expect.stringMatching(/Demo/) }],
   });
   await expect(desk.locator(".desk-reader [role=status]")).toHaveCount(2);
+  await page.locator(".flow-toggle").click();
+  await page.locator(".live-flow .live-caption button").click();
+  await expect(
+    page.locator(".expanded.live-flow .live-diagram").getByText("Model answer", { exact: true }),
+  ).toHaveCount(2);
+  await page.keyboard.press("Escape");
   await desk.getByText("Start fresh").click();
+  await expect(page.locator(".live-flow .live-caption")).toContainText("Local");
   await expect(desk.locator(".desk-reader [role=status]")).toHaveCount(0);
 });
 

@@ -2,21 +2,18 @@ import { useContext, useEffect, useId, useRef, useState } from "react";
 import { ReactFlow, MarkerType, Position, type Edge, type Node } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import type { TraceEntry } from "../../shared/schemas";
-import type { ReadName } from "../../shared/investigation";
 import { queryFlow, readNames, type QueryFlow } from "../lib/queryFlow";
 import { traceStore } from "../lib/trace";
 import { useStore } from "../lib/store";
 import { app } from "../lib/app";
 import { Cited, CitationContext } from "./Cited";
 import { openDialog } from "./common";
+import { tools } from "../lib/capabilities";
+import { type FlowContext as Context, exchangeInfo } from "../lib/flowDrawing";
+import { FlowExplorer } from "./FlowExplorer";
 import "../styles/liveFlow.css";
 
-interface Context {
-  title: string;
-  choices: { name: string; question: string; access: string }[];
-  preview?: { question: string; scope: string; route: string; access: string };
-}
-type Step = { label: string; detail: string; entry?: TraceEntry };
+type Step = { label: string; detail: string; id?: string; entry?: TraceEntry };
 type Diagram = { caption: string; steps: Step[]; layout: "choices" | "check" | "sequence"; tentative?: boolean };
 const status = { running: "Running", done: "Done", aborted: "Stopped", error: "Failed" };
 
@@ -31,8 +28,8 @@ function diagram(
       tentative: true,
       layout: "sequence",
       steps: [
-        { label: "Question", detail: preview.question },
-        { label: preview.route, detail: preview.access + " · " + preview.scope },
+        { id: "question", label: "Question", detail: preview.question },
+        { id: "tool", label: preview.route, detail: preview.access + " · " + preview.scope },
       ],
     };
   }
@@ -43,7 +40,11 @@ function diagram(
       tentative: true,
       steps: [
         { label: "Passage", detail: title },
-        ...choices.map(({ name, question, access }) => ({ label: name, detail: question + "\n" + access })),
+        ...choices.map((id) => ({
+          id,
+          label: tools[id].name,
+          detail: tools[id].question + "\n" + tools[id].access,
+        })),
       ],
     };
   if (flow.kind === "route")
@@ -51,18 +52,22 @@ function diagram(
       caption: "Routed to tool",
       layout: "sequence",
       steps: [
-        { label: "Question", detail: flow.question },
-        { label: flow.label, detail: "This shows the chosen tool. Any model request appears separately." },
+        { id: "question", label: "Question", detail: flow.question },
+        {
+          id: "tool",
+          label: flow.label,
+          detail: "This shows the chosen tool. Any model request appears separately.",
+        },
       ],
     };
   if (flow.kind === "local") {
     return {
-      caption: (flow.recheck ? "Rechecked" : "Local") + " · " + flow.label,
+      caption: (flow.recheck ? "Rechecked" : "Local") + " · " + tools[flow.capability].name,
       layout: "check",
       steps: [
-        { label: "Question", detail: flow.question + "\n" + flow.focus },
-        ...flow.facts.map((f) => ({ label: readNames[f.tool], detail: f.result })),
-        { label: "Answer", detail: flow.answer },
+        { id: "question", label: "Question", detail: flow.question + "\n" + flow.focus },
+        ...flow.facts.map((f) => ({ id: f.tool, label: readNames[f.tool], detail: f.result })),
+        { id: "answer", label: "Answer", detail: flow.answer },
       ],
     };
   }
@@ -80,23 +85,9 @@ function diagram(
     caption: status[flow.status] + " · " + order,
     layout: "sequence",
     steps: [
-      { label: flow.label, detail: flow.question },
+      { id: "request-" + flow.id, label: flow.label, detail: flow.question },
       ...calls.map((entry) => {
-        const label =
-          entry.kind === "model"
-            ? entry.destination || "Model"
-            : entry.kind === "search"
-              ? "Search"
-              : readNames[entry.step as ReadName] || "Page read";
-        const detail = [
-          entry.step,
-          entry.backendLabel,
-          entry.model,
-          status[entry.status],
-          entry.endedAt ? entry.endedAt - entry.startedAt + " ms" : "",
-        ]
-          .filter(Boolean)
-          .join(" · ");
+        const { label, detail } = exchangeInfo(entry);
         return { label, detail, entry };
       }),
     ],
@@ -139,7 +130,7 @@ function layout(
       position: { x, y },
       sourcePosition,
       targetPosition,
-      className: state ?? "",
+      className: [state, step.entry && exchangeInfo(step.entry).external ? "lf-external" : ""].join(" "),
       style: { width: w, height: chain ? 42 : 38 },
       data: {
         label: (
@@ -175,7 +166,7 @@ function layout(
   return { nodes, edges, height };
 }
 
-export default function LiveFlow({ close, ...context }: Context & { close?: () => void }) {
+export default function LiveFlow(context: Context) {
   const id = useId();
   const citations = useContext(CitationContext);
   const flow = useStore(queryFlow, (s) => s.current);
@@ -200,27 +191,29 @@ export default function LiveFlow({ close, ...context }: Context & { close?: () =
   );
   const exchange = selected?.entry;
   return (
-    <section className={"live-flow" + (close ? " expanded" : "")} aria-label="Query flow">
+    <section className="live-flow" aria-label="Query flow">
       <div className="live-caption">
         <strong role="status">{model.caption}</strong>
-        {!close && (
-          <button
-            className="desk-back"
-            onClick={() =>
-              openDialog({
-                title: "Live flow",
-                wide: true,
-                body: (done) => (
-                  <CitationContext.Provider value={citations}>
-                    <LiveFlow {...context} close={() => done(null)} />
-                  </CitationContext.Provider>
-                ),
-              })
-            }
-          >
-            Expand ↗
-          </button>
-        )}
+        <button
+          className="desk-back"
+          onClick={() =>
+            openDialog({
+              title: "Live flow",
+              wide: true,
+              body: (done) => (
+                <CitationContext.Provider value={citations}>
+                  <FlowExplorer
+                    context={context}
+                    initial={selected?.entry?.id ?? selected?.id}
+                    close={() => done(null)}
+                  />
+                </CitationContext.Provider>
+              ),
+            })
+          }
+        >
+          Expand ↗
+        </button>
       </div>
       <div ref={frame} className="live-diagram">
         <div style={{ height, minWidth: 304 }}>
@@ -248,11 +241,13 @@ export default function LiveFlow({ close, ...context }: Context & { close?: () =
             ×
           </button>
           <strong>{selected.label}</strong>
+          {flow?.kind === "local" && selected.id && flow.facts.some((f) => f.tool === selected.id) && (
+            <span> · {tools[flow.capability].name} finding</span>
+          )}
           {exchange && (
             <button
               className="desk-back"
               onClick={() => {
-                close?.();
                 traceStore.set({ selectedId: exchange.id, follow: false });
                 app.set({ tab: "scenes" });
               }}

@@ -34,7 +34,7 @@ import { questionFor, tools, type DeskAction } from "../lib/capabilities";
 import { locationFor, starters, watch, tried, skipTip, useTip } from "../lib/discovery";
 import { workload } from "../lib/curriculumReview";
 import { ToolIntro } from "./ToolIntro";
-import { runTool } from "./DeskCommands";
+import { runTool, type DeskLaunch, type ToolFocus } from "./DeskCommands";
 
 import { DiffView } from "./DiffView";
 import { PassageButtons } from "./PassageChange";
@@ -66,8 +66,8 @@ type View =
   | { kind: "findings" }
   | { kind: "review"; replyId: string }
   | { kind: "combine"; unit: string; ask: string }
-  | { kind: "path" | "coverage" | "impact" }
-  | { kind: "conversation" | "overview" | "history" | "private" }
+  | { kind: "path" | "coverage" | "impact" | "overview"; heading?: number }
+  | { kind: "conversation" | "history" | "private" }
   | { kind: "evidence"; key: string; follow?: FollowUp }
   | { kind: "graph"; term: string; key: string; follow?: FollowUp };
 const conversation = { kind: "conversation" } as const;
@@ -446,17 +446,27 @@ export default function Companion({ editor, id, send, stop }: Props) {
     update(currentMarkdown());
     show({ kind: "graph", term, key: uid() });
   }
-  function performDesk(action: DeskAction, fromQuestion = false) {
+  function performDesk(action: DeskAction, fromQuestion = false, source?: ToolFocus) {
     if (!fromQuestion)
-      queryFlow.set({ current: { kind: "route", label: tools[action].name, question: tools[action].question } });
+      queryFlow.set({
+        current: {
+          kind: "route",
+          capability: action,
+          shortcut: true,
+          label: tools[action].name,
+          question: tools[action].question,
+        },
+      });
     switch (action) {
       case "writing":
       case "readiness":
       case "dependencies":
       case "alignment": {
         const q = fromQuestion ? input.trim() : tools[action].question;
+        const sourceHeading =
+          source?.heading !== undefined && action !== "writing" ? model.headings[source.heading] : undefined;
         const focus =
-          action === "readiness"
+          sourceHeading || action === "readiness"
             ? "Section"
             : (fromQuestion && namedScope(q)) ||
               choice ||
@@ -467,7 +477,7 @@ export default function Companion({ editor, id, send, stop }: Props) {
                 : ranges.Section
                   ? "Section"
                   : "Document");
-        if (action !== "readiness" && !ranges[focus]) {
+        if (!sourceHeading && action !== "readiness" && !ranges[focus]) {
           if (fromQuestion) type(q);
           return toast("Select the intended passage first.");
         }
@@ -485,17 +495,23 @@ export default function Companion({ editor, id, send, stop }: Props) {
           key: uid(),
           target: {
             mode: action,
+            origin: fromQuestion ? "question" : "shortcut",
             question: q,
             scope: focus,
-            blocks: ranges[focus] ?? [],
-            heading: index < 0 ? heading : index,
+            blocks: sourceHeading ? [{ from: sourceHeading.pos, to: sourceHeading.end }] : (ranges[focus] ?? []),
+            heading: sourceHeading ? model.headings.indexOf(sourceHeading) : index < 0 ? heading : index,
           },
         });
       }
       case "evidence":
         return show({ kind: "evidence", key: uid() });
       case "graph":
-        return graph();
+        return graph(source?.term);
+      case "overview":
+      case "path":
+      case "coverage":
+      case "impact":
+        return show({ kind: action, heading: source?.heading });
       case "private":
         openPrivate(true);
         return show({ kind: "private" });
@@ -518,7 +534,10 @@ export default function Companion({ editor, id, send, stop }: Props) {
         return show({ kind: action });
     }
   }
-  const handleTool = useEffectEvent((event: Event) => performDesk((event as CustomEvent<DeskAction>).detail));
+  const handleTool = useEffectEvent((event: Event) => {
+    const { action, focus } = (event as CustomEvent<DeskLaunch>).detail;
+    performDesk(action, false, focus);
+  });
   useEffect(() => {
     const launch = (event: Event) => handleTool(event);
     window.addEventListener("am-desk-tool", launch);
@@ -598,6 +617,17 @@ export default function Companion({ editor, id, send, stop }: Props) {
   }
   const unconfirmed = (p || !local) && needsConfirmation(settings, "writer", p?.backend, trust);
   const tool = task === "preflight" ? "Preflight" : task || match;
+  const destination =
+    topic && checking
+      ? view.kind === "investigation"
+        ? view.target.mode
+        : view.kind
+      : another
+        ? "graph"
+        : (tool ??
+          (intent === "graph" || intent === "overview" || intent === "combine" || intent === "evidence"
+            ? intent
+            : undefined));
   const route = p
     ? "Refine revision"
     : topic
@@ -631,7 +661,8 @@ export default function Companion({ editor, id, send, stop }: Props) {
       }
       return;
     }
-    if (local) queryFlow.set({ current: { kind: "route", label: route, question: text } });
+    if (local)
+      queryFlow.set({ current: { kind: "route", capability: destination, label: route, question: text } });
     if (checking && (topic || another)) {
       includeWeb(false);
       type("");
@@ -766,12 +797,14 @@ export default function Companion({ editor, id, send, stop }: Props) {
         <Suspense fallback={<small>Opening live flow…</small>}>
           <LiveFlow
             title={title}
-            choices={choicesHere.map((k) => tools[k])}
+            choices={choicesHere}
+            curriculum={curriculum}
             preview={
               input.trim()
                 ? {
                     question: input.trim(),
                     scope,
+                    capability: p ? undefined : destination,
                     route,
                     access: unconfirmed ? "Permission needed" : local && !p ? "Open tool" : "Model request",
                   }
@@ -860,7 +893,14 @@ export default function Companion({ editor, id, send, stop }: Props) {
               view.kind === "impact" ||
               view.kind === "path" ? (
               <Suspense fallback={<Spinner />}>
-                <Paths key={view.kind} id={id} kind={view.kind} heading={heading} doc={doc} visit={visit} />
+                <Paths
+                  key={view.kind}
+                  id={id}
+                  kind={view.kind}
+                  heading={view.heading ?? heading}
+                  doc={doc}
+                  visit={visit}
+                />
               </Suspense>
             ) : view.kind === "history" ? (
               <>

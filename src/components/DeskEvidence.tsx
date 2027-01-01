@@ -32,18 +32,23 @@ export default function DeskEvidence({
   const passages = useMemo(() => evidenceMap(doc, refs, items, annos), [doc, refs, items, annos]);
   const nearby = passages.filter((p) => p.pos >= range.from && p.pos < range.to);
   const answer = evidenceAnswer(nearby);
+  const check = {
+    capability: "evidence" as const,
+    canAsk: !!nearby.length,
+    focus: "Current passage",
+    question: "What supports this passage?",
+    answer: answer.answer,
+    next: answer.next,
+    facts: answer.facts,
+  };
   return (
     <>
       <h2>Evidence here</h2>
       <Recheck
-        label="Evidence"
-        focus="Current passage"
-        question="What supports this passage?"
-        answer={answer.answer}
+        check={check}
         version={passages}
         links
         follow={follow}
-        facts={answer.facts}
         next={nearby.length ? answer.next : "Add a source for the claim or check another passage."}
         gaps={
           !nearby.length
@@ -97,13 +102,7 @@ export default function DeskEvidence({
           {p.title}
         </button>
       ))}
-      {!!nearby.length && (
-        <AskReader
-          facts={answer.facts}
-          question="What supports this passage?"
-          focus="Saved evidence for this passage"
-        />
-      )}
+      {!!nearby.length && <AskReader check={check} focus="Saved evidence for this passage" />}
     </>
   );
 }

@@ -8,7 +8,9 @@ import { openDialog } from "./common";
 import { evidence, trace, publish } from "./openTrace";
 import "../styles/discovery.css";
 
-export function runTool(id: CapabilityId, brief?: string) {
+export type ToolFocus = { heading?: number; term?: string };
+export type DeskLaunch = { action: DeskAction; focus?: ToolFocus };
+export function runTool(id: CapabilityId, brief?: string, focus?: ToolFocus) {
   const editor = editorRef.current;
   if (!editor || app.get().proposal) return;
   const { from } = editor.state.selection;
@@ -44,11 +46,11 @@ export function runTool(id: CapabilityId, brief?: string) {
     case "coverage":
     case "evidence":
       app.set({ tab: "write", focus: false });
-      window.dispatchEvent(new CustomEvent<DeskAction>("am-desk-tool", { detail: id }));
+      window.dispatchEvent(new CustomEvent<DeskLaunch>("am-desk-tool", { detail: { action: id, focus } }));
       return;
     default: {
       const heading = sections(editor.state.doc).findLastIndex((h) => h.pos <= from && h.end > from);
-      trace(id, heading, undefined, undefined, undefined, brief);
+      trace(id, focus?.heading ?? heading, undefined, undefined, focus?.term, brief);
     }
   }
 }
@@ -172,8 +174,8 @@ function Finder({ curriculum, close }: { curriculum: boolean; close: () => void 
       )}
       <footer>
         <label>
-          <input type="checkbox" checked={enabled} onChange={(e) => enableTips(e.target.checked)} /> Occasional tool
-          tips
+          <input type="checkbox" checked={enabled} onChange={(e) => enableTips(e.target.checked)} /> Occasional
+          tool tips
         </label>
         <button
           className="desk-back"

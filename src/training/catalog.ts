@@ -228,7 +228,7 @@ export const tours: Tour[] = [
   {
     id: "live-flow",
     group: "Writing and revision",
-    version: 2,
+    version: 3,
     title: "See how an answer is built",
     steps: [
       step(
@@ -267,6 +267,28 @@ export const tours: Tour[] = [
         "A definition alone doesn’t show that learners practiced a skill. Read which terms have earlier exercises. If you later ask a model about these findings, the graph will show the specific results it requests.",
         ".live-flow .live-detail",
         click(".live-flow button", "Earlier practice"),
+      ),
+      step(
+        "Expand the diagram.",
+        "Compare the findings",
+        "This request shows the question, the local rule and the tool that ran. The inspector compares definitions and practice. A dashed arrow offers another tool you can explore.",
+        ".lf-inspector",
+        click(".live-flow .live-caption button", "Expand"),
+      ),
+      step(
+        "Switch to All capabilities.",
+        "Find related tools",
+        "The middle column shows what Lab readiness can report. Select a finding to see related tools. Solid arrows highlight findings in this request.",
+        ".lf-columns",
+        click(".lf-tabs button", "All capabilities"),
+      ),
+      step(
+        "Trace earlier practice across the tool map.",
+        "See the bigger picture",
+        "The overview groups the available tools by purpose. Highlighted tools can help you investigate practice. Browsing the map never sends a question to a model.",
+        ".lf-overview-tip",
+        click(".expanded .react-flow__node button","Earlier practice"),
+        click(".lf-filters button","Overview"),
       ),
     ],
   },

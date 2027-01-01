@@ -1,4 +1,3 @@
-import { tools } from "../lib/capabilities";
 import { Cited, StepPill } from "./Cited";
 import { usePassageRanges } from "./usePassageRanges";
 import { Recheck } from "./Recheck";
@@ -24,6 +23,7 @@ import "../styles/atlas.css";
 
 export type InvestigationTarget = {
   mode: Inquiry;
+  origin?: "shortcut" | "question";
   question: string;
   heading: number;
   scope: string;
@@ -148,6 +148,17 @@ function Findings({
   const doc = editor.state.doc;
   const focus =
     mode === "readiness" ? root.title : scope === "Document" ? root.chapter.title : scope + " · " + root.title;
+  const check = {
+    capability: mode,
+    origin: target.origin,
+    heading: scope === "Document" ? undefined : root.heading,
+    question,
+    focus,
+    facts,
+    terms: report.terms,
+    next: report.next,
+    answer: report.answer,
+  };
   function map(close?: () => void) {
     return (
       <ConceptMap
@@ -206,13 +217,9 @@ function Findings({
         <Cited text={report.answer} />
       </p>
       <Recheck
-        label={tools[mode].name}
-        focus={focus}
-        question={question}
-        answer={report.answer}
+        check={check}
         version={report}
         follow={follow}
-        facts={facts}
         next={report.next}
         links={mode === "dependencies"}
         gaps={mode === "dependencies" ? findings.map((f) => f.step.section + " · " + f.detail) : gaps}
@@ -356,7 +363,7 @@ function Findings({
           Try as a beginner
         </button>
       )}
-      <AskReader question={question} focus={focus} facts={facts} />
+      <AskReader check={check} />
     </>
   );
 }

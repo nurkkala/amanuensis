@@ -40,6 +40,15 @@ export default function DeskGraph({ index, initial, visit, close, follow }: Prop
     (a, b) => Number(b.relation === "Defines") - Number(a.relation === "Defines"),
   );
   const answer = conceptAnswer(term, hits);
+  const check = {
+    capability: "graph" as const,
+    canAsk: !!hits.length,
+    focus: term,
+    question: "Where does “" + term + "” appear?",
+    answer: answer.answer,
+    next: answer.next,
+    facts: answer.facts,
+  };
   const arcs: Arc[] = hits.map((h) => ({
     incoming: true,
     title: h.step.title,
@@ -93,15 +102,11 @@ export default function DeskGraph({ index, initial, visit, close, follow }: Prop
       </div>
       {term && !close && (
         <Recheck
-          label="Concept connections"
-          focus={term}
-          question={"Where does “" + term + "” appear?"}
-          answer={answer.answer}
+          check={check}
           key={term}
           version={index}
           links
           follow={prior === follow ? undefined : follow}
-          facts={answer.facts}
           next={answer.next}
           why={answer.facts.map((f) => f.result).join("\n")}
           gaps={[
@@ -182,9 +187,7 @@ export default function DeskGraph({ index, initial, visit, close, follow }: Prop
               ))}
             </details>
           )}
-          {!close && (
-            <AskReader facts={answer.facts} question={"Where should I introduce " + term + "?"} focus={term} />
-          )}
+          {!close && <AskReader check={check} question={"Where should I introduce " + term + "?"} />}
         </>
       ) : (
         <p>I couldn't find a definition or a use of that term. Try a shorter phrase.</p>

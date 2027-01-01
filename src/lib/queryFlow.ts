@@ -1,4 +1,7 @@
-import type { Packet, ReadName } from "../../shared/investigation";
+import type { CapabilityId } from "./capabilities";
+import type { TermCheck } from "./investigations";
+import type { CheckId } from "./flowCatalog";
+import type { Interpretation, Packet, ReadName } from "../../shared/investigation";
 import { createStore } from "./store";
 
 export const readNames: Record<ReadName, string> = {
@@ -13,14 +16,33 @@ export const readNames: Record<ReadName, string> = {
   checkEvidence: "Saved evidence",
 };
 
-export interface LocalFlow {
-  kind: "local";
-  label: string;
+export interface Check {
+  capability: CheckId;
+  terms?: TermCheck[];
+  heading?: number;
+  canAsk?: boolean;
+  next?: string;
+  origin?: "shortcut" | "question";
   focus: string;
   question: string;
   facts: Packet["facts"];
   answer: string;
+}
+export interface LocalFlow extends Check {
+  kind: "local";
   recheck: boolean;
+  follow?: boolean;
+}
+export interface InvestigationContext {
+  check: Check;
+  previous: Round[];
+}
+export interface Round {
+  id: string;
+  question: string;
+  offered: ReadName[];
+  limit: number;
+  reply?: Interpretation;
 }
 export interface RequestFlow {
   kind: "request";
@@ -29,8 +51,11 @@ export interface RequestFlow {
   question: string;
   status: "running" | "done" | "error" | "aborted";
   investigation: boolean;
+  capability?: CapabilityId;
+  context?: InvestigationContext;
+  round?: Round;
 }
-type Route = { kind: "route"; label: string; question: string };
+type Route = { kind: "route"; label: string; question: string; capability?: CapabilityId; shortcut?: boolean };
 export type QueryFlow = LocalFlow | RequestFlow | Route;
 export const queryFlow = createStore<{ current?: QueryFlow }>({});
 
@@ -49,17 +74,30 @@ const actions: Record<string, string> = {
   "/api/alignment": "Alignment",
   "/api/rewrite/parts": "Coordinated revision",
 };
+// Some endpoints serve multiple tools. Only associate unambiguous routes.
+const destinations: Partial<Record<string, CapabilityId>> = {
+  "/api/outline": "outline",
+  "/api/docreview": "review",
+  "/api/checks/ai": "checks",
+  "/api/research": "research",
+  "/api/alignment": "Outcomes",
+  "/api/rewrite/parts": "Revisions",
+};
 export async function trackQuery<T>(
   url: string,
   body: unknown,
   signal: AbortSignal | undefined,
   run: (headers: Record<string, string>) => Promise<T>,
+  context?: InvestigationContext,
 ) {
   const label = actions[url];
   if (!label) return run({});
   const b = body as { instruction?: string; question?: string; messages?: { content: string }[] };
   const id = crypto.randomUUID();
   const question = b?.messages?.at(-1)?.content ?? b?.instruction ?? b?.question ?? label;
+  // The full local analysis lives only in this tab. Only the author-approved
+  // packet goes through run(), including the subset of results offered.
+  const packet = url === "/api/investigate" && context ? (body as Packet) : undefined;
   const flow: RequestFlow = {
     kind: "request",
     id,
@@ -67,14 +105,23 @@ export async function trackQuery<T>(
     question: question.slice(0, 1200),
     status: "running",
     investigation: url === "/api/investigate",
+    capability: context?.check.capability ?? destinations[url],
+    context,
+    round: packet && {
+      id,
+      question,
+      offered: packet.facts.map((f) => f.tool),
+      limit: packet.limit ?? packet.facts.length,
+    },
   };
   queryFlow.set({ current: flow });
-  function finish(status: RequestFlow["status"]) {
-    if (queryFlow.get().current === flow) queryFlow.set({ current: { ...flow, status } });
+  function finish(status: RequestFlow["status"], reply?: Interpretation) {
+    if (queryFlow.get().current === flow)
+      queryFlow.set({ current: { ...flow, status, round: flow.round && { ...flow.round, reply } } });
   }
   try {
     const value = await run({ "x-am-flow": id });
-    finish("done");
+    finish("done", packet ? (value as Interpretation) : undefined);
     return value;
   } catch (error) {
     finish(signal?.aborted ? "aborted" : "error");

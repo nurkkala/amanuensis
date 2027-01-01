@@ -3,16 +3,19 @@ import { useEffect, useRef, useState } from "react";
 import type { Packet, Interpretation, ReadName } from "../../shared/investigation";
 import { app, backendLabel, documentSignal } from "../lib/app";
 import { access, needsConfirmation, reviewAccess } from "../lib/privacy";
-import { call } from "../lib/api";
+import { askAboutFindings } from "../lib/api";
 import { hash, useStore } from "../lib/store";
-import { readNames as names } from "../lib/queryFlow";
+import { queryFlow, type Check, type Round, readNames as names } from "../lib/queryFlow";
 
-export function AskReader(props: Packet) {
+type ReaderProps = { check: Check; question?: string; focus?: string };
+export function AskReader(props: ReaderProps) {
   const writer = useStore(app, (s) => s.settings?.roles.writer);
   return <Reader key={hash(JSON.stringify([writer, props]))} {...props} />;
 }
 
-function Reader({ question, focus, facts }: Packet) {
+function Reader({ check, question = check.question, focus = check.focus }: ReaderProps) {
+  const { facts } = check;
+  const previous = useRef<Round[]>([]);
   const panel = useRef<HTMLDetailsElement>(null);
   const [query, set] = useState(question);
   const [active, start] = useState<AbortController>();
@@ -27,6 +30,14 @@ function Reader({ question, focus, facts }: Packet) {
   const trust = useStore(access, (s) => s.trust);
   const unconfirmed = needsConfirmation(settings, "writer", undefined, trust);
   useEffect(() => () => active?.abort(), [active]);
+  function clearThread() {
+    const current = queryFlow.get().current;
+    if (current?.kind === "request" && current.context && previous.current.some((r) => r.id === current.id)) {
+      queryFlow.set({ current: { kind: "local", ...check, recheck: false } });
+    }
+    previous.current = [];
+    show([]);
+  }
   async function ask() {
     if (active || !limit || !query.trim()) return;
     if (unconfirmed) return;
@@ -43,7 +54,11 @@ function Reader({ question, focus, facts }: Packet) {
         ...(limit < offered.length && { limit }),
         ...(history.length && { history }),
       };
-      const reply = await call<Interpretation>("POST", "/api/investigate", packet, signal);
+      const reply = await askAboutFindings(packet, signal, { check, previous: previous.current });
+      const flow = queryFlow.get().current;
+      if (flow?.kind === "request" && flow.round?.reply === reply) {
+        previous.current = [...previous.current, flow.round].slice(-3);
+      }
       if (!signal.aborted) {
         show([...thread, { ...reply, question: query }].slice(-3));
         set("");
@@ -88,7 +103,7 @@ function Reader({ question, focus, facts }: Packet) {
               disabled={!!active}
               className="desk-back"
               onClick={() => {
-                show([]);
+                clearThread();
                 set(question);
                 fail("");
               }}
@@ -126,7 +141,7 @@ function Reader({ question, focus, facts }: Packet) {
                     checked={!excluded.includes(f.tool)}
                     onChange={(e) => {
                       exclude(e.target.checked ? excluded.filter((x) => x !== f.tool) : [...excluded, f.tool]);
-                      show([]);
+                      clearThread();
                     }}
                   />
                 )}{" "}

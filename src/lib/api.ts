@@ -1,4 +1,5 @@
-import { trackQuery } from "./queryFlow";
+import { trackQuery, type InvestigationContext } from "./queryFlow";
+import type { Packet, Interpretation } from "../../shared/investigation";
 import {guardedRequest} from "./privacy";
 import type { ElsewhereEdit, RewrittenPart, NoteReply, NoteTurn } from "../../shared/rewrite";
 import type {
@@ -28,6 +29,11 @@ import {contract} from "../../shared/contracts";
 export async function call<T>(method: string, url: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   if(body&&typeof body==="object"&&"context" in body)signal=documentSignal(signal);
   return trackQuery(method === "POST" ? url : "", body, signal, headers => request<T>(method, url, body, signal, headers));
+}
+
+export function askAboutFindings(packet: Packet, signal: AbortSignal, context: InvestigationContext) {
+  const url = "/api/investigate";
+  return trackQuery(url, packet, signal, headers => request<Interpretation>("POST", url, packet, signal, headers), context);
 }
 
 async function request<T>(method: string, url: string, body: unknown, signal: AbortSignal | undefined, headers: Record<string, string>): Promise<T> {

@@ -1,38 +1,21 @@
 import { Cited } from "./Cited";
-import { queryFlow } from "../lib/queryFlow";
+import { queryFlow, type Check } from "../lib/queryFlow";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import type { Packet } from "../../shared/investigation";
 import { compareFindings, type FollowUp } from "../lib/recheck";
 
 type Props = {
-  label: string;
-  focus: string;
-  question: string;
-  answer: string;
+  check: Check;
   version: object;
   items: string[];
   links?: boolean;
   follow?: FollowUp;
-  facts: Packet["facts"];
   next: string;
   gaps?: string[];
   why?: string;
 };
 
-export function Recheck({
-  label,
-  focus,
-  question,
-  answer,
-  version,
-  items,
-  links,
-  follow,
-  facts,
-  next,
-  gaps,
-  why,
-}: Props) {
+export function Recheck({ check, version, items, links, follow, next, gaps, why }: Props) {
+  const { capability, focus, question, facts, answer } = check;
   const [opening] = useState(() => ({ items, version }));
   const { removed, added } = compareFindings(opening.items, items);
   const target = useRef<HTMLDivElement>(null);
@@ -55,8 +38,8 @@ export function Recheck({
     queryFlow.set({
       current: {
         kind: "local",
-        label,
-        focus,
+        ...check,
+        follow: !!follow,
         question: follow?.question || question,
         facts: selected.length ? selected : facts,
         answer:
@@ -69,7 +52,7 @@ export function Recheck({
   });
   useEffect(() => {
     publish();
-  }, [version, follow, focus, label, question]);
+  }, [version, follow, focus, capability, question]);
   if (!follow && version === opening.version && !removed.length && !added.length) return null;
   const lost = links ? "Removed" : "Cleared";
   return (

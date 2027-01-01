@@ -149,11 +149,24 @@ All six checks compare your edits with the findings at the time you opened the c
 
 Click the **Live flow** branching icon beside Amanuensis. It remembers whether you left it open in this browser. Try it on *Test the curator’s proposals*.
 
-1. Type “Are my students ready for this lab?” Dashed arrows preview the suggested route. You can change the question before submitting it.
-2. Send it. Arrows connect the question to the local findings and the answer. Click **Earlier practice** to see the matches. **Expand** opens a larger diagram. On small screens, use **Expand** to see the graph beneath the status line. Ask “Where did they practice?” to follow just that finding.
-3. For a second opinion, open **Ask a model about these findings**, review what the model can read, then choose **Ask about findings**. The diagram follows the calls and the specific results the model requests. Click a step, then **Inspect exchange** to see its exact record in **Behind the scenes**. **Back** returns to the desk.
+1. Type “Are my students ready for this lab?” Look for **Open locally · Lab readiness** before you send. Dashed arrows preview the route. You can change the question first.
+2. Send it and choose **Expand**. In **This request**, click **Question interpretation** to see how the desk picked the tool. Click **Lab readiness** to see its purpose. Six findings feed a single local answer.
+3. Click **Earlier practice**. Compare **Defined** and **Practiced** for *associative table*. Select the term to open its connections, or click a location pill to jump to the cited passage. **No match** is a reason to look more closely. An exercise may use different words.
+4. Choose **All capabilities** and click **Earlier practice** in the middle column. Follow a dashed arrow to **Explore connections**. The inspector explains the tool. Select **Open** to use it, or stay in the map and explore. You can also open the relevant guide section or tour.
+5. Choose **Overview** to see every tool available for this document grouped by purpose. Choose a tool, then one of its findings or topics to highlight related tools. Use the search field or a category to narrow the view. The return arrow beside the current tool brings its connections back into focus.
+6. Return to **This request**. For a second opinion, click the optional model step and **Review model access and findings**. You can exclude results, change the question or stop there. **Ask about findings** starts the request.
 
-Live flow shows the latest check or tracked request for this visit. **Conversation → Local model** with **1 model call** means the writer model answered directly. A local check such as **Lab readiness** shows the supporting findings. **Start order** means steps may overlap. **Read sequence** shows the order of the model’s requests for findings. The diagram shows recorded activity, with no access to a model’s private reasoning. Opening the diagram makes no model request.
+![The curator lab check connects the question to six local findings. The inspector compares definitions and earlier practice for each term.](images/live-flow-request.png)
+
+**Reading the graph.** Teal boxes identify tools, blue boxes show local checks, gray boxes show content and green boxes show results. Purple identifies a model step. Black and yellow stripes mark external exchanges. Solid arrows follow a recorded path. Dashed arrows show suggestions or relationships, including tools you could open. **Concept load** can appear twice. The blue finding counts terms relevant to this task. The teal tool opens a wider view of pacing across the course.
+
+![The overview highlights tools related to earlier practice across the Understand and Teach categories.](images/live-flow-capabilities.png)
+
+**Following a model.** The compact display follows the latest exchange. Expand to see the local findings above the model calls. **Requested** means the model asked for that result. **Not requested** means it was offered and the model finished without asking for it. **Excluded** means you withheld that result for this question. These labels apply to the latest round. The same text may occur in another result. Click **Latest** to jump to the end. Select a call and **Inspect exchange** to see the recorded inputs and outputs in **Behind the scenes**. **Back** returns to the desk.
+
+The graph shows the latest check or tracked request for this document visit. Ask “Where did they practice?” to narrow the local graph to one finding. **Conversation → Local model** with **1 model call** means the writer model answered directly. **Start order** means steps may overlap. **Read sequence** shows the order of requests for findings. Live flow shows recorded activity and local routing rules. It has no access to a model’s private reasoning. Opening and browsing the graph makes no model request.
+
+For a guided example, open **Help → Guided tours → Writing and revision → See how an answer is built**.
 
 #### Ask a model for a second opinion
 

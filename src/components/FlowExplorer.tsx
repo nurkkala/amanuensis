@@ -1,0 +1,608 @@
+import { useId, useState, useRef, useLayoutEffect } from "react";
+import { ReactFlow, MarkerType, Position, type Edge, type Node } from "@xyflow/react";
+import { tools, categories, available, searchTools, type CapabilityId } from "../lib/capabilities";
+import { byCategory, explain, relatedTools } from "../lib/flowCatalog";
+import {
+  alternativesFor,
+  capabilityDrawing,
+  overviewDrawing,
+  requestDrawing,
+  shownFlow,
+  type FlowContext,
+  type Box,
+} from "../lib/flowDrawing";
+import { queryFlow, type Check } from "../lib/queryFlow";
+import { app } from "../lib/app";
+import { traceStore } from "../lib/trace";
+import { useStore } from "../lib/store";
+import { readGuide, watch } from "../lib/discovery";
+import { runTool } from "./DeskCommands";
+import { Cited } from "./Cited";
+
+function boxHeight(b: Box) {
+  return b.members ? 36 + 46 * b.members.length : 56;
+}
+function Canvas({
+  drawing,
+  width,
+  selected,
+  choose,
+  active,
+  tool,
+}: {
+  drawing: ReturnType<typeof requestDrawing>;
+  width: number;
+  active?: CapabilityId;
+  tool?: CapabilityId;
+  selected?: string;
+  choose: (box: Box) => void;
+}) {
+  const id = useId();
+  const { boxes, links } = drawing;
+  const nodes: Node[] = boxes.map((b) => {
+    const incoming = links.find((e) => e.to === b.id);
+    const outgoing = links.find((e) => e.from === b.id);
+    return {
+      id: b.id,
+      type: !incoming ? "input" : !outgoing ? "output" : "default",
+      position: { x: b.x - b.width / 2, y: b.y },
+      className: ["lf-" + b.type, b.active ? "lf-active" : "", b.entry?.status].join(" "),
+      targetPosition: incoming?.horizontal ? Position.Left : Position.Top,
+      sourcePosition: outgoing?.horizontal ? Position.Right : Position.Bottom,
+      style: { width: b.width, height: boxHeight(b) },
+      data: {
+        label: b.members ? (
+          <div className="lf-category">
+            <b>{b.label}</b>
+            {b.members.map((k) => (
+              <button
+                type="button"
+                className={
+                  "nodrag" + (b.highlight?.includes(k) ? " lf-peer" : "") + (k === active ? " lf-on" : "")
+                }
+                key={k}
+                aria-pressed={tool === k}
+                onClick={() => choose({ ...b, tool: k })}
+              >
+                <span>{tools[k].name}</span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <button
+            type="button"
+            className="nodrag"
+            title={b.label + " · " + b.role}
+            onClick={() => choose(b)}
+            aria-pressed={b.id === selected}
+          >
+            <small>{b.role}</small>
+            <span>{b.label}</span>
+          </button>
+        ),
+      },
+    };
+  });
+  const edges: Edge[] = links.map(({ from, to, dashed, running }) => ({
+    id: from + "-" + to,
+    source: from,
+    target: to,
+    type: "default",
+    animated: running,
+    style: {
+      stroke: dashed ? "var(--ink-2)" : "var(--accent)",
+      strokeWidth: dashed ? 1.25 : 1.65,
+      strokeDasharray: dashed ? "5 4" : undefined,
+    },
+    markerEnd: {
+      type: MarkerType.ArrowClosed,
+      color: dashed ? "var(--ink-2)" : "var(--accent)",
+      width: 12,
+      height: 12,
+    },
+  }));
+  return (
+    <div style={{ width, height: Math.max(...boxes.map((b) => b.y + boxHeight(b))) + 12 }}>
+      <ReactFlow
+        id={id}
+        nodes={nodes}
+        edges={edges}
+        nodesDraggable={false}
+        nodesConnectable={false}
+        elementsSelectable={false}
+        nodesFocusable={false}
+        edgesFocusable={false}
+        panOnDrag={false}
+        zoomOnScroll={false}
+        zoomOnDoubleClick={false}
+        zoomOnPinch={false}
+        preventScrolling={false}
+        proOptions={{ hideAttribution: true }}
+      />
+    </div>
+  );
+}
+
+function Inspector({
+  box,
+  owner,
+  curriculum,
+  close,
+  explore,
+  showMap,
+  check,
+  source,
+}: {
+  box: Box;
+  check?: Check;
+  source?: Check;
+  owner?: CapabilityId;
+  curriculum: boolean;
+  close: () => void;
+  explore: (id: CapabilityId, subject?: string) => void;
+  showMap: boolean;
+}) {
+  const proposal = useStore(app, (s) => s.proposal);
+  const tool = box.tool;
+  const op = box.read && explain(box.read, owner);
+  const links = box.read
+    ? relatedTools(box.read, owner, curriculum)
+    : box.id === "route"
+      ? alternativesFor(tool).filter((k) => available(k, curriculum))
+      : [];
+  const entry = box.entry;
+  const terms =
+    owner === "readiness" &&
+    !entry &&
+    (box.read === "findEarlierPractice" || box.read === "findDefinitions" || box.read === "findPrerequisites")
+      ? check?.terms
+      : undefined;
+  const reader =
+    box.id === "optional" ? document.querySelector<HTMLDetailsElement>(".companion .desk-reader") : null;
+  return (
+    <aside
+      className="live-detail lf-inspector"
+      aria-label="Step details"
+      key={box.id}
+      onClick={(e) => {
+        if ((e.target as Element).closest(".heading-cite")) close();
+      }}
+    >
+      <div className="lf-overline">{box.role}</div>
+      <h3>{box.label}</h3>
+      {op && owner && (
+        <p>
+          Finding from <b>{tools[owner].name}</b>
+        </p>
+      )}
+      {tool && box.id !== "route" && (
+        <p>
+          {tools[tool].category} · {tools[tool].access}
+        </p>
+      )}
+      {op && (
+        <>
+          <h4>How it works</h4>
+          <p>{op.method}</p>
+        </>
+      )}
+      {entry && (
+        <button
+          className="btn btn-small"
+          onClick={() => {
+            close();
+            traceStore.set({ selectedId: entry.id, follow: false });
+            app.set({ tab: "scenes" });
+          }}
+        >
+          Inspect exchange ↗
+        </button>
+      )}
+      {tool && box.type === "tool" && (
+        <p>
+          <b>{tools[tool].question}</b>
+        </p>
+      )}
+      {!!terms?.length && (
+        <>
+          <h4>Before this task</h4>
+          <table className="lf-terms">
+            <thead>
+              <tr>
+                <th>Term</th>
+                <th>Defined</th>
+                <th>Practiced</th>
+              </tr>
+            </thead>
+            <tbody>
+              {terms.map((t) => (
+                <tr key={t.term}>
+                  <td>
+                    <button
+                      className="lf-link"
+                      aria-label={"Explore connections for " + t.term}
+                      disabled={!!proposal}
+                      onClick={() => {
+                        close();
+                        runTool("graph", undefined, { heading: source?.heading, term: t.term });
+                      }}
+                    >
+                      {t.term} ↗
+                    </button>
+                    <small>{t.origin}</small>
+                  </td>
+                  {[t.definition, t.practice].map((v, i) => (
+                    <td key={i}>{v ? <Cited text={v} /> : <em>No match</em>}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+      {reader && (
+        <button
+          className="btn btn-small"
+          onClick={() => {
+            close();
+            reader.open = true;
+            requestAnimationFrame(() => {
+              reader.querySelector("summary")?.focus();
+              reader.scrollIntoView({ block: "center" });
+            });
+          }}
+        >
+          Review model access and findings ↗
+        </button>
+      )}
+      {box.detail && box.role !== "Possible finding" && box.detail !== op?.method && (
+        <>
+          {op && <h4>{entry ? "Recorded read" : "Result"}</h4>}
+          <div className="lf-result">
+            <Cited text={box.detail} />
+          </div>
+        </>
+      )}
+      {op && (
+        <>
+          <h4>What to check</h4>
+          <p>{op.caution}</p>
+        </>
+      )}
+      {box.id === "route" && tool && <p>Destination · {tools[tool].name}</p>}
+      {!!links.length && (
+        <>
+          <h4>{op ? "Related tools" : "Other questions you could ask"}</h4>
+          {links.map((k) => (
+            <button key={k} className="lf-link" onClick={() => explore(k)}>
+              {op ? tools[k].name : tools[k].question} →
+            </button>
+          ))}
+        </>
+      )}
+      {owner && box.read && !showMap && (
+        <button className="lf-link" onClick={() => explore(owner, box.label)}>
+          See connections in All capabilities →
+        </button>
+      )}
+      {tool && (
+        <div className="lf-actions">
+          <button
+            className="btn btn-small"
+            disabled={!!proposal}
+            onClick={() => {
+              close();
+              runTool(tool, undefined, {
+                heading: source?.heading,
+                term: source?.capability === "graph" ? source.focus : source?.terms?.[0]?.term,
+              });
+            }}
+          >
+            Open {tools[tool].name} ↗
+          </button>
+          {proposal && <p>Finish the current revision before opening another tool.</p>}
+          {!showMap && (
+            <button className="lf-link" onClick={() => explore(tool)}>
+              Show in All capabilities →
+            </button>
+          )}
+          <button
+            className="lf-link"
+            onClick={() => {
+              close();
+              readGuide(tool);
+            }}
+          >
+            User guide ↗
+          </button>
+          <button
+            className="lf-link"
+            onClick={() => {
+              close();
+              watch(tool);
+            }}
+          >
+            Take a tour ↗
+          </button>
+        </div>
+      )}
+      {(tool || box.read || entry) && (
+        <details>
+          <summary>Technical details</summary>
+          {check && op && (
+            <p>
+              Input · <Cited text={check.focus} />
+            </p>
+          )}
+          {owner && op && (
+            <p>
+              Source tool · <code>{owner}</code>
+            </p>
+          )}
+          {tool && (
+            <p>
+              Tool · <code>{tool}</code>
+            </p>
+          )}
+          {box.read && (
+            <p>
+              Operation · <code>{box.read}</code>
+            </p>
+          )}
+          {entry && (
+            <p>
+              {entry.kind} · <code>{entry.step}</code>
+              <br />
+              {entry.backendLabel} {entry.model}
+            </p>
+          )}
+        </details>
+      )}
+    </aside>
+  );
+}
+
+export function FlowExplorer({
+  context,
+  close,
+  initial,
+}: {
+  context: FlowContext;
+  close: () => void;
+  initial?: string;
+}) {
+  const current = useStore(queryFlow, (s) => s.current);
+  const entries = useStore(traceStore, (s) => s.entries);
+  const flow = shownFlow(context, current);
+  const { curriculum, preview } = context;
+  const owner = flow?.capability ?? (!flow ? preview?.capability : undefined);
+  const check = flow?.kind === "local" ? flow : flow?.kind === "request" ? flow.context?.check : undefined;
+  const [map, setMap] = useState(false);
+  const [overview, overviewMode] = useState(false);
+  const [selection, select] = useState(initial);
+  const [chosen, choose] = useState<CapabilityId>();
+  const [subject, pick] = useState("");
+  const [filter, search] = useState("");
+  const [zoom, scale] = useState(1);
+  const [size, resize] = useState(860);
+  const frame = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const observer = new ResizeObserver(([entry]) => resize(Math.floor(entry.contentRect.width)));
+    observer.observe(frame.current!);
+    return () => observer.disconnect();
+  }, []);
+  const full = map && overview;
+  const factor = full ? zoom * Math.min(1, Math.max(0.65, size / 1170)) : zoom;
+  const width = Math.max(
+    full
+      ? 1170
+      : map
+        ? 620
+        : check && check.facts.length > 3
+          ? 806
+          : check || flow || preview
+            ? 460
+            : context.choices.length * 235,
+    Math.floor(size / factor),
+  );
+  const active = flow?.capability;
+  const fallback = owner && available(owner, curriculum) ? owner : (context.choices[0] ?? "revise");
+  const tool = chosen ?? fallback;
+  const drawing = map
+    ? (overview ? overviewDrawing : capabilityDrawing)(
+        tool,
+        subject,
+        curriculum,
+        active,
+        check?.facts ?? [],
+        width,
+      )
+    : requestDrawing(context, current, entries, width);
+  const selected =
+    (map
+      ? drawing.boxes.find((b) => b.id === (subject ? "group-" + subject : "tool-" + tool))
+      : (drawing.boxes.find((b) => b.id === selection) ??
+        drawing.boxes.find((b) => b.id === "answer" || b.id === "route"))) ?? drawing.boxes[0];
+  function explore(k: CapabilityId, topic = "") {
+    choose(k);
+    pick(topic);
+    search("");
+    setMap(true);
+    overviewMode(false);
+  }
+  function click(b: Box) {
+    if (!map) select(b.id);
+    else if (b.tool) {
+      choose(b.tool);
+      pick("");
+      search("");
+    } else pick(b.label);
+  }
+  useLayoutEffect(() => {
+    const viewport = frame.current!;
+    viewport.scrollLeft = Math.max(0, (width * factor - size) / 2);
+    viewport.scrollTop = 0;
+  }, [map, size, width, factor, tool]);
+  function latest() {
+    const viewport = frame.current!;
+    viewport.scrollTop = viewport.scrollHeight;
+    const last = drawing.boxes.at(-1);
+    if (last) select(last.id);
+  }
+  const matches = filter.trim() ? searchTools(filter, curriculum) : [];
+  const summary =
+    flow?.kind === "request"
+      ? flow.label + " · " + flow.status
+      : (check?.focus ?? (!flow && preview ? "Preview · Nothing sent" : context.title));
+  return (
+    <section className="live-flow expanded" aria-label="Query flow">
+      <header className="lf-header">
+        <div className="lf-tabs">
+          <button aria-pressed={!map} onClick={() => setMap(false)}>
+            This request
+          </button>
+          <button aria-pressed={map} onClick={() => setMap(true)}>
+            All capabilities
+          </button>
+        </div>
+        <span className="lf-summary" role="status">
+          {summary}
+        </span>
+        {!map && flow?.kind === "request" && (
+          <button className="lf-link" onClick={latest}>
+            Latest ↓
+          </button>
+        )}
+        <div className="lf-zoom">
+          <button aria-label="Zoom out" onClick={() => scale(Math.max(0.4, zoom - 0.15))}>
+            −
+          </button>
+          <button title="Reset zoom" onClick={() => scale(1)}>
+            {Math.round(zoom * 100)}%
+          </button>
+          <button aria-label="Zoom in" onClick={() => scale(Math.min(1.6, zoom + 0.15))}>
+            +
+          </button>
+        </div>
+      </header>
+      {map && (
+        <div className="lf-filters">
+          <div className="lf-search">
+            <input
+              type="search"
+              className="input"
+              aria-label="Find a capability"
+              placeholder="Find a capability…"
+              value={filter}
+              onChange={(e) => search(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && matches[0]) explore(matches[0]);
+                if (e.key === "Escape" && filter) {
+                  e.stopPropagation();
+                  search("");
+                }
+              }}
+            />
+            {filter.trim() && (
+              <div className="lf-results">
+                {matches.length
+                  ? matches.map((k) => (
+                      <button key={k} onClick={() => explore(k)}>
+                        {tools[k].name}
+                      </button>
+                    ))
+                  : "No matching tools"}
+              </div>
+            )}
+          </div>
+          <button aria-pressed={overview} onClick={() => overviewMode(!overview)}>
+            Overview
+          </button>
+          {categories.map((c) => {
+            const list = byCategory(curriculum, c);
+            return (
+              list.length > 0 && (
+                <button
+                  key={c}
+                  aria-pressed={!overview && c === tools[tool].category}
+                  onClick={() => explore(list[0])}
+                >
+                  {c} <small>{list.length}</small>
+                </button>
+              )
+            );
+          })}
+          {active && (
+            <button className="lf-current" onClick={() => explore(active)}>
+              ↩ {tools[active].name}
+            </button>
+          )}
+        </div>
+      )}
+      <div className="lf-body">
+        <div className="lf-work">
+          {full && (
+            <div className="lf-columns lf-overview-tip">
+              Select a tool to see its findings and topics. Choose a finding or topic to highlight related tools
+              below.
+            </div>
+          )}
+          {map && !active && flow?.kind === "request" && (
+            <div className="lf-columns lf-overview-tip">
+              No single tool is associated with this request. Choose a tool to explore its connections.
+            </div>
+          )}
+          {map && !overview && (
+            <div className="lf-columns">
+              <span>{tools[tool].category} tools</span>
+              <span>Findings & topics</span>
+              <span>Related tools</span>
+            </div>
+          )}
+          <div
+            ref={frame}
+            className="live-diagram"
+            tabIndex={0}
+            aria-label={map ? "Capability map" : "Request graph"}
+          >
+            <div style={{ zoom: factor }}>
+              <Canvas
+                active={active}
+                tool={tool}
+                drawing={drawing}
+                width={width}
+                selected={selected.id}
+                choose={click}
+              />
+            </div>
+          </div>
+          <div className="lf-legend">
+            <span className="lf-solid">
+              {map
+                ? "In this request"
+                : flow?.kind === "request" && !flow.investigation
+                  ? "Start order · calls may overlap"
+                  : "Recorded path"}
+            </span>
+            <span className="lf-dashed">{map ? "Related or possible" : "Suggested or related"}</span>
+            {["tool", "analysis", "text", "result", "model", "external"].map((kind, i) => (
+              <span key={kind} className={"lf-key lf-" + kind}>
+                {["Tool", "Local check", "Content", "Result", "Model", "External"][i]}
+              </span>
+            ))}
+          </div>
+        </div>
+        <Inspector
+          source={check}
+          check={!map || tool === active ? check : undefined}
+          box={selected}
+          owner={map ? tool : owner}
+          curriculum={curriculum}
+          close={close}
+          explore={explore}
+          showMap={map}
+        />
+      </div>
+    </section>
+  );
+}

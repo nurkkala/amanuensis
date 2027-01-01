@@ -7,7 +7,9 @@ import type { Passage } from "./evidenceMap";
 
 export type Inquiry = "writing" | "readiness" | "alignment" | "dependencies";
 export type Finding = { step: Step; label: string; detail: string; inferred?: boolean; outgoing?: boolean };
+export type TermCheck = { term: string; origin: string; definition?: string; practice?: string };
 export type Report = {
+  terms?: TermCheck[];
   answer: string;
   next: string;
   findings: Finding[];
@@ -45,6 +47,7 @@ export function analyze(
     const result = lines.join("\n") || "No matches in scope.";
     facts.push({ tool, result: result.length > 4000 ? result.slice(0, 3960) + " … (truncated)" : result });
   }
+  const termChecks: TermCheck[] = [];
   const report = (answer: string, next: string, practice?: string) => ({
     answer,
     next,
@@ -52,6 +55,7 @@ export function analyze(
     facts,
     gaps,
     practice,
+    terms: termChecks.length ? termChecks : undefined,
   });
   if (kind === "writing") {
     const passages =
@@ -259,6 +263,7 @@ export function analyze(
       (h) => earlier(h.step) && h.step.stage === "Practice" && (!def || order.get(h.step)! > order.get(def.step)!),
     );
     const source = inferred ? "Inferred" + (origin ? " from " + origin.title : " from wording") : "Declared";
+    termChecks.push({ term: t, origin: source, definition: def?.step.title, practice: task?.step.title });
     requirements.push(t + " · " + source);
     definitions.push(t + " · " + (def ? def.step.title + " · " + def.snippet : "No earlier definition"));
     practice.push(t + " · " + (task ? task.step.title + " · " + task.snippet : "No earlier practice match"));
