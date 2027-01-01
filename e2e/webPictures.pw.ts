@@ -1,9 +1,13 @@
 // What a document, or a model's reply, can make the browser load from the web. The outside site
 // and Amanuensis are both servers on this computer, on random ports, and the site keeps count.
 import { spawn } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test as base, expect, type Page } from "@playwright/test";
+import { createServer as createDevServer } from "vite";
 import { audit } from "./accessibility";
 import { openTool } from "./openTool";
 
@@ -185,6 +189,54 @@ test.describe("in Local only", () => {
     await settle(page);
     expect(hits).toEqual([]);
   });
+});
+
+/** Put everything that can load something straight into the page, past all cleaning. */
+async function plant(page: Page, site: Site) {
+  await page.evaluate((at) => {
+    const box = document.createElement("div");
+    box.innerHTML = `<img src="${at}img"><style>@import url("${at}import.css"); @font-face { font-family: far; src: url(${at}font) } body { background: url(${at}css); font-family: far }</style>
+      <svg><image href="${at}svg"/></svg><video src="${at}video" poster="${at}poster"></video><audio src="${at}audio"></audio><iframe src="${at}frame"></iframe>
+      <object data="${at}object"></object><embed src="${at}embed"><link rel="stylesheet" href="${at}link.css"><link rel="prefetch" href="${at}prefetch"><input type="image" src="${at}input">`;
+    document.body.append(box);
+    const script = document.createElement("script");
+    script.src = at + "script.js";
+    document.body.append(script);
+    const inner = document.createElement("iframe");
+    inner.srcdoc = `<img src="${at}inner">`; // as Preview shows a page
+    document.body.append(inner);
+    void fetch(at + "fetch").catch(() => {});
+    navigator.sendBeacon(at + "beacon", "words");
+  }, site.at("barred-"));
+  await settle(page);
+}
+
+test("the page itself is barred from other sites, whatever gets into it and whatever the tab allows", async ({ page, site, hits }) => {
+  await open(page, "# Barred\n\nLast words.");
+  await allowCloud(page);
+  await plant(page, site);
+  expect(hits).toEqual([]);
+});
+
+test("so is the page that npm run dev serves", async ({ page, site, hits, server }) => {
+  test.setTimeout(90_000); // Vite prepares the packages first
+  process.env.AMANUENSIS_API = server;
+  const cacheDir = mkdtempSync(join(tmpdir(), "amanuensis-vite-"));
+  const vite = await createDevServer({ cacheDir, logLevel: "error", server: { port: 0, host: "127.0.0.1" } });
+  try {
+    await vite.listen();
+    const { port } = vite.httpServer!.address() as AddressInfo;
+    const refused: string[] = [];
+    page.on("console", (m) => m.type() === "error" && refused.push(m.text()));
+    await page.goto(`http://127.0.0.1:${port}/`);
+    await expect(page.getByRole("button", { name: "Local only" })).toBeVisible({ timeout: 60_000 });
+    expect(refused.filter((m) => /Content Security Policy/.test(m))).toEqual([]);
+    await plant(page, site);
+    expect(hits).toEqual([]);
+  } finally {
+    await vite.close();
+    rmSync(cacheDir, { recursive: true, force: true });
+  }
 });
 
 const ONE = (site: Site, name: string) => `# One\n\n![A view](${site.at(name)}){#fig:view width=50%}\n\nBeside ![a small one](${site.at("small-" + name)}) it.\n\nLast words.\n`;

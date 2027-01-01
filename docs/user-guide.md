@@ -409,6 +409,8 @@ History and notes are in `documents/.amanuensis/`, in a folder for each document
 
 Amanuensis answers only its own page on this computer; other websites open in your browser can't reach it. When it reads web pages for a local model, it refuses addresses on this computer or your local network.
 
+The page itself is set to load only what Amanuensis's own server sends, in every mode. Whatever a document or a model's reply contains, your browser asks no other site for pictures, styles, fonts or anything else. Links still open when you click them.
+
 ---
 
 ## Writing in the editor
