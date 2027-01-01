@@ -15,6 +15,7 @@ import {
   type OutlineGaps,
   DocReviewSchema,
   FactCheckSchema,
+  type FactCheck,
   QueriesSchema,
   ResearchSchema,
   ReviewSchema,
@@ -161,7 +162,7 @@ export async function review(backend: Backend, ctx: DocContext, passage: string,
 export async function factCheck(backend: Backend, settings: Settings, ctx: DocContext, claim: string, sentence: string, signal?: AbortSignal) {
   const lib = await libraryEvidence(ctx.docId, claim);
   if (backend.nativeWeb) {
-    const { data, sources } = await backend.generateJson({
+    const { data, sources: consulted } = await backend.generateJson({
       system: P.persona(ctx),
       prompt: P.factCheckPrompt(claim, sentence, libraryPrompt(lib, "sources")),
       schema: FactCheckSchema,
@@ -170,7 +171,8 @@ export async function factCheck(backend: Backend, settings: Settings, ctx: DocCo
       effort: "medium",
       signal,
     });
-    return { ...data, confidence: fraction(data.confidence), sources: data.sources.length ? lib.ground(data.sources) : sources.slice(0, 5) };
+    const sources = data.sources.length ? lib.ground(data.sources) : consulted.slice(0, 5);
+    return { ...data, verdict: backed(data.verdict, sources), confidence: fraction(data.confidence), sources };
   }
   const ev = await gatherEvidence(backend, settings, ctx, claim, signal);
   needEvidence(ev, lib);
@@ -184,8 +186,11 @@ export async function factCheck(backend: Backend, settings: Settings, ctx: DocCo
     signal,
   });
   const sources = lib.ground(data.sources, (web) => groundSources(web, ev.hits));
-  return { ...data, summary: withCaution(data.summary, ev), verdict: sources.length ? data.verdict : "unverifiable" as const, confidence: fraction(data.confidence), sources };
+  return { ...data, summary: withCaution(data.summary, ev), verdict: backed(data.verdict, sources), confidence: fraction(data.confidence), sources };
 }
+
+/** A verdict with no source behind it is only the model's opinion. */
+const backed = (verdict: FactCheck["verdict"], sources: Source[]) => (sources.length ? verdict : "unverifiable");
 
 /** Models sometimes give confidence as a percentage or on a 1–5 or 1–10 scale. */
 function fraction(x: number): number {

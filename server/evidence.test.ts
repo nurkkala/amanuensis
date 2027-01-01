@@ -78,3 +78,10 @@ it("tells a chat model that the search didn't happen", async () => {
   expect(system).not.toContain("found nothing");
   expect(system).toContain("couldn't run");
 });
+
+it("doesn't call a claim supported when a model that searches for itself gives no sources", async () => {
+  const check = (sources: object[]) => factCheck(model(true, { ...verdict, sources }), settings({}), { ...ctx, outline: [] }, "The sky is blue.", "");
+  expect((await check([])).verdict).toBe("unverifiable");
+  expect((await check([{ title: "Gone", url: "library:L9", quote: "", stance: "supports" }])).verdict).toBe("unverifiable"); // no such excerpt
+  expect((await check([{ title: "Sky", url: "https://sky.test/", quote: "blue", stance: "supports" }])).verdict).toBe("supported");
+});
