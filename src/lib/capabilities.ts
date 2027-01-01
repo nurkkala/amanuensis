@@ -1,3 +1,4 @@
+import { profiles } from "./execution";
 import type { TraceTab } from "../components/Workshop";
 
 export const categories = [
@@ -47,7 +48,6 @@ type Options = {
   tour?: string;
   words?: string;
   examples?: RegExp | RegExp[];
-  access?: "Model on request" | "External approval" | "Local";
   target?: string;
 };
 function tool(
@@ -58,16 +58,15 @@ function tool(
   guide: string,
   options: Options = {},
 ) {
-  return { category, name, question, description, guide, access: "Local", ...options } as const;
+  return { category, name, question, description, guide, ...options } as const;
 }
-const model = "Model on request";
 const teach = "test-a-lesson-before-teaching-it";
 const author = "authoring-and-teaching-tools";
 const connections = "explore-connections";
 
 // The keys are also routing destinations. Every Trace tab must have a description.
 // A tool without a dedicated long tour gets its own short walkthrough.
-export const tools: Record<CapabilityId, ReturnType<typeof tool>> = {
+const descriptions: Record<CapabilityId, ReturnType<typeof tool>> = {
   writing: tool(
     "Improve",
     "Readability",
@@ -146,7 +145,7 @@ export const tools: Record<CapabilityId, ReturnType<typeof tool>> = {
     "Which suggestions still need a decision?",
     "Collect manuscript reviews, saved checks and editorial notes. Revisit previous decisions or request a fresh review.",
     "ask-about-a-passage",
-    { target: ".review-findings", access: model, words: "review queue reviewer perspective project" },
+    { target: ".review-findings", words: "review queue reviewer perspective project" },
   ),
   revise: tool(
     "Write",
@@ -154,7 +153,7 @@ export const tools: Record<CapabilityId, ReturnType<typeof tool>> = {
     "Could this be clearer?",
     "Prepare a request for the current passage. Compare the proposed wording before applying any change.",
     "working-on-a-rewrite",
-    { access: model, tour: "revision", words: "rewrite improve simplify paragraph selection" },
+    { tour: "revision", words: "rewrite improve simplify paragraph selection" },
   ),
   draft: tool(
     "Write",
@@ -162,7 +161,7 @@ export const tools: Record<CapabilityId, ReturnType<typeof tool>> = {
     "How can I get started?",
     "Use the request box to describe the paragraph you need. You can edit the proposed addition before inserting it.",
     "ask-draft-or-revise",
-    { target: ".desk-input", access: model, words: "new text continue introduction" },
+    { target: ".desk-input", words: "new text continue introduction" },
   ),
   combine: tool(
     "Write",
@@ -170,7 +169,7 @@ export const tools: Record<CapabilityId, ReturnType<typeof tool>> = {
     "Can I combine these paragraphs?",
     "Choose the passages to merge. The preview shows what will replace the first passage and which others will be removed.",
     "combine-paragraphs-or-lessons",
-    { target: "[aria-label='Passages to combine']", access: model, words: "merge paragraphs sections lessons" },
+    { target: "[aria-label='Passages to combine']", words: "merge paragraphs sections lessons" },
   ),
   private: tool(
     "Write",
@@ -181,7 +180,6 @@ export const tools: Record<CapabilityId, ReturnType<typeof tool>> = {
     {
       target: "[placeholder='Private unit name']",
       course: true,
-      access: "External approval",
       words: "local cloud proprietary",
     },
   ),
@@ -191,7 +189,7 @@ export const tools: Record<CapabilityId, ReturnType<typeof tool>> = {
     "How do I save a teaching or writing convention?",
     "Review the edits behind a proposed rule. Choose its scope before saving it for future writing requests.",
     "learning-from-your-choices",
-    { tour: "memory", access: model, words: "style rules preferences" },
+    { tour: "memory", words: "style rules preferences" },
   ),
   Revisions: tool(
     "Write",
@@ -199,7 +197,7 @@ export const tools: Record<CapabilityId, ReturnType<typeof tool>> = {
     "Can I change several sections together?",
     "Describe the change once. Review the proposed edits one by one and include only those that belong in the manuscript.",
     author,
-    { tour: "plan", access: model, words: "propose changes across sections project" },
+    { tour: "plan", words: "propose changes across sections project" },
   ),
   review: tool(
     "Improve",
@@ -207,7 +205,7 @@ export const tools: Record<CapabilityId, ReturnType<typeof tool>> = {
     "What’s missing from this manuscript?",
     "Check the whole manuscript scope before sending. Work through the reply one suggestion at a time.",
     "work-through-a-manuscript-review",
-    { target: ".desk-input", access: model, words: "overall feedback suggestions" },
+    { target: ".desk-input", words: "overall feedback suggestions" },
   ),
   checks: tool(
     "Improve",
@@ -215,7 +213,7 @@ export const tools: Record<CapabilityId, ReturnType<typeof tool>> = {
     "Where am I repeating myself?",
     "Read the findings alongside the text. Check whether each repetition or inconsistency is deliberate.",
     "checking-the-whole-document",
-    { target: ".checks .row", access: model, words: "style consistency repeats" },
+    { target: ".checks .row", words: "style consistency repeats" },
   ),
   margin: tool(
     "Improve",
@@ -223,7 +221,7 @@ export const tools: Record<CapabilityId, ReturnType<typeof tool>> = {
     "Which suggestions are still open?",
     "Read saved comments in context before deciding whether to change the passage.",
     "while-you-write",
-    { target: ".watch-head", access: model, words: "annotations claims fact check" },
+    { target: ".watch-head", words: "annotations claims fact check" },
   ),
   Contradictions: tool(
     "Improve",
@@ -231,7 +229,7 @@ export const tools: Record<CapabilityId, ReturnType<typeof tool>> = {
     "Do these statements disagree?",
     "Compare both quotations. The automatic check spots opposed wording or numbers. A model can look for differences in meaning.",
     "checking-the-whole-document",
-    { tour: "conflicts", access: model, words: "contradictions inconsistent meanings" },
+    { tour: "conflicts", words: "contradictions inconsistent meanings" },
   ),
   Profiles: tool(
     "Improve",
@@ -239,7 +237,7 @@ export const tools: Record<CapabilityId, ReturnType<typeof tool>> = {
     "Will a new reader follow this?",
     "Describe the reader’s prior knowledge and choose a task. Check the simulated response against the passage.",
     author,
-    { target: "[aria-label='Learner task']", access: model, words: "manage reviewer profiles audience beginner" },
+    { target: "[aria-label='Learner task']", words: "manage reviewer profiles audience beginner" },
   ),
   Reviewers: tool(
     "Improve",
@@ -247,7 +245,7 @@ export const tools: Record<CapabilityId, ReturnType<typeof tool>> = {
     "Where do my reviewers disagree?",
     "Choose perspectives and compare their recommendations. Check what each reviewer actually cites before making an edit.",
     "compare-reviewers",
-    { target: ".workshop .wkrow", access: model, words: "expert panel" },
+    { target: ".workshop .wkrow", words: "expert panel" },
   ),
   Debate: tool(
     "Improve",
@@ -255,7 +253,7 @@ export const tools: Record<CapabilityId, ReturnType<typeof tool>> = {
     "What would a skeptic challenge?",
     "Choose two perspectives and a passage. Each reviewer reads and responds before the moderator summarizes their disagreements.",
     author,
-    { tour: "panel", access: model, words: "debate panel" },
+    { tour: "panel", words: "debate panel" },
   ),
   graph: tool(
     "Understand",
@@ -349,7 +347,6 @@ export const tools: Record<CapabilityId, ReturnType<typeof tool>> = {
     {
       course: true,
       tour: "lab",
-      access: model,
       words: "simulate student attempting exercise beginner",
       examples:
         /^(?:could|can|would) (?:a )?(?:beginner|novice|student)(?: be able to)? (?:start|finish|complete|do|attempt|follow) (?:this|the)(?: (?:lab|exercise))?$/,
@@ -364,7 +361,6 @@ export const tools: Record<CapabilityId, ReturnType<typeof tool>> = {
     {
       course: true,
       tour: "debug",
-      access: model,
       words: "investigate inconsistencies circular prerequisites orphaned concepts",
     },
   ),
@@ -391,7 +387,6 @@ export const tools: Record<CapabilityId, ReturnType<typeof tool>> = {
     {
       target: "[aria-label='Material type']",
       course: true,
-      access: model,
       words: "create lab rubric slides question bank exercise handout",
     },
   ),
@@ -404,7 +399,6 @@ export const tools: Record<CapabilityId, ReturnType<typeof tool>> = {
     {
       course: true,
       tour: "assessment",
-      access: model,
       words: "reasoning alignment",
       examples:
         /^(?:am i assessing (?:what i (?:promised|taught|intended)|the intended (?:learning )?outcomes?)|does this (?:test|quiz|assessment) (?:match|assess|measure) (?:the |my )?(?:intended )?(?:learning )?outcomes?)$/,
@@ -427,7 +421,6 @@ export const tools: Record<CapabilityId, ReturnType<typeof tool>> = {
     {
       target: ".outcomes .wkrow",
       course: true,
-      access: model,
       words: "check alignment matrix practice",
       examples:
         /^which (?:learning )?outcome does this(?: lab| exercise| activity)? (?:practi[cs]e|support|assess)$/,
@@ -476,7 +469,7 @@ export const tools: Record<CapabilityId, ReturnType<typeof tool>> = {
     "Where can I find my sources?",
     "Search the local library. Review the original before quoting an excerpt.",
     "your-library",
-    { target: ".tab-body", access: model, words: "find references citations papers" },
+    { target: ".tab-body", words: "find references citations papers" },
   ),
   research: tool(
     "Verify",
@@ -484,7 +477,7 @@ export const tools: Record<CapabilityId, ReturnType<typeof tool>> = {
     "What research have I already done?",
     "Check earlier reports before starting another search. External lookups require permission.",
     "research",
-    { target: ".tab-body input", access: "External approval", words: "web saved" },
+    { target: ".tab-body input", words: "web saved" },
   ),
   Changes: tool(
     "Verify",
@@ -516,7 +509,7 @@ export const tools: Record<CapabilityId, ReturnType<typeof tool>> = {
     "How is this manuscript structured?",
     "Inspect the heading hierarchy before moving a section. Its subsections move with it.",
     "outlining",
-    { target: ".outline-head", access: model, words: "move reorder headings structure" },
+    { target: ".outline-head", words: "move reorder headings structure" },
   ),
   Canvas: tool(
     "Organize",
@@ -584,7 +577,10 @@ export const tools: Record<CapabilityId, ReturnType<typeof tool>> = {
     { target: ".export-formats", words: "word pdf publish" },
   ),
 };
-export const ids = Object.keys(tools) as CapabilityId[];
+export const ids = Object.keys(descriptions) as CapabilityId[];
+export const tools = Object.fromEntries(
+  ids.map((id) => [id, { ...descriptions[id], access: profiles[id].access }]),
+) as Record<CapabilityId, ReturnType<typeof tool> & { access: string }>;
 export const available = (id: CapabilityId, curriculum: boolean) => curriculum || !tools[id].course;
 export const tourFor = (id: CapabilityId) => tools[id].tour ?? "quick-" + id;
 

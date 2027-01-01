@@ -286,7 +286,9 @@ export interface Author {
 export interface TraceEntry {
   /** Opaque correlation key for the requesting browser's Live flow. */
   flowId?: string;
-  destination?: "Demo" | "Local model" | "External model";
+  destination?: "Demo" | "Local model" | "External model" | "Local code" | "Web";
+  /** Configured HTTP origin only. Never include credentials, paths or query parameters. */
+  endpointOrigin?: string;
   id: string;
   /** Groups the calls made for one user-level action, e.g. one fact-check. */
   activityId: string;

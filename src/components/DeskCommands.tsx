@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { app, editorRef } from "../lib/app";
 import { sections } from "../lib/outline";
 import { categories, searchTools, tools, type CapabilityId, type DeskAction } from "../lib/capabilities";
@@ -7,6 +7,8 @@ import { useStore } from "../lib/store";
 import { openDialog } from "./common";
 import { evidence, trace, publish } from "./openTrace";
 import "../styles/discovery.css";
+
+const ToolMap = lazy(() => import("./FlowExplorer").then((m) => ({ default: m.FlowExplorer })));
 
 export type ToolFocus = { heading?: number; term?: string };
 export type DeskLaunch = { action: DeskAction; focus?: ToolFocus };
@@ -73,6 +75,7 @@ const hints: Record<Category, string> = {
   Publish: "Check and export a finished copy",
 };
 function Finder({ curriculum, close }: { curriculum: boolean; close: () => void }) {
+  const [map, showMap] = useState(false);
   const [query, filter] = useState("");
   const [group, select] = useState<Category>();
   const enabled = useStore(discovery, (s) => s.enabled);
@@ -80,6 +83,16 @@ function Finder({ curriculum, close }: { curriculum: boolean; close: () => void 
   const toursOnly = /^(?:guided tours?|tours?|training|demos?|help|walkthrough)$/i.test(search);
   const matches = searchTools(query, curriculum);
   const results = search ? matches : matches.filter((k) => tools[k].category === group);
+  if (map)
+    return (
+      <Suspense fallback={<p>Opening tool map…</p>}>
+        <ToolMap
+          context={{ title: "Browse all tools", curriculum, choices: [] }}
+          close={close}
+          directory={{ initial: results[0], back: () => showMap(false) }}
+        />
+      </Suspense>
+    );
   function open(id: CapabilityId) {
     close();
     runTool(id);
@@ -103,6 +116,9 @@ function Finder({ curriculum, close }: { curriculum: boolean; close: () => void 
           }
         }}
       />
+      <button className="desk-back lf-open-map" onClick={() => showMap(true)}>
+        View as map
+      </button>
       {!search && !group ? (
         <div className="tool-categories">
           {categories

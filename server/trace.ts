@@ -26,8 +26,8 @@ function trimHistory() {
 }
 
 export function traceSummary(e: TraceEntry): TraceEntry {
-  const { id, flowId, destination, activityId, activity, kind, step, backendLabel, backendKind, model, startedAt, endedAt, status, usage } = e;
-  return { id, flowId, destination, activityId, activity, kind, step, backendLabel, backendKind, model, startedAt, endedAt, status, usage, notes: [], raw: "", output: "" };
+  const { id, flowId, destination, web, activityId, activity, kind, step, backendLabel, backendKind, model, startedAt, endedAt, status, usage } = e;
+  return { id, flowId, destination, web, activityId, activity, kind, step, backendLabel, backendKind, model, startedAt, endedAt, status, usage, notes: [], raw: "", output: "" };
 }
 
 export const traceEvents = new EventEmitter();
@@ -193,7 +193,7 @@ export class TraceHandle {
 }
 
 /** Trace a tool step (web search, page read) done by Amanuensis itself. */
-export async function traceTool<T>(init: Partial<TraceEntry> & Pick<TraceEntry, "kind" | "step">, fn: (t: TraceHandle) => Promise<T>): Promise<T> {
+export async function traceTool<T>(init: Partial<TraceEntry> & Pick<TraceEntry, "kind" | "step"> & { destination: "Local code" | "Web" }, fn: (t: TraceHandle) => Promise<T>): Promise<T> {
   const t = new TraceHandle(init);
   try {
     const result = await fn(t);

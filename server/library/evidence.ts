@@ -91,7 +91,7 @@ export async function libraryEvidence(docId: string | undefined, query: string, 
   }
   if (!files.length) return NONE(docId);
   const label = fileId ? `Look in “${files[0].title}”` : "Search the library";
-  return traceTool({ kind: "search", step: label, command: `library search ${JSON.stringify(query.slice(0, 200))}` }, async (t) => {
+  return traceTool({ destination: "Local code", kind: "search", step: label, command: `library search ${JSON.stringify(query.slice(0, 200))}` }, async (t) => {
     const index = libraryIndex(docId);
     let found: LibraryPassage[] = search(index, query, 200, !fileId).filter((h) => !fileId || h.fileId === fileId);
     if (fileId) found = [...found.slice(0, 8), ...tour(libraryPages(docId, fileId), files[0], budget)];

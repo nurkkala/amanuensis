@@ -1,3 +1,4 @@
+import { profiles, recordedExecution, type Execution } from "./execution";
 import type { TraceEntry } from "../../shared/schemas";
 import { categories, tools, type CapabilityId } from "./capabilities";
 import { operations, operationIds, relatedTools, relationships, byCategory } from "./flowCatalog";
@@ -19,6 +20,7 @@ export interface Box {
   tool?: CapabilityId;
   read?: ReadName;
   entry?: TraceEntry;
+  execution?: Execution;
   active?: boolean;
   members?: CapabilityId[];
   highlight?: CapabilityId[];
@@ -26,6 +28,13 @@ export interface Box {
   y: number;
   width: number;
 }
+export function executionFor(b: Box): Execution {
+  if (b.entry) return recordedExecution(b.entry);
+  if (b.execution) return b.execution;
+  if (b.type === "tool" && b.tool) return profiles[b.tool].kind;
+  return "code";
+}
+
 type Link = { from: string; to: string; dashed: boolean; horizontal: boolean; running: boolean };
 export function drawing() {
   const boxes: Box[] = [];
@@ -87,15 +96,19 @@ function findingType(read: ReadName): Box["type"] {
 
 export function exchangeInfo(entry: TraceEntry) {
   const read = entry.kind === "read" ? operationIds.find((op) => op === entry.step) : undefined;
-  const external =
-    entry.destination === "External model" || entry.kind === "search" || (entry.kind === "read" && !read);
+  const kind = recordedExecution(entry);
+  const external = kind === "cloud" || kind === "web";
   const label =
     entry.kind === "model"
       ? (entry.destination ?? "Model")
       : read
         ? readNames[read]
         : entry.kind === "search"
-          ? "Search"
+          ? kind === "code"
+            ? "Library search"
+            : kind === "web"
+              ? "Web search"
+              : "Search"
           : "Page read";
   const detail = [
     entry.step,
@@ -120,6 +133,7 @@ export function requestDrawing(
   const flow = shownFlow(context, raw);
   const preview = context.preview;
   const mid = width / 2;
+  const mainWidth = 254;
   const owner = flow?.capability ?? (!flow ? preview?.capability : undefined);
   const check = flow?.kind === "local" ? flow : flow?.kind === "request" ? flow.context?.check : undefined;
   const round = flow?.kind === "request" ? flow.round : undefined;
@@ -132,7 +146,7 @@ export function requestDrawing(
     tool,
   });
   if (!flow && !preview) {
-    box(mid, 10, 350, {
+    box(mid, 10, 210, {
       id: "start",
       label: "Current passage",
       role: "Available here",
@@ -148,7 +162,7 @@ export function requestDrawing(
   let y = 10;
   let parent = "";
   const next = (props: Omit<Box, "width" | "x" | "y">, dashed = false, running = false) => {
-    const id = box(mid, y, Math.min(400, width - 24), props);
+    const id = box(mid, y, mainWidth, props);
     if (parent) link(parent, id, dashed, false, running);
     parent = id;
     y += 83;
@@ -180,6 +194,7 @@ export function requestDrawing(
       {
         id: "tool",
         label: owner ? tools[owner].name : flow?.kind === "route" ? flow.label : preview!.route,
+        execution: check ? "code" : owner ? profiles[owner].kind : flow ? "code" : "ai",
         role: check ? "Local check" : flow ? "Chosen tool" : "Preview",
         type: "tool",
         tool: owner,
@@ -203,6 +218,7 @@ export function requestDrawing(
     ];
     const facts = [...check.facts].sort((a, b) => order.indexOf(a.tool) - order.indexOf(b.tool));
     const cell = width / Math.max(1, facts.length);
+    const branchWidth = Math.min(mainWidth, cell - 10);
     y += 14;
     facts.forEach(({ tool: op, result }, i) => {
       const x = (i + 0.5) * cell;
@@ -211,7 +227,7 @@ export function requestDrawing(
         : op === "inspectPassage"
           ? "Manuscript"
           : "Local finding";
-      box(x, y, Math.min(240, cell - 10), {
+      box(x, y, branchWidth, {
         id: op,
         label: readNames[op],
         role,
@@ -222,13 +238,13 @@ export function requestDrawing(
       link("tool", op);
       link(op, "answer");
       const peer = relatedTools(op, owner, context.curriculum)[0];
-      if (peer && Math.abs(x - mid) >= cell / 2 + 132) {
-        const target = box(x, y + 110, Math.min(210, cell - 10), toolBox(peer, "Related tool", "related-" + op));
+      if (peer && Math.abs(x - mid) >= cell / 2 + mainWidth / 2 + 5) {
+        const target = box(x, y + 110, branchWidth, toolBox(peer, "Related tool", "related-" + op));
         link(op, target, true);
       }
     });
     y += 110;
-    parent = box(mid, y, Math.min(254, width - 20), {
+    parent = box(mid, y, mainWidth, {
       id: "answer",
       label: "Findings and recommendations",
       role: "Local answer",
@@ -242,6 +258,7 @@ export function requestDrawing(
     next(
       {
         id: "optional",
+        execution: "optional",
         label: "Ask a model about these findings",
         role: "Optional · nothing sent",
         type: "model",
@@ -268,7 +285,7 @@ export function requestDrawing(
         tool: owner,
         detail:
           flow.label === "Conversation"
-            ? "The desk sent this question to the writer model for a direct answer. You can also run a local check first, then ask about its findings."
+            ? "The desk chose a direct answer from the writer model. You can also run a local check first, then ask about its findings."
             : "The app started a " +
               flow.label +
               " request. The next steps show recorded exchanges in start order.",
@@ -315,7 +332,7 @@ export function requestDrawing(
             id: entry.id,
             label,
             role: i + 1 + " · " + entry.status,
-            type: external ? "external" : read ? findingType(read) : "model",
+            type: external ? "external" : read ? findingType(read) : entry.kind === "model" ? "model" : "analysis",
             entry,
             read,
             detail: detail + inputs + (result ? "\n\n" + result : ""),
@@ -328,6 +345,11 @@ export function requestDrawing(
         next({
           id: "answer-" + id,
           label: "Model answer",
+          execution: calls.some((c) => c.destination === "Demo")
+            ? "demo"
+            : calls.some((c) => c.kind === "model")
+              ? "answer"
+              : "unknown",
           role: r.reply.used.length + " requested",
           type: "result",
           detail: r.reply.answer,
@@ -336,6 +358,7 @@ export function requestDrawing(
         next(
           {
             id: "pending-" + id,
+            execution: current && flow.status === "running" ? "pending" : "unknown",
             label: current && flow.status === "running" ? "Waiting for activity" : "No exchanges recorded",
             role: flow.status,
             type: "topic",
@@ -363,7 +386,7 @@ export function capabilityDrawing(
   const selected = groups.find((g) => g.name === subject) ?? groups[0];
   const peers = selected?.peers ?? [];
   const rows = Math.max(members.length, groups.length, peers.length);
-  const y = (i: number, n: number) => 6 + (i + (rows - n) / 2) * 68;
+  const y = (i: number, n: number) => 6 + (i + (rows - n) / 2) * 74;
   const w = width * 0.278;
   const item = (k: CapabilityId, i: number, peer: boolean) => {
     const id = (peer ? "peer-" : "tool-") + k;
@@ -372,7 +395,7 @@ export function capabilityDrawing(
       tool: k,
       type: "tool",
       label: tools[k].name,
-      role: k === active ? "Current request" : peer ? tools[k].category : tools[k].access,
+      role: k === active ? "Current request" : peer ? tools[k].category : "Tool",
       detail: tools[k].description,
       active: k === active,
     });

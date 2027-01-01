@@ -8,6 +8,7 @@ import {
   overviewDrawing,
   readStatus,
   exchangeInfo,
+  executionFor,
   type FlowContext,
 } from "./flowDrawing";
 import type { LocalFlow, Round } from "./queryFlow";
@@ -105,4 +106,39 @@ it("binds model reads to the correct round and keeps excluded results local", ()
   expect(exchangeInfo(entry).external).toBe(false);
   expect(exchangeInfo({ ...entry, kind: "model", destination: "External model" }).external).toBe(true);
   expect(exchangeInfo({ ...entry, kind: "model", destination: "Local model" }).external).toBe(false);
+});
+
+it("distinguishes a local check from its optional AI actions", () => {
+  const drawing = requestDrawing(context, check, [], 890);
+  expect(executionFor(drawing.boxes.find((b) => b.id === "tool")!)).toBe("code");
+  expect(executionFor(drawing.boxes.find((b) => b.id === "optional")!)).toBe("optional");
+  const map = capabilityDrawing("readiness", "", true, undefined, [], 890);
+  expect(executionFor(map.boxes.find((b) => b.tool === "readiness")!)).toBe("optional");
+});
+it("uses recorded destinations even when local and external searches have identical text", () => {
+  const search = { kind: "search", step: "Search books" } as TraceEntry;
+  expect(exchangeInfo({ ...search, destination: "Web" })).toMatchObject({ label: "Web search", external: true });
+  expect(exchangeInfo({ ...search, destination: "Local code" })).toMatchObject({
+    label: "Library search",
+    external: false,
+  });
+  const { boxes } = requestDrawing(
+    context,
+    { kind: "request", id: "test", question: "why", label: "Conversation", status: "done", investigation: false },
+    ([undefined, "Demo", "Local model", "External model", "Web", "Local code"] as const).map((destination, i) => ({
+      ...search,
+      flowId: "test",
+      id: String(i),
+      destination,
+    })),
+    900,
+  );
+  expect(boxes.filter((b) => b.entry).map(executionFor)).toEqual([
+    "unknown",
+    "demo",
+    "local",
+    "cloud",
+    "web",
+    "code",
+  ]);
 });

@@ -37,3 +37,15 @@ it("clears in-flight flows across document visits and distinguishes failure from
   await expect(trackQuery("/api/chat", {}, AbortSignal.abort(), fail)).rejects.toThrow("Stopped");
   expect(queryFlow.get().current).toMatchObject({ status: "aborted" });
 });
+
+it.each([
+  ["/api/private/research/42", "private"],
+  ["/api/private/plan", "private"],
+  ["/api/scholarship/search", "sources"],
+])("tracks %s without including outcomes in metadata", async (url, capability) => {
+  await trackQuery(url, { outcomes: ["Private content"] }, undefined, async (headers) => {
+    expect(headers).toEqual({ "x-am-flow": expect.stringMatching(/^[a-f0-9-]{36}$/) });
+  });
+  expect(queryFlow.get().current).toMatchObject({ capability, status: "done" });
+  expect(JSON.stringify(queryFlow.get().current)).not.toContain("Private content");
+});

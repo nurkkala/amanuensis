@@ -7,6 +7,10 @@ import { createStore, useStore } from "../lib/store";
 // ------------------------------------------------------------------ icons
 
 const paths: Record<string, string> = {
+  cloud: "M6 19a5 5 0 0 1-.6-10 7 7 0 0 1 13.5 1.1A4.5 4.5 0 0 1 18 19Z",
+  chip: "M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3",
+  question: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM9 9a3 3 0 1 1 4.5 2.6Q12 12 12 14m0 3v.1",
+  orbit: "M12 2a10 10 0 1 0 10 10M8 4q-5 8 0 16M2 12h10M16 2l1.6 4.4L22 8l-4.4 1.6L16 14l-1.6-4.4L10 8l4.4-1.6Z",
   plus: "M12 5v14M5 12h14",
   search: "m21 21-4.3-4.3M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14Z",
   check: "m5 12 5 5L20 7",

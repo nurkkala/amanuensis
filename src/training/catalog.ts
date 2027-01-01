@@ -228,7 +228,7 @@ export const tours: Tour[] = [
   {
     id: "live-flow",
     group: "Writing and revision",
-    version: 3,
+    version: 4,
     title: "See how an answer is built",
     steps: [
       step(
@@ -289,6 +289,13 @@ export const tours: Tour[] = [
         ".lf-overview-tip",
         click(".expanded .react-flow__node button","Earlier practice"),
         click(".lf-filters button","Overview"),
+      ),
+      step(
+        "Highlight the tools that use AI.",
+        "Separate possibilities from activity",
+        "An outlined sparkle marks optional AI. The gear marks local code. Hover over an icon or select a card to see its meaning. Lab readiness ran in local code. In This request, the same switch highlights recorded calls and distinguishes local AI from cloud AI. You can return to this map from Help → Browse all tools → View as map.",
+        ".lf-report",
+        click(".lf-focus"),
       ),
     ],
   },

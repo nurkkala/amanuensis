@@ -157,7 +157,7 @@ async function online(ref: CitedReference, signal?: AbortSignal): Promise<Source
 
 async function readSource(url: string, ref: CitedReference, signal?: AbortSignal): Promise<{ text: string; basis: CitationBasis; label: string } | null> {
   try {
-    return await traceTool({ kind: "read", step: `Read ${url}`, command: `GET ${url}` }, async (t) => {
+    return await traceTool({ destination: "Web", kind: "read", step: `Read ${url}`, command: `GET ${url}` }, async (t) => {
       const page = await fetchPage(url, signal);
       const host = new URL(page.url).hostname.replace(/^www\./, "");
       const html = /html/.test(page.type);
@@ -187,7 +187,7 @@ async function readSource(url: string, ref: CitedReference, signal?: AbortSignal
 async function pmcText(pmcid: string, signal?: AbortSignal): Promise<string> {
   try {
     const url = `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pmc&retmode=xml&id=${encodeURIComponent(pmcid.replace(/^PMC/i, ""))}`;
-    return await traceTool({ kind: "read", step: `Read ${pmcid} from PubMed Central`, command: `GET ${url}` }, async (t) => {
+    return await traceTool({ destination: "Web", kind: "read", step: `Read ${pmcid} from PubMed Central`, command: `GET ${url}` }, async (t) => {
       const text = pmcBody(await get("pubmed", url, { signal, timeoutMs: 25_000 }));
       t.set({ raw: text.slice(0, 20_000), notes: [text ? `${text.length.toLocaleString()} characters of full text` : "The publisher doesn't allow full text through this service."] });
       return text;

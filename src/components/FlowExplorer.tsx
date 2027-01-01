@@ -1,8 +1,14 @@
 import { useId, useState, useRef, useLayoutEffect } from "react";
 import { ReactFlow, MarkerType, Position, type Edge, type Node } from "@xyflow/react";
-import { tools, categories, available, searchTools, type CapabilityId } from "../lib/capabilities";
+import "@xyflow/react/dist/style.css";
+import "../styles/liveFlow.css";
+import { ExecutionBadge, meanings } from "./ExecutionBadge";
+import { ExchangeDetails } from "./ExchangeDetails";
+import { profiles, type Execution } from "../lib/execution";
+import { tools, ids, categories, available, searchTools, type CapabilityId } from "../lib/capabilities";
 import { byCategory, explain, relatedTools } from "../lib/flowCatalog";
 import {
+  executionFor,
   alternativesFor,
   capabilityDrawing,
   overviewDrawing,
@@ -29,17 +35,29 @@ const kindLabels: Record<Box["type"], string> = {
   topic: "Shared topic",
 };
 
+function emphasis(kind: Execution, focus: boolean, potential: boolean) {
+  if (!focus) return "";
+  if (kind === "local" || kind === "cloud" || (potential && ["ai", "optional", "research"].includes(kind)))
+    return " lf-emphasis";
+  if (["web", "demo", "unknown", "pending"].includes(kind)) return "";
+  return " lf-muted";
+}
+
 function boxHeight(b: Box) {
-  return b.members ? 36 + 46 * b.members.length : 56;
+  return b.members ? 36 + 46 * b.members.length : 62;
 }
 function Canvas({
   drawing,
+  focus,
+  potential,
   width,
   selected,
   choose,
   active,
   tool,
 }: {
+  focus: boolean;
+  potential: boolean;
   drawing: ReturnType<typeof requestDrawing>;
   width: number;
   active?: CapabilityId;
@@ -50,6 +68,7 @@ function Canvas({
   const id = useId();
   const { boxes, links } = drawing;
   const nodes: Node[] = boxes.map((b) => {
+    const kind = executionFor(b);
     const incoming = links.find((e) => e.to === b.id);
     const outgoing = links.find((e) => e.from === b.id);
     return {
@@ -68,12 +87,17 @@ function Canvas({
               <button
                 type="button"
                 className={
-                  "nodrag lf-tool" + (b.highlight?.includes(k) ? " lf-peer" : "") + (k === active ? " lf-on" : "")
+                  "nodrag lf-tool" +
+                  (b.highlight?.includes(k) ? " lf-peer" : "") +
+                  (k === active ? " lf-on" : "") +
+                  emphasis(profiles[k].kind, focus, true)
                 }
+                title={tools[k].name + " · " + meanings[profiles[k].kind]}
                 key={k}
                 aria-pressed={tool === k}
                 onClick={() => choose({ ...b, tool: k })}
               >
+                <ExecutionBadge kind={profiles[k].kind} />
                 <span>{tools[k].name}</span>
               </button>
             ))}
@@ -81,11 +105,12 @@ function Canvas({
         ) : (
           <button
             type="button"
-            className="nodrag"
-            title={kindLabels[b.type] + " · " + b.label + " · " + b.role}
+            className={"nodrag" + emphasis(kind, focus, potential)}
+            title={kindLabels[b.type] + " · " + b.label + " · " + b.role + " · " + meanings[kind]}
             onClick={() => choose(b)}
             aria-pressed={b.id === selected}
           >
+            <ExecutionBadge kind={kind} />
             <small>{b.role}</small>
             <span>{b.label}</span>
           </button>
@@ -183,16 +208,14 @@ function Inspector({
         {box.role !== kindLabels[box.type] && " · " + box.role}
       </div>
       <h3>{box.label}</h3>
+      <ExecutionBadge kind={executionFor(box)} label />
+      {entry && <ExchangeDetails key={entry.id} entry={entry} />}
       {op && owner && (
         <p>
           Finding from <b>{tools[owner].name}</b>
         </p>
       )}
-      {tool && box.id !== "route" && (
-        <p>
-          {tools[tool].category} · {tools[tool].access}
-        </p>
-      )}
+      {tool && box.id !== "route" && <p>{profiles[tool].detail}</p>}
       {op && (
         <>
           <h4>How it works</h4>
@@ -379,21 +402,24 @@ export function FlowExplorer({
   context,
   close,
   initial,
+  directory,
 }: {
+  directory?: { initial?: CapabilityId; back: () => void };
   context: FlowContext;
   close: () => void;
   initial?: string;
 }) {
   const current = useStore(queryFlow, (s) => s.current);
   const entries = useStore(traceStore, (s) => s.entries);
-  const flow = shownFlow(context, current);
+  const flow = directory ? undefined : shownFlow(context, current);
   const { curriculum, preview } = context;
   const owner = flow?.capability ?? (!flow ? preview?.capability : undefined);
   const check = flow?.kind === "local" ? flow : flow?.kind === "request" ? flow.context?.check : undefined;
-  const [map, setMap] = useState(false);
-  const [overview, overviewMode] = useState(false);
+  const [focus, setFocus] = useState(false);
+  const [map, setMap] = useState(!!directory);
+  const [overview, overviewMode] = useState(!!directory);
   const [selection, select] = useState(initial);
-  const [chosen, choose] = useState<CapabilityId>();
+  const [chosen, choose] = useState<CapabilityId | undefined>(directory?.initial);
   const [subject, pick] = useState("");
   const [filter, search] = useState("");
   const [zoom, scale] = useState(1);
@@ -405,10 +431,11 @@ export function FlowExplorer({
     return () => observer.disconnect();
   }, []);
   const full = map && overview;
-  const factor = full ? zoom * Math.min(1, Math.max(0.65, size / 1170)) : zoom;
+  const overviewWidth = 1320;
+  const factor = full ? zoom * Math.min(1, Math.max(0.65, size / overviewWidth)) : zoom;
   const width = Math.max(
     full
-      ? 1170
+      ? overviewWidth
       : map
         ? 620
         : check && check.facts.length > 3
@@ -463,6 +490,24 @@ export function FlowExplorer({
     if (last) select(last.id);
   }
   const matches = filter.trim() ? searchTools(filter, curriculum) : [];
+  const total = ids.filter((k) => available(k, curriculum)).length;
+  const potential = map || !flow || flow.kind === "route";
+  const symbols = new Set(
+    drawing.boxes.flatMap((b) => (b.members ? b.members.map((k) => profiles[k].kind) : [executionFor(b)])),
+  );
+  const calls = drawing.boxes.filter((b) => b.entry);
+  const count = (...kinds: Execution[]) => calls.filter((b) => kinds.includes(executionFor(b))).length;
+  const models = count("local", "cloud");
+  const record = [
+    models ? models + " model call" + (models === 1 ? "" : "s") : "No model calls recorded",
+    count("local") && count("local") + " local",
+    count("cloud") && count("cloud") + " cloud",
+    count("web") && count("web") + " web",
+    count("demo") && count("demo") + " demo",
+    count("unknown") && count("unknown") + " unknown",
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const summary =
     flow?.kind === "request"
       ? flow.label + " · " + flow.status
@@ -470,16 +515,25 @@ export function FlowExplorer({
   return (
     <section className="live-flow expanded" aria-label="Query flow">
       <header className="lf-header">
-        <div className="lf-tabs">
-          <button aria-pressed={!map} onClick={() => setMap(false)}>
-            This request
+        {directory ? (
+          <button className="lf-link" onClick={directory.back}>
+            ‹ View as list
           </button>
-          <button aria-pressed={map} onClick={() => setMap(true)}>
-            All capabilities
-          </button>
-        </div>
+        ) : (
+          <div className="lf-tabs">
+            <button aria-pressed={!map} onClick={() => setMap(false)}>
+              This request
+            </button>
+            <button aria-pressed={map} onClick={() => setMap(true)}>
+              All capabilities
+            </button>
+          </div>
+        )}
+        <button className="lf-focus" aria-pressed={focus} onClick={() => setFocus(!focus)}>
+          Show AI involvement
+        </button>
         <span className="lf-summary" role="status">
-          {summary}
+          {map ? (curriculum ? "Course" : "Manuscript") : summary}
         </span>
         {!map && flow?.kind === "request" && (
           <button className="lf-link" onClick={latest}>
@@ -552,6 +606,23 @@ export function FlowExplorer({
           )}
         </div>
       )}
+      {(map || focus) && (
+        <div className="lf-report" role="status">
+          {map && (
+            <b>
+              {full ? "Overview" : "Focused view"} · {total} of {ids.length} tools available.{" "}
+              {!curriculum && "Course-only tools hidden. "}
+            </b>
+          )}
+          {potential
+            ? focus
+              ? "Highlighted tools can use AI. No calls are made here."
+              : full
+                ? "Icons show possible actions."
+                : "Choose Overview to see them all."
+            : record}
+        </div>
+      )}
       <div className="lf-body">
         <div className="lf-work">
           {full && (
@@ -580,6 +651,8 @@ export function FlowExplorer({
           >
             <div style={{ zoom: factor }}>
               <Canvas
+                focus={focus}
+                potential={potential}
                 active={active}
                 tool={tool}
                 drawing={drawing}
@@ -599,6 +672,11 @@ export function FlowExplorer({
                     </span>
                   ),
               )}
+            </div>
+            <div className="lf-symbols">
+              {Array.from(symbols, (kind) => (
+                <ExecutionBadge key={kind} kind={kind} label />
+              ))}
             </div>
             <div className="lf-lines">
               <span className="lf-solid">

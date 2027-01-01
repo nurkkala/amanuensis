@@ -1,3 +1,4 @@
+import {useTraceDetail} from "../lib/useTraceDetail";
 import { trainingFrame } from "../training/boot";
 import { capital, counted, tally } from "../../shared/counts";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
@@ -197,23 +198,13 @@ export function Backstage() {
 }
 
 function shortBackend(e: TraceEntry) {
-  const kind = e.backendKind === "claude-cli" ? "claude" : e.backendKind === "codex-cli" ? "codex" : e.backendKind === "openai" ? "local" : e.backendKind;
+  const kind = e.backendKind === "claude-cli" ? "claude" : e.backendKind === "codex-cli" ? "codex" : e.backendKind === "openai" ? (e.destination ?? "OpenAI-compatible") : e.backendKind;
   return e.model && e.model !== "default" ? `${kind} · ${e.model}` : kind;
 }
 
 function LiveDetail({ id, now }: { id: string; now: number }) {
-  const [entry, setEntry] = useState<TraceEntry | null>(null);
-  useEffect(() => {
-    const source = new EventSource("/api/trace/" + encodeURIComponent(id) + "/detail");
-    source.onmessage = event => {
-      const data = JSON.parse(event.data);
-      if (data.entry) {
-        setEntry(data.entry);
-        if (data.entry.status !== "running") source.close();
-      } else setEntry(prev => prev && { ...prev, raw: prev.raw + data.raw, output: prev.output + data.output });
-    };
-    return () => source.close();
-  }, [id]);
+  const {entry,unavailable}=useTraceDetail(id);
+  if(unavailable) return <p>Exchange no longer available.</p>;
   return entry ? <Detail e={entry} now={now} /> : <Spinner />;
 }
 

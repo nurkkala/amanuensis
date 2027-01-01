@@ -63,6 +63,11 @@ export const queryFlow = createStore<{ current?: QueryFlow }>({});
 // Do not send the question, excerpts, filenames or tab identity as trace metadata.
 const actions: Record<string, string> = {
   "/api/chat": "Conversation",
+  "/api/private/plan": "Plan lessons",
+  "/api/private/research": "Research public headings",
+  "/api/scholarship/resolve": "Look up reference",
+  "/api/scholarship/search": "Search papers",
+  "/api/scholarship/check": "Check citation",
   "/api/investigate": "Ask about findings",
   "/api/compose": "Draft",
   "/api/transform": "Revision preview",
@@ -76,6 +81,11 @@ const actions: Record<string, string> = {
 };
 // Some endpoints serve multiple tools. Only associate unambiguous routes.
 const destinations: Partial<Record<string, CapabilityId>> = {
+  "/api/private/plan": "private",
+  "/api/private/research": "private",
+  "/api/scholarship/resolve": "sources",
+  "/api/scholarship/search": "sources",
+  "/api/scholarship/check": "sources",
   "/api/outline": "outline",
   "/api/docreview": "review",
   "/api/checks/ai": "checks",
@@ -90,7 +100,8 @@ export async function trackQuery<T>(
   run: (headers: Record<string, string>) => Promise<T>,
   context?: InvestigationContext,
 ) {
-  const label = actions[url];
+  const action = url.startsWith("/api/private/research/") ? "/api/private/research" : url;
+  const label = actions[action];
   if (!label) return run({});
   const b = body as { instruction?: string; question?: string; messages?: { content: string }[] };
   const id = crypto.randomUUID();
@@ -105,7 +116,7 @@ export async function trackQuery<T>(
     question: question.slice(0, 1200),
     status: "running",
     investigation: url === "/api/investigate",
-    capability: context?.check.capability ?? destinations[url],
+    capability: context?.check.capability ?? destinations[action],
     context,
     round: packet && {
       id,

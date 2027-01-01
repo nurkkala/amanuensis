@@ -1,7 +1,41 @@
+import { browseTools } from "./openTool";
 import { test, expect, type Locator } from "@playwright/test";
+
+async function checkCardLayout(dialog: Locator) {
+  const problems = await dialog.locator(".react-flow__node button").evaluateAll((cards) => {
+    const widths = new Map<string, number>();
+    return cards.flatMap((card) => {
+      const rect = card.getBoundingClientRect();
+      const icon = card.querySelector(".lf-badge")!.getBoundingClientRect();
+      const row = card.closest(".lf-category")
+        ? "categories"
+        : card.closest('[data-id="answer"]')
+          ? "main"
+          : String(Math.round(rect.top));
+      const width = widths.get(row);
+      widths.set(row, rect.width);
+      const collision = Array.from(card.querySelectorAll("small,span")).some((el) => {
+        const text = el.getBoundingClientRect();
+        return text.right > icon.left && text.top < icon.bottom && text.bottom > icon.top;
+      });
+      return collision || icon.right > rect.right + 1 || (width && Math.abs(width - rect.width) > 1)
+        ? [card.textContent]
+        : [];
+    });
+  });
+  expect(problems).toEqual([]);
+}
 
 async function checkLegend(dialog: Locator) {
   const legend = dialog.getByRole("group", { name: "Graph legend" });
+  const sizes = await legend.locator(".lf-key").evaluateAll((keys) =>
+    keys.map((key) => {
+      const style = getComputedStyle(key, "::before");
+      return [style.width, style.height, style.boxSizing, style.padding].join(" ");
+    }),
+  );
+  expect(new Set(sizes).size).toBe(1);
+  await checkCardLayout(dialog);
   const colors = new Set<string>();
   for (const [id, kind] of [
     ["tool", "tool"],
@@ -60,6 +94,7 @@ test("Live flow distinguishes suggestions, local findings and the model's actual
   await page.locator(".desk-send").click();
   await expect(graph).toContainText("Local");
   await expect(graph.locator(".react-flow__edge-path[marker-end]")).toHaveCount(12);
+  await expect(graph.getByText("Concept load", { exact: true })).toBeInViewport({ ratio: 0.98 });
   if (process.env.FLOW_SHOTS) await page.screenshot({ path: "/tmp/am-lab.png" });
   await graph.getByText("Earlier practice", { exact: true }).click();
   await expect(graph.locator(".live-detail")).toContainText(/associative table/i);
@@ -73,6 +108,15 @@ test("Live flow distinguishes suggestions, local findings and the model's actual
   await expect(detail).toContainText("associative table");
   await expect(detail).toContainText("A mention can be incidental");
   await checkLegend(explorer);
+  const ai = explorer.getByRole("button", { name: "Show AI involvement" });
+  await ai.click();
+  await expect(explorer.locator(".lf-report")).toContainText("No model calls recorded");
+  await expect(
+    canvas.locator('[data-id="tool"] .lf-muted').getByRole("img", { name: "Local code" }),
+  ).toBeVisible();
+  await expect(canvas.locator('[data-id="optional"]').getByRole("img", { name: "Optional AI" })).toBeVisible();
+  await expect(canvas.locator(".lf-emphasis")).toHaveCount(0);
+  await ai.click();
   await expect(detail.locator(".lf-terms tbody tr").first()).toContainText("No match");
   await expect(detail.locator(".lf-terms .heading-cite").first()).toContainText("U2");
   if (process.env.FLOW_SHOTS) await page.screenshot({ path: "/tmp/am-expanded.png" });
@@ -87,6 +131,8 @@ test("Live flow distinguishes suggestions, local findings and the model's actual
   if (process.env.FLOW_SHOTS) await page.screenshot({ path: "/tmp/am-all.png" });
   await explorer.getByText("Overview", { exact: true }).click();
   await expect(canvas.locator(".lf-category")).toHaveCount(8);
+  await expect(canvas.locator(".lf-category .lf-badge")).toHaveCount(51);
+  await checkCardLayout(explorer);
   await expect(canvas.locator(".lf-category .lf-peer")).toHaveCount(3);
   if (process.env.FLOW_SHOTS) await page.screenshot({ path: "/tmp/am-overview.png", animations: "disabled" });
   await explorer.getByText("Overview", { exact: true }).click();
@@ -121,6 +167,13 @@ test("Live flow distinguishes suggestions, local findings and the model's actual
   await expect(canvas.locator('[data-id="findDefinitions"]')).toContainText("Not requested");
   await expect(canvas.locator('[data-id="findEarlierPractice"]')).toContainText("Requested");
   await expect(canvas.getByText("Model answer", { exact: true })).toBeVisible();
+  await canvas.getByText("Demo", { exact: true }).last().click();
+  await expect(detail).toContainText("Simulated locally");
+  await ai.click();
+  await expect(explorer.locator(".lf-report")).toContainText("No model calls recorded · 3 demo");
+  await detail.getByText("Inputs and output").click();
+  await expect(detail.locator("pre").first()).toContainText("are student ready for this?");
+  await expect(detail.locator("pre").last()).not.toBeEmpty();
   await explorer.getByText("Latest ↓").click();
   await expect(canvas.getByText("Model answer", { exact: true })).toBeInViewport();
   await expect(detail).toContainText("2 requested");
@@ -160,7 +213,7 @@ test("a free-form question shows a single direct call without invented checks", 
   const graph = page.locator(".live-flow");
   await expect(graph).toContainText("Conversation");
   await ask.press("Enter");
-  await expect(graph).toContainText("Done · 1 model call", { timeout: 12000 });
+  await expect(graph).toContainText("Done · 1 demo call", { timeout: 12000 });
   await expect(graph.locator(".react-flow__edge-path[marker-end]")).toHaveCount(1);
   await expect(graph).not.toContainText("Prerequisites");
 });
@@ -192,10 +245,50 @@ test("dark overview opens a related tool only on demand and respects narrow scre
   await expect(dialog.locator(".lf-legend .lf-key:visible")).toHaveCount(7);
   await expect(dialog.locator('[data-id="group-Passage text"]')).toHaveClass(/lf-text/);
   await expect(dialog.locator(".lf-legend .lf-topic")).toBeInViewport();
+  await checkCardLayout(dialog);
   if (process.env.FLOW_SHOTS) await page.screenshot({ path: "/tmp/am-narrow.png", animations: "disabled" });
   await dialog.getByLabel("Find a capability").fill("Concept load");
   await dialog.locator(".lf-results button").first().click();
   await dialog.getByText("Open Concept load ↗").click();
   await expect(page.getByLabel("Concept load by section")).toBeVisible();
   await expect(page.locator(".workshop article h4")).toContainText("Test the curator");
+});
+
+test("Browse all tools opens the full map and preserves the list search", async ({ page, request }) => {
+  const { id } = await (await request.post("/api/samples/gallery", { data: {} })).json();
+  await page.goto("/?doc=" + id);
+  await browseTools(page);
+  const search = page.getByLabel("Search tools");
+  await page.locator(".tool-categories").getByText("Teach", { exact: true }).click();
+  await expect(page.locator(".desk-finder")).toContainText("Local code · optional AI");
+  if (process.env.FLOW_SHOTS)
+    await page
+      .locator(".modal:has(.desk-finder)")
+      .screenshot({ path: "/tmp/am-teach.png", animations: "disabled" });
+  await search.fill("Lab readiness");
+  await page.getByText("View as map", { exact: true }).click();
+  await expect(page.locator(".lf-category button")).toHaveCount(51);
+  await expect(page.locator(".lf-report")).toContainText("51 of 51");
+  await expect(page.locator(".lf-inspector")).toContainText("Readiness and all six");
+  await page.getByText("Show AI involvement").click();
+  await expect(page.locator(".lf-category .lf-emphasis").first()).toBeVisible();
+  await expect(page.locator(".lf-category .lf-muted").first()).toBeVisible();
+  await page.getByText("‹ View as list").click();
+  await expect(search).toHaveValue("Lab readiness");
+  await search.fill("");
+  await expect(page.locator(".tool-group strong")).toHaveText("Teach");
+  await expect(page.locator(".live-flow")).toHaveCount(0);
+});
+
+test("Browse all tools explains the smaller non-course map", async ({ page, request }) => {
+  const docs: { id: string; title: string }[] = await (await request.get("/api/docs")).json();
+  const doc = docs.find((d) => d.title === "Evidence trial")!;
+  await page.goto("/?doc=" + doc.id);
+  await browseTools(page);
+  await page.getByText("View as map", { exact: true }).click();
+  await expect(page.locator(".lf-category button")).toHaveCount(39);
+  await expect(page.locator(".lf-report")).toContainText("39 of 51 tools available. Course-only tools hidden.");
+  await expect(page.locator(".lf-category").getByText("Lab readiness")).toHaveCount(0);
+  await page.getByLabel("Find a capability").fill("Lab readiness");
+  await expect(page.locator(".lf-results")).toHaveText("No matching tools");
 });

@@ -72,7 +72,7 @@ async function gatherEvidence(backend: Backend, settings: Settings, ctx: DocCont
   for (const q of settings.search.provider === "none" ? [] : queries) {
     onStatus?.(`Searching: ${q}`);
     try {
-      const found = await traceTool({ kind: "search", step: `Search ${settings.search.provider}: ${q}`, command: `${settings.search.provider} search "${q}"` }, async (t) => {
+      const found = await traceTool({ destination: "Web", kind: "search", step: `Search ${settings.search.provider}: ${q}`, command: `${settings.search.provider} search "${q}"` }, async (t) => {
         const r = await webSearch(settings.search, q, 5, signal);
         t.set({ result: r, raw: r.map((h, i) => `${i + 1}. ${h.title}\n   ${h.url}\n   ${h.snippet}`).join("\n\n") || "(no results)" });
         return r;
@@ -95,7 +95,7 @@ async function gatherEvidence(backend: Backend, settings: Settings, ctx: DocCont
   const pages = await Promise.all(
     top.map((hit) =>
       toRead.has(hit)
-        ? traceTool({ kind: "read", step: `Read ${hit.url}`, command: `GET ${hit.url}` }, async (t) => {
+        ? traceTool({ destination: "Web", kind: "read", step: `Read ${hit.url}`, command: `GET ${hit.url}` }, async (t) => {
             const text = await readPage(hit.url, 5000, signal);
             t.set({ raw: text, notes: [`${text.length.toLocaleString()} characters of readable text kept`] });
             return text;

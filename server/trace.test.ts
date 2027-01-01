@@ -23,10 +23,12 @@ it("removes one finished exchange, for good", () => {
 it("correlates only opaque request IDs across concurrent activities without copying prompt text", async () => {
   const run = (id: string) => withFlow(id, () => withActivity("Question", async () => {
     await Promise.resolve();
-    const trace = new TraceHandle({ kind: "model", step: "chat", destination: "Demo", prompt: "Private" });
+    const trace = new TraceHandle({ kind: "model", step: "chat", destination: "Demo", web: true, endpointOrigin: "http://localhost:8080", prompt: "Private" });
     trace.finish();
     const summary = traceSummary(trace.entry);
     expect(summary.destination).toBe("Demo");
+    expect(summary.web).toBe(true);
+    expect(summary.endpointOrigin).toBeUndefined();
     expect(summary.prompt).toBeUndefined();
     removeTrace(trace.entry.id);
     return summary.flowId;

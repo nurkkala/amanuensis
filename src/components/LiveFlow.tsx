@@ -10,10 +10,12 @@ import { Cited, CitationContext } from "./Cited";
 import { openDialog } from "./common";
 import { tools } from "../lib/capabilities";
 import { type FlowContext as Context, exchangeInfo } from "../lib/flowDrawing";
+import { ExecutionBadge, meanings } from "./ExecutionBadge";
+import { profiles, recordedExecution, type Execution } from "../lib/execution";
 import { FlowExplorer } from "./FlowExplorer";
 import "../styles/liveFlow.css";
 
-type Step = { label: string; detail: string; id?: string; entry?: TraceEntry };
+type Step = { execution?: Execution; label: string; detail: string; id?: string; entry?: TraceEntry };
 type Diagram = { caption: string; steps: Step[]; layout: "choices" | "check" | "sequence"; tentative?: boolean };
 const status = { running: "Running", done: "Done", aborted: "Stopped", error: "Failed" };
 
@@ -29,7 +31,12 @@ function diagram(
       layout: "sequence",
       steps: [
         { id: "question", label: "Question", detail: preview.question },
-        { id: "tool", label: preview.route, detail: preview.access + " · " + preview.scope },
+        {
+          id: "tool",
+          label: preview.route,
+          execution: preview.capability ? profiles[preview.capability].kind : "ai",
+          detail: preview.access + " · " + preview.scope,
+        },
       ],
     };
   }
@@ -43,6 +50,7 @@ function diagram(
         ...choices.map((id) => ({
           id,
           label: tools[id].name,
+          execution: profiles[id].kind,
           detail: tools[id].question + "\n" + tools[id].access,
         })),
       ],
@@ -56,6 +64,7 @@ function diagram(
         {
           id: "tool",
           label: flow.label,
+          execution: flow.capability ? profiles[flow.capability].kind : "code",
           detail: "This shows the chosen tool. Any model request appears separately.",
         },
       ],
@@ -76,7 +85,9 @@ function diagram(
     ? flow.investigation
       ? "Read sequence"
       : calls.length === 1 && calls[0].kind === "model"
-        ? "1 model call"
+        ? calls[0].destination === "Demo"
+          ? "1 demo call"
+          : "1 model call"
         : "Start order"
     : flow.status === "running"
       ? "Waiting for activity"
@@ -108,7 +119,11 @@ function layout(
   const result = layout === "check";
   const last = steps.length - 1;
   const rows = chain ? Math.ceil(steps.length / 2) : Math.max(1, last - Number(result));
-  const height = chain ? rows * 62 - 14 : rows * 44;
+  // A six-finding check fits the sidebar at ordinary desk widths. In
+  // narrower panes the icon gets a separate row above the label.
+  const cardHeight = chain || width < 344 ? 50 : 40;
+  const pitch = cardHeight + (chain ? 22 : 6);
+  const height = rows * pitch - (chain ? 14 : 0);
   const side = chain ? (width - 40) / 2 : Math.min(104, Math.round(width * (result ? 0.223 : 0.38)));
   const { Left, Right, Top, Bottom } = Position;
   steps.forEach((step, i) => {
@@ -118,11 +133,12 @@ function layout(
     const onRight = chain ? (row + i) % 2 === 1 : end;
     const w = middle ? width - (result ? 2 : 1) * (side + 22) - 8 : side;
     const x = middle ? side + 26 : onRight ? width - w - 4 : 4;
-    const y = chain ? row * 62 + 3 : middle ? (i - 1) * 44 + 3 : height / 2 - 19;
+    const y = chain ? row * pitch + 3 : middle ? (i - 1) * pitch + 3 : (height - cardHeight) / 2;
     const id = step.entry?.id ?? String(i);
     const sourcePosition = chain && i % 2 ? Bottom : onRight ? Left : Right;
     const targetPosition = chain && i % 2 === 0 ? Top : onRight || !chain ? Left : Right;
     const state = step.entry?.status;
+    const kind = step.entry ? recordedExecution(step.entry) : (step.execution ?? "code");
     nodes.push({
       id,
       type:
@@ -131,18 +147,19 @@ function layout(
       sourcePosition,
       targetPosition,
       className: [state, step.entry && exchangeInfo(step.entry).external ? "lf-external" : ""].join(" "),
-      style: { width: w, height: chain ? 42 : 38 },
+      style: { width: w, height: cardHeight },
       data: {
         label: (
           <button
             type="button"
-            className="nodrag"
-            title={step.label}
+            className={w < 128 ? "nodrag lf-slim" : "nodrag"}
+            title={step.label + " · " + meanings[kind]}
             aria-pressed={selected === step}
             onClick={() => choose(step)}
           >
-            <span>{step.label}</span>
+            <ExecutionBadge kind={kind} />
             {state && <small>{status[state]}</small>}
+            <span>{step.label}</span>
           </button>
         ),
       },
@@ -255,6 +272,9 @@ export default function LiveFlow(context: Context) {
               Inspect exchange ↗
             </button>
           )}
+          <div>
+            <ExecutionBadge kind={exchange ? recordedExecution(exchange) : (selected.execution ?? "code")} label />
+          </div>
           <div>
             <Cited text={selected.detail} />
           </div>

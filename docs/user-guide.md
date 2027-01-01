@@ -162,6 +162,21 @@ Click the **Live flow** branching icon beside Amanuensis. It remembers whether y
 
 ![The overview highlights tools related to earlier practice across the Understand and Teach categories.](images/live-flow-capabilities.png)
 
+**Which steps use AI?** Hover over the icon at the right of a card or select the card to see its meaning. Choose **Show AI involvement**. In **This request**, the highlighted calls show where a model participated. The count covers the exchanges still available in this diagram. The same switch in **All capabilities** highlights tools with AI actions, even if you have never used them.
+
+| Icon | What it means |
+| --- | --- |
+| **Gear · Local code** | The app handles this step locally. The lab readiness check and all six findings work this way. |
+| **Outlined sparkle · Optional AI** | The tool has a separate AI action. For example, you can ask a model about the local findings. |
+| **Solid sparkle · AI task** | The main action, such as generating a revision, uses a model when you request it. |
+| **Globe with sparkle · AI and web** | The tool offers model actions and external research. Select it to see which actions use each. |
+| **Chip · Local AI** | A call to a model on a local endpoint you confirmed you control. |
+| **Cloud · Cloud AI** | A call treated as external under the app’s model access rules. This includes external command-line providers. |
+| **Globe · Web lookup** | An external lookup or page read. A search of your own library shows a gear. |
+| **Flask · Demo** | A simulated response. No LLM ran. |
+
+Click a recorded call to see the provider and model. Expand **Inputs and output** to read the recorded input and reply, including the server origin for HTTP models. This can reveal private manuscript text on screen. Built-in web access means the provider can look things up. The app can only draw individual web requests it observes.
+
 **Following a model.** The compact display follows the latest exchange. Expand to see the local findings above the model calls. **Requested** means the model asked for that result. **Not requested** means it was offered and the model finished without asking for it. **Excluded** means you withheld that result for this question. These labels apply to the latest round. The same text may occur in another result. Click **Latest** to jump to the end. Select a call and **Inspect exchange** to see the recorded inputs and outputs in **Behind the scenes**. **Back** returns to the desk.
 
 The graph shows the latest check or tracked request for this document visit. Ask “Where did they practice?” to narrow the local graph to one finding. **Conversation → Local model** with **1 model call** means the writer model answered directly. **Start order** means steps may overlap. **Read sequence** shows the order of requests for findings. Live flow shows recorded activity and local routing rules. It has no access to a model’s private reasoning. Opening and browsing the graph makes no model request.
@@ -184,9 +199,11 @@ For a saved list of decisions, open **Review findings**. **Request a review** le
 
 With a manuscript open in Write, choose **Help → Browse all tools** or press ⌘⇧P. Finish or discard any pending proposal first. Choose **Write** for drafting and combining passages, **Improve** for reviews, **Understand** for connections, **Verify** for evidence, **Organize** for structure or **Publish** for the final copy. Courses also offer **Teach** for pacing and practice, and **Assess** for learning outcome alignment. Search works across categories.
 
+Choose **View as map** to open the full overview directly. Each registered tool appears once in the category columns. The selected tool also appears above its connections. A course has 51 tools. Other manuscripts have 39 because the 12 course-only tools are hidden. Individual actions such as **Compare definitions** live inside their tool. Select **Terms across documents** to read about that example. **View as list** restores your previous category and search.
+
 ![The Teach category offers questions, with links to demonstrations and the guide.](images/browse-teach.png)
 
-Each question has a tool name and an access label. **Local** opens an analysis on your system. **Model on request** means some actions can use your configured model. **External approval** flags tools that can include external research. Opening a tool never grants permission to send text. Use **Guide** for the relevant section of this book. Inside an analysis, expand the question for an explanation, **Show me how** and **User guide**. After three visits the explanation starts collapsed.
+Each question has a tool name and an access label. **Local code** runs on your system. **Local code · optional AI** identifies tools with a separate model action. **Model on request** marks tools whose main action uses a model. Tools with external research mention web or cloud access. Opening a tool never grants permission to send text. Use **Guide** for the relevant section of this book. Inside an analysis, expand the question for an explanation, **Show me how** and **User guide**. After three visits the explanation starts collapsed.
 
 You can also type “Is this lesson too dense?” or “Where might a student get overwhelmed?” in the assistant. When the label reads **Open locally · Concept load**, Enter opens the heatmap. Check the label before sending other wording. If you want a discussion, try “Please explain how to spread these terms over two lessons.”
 

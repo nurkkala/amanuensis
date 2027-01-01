@@ -26,6 +26,8 @@ export class TracedBackend implements Backend {
       backendId: c.id,
       backendLabel: c.label,
       backendKind: c.kind,
+      endpointOrigin: (c.kind === "ollama" || c.kind === "openai") && URL.canParse(c.baseUrl)
+        ? new URL(c.baseUrl).origin : undefined,
       destination: c.kind === "demo" ? "Demo" : localCandidate(c) ? "Local model" : "External model",
       model: c.model || "default",
       web: req.web && this.inner.nativeWeb,

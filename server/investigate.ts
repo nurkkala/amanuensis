@@ -42,7 +42,7 @@ export async function investigate(
         "The model did not choose an available read or give a grounded answer. The local findings are unchanged.",
       );
     results.push(
-      await traceTool({ kind: "read", step: fact.tool, prompt: focus }, async (t) => {
+      await traceTool({ destination: "Local code", kind: "read", step: fact.tool, prompt: focus }, async (t) => {
         t.output(fact.result);
         return fact;
       }),

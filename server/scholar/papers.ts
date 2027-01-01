@@ -81,7 +81,7 @@ export async function searchPapers(query: string, opts: { sources?: PaperSource[
   const notes: string[] = [];
   const lists = await Promise.all(
     sources.map((s) =>
-      traceTool({ kind: "search", step: `Search ${NAMES[s]}: ${query.slice(0, 120)}`, command: `${NAMES[s]} search "${query.slice(0, 300)}"` }, async (t) => {
+      traceTool({ destination: "Web", kind: "search", step: `Search ${NAMES[s]}: ${query.slice(0, 120)}`, command: `${NAMES[s]} search "${query.slice(0, 300)}"` }, async (t) => {
         const r = await searchOne(s, query, limit, opts.signal);
         t.set({ result: r.map(({ csl, url, notice }) => ({ title: csl.title, url, notice })), raw: r.map((p, i) => `${i + 1}. ${paperTitle(p)}\n   ${p.url}\n   ${p.abstract.slice(0, 300) || "(no abstract)"}`).join("\n\n") || "(no results)" });
         return r;

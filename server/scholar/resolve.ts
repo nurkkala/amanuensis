@@ -9,7 +9,7 @@ import { lookupArxiv, lookupDoi, lookupPmid } from "./papers";
 export async function resolveIdentifier(id: Identifier, signal?: AbortSignal): Promise<Resolved> {
   const input = id.value;
   try {
-    return await traceTool({ kind: "read", step: `Look up ${id.kind === "url" ? "page" : id.kind === "arxiv" ? "arXiv" : id.kind.toUpperCase()} ${input}`, command: `Look up ${input}` }, async (t) => {
+    return await traceTool({ destination: "Web", kind: "read", step: `Look up ${id.kind === "url" ? "page" : id.kind === "arxiv" ? "arXiv" : id.kind.toUpperCase()} ${input}`, command: `Look up ${input}` }, async (t) => {
       const r = id.kind === "url" ? await resolvePage(input, signal) : id.kind === "isbn" ? await resolveIsbn(input, signal) : asResolved(input, await (id.kind === "doi" ? lookupDoi : id.kind === "arxiv" ? lookupArxiv : lookupPmid)(input, signal));
       t.set({ result: r, raw: JSON.stringify(r.item, null, 2) });
       return r;
