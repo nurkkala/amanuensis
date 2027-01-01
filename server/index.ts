@@ -8,7 +8,7 @@ import type { Backend } from "./backends/types.js";
 import type { Role, Settled, StreamEvent } from "../shared/schemas.js";
 import type { ChatTurn } from "./backends/types.js";
 import { describeError } from "./errors.js";
-import { abortOnClose, ctxOf, json, sse } from "./http-helpers.js";
+import { abortOnClose, ctxOf, errorPage, json, sse } from "./http-helpers.js";
 import { localOnly } from "./local-only.js";
 import { libraryTextFor } from "./library/store.js";
 import { authoring } from "./routes/authoring.js";
@@ -273,6 +273,8 @@ if (existsSync(dist)) {
   app.use(express.static(dist));
   app.get(/^(?!\/api).*/, (_req, res) => res.sendFile(path.join(dist, "index.html")));
 }
+
+app.use(errorPage);
 
 stopProgramsOnExit();
 const server = app.listen(PORT, "127.0.0.1", () => {

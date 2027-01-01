@@ -21,7 +21,7 @@ export async function liveServer(command: string) {
   const roles = { watcher: "cli", researcher: "cli", writer: "cli" };
   writeFileSync(path.join(data, "settings.json"), JSON.stringify({ backends: [backend], roles, search: { provider: "none", scholarly: "off" } }));
   const child = spawn(process.execPath, ["--import", "tsx", "server/index.ts"], {
-    env: { ...process.env, PORT: "0", NODE_ENV: "production", AMANUENSIS_DOCS: path.join(dir, "documents"), AMANUENSIS_DATA: data, AMANUENSIS_OFFLINE: "" },
+    env: { ...process.env, PORT: "0", NODE_ENV: "development", AMANUENSIS_DOCS: path.join(dir, "documents"), AMANUENSIS_DATA: data, AMANUENSIS_OFFLINE: "" },
     stdio: ["ignore", "pipe", "pipe"],
   });
   let log = "";
