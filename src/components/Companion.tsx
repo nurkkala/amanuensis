@@ -1181,7 +1181,7 @@ export default function Companion({ editor, id, send, stop, progress }: Props) {
             />
             {here && (
               <Suspense fallback={null}>
-                <SectionMap model={localCourse} here={here} visit={visit} expand={() => runTool("path", undefined, { heading: focusHeading })} />
+                <SectionMap model={localCourse} here={here} visit={visit} />
               </Suspense>
             )}
             <button className="desk-back sidebar-switch" onClick={switchSidebar}>
