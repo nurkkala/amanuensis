@@ -15,8 +15,9 @@ This review covers the repository at 61d27da (Put the prompt first and show edit
 7. [Documentation](#documentation)
 8. [Code structure](#code-structure)
 9. [Features](#features)
-10. [Suggested order of work](#suggested-order-of-work)
-11. [How this review was done](#how-this-review-was-done)
+10. [Bolder ideas](#bolder-ideas)
+11. [Suggested order of work](#suggested-order-of-work)
+12. [How this review was done](#how-this-review-was-done)
 
 Each finding carries a label.
 
@@ -312,6 +313,129 @@ The list favors finishing what exists. Effort is relative.
 
 More graph views, more reviewer roles, a VS Code extension and live collaboration. Each adds surface to an app whose main difficulty is already finding things.
 
+## Bolder ideas
+
+The features above finish the product. The ideas here could make it famous. Each one is a proposal: none has been built or tested. They share one rule that a skeptic can respect: **Amanuensis shows proof, and the author keeps the pen.**
+
+A general chat assistant can already rewrite a paragraph. It cannot run your lab, notice that your code changed last night, or prove that your definition teaches the word it defines. Amanuensis holds the manuscript, its structure, its history and a local machine, so it can.
+
+### Three demonstrations for a skeptic
+
+Build these first. Each one makes its point in under a minute, and the result can be checked by eye.
+
+#### B1-dry-run: the document that runs itself
+
+Press **Dry run** on a lab or a setup guide. Amanuensis opens an empty sandbox and follows the instructions in order, as a careful and literal reader would. The margin fills in beside each step:
+
+> ✓ Step 3 ran in 0.2 s. The output matches the page.
+>
+> ✗ Step 4 failed: `no such table: placement`. The table is created in step 6.
+
+Every failure points at a sentence, and repaired output can replace stale output with one click.
+
+**Why it is believable.** You have already built it once by hand. `examples/relational-design/verify.py` runs all 19 SQL blocks in the sample course, including those that are supposed to fail. This idea gives every author that script without writing it.
+
+**First version.** SQLite in the browser worker, where the JavaScript lab already runs, with blocks marked as "must work" or "must fail". Shell and Python come later, inside a container with no network, and only after the author approves.
+
+#### B2-tripwires: sentences that know when they stop being true
+
+Select "requests time out after 30 seconds" and bind it to the line in the code that sets the limit. When the code changes, the sentence turns amber:
+
+> `config.ts` now says 45. This sentence says 30. **Update** · **Keep** · **Show the change**
+
+A sentence can be bound to a value in a file, a command's help text, a button's label, a table cell or the result of a dry run. Documentation rots in silence, and this gives it an alarm.
+
+**Why it is believable.** The comparison is ordinary code, with no model involved. Amanuensis's own README would have been the first customer: it describes an Evidence map button and a usage meter that are gone (D4-missing-controls).
+
+**First version.** Read-only access to one folder the author picks, and bindings to a line or a named value. Check when the document opens. A command-line check for CI comes next, so a pull request can fail because it made the manual wrong.
+
+#### B3-blank-slate-reader: a reader that cannot cheat
+
+Ask a model whether your explanation of a *foreign key* is clear and it will say yes, because it already knows what a foreign key is. So take the knowledge away. Replace each term the course teaches with an invented word:
+
+> Every *blorn* must match an existing *tavik*, or the database refuses the row.
+
+Then set the lesson's own exercise. A reader armed only with your text can answer only what your text taught. Where it fails, the definition is missing, late or circular, and Amanuensis shows the passage in your real words.
+
+**Why it is believable.** The course model already tracks definitions, uses and order. The swap is mechanical, and it works with a local model. Running the same exercise with the real terms gives a control: the gap between the two scores shows how much the reader was bringing from outside.
+
+**Limits.** A model can sometimes guess a concept from context. This is a strong test of the text and no measurement of students. It depends on a better term matcher (A4-exact-terms).
+
+### More ideas to add
+
+#### For every writer
+
+**B4-interview: talk, and watch a draft appear.** An amanuensis is, literally, someone who takes dictation. Press record and explain your system as you would to a new colleague. Amanuensis asks the next question the outline still needs: "You said the queue drains on restart. What happens to a job already running?" The draft uses your words, and each sentence links to the moment you said it. Experts who hate writing will talk for 20 minutes. Transcription would run on the local machine. *Effort: large.*
+
+**B5-fog: see your text as the reader sees it.** Choose a reader and the page fogs over wherever it relies on something they have not met. Scroll, and the fog lifts as terms are defined. Move a definition earlier and watch three pages clear. The analysis for this is local code that already exists. *Effort: small to medium.*
+
+**B6-glass-box: publish the proof with the page.** The exported web page lets a reader click any number, claim or figure and see its source quotation, its formula and its data, or the dry run that produced it. Sliders let them change an input and watch the text and chart respond. Reviewers stop asking where a number came from. The file works offline. *Effort: medium.*
+
+**B7-loophole-finder: a reader who obeys you exactly.** Give it a specification. It designs the most absurd system that still meets every requirement as written:
+
+> Your spec says alarms must sound within 5 seconds. Mine sounds constantly. Which sentence forbids that?
+
+It is funny, and it finds the missing requirement. The same reader works on assignment instructions and rubrics. *Effort: small.*
+
+**B8-morning-letter: one page, overnight, free.** A local model costs nothing while you sleep. It spends the night on slow work: rereading the whole book, trying the labs, comparing chapters. In the morning there is a letter of one page at most, with up to three findings, each with evidence and a button. If it found nothing that matters, it says so in one line. *Effort: medium.*
+
+**B9-ghost-draft: try a decision before you make it.** "What if this were a 10-week course?" "What if we drop Kubernetes?" Amanuensis builds a complete ghost copy and shows the real one beside it, with every passage that would change, what it would cost in teaching time, and what would break. Keep it, take parts of it, or let it vanish. Branches, coordinated revisions and the lesson planner each do a piece of this today. *Effort: medium.*
+
+#### For curricula
+
+**B10-wrong-on-purpose: test the quiz before the students do.** Give simulated learners one specific misconception each, such as "a primary key must be a number". They take your quiz. A good question catches someone. The report is a grid of questions against misconceptions:
+
+> No question catches a learner who confuses a foreign key with an index. Question 4 is passed by everyone, including the confused.
+
+Each answer is a simulation and is labeled as one. *Effort: medium.*
+
+**B11-lost-here: let real readers mark the spot.** Exported lessons carry a small "I'm lost here" button. Readers send back a short file, and the marks appear in your margin as a heat map over the exact sentences. No account or server is needed. It is the evidence from actual learners that the [roadmap](roadmap.md) asks for, and it can check every simulated reader in this list. *Effort: medium.*
+
+**B12-spiral: plan what students will forget.** Amanuensis knows where each idea is taught and where it is next used. It can draw the gap, warn that an idea from week 2 is not touched again until the week 11 exam, and propose a three-minute warm-up in between. *Effort: small to medium.*
+
+**B13-time-machine: teach from your own mistakes.** Mark a wrong turn in a document's history and turn it into an exercise: here is the first design, here is what broke, find it before reading on. Replay already keeps the history. *Effort: small.*
+
+### What to refactor
+
+**R1-lenses: move the graphs onto the page.** Authors think in paragraphs, and a node graph asks them to think in boxes. Make each analysis a lens over the manuscript itself: **Knowledge** (B5), **Load**, **Evidence**, **Freshness** (B2) and **Origin**, which shows what you wrote, what a model proposed and what came from a source. Keep one graph for questions that are really about a path.
+
+**R2-five-places: shrink 51 tools to one box and five places.** The Ask box stays. Behind it are **Write**, **Review**, **Outcomes**, **Sources** and **Publish**. Every current tool becomes a question you can ask or a mode inside one of the five. Nobody should have to learn the word for a tool before using it.
+
+**R3-earned-trust: make each check prove itself.** Record how often each kind of finding is accepted or dismissed, on this machine only. Show it: "You kept nine of the last 10 findings like this." A check that is nearly always dismissed offers to retire. An assistant that knows when it is annoying is rare.
+
+**R4-receipts: replace the activity views with a receipt.** Each answer ends with one line: "Read two sections. Local model. Nothing left this machine. 4 s." Open it for the full exchange. Trust comes from a short true statement in the right place.
+
+**R5-show-disagreement: one review, with only the real arguments.** Run the reviewers, then show where they differ. Agreement folds into a list of fixes. A real disagreement gets a card with both positions and your decision.
+
+### What to remove
+
+These are candidates. Before removing anything, count use on your own machine for two weeks, and keep whatever you reach for.
+
+| Candidate | Reason | Replacement |
+|---|---|---|
+| Live flow as its own panel | It explains the machinery more than the manuscript | R4-receipts, with Behind the scenes for detail |
+| Most of the separate graph views | They answer one question in several shapes | R1-lenses |
+| Editorial roundtable | It is a longer route to a review | R5-show-disagreement |
+| The argument map | It follows marker words such as "therefore", and cannot judge an argument | The Evidence lens |
+| The JavaScript programming lab | It runs code beside the lesson, separate from the lesson's own code | B1-dry-run |
+| Most of the 34 quick tours | A tool that needs a tour needs a better name | "Show me" on the author's own text |
+| Occasional tool tips | They interrupt to advertise | Suggestions from the current passage |
+| The separate HTML build of the Theory of Operation | The app already renders the same file | The in-app manual |
+
+### Where to start
+
+| Order | Idea | Why now |
+|---|---|---|
+| 1 | B1-dry-run, for SQL only | It proves itself on the sample course, and needs no model |
+| 2 | B2-tripwires, for one folder | It needs no model, and can guard this repository's own docs |
+| 3 | B5-fog with R1-lenses | It turns existing analysis into something you can see |
+| 4 | B3-blank-slate-reader | It follows once term matching is repaired |
+| 5 | B7-loophole-finder | It is small, and the best one to show at a meeting |
+
+Three of the five need no model at all. That answers the hardest skeptic: these are facts about the document, and anyone can check them.
+
+**Do the [fixes](#fix-first) first.** A document that runs itself is a fine trick, and it will not impress an author who has just lost a formula.
+
 ## Suggested order of work
 
 | Step | Work | Done when |
@@ -324,6 +448,7 @@ More graph views, more reviewer roles, a VS Code extension and live collaboratio
 | 6 | U1 through U9 | axe passes on the desk |
 | 7 | A1 through A6, measured on the sample course | The benchmark's false findings fall |
 | 8 | Combine the outcome, impact and review tools, then split the guide | One entry per question |
+| 9 | B1-dry-run and B2-tripwires, from [Bolder ideas](#bolder-ideas) | The sample course and this repository's docs pass their own checks |
 
 Steps 1 and 2 are small, and everything after them is safer once CI works.
 
