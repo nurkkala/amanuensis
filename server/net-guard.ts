@@ -141,7 +141,7 @@ function toResponse(res: http.IncomingMessage, maxBytes: number): Response {
   const cap = new Transform({
     transform(chunk: Buffer, _enc, next) {
       size += chunk.length;
-      if (size > maxBytes) next(new Error("That page is too large to read."));
+      if (size > maxBytes) next(new Error("It's too large to read."));
       else next(null, chunk);
     },
   });

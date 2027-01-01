@@ -1080,7 +1080,7 @@ If two tabs edit notes concurrently, reopen the document to load the latest save
 
 Every tab starts in **Local only**. A page reload clears confirmation even if Ollama is still running. **Confirm AI** means the local writer needs your confirmation. Open **Local only** or **Review model access**. Use **Check connections** to check whether your configured services are reachable. If the list failed to load, use **Retry settings**. Choose **I control this model** only if you control the listed endpoint and know it runs offline without forwarding prompts. **AI confirmed** applies to this tab. Confirming alone does not send a pending question.
 
-The server blocks ordinary cloud generation, chat, external searches and web page retrieval in this mode. Automatic paragraph monitoring runs only with Demo or a trusted local watcher. To use general cloud tools, click **Local only** and allow individual approvals. A striped black and yellow warning shows the destination and prompt or query. Read it, check the sharing box and choose **Send once**. Escape cancels. A pending approval expires after two minutes. Reload the page to clear access. A multi-step review can trigger several approvals.
+The server blocks ordinary cloud generation, chat, external searches, web page retrieval and image downloads for exports in this mode. Automatic paragraph monitoring runs only with Demo or a trusted local watcher. To use general cloud tools, click **Local only** and allow individual approvals. A striped black and yellow warning shows the destination and prompt or query. Read it, check the sharing box and choose **Send once**. Escape cancels. A pending approval expires after two minutes. Reload the page to clear access. A multi-step review can trigger several approvals.
 
 ![One-time cloud release with a striped border. The author can inspect the lesson Concurrency and the topic Load balancing, open the full prompt or cancel.](images/cloud-approval.png)
 
@@ -1289,7 +1289,7 @@ Exporting uses [Pandoc](https://pandoc.org/installing.html) 3 or newer, a free c
 - **Names and numbers of parts** (curriculum material) puts “Unit 2: ” or “Lesson 2.1: ” in front of each heading. It's on unless you turn it off.
 - **Table of contents** and **Numbered sections**. Word fills in the table of contents when you open the file: choose Yes when it offers to update the fields.
 - **Include purpose notes** shows the hidden notes on what each section is for. It's off unless you turn it on.
-- **Download images from the web** appears when the document links to images on other sites. Turn it off and they're shown as links instead.
+- **Download images from the web** appears when the document links to images on other sites. Turn it off and they're shown as links instead. Downloading contacts those sites, so Amanuensis first asks you to approve the full list of addresses. In **Local only** nothing is downloaded: the images become links, and the dialog says so.
 - **Paper**: US Letter or A4.
 
 Your choices are remembered for each document.

@@ -14,6 +14,8 @@ type Access = {
   ask: boolean;
   headings: Pending["headings"];
   signal: AbortSignal;
+  /** Addresses the author has just approved together, each good for one request. */
+  granted?: Set<string>;
 };
 const scope = new AsyncLocalStorage<Access>();
 const waiting = new Map<string, { request: Pending; settle: (allow: boolean) => void }>();
@@ -91,5 +93,14 @@ export async function authorizeModel(b: BackendConfig, content: string, web: boo
 }
 // The public-web helpers are also used outside HTTP handlers by standalone tests.
 export async function publicWeb(destination: string, query: string, signal?: AbortSignal) {
-  if (scope.getStore()) await approve(destination, query, true, signal);
+  const s = scope.getStore();
+  if (!s || s.granted?.delete(query)) return;
+  await approve(destination, query, true, signal);
+}
+/** Ask once about a list of addresses. Inside `fn`, and only there, each of them then passes `publicWeb` once. */
+export async function approveTogether<T>(destination: string, urls: string[], fn: () => Promise<T>, signal?: AbortSignal) {
+  const s = scope.getStore();
+  if (!s) return fn();
+  await approve(destination, urls.join("\n"), true, signal);
+  return scope.run({ ...s, granted: new Set(urls) }, fn);
 }
