@@ -117,6 +117,15 @@ describe("assessments", () => {
     expect(markAssessment("1. What?\n\n## Answers", "formative", "Quiz", 4)).toBe("#### Quiz {.assessment .formative}\n\n1. What?\n\n## Answers");
     expect(assessmentOf(["assessment"])).toBe("unspecified");
   });
+  it("ask for answers under a heading that student editions leave out", () => {
+    for (const purpose of ["formative", "summative"] as const)
+      for (const type of [...ASSESSMENT_TYPES, null]) {
+        const text = assessmentInstruction({ purpose, type, other: "Oral exam", level: "lesson", depth: 3, outcomes: [] });
+        expect(text).toContain('"Answers {.solution}" at heading level 4');
+        expect(text).not.toMatch(/end with an "Answers" list/i);
+      }
+    expect(assessmentInstruction({ purpose: "formative", type: null, level: "lesson", depth: 6, outcomes: [] })).toContain("at heading level 6");
+  });
   it("ask for a rubric or a pass mark only when summative", () => {
     const quiz = ASSESSMENT_TYPES.find((t) => t.id === "quiz")!;
     const project = ASSESSMENT_TYPES.find((t) => t.id === "project")!;
