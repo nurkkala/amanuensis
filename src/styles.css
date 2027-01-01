@@ -1451,22 +1451,10 @@ button:is(:hover, :focus-visible) > .location-pill,
 }
 
 .watch-head {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px;
-  margin-bottom: 10px;
-  border-radius: var(--radius);
-  background: var(--raised);
-  border: 1px solid var(--line);
+  margin-bottom: 12px;
 }
-.watch-state {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.watch-title {
-  font-weight: 600;
+.watch-head .row {
+  flex-wrap: wrap;
 }
 .filter-row {
   display: flex;
@@ -1585,6 +1573,19 @@ button:is(:hover, :focus-visible) > .location-pill,
   background: color-mix(in srgb, var(--c) 16%, transparent);
   color: var(--c);
 }
+.companion :is(.card-suggestion, .card-claim) { cursor: pointer; }
+.companion :is(.card-suggestion, .card-claim):hover { border-top-color: var(--c); }
+.card .note-passage {
+  display: block;
+  width: 100%;
+  background: none;
+  border: 0;
+  text-align: left;
+  color: inherit;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.card .note-passage.quote { color: var(--ink-2); }
 .quote,
 .diff {
   font: 15.5px/1.5 var(--serif);

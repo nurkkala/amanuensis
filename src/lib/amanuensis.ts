@@ -303,10 +303,19 @@ export function dismiss(a: Annotation) {
 
 export function focusAnno(a: Annotation) {
   const editor = ed();
-  dispatchAnno(editor, { type: "active", id: a.id });
-  editor.commands.setTextSelection(a.to);
-  const dom = editor.view.domAtPos(a.from).node as HTMLElement;
-  (dom.nodeType === 3 ? dom.parentElement : dom)?.scrollIntoView({ block: "center", behavior: "smooth" });
+  const note = annoState(editor).annos.find(n => n.id === a.id);
+  if (!note || textAt(editor, note.from, note.to) !== note.text) return;
+  const { from, to } = note;
+  if (editor.state.selection.from !== from || editor.state.selection.to !== to) leavingPassage();
+  // The card is already open. Keep its controls available without a second popover.
+  dispatchAnno(editor, { type: "active", id: null });
+  editor.commands.setTextSelection({ from, to });
+  const mark = editor.view.dom.querySelector(`[data-anno="${CSS.escape(note.id)}"]`);
+  const node = mark ?? editor.view.domAtPos(from).node;
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  (node instanceof Element ? node : node.parentElement)?.scrollIntoView({
+    block: "center", behavior: reduced ? "instant" : "smooth",
+  });
 }
 
 export function applyCorrection(a: Annotation) {

@@ -49,10 +49,24 @@ export function AuthorLine({ parts, at }: { parts: { verb: string; author?: Auth
   );
 }
 
+// Keep a native button for keyboard users. The rest of the card is a
+// larger click target, except while copying text or using another control.
+function selectPassage(anno: Annotation, event: React.MouseEvent<HTMLDivElement>) {
+  const { currentTarget: card, target } = event;
+  if (!(target instanceof Element) || !card.contains(target) || event.defaultPrevented) return;
+  if (!target.closest(".note-passage")) {
+    if (!card.closest(".companion")) return;
+    if (target.closest("button, a, input, textarea, select, label, summary, [role=button], [contenteditable], [tabindex]")) return;
+  }
+  const selection = window.getSelection();
+  if (event.detail && selection && !selection.isCollapsed && selection.containsNode(card, true)) return;
+  focusAnno(anno);
+}
+
 export function SuggestionCard({ anno, onDone }: { anno: Annotation; onDone?: () => void }) {
   const s = anno.suggestion!;
   return (
-    <div className={`card card-suggestion k-${s.kind} sev-${s.severity}`}>
+    <div className={`card card-suggestion k-${s.kind} sev-${s.severity}`} onClick={(e) => selectPassage(anno, e)}>
       <div className="card-head">
         <span className={`tag tag-${s.kind}`}>{KIND_LABEL[s.kind] ?? s.kind}</span>
         {s.severity === "important" && <span className="tag tag-important">Important</span>}
@@ -62,13 +76,13 @@ export function SuggestionCard({ anno, onDone }: { anno: Annotation; onDone?: ()
         </button>
       </div>
       {s.replacement ? (
-        <div className="diff" onClick={() => focusAnno(anno)}>
+        <button type="button" className="note-passage diff" title="Select passage in Write">
           <del>{s.quote}</del> <ins>{s.replacement}</ins>
-        </div>
+        </button>
       ) : (
-        <div className="quote" onClick={() => focusAnno(anno)}>
+        <button type="button" className="note-passage quote" title="Select passage in Write">
           “{s.quote}”
-        </div>
+        </button>
       )}
       <p className="card-text">{s.explanation}</p>
       <div className="card-actions">
@@ -92,7 +106,7 @@ export function ClaimCard({ anno }: { anno: Annotation }) {
   const f = anno.fact;
   const r = f?.result;
   return (
-    <div className={`card card-claim ${r ? `v-${r.verdict}` : ""}`}>
+    <div className={`card card-claim ${r ? `v-${r.verdict}` : ""}`} onClick={(e) => selectPassage(anno, e)}>
       <div className="card-head">
         <span className="tag tag-claim">Claim</span>
         {r && <span className={`tag verdict verdict-${r.verdict}`}>{VERDICT_LABEL[r.verdict]}</span>}
@@ -102,9 +116,9 @@ export function ClaimCard({ anno }: { anno: Annotation }) {
           <Icon name="x" size={14} />
         </button>
       </div>
-      <div className="quote" onClick={() => focusAnno(anno)}>
+      <button type="button" className="note-passage quote" title="Select passage in Write">
         {c.claim}
-      </div>
+      </button>
       {anno.confirmedAt && (
         <div className="card-actions">
           <strong>Author confirmed</strong>

@@ -88,7 +88,7 @@ test("the writing desk traces terms locally, previews edits and ignores retired 
   await page.keyboard.press("Escape");
   await chats.click();
   await expect(aside.getByRole("heading", { name: "Conversation history" })).toBeVisible();
-  await aside.locator("summary").first().click();
+  await aside.locator(".desk-log summary").first().click();
   await aside.getByText("Continue conversation").click();
   await expect(aside).toContainText("How could I address that?");
   await aside.getByText("New conversation").click();

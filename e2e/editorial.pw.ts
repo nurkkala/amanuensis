@@ -7,7 +7,9 @@ const blank = { suggestions: [], claims: [] };
 
 async function prepare(page: Page, request: APIRequestContext, mode = "pauses") {
   const { id } = await (
-    await request.post("/api/docs", { data: { title: "Local review " + crypto.randomUUID(), mode: "technical" } })
+    await request.post("/api/docs", {
+      data: { title: "Local review " + crypto.randomUUID(), mode: "technical" },
+    })
   ).json();
   await request.put("/api/docs/" + id, {
     data: { markdown: "# Key choices\n\n" + first + "\n\n" + second + "\n\n" + third },
@@ -92,7 +94,10 @@ test("a confirmed local review starts at the cursor, reports progress and reuses
   expect(other).toEqual([]);
 });
 
-test("pause, retry and cancel prevent background work even with the panel closed", async ({ page, request }) => {
+test("pause, retry and cancel prevent background work even with the panel closed", async ({
+  page,
+  request,
+}) => {
   const id = await prepare(page, request);
   let calls = 0;
   let release!: () => void;
@@ -109,11 +114,26 @@ test("pause, retry and cancel prevent background work even with the panel closed
   await expect(page.getByText(first, { exact: true })).toBeVisible();
   await confirm(page);
   const bar = page.locator(".editorial-progress");
+  await expect(bar).toContainText("Reading paragraph 1");
+  if (process.env.EDITORIAL_GUIDE) {
+    const header = (await page.locator(".companion-head").boundingBox())!;
+    const row = (await bar.boundingBox())!;
+    await page.screenshot({
+      clip: { ...header, height: row.y + row.height - header.y },
+      path: "docs/images/editorial-progress.png",
+    });
+  }
   await page.getByTitle("Amanuensis panel").click();
   await expect(bar).toContainText("Reading paragraph 1");
   await expect(bar).toContainText("0 of 3");
   await bar.getByText("Pause", { exact: true }).click();
   await expect(bar).toContainText("Paused");
+  await expect(page.locator(".watch-toggle")).toContainText("Watching paused");
+  await bar.locator(".editorial-open").click();
+  await expect(page.locator(".margin")).toBeVisible();
+  await expect(page.locator(".companion .editorial-progress")).toContainText("Paused");
+  await expect(page.getByText("Watching as you write")).toHaveCount(0);
+  await page.getByTitle("Amanuensis panel").click();
   await bar.getByText("Resume").click();
   await expect(bar).toContainText("Watcher unavailable");
   await bar.getByText("Retry").click();
@@ -188,7 +208,10 @@ test("In this passage uses the Write pill and navigates to the exact repeated he
   await expect
     .poll(() => heading.evaluate((el) => el.getAnimations().some((a) => a.id === "section-arrival")))
     .toBeTruthy();
-  await page.getByRole("group", { name: "Workspace navigation" }).getByRole("button", { name: "Back" }).click();
+  await page
+    .getByRole("group", { name: "Workspace navigation" })
+    .getByRole("button", { name: "Back" })
+    .click();
   await expect(page.locator(".ProseMirror h1").first()).toBeInViewport();
 });
 
@@ -202,14 +225,16 @@ test("author confirmation survives a fresh review and reload, and undo restores 
     if (/\/(factcheck|review|chat|investigate|docreview)$/.test(r.url())) calls.push(r.url());
   });
   await page.route("**/api/review", (r) =>
-    r.fulfill({ json: { suggestions: [], claims: [{ quote: second, claim: second, checkworthiness: "high" }] } }),
+    r.fulfill({
+      json: { suggestions: [], claims: [{ quote: second, claim: second, checkworthiness: "high" }] },
+    }),
   );
   await page.goto("/?doc=" + id);
   await page.locator(".ProseMirror p").getByText(second).click();
   await confirm(page);
   const bar = page.locator(".editorial-progress");
   await expect(bar).toContainText("3 of 3");
-  await expect(page.locator(".companion-head + .editorial-progress")).toBeInViewport();
+  await expect(page.locator(".companion-head + .desk-input + .editorial-progress")).toBeInViewport();
   await bar.getByRole("button", { name: "Editorial notes 1" }).click();
   const card = page.locator(".margin .card-claim");
   await expect(card.getByText("Check this claim")).toBeVisible();
@@ -221,7 +246,12 @@ test("author confirmation survives a fresh review and reload, and undo restores 
   await expect.poll(() => calls.length).toBe(4);
   await expect(bar).toContainText("Complete");
   await expect(card.getByText("Author confirmed")).toBeVisible();
-  await expect.poll(async () => (await (await request.get("/api/docs/" + id + "/state")).json()).state?.annos?.[0]?.confirmedAt).toBeTruthy();
+  await expect
+    .poll(
+      async () =>
+        (await (await request.get("/api/docs/" + id + "/state")).json()).state?.annos?.[0]?.confirmedAt,
+    )
+    .toBeTruthy();
   await page.reload();
   await bar.getByRole("button", { name: "Editorial notes 1" }).click();
   await expect(card.getByText("Author confirmed")).toBeVisible();
@@ -229,4 +259,126 @@ test("author confirmation survives a fresh review and reload, and undo restores 
   await expect(card.getByText("I confirm this claim")).toBeVisible();
   expect(calls).toHaveLength(4);
   expect(calls.every((url) => url.endsWith("/api/review"))).toBe(true);
+});
+
+async function openWithNotes(page: Page, request: APIRequestContext) {
+  const id = await prepare(page, request, "off");
+  const reviewed: string[] = [];
+  await page.route("**/api/review", async (r) => {
+    const { passage } = r.request().postDataJSON();
+    reviewed.push(passage);
+    const quote = passage === first ? "surrogate keys" : passage === second ? "displayed name" : "";
+    await r.fulfill({
+      json: {
+        suggestions: quote
+          ? [
+              {
+                quote,
+                replacement: "label",
+                explanation: "Use a consistent label here.",
+                kind: "clarity",
+                severity: "suggest",
+              },
+            ]
+          : [],
+        claims:
+          passage === third
+            ? [
+                {
+                  quote: "referencing column",
+                  claim: "Check the referencing column.",
+                  checkworthiness: "high",
+                },
+              ]
+            : [],
+      },
+    });
+  });
+  await page.goto("/?doc=" + id);
+  await page.locator(".ProseMirror p").getByText(second).click();
+  await confirm(page);
+  const scope = page.getByLabel("Passage to include");
+  await scope.selectOption("Document");
+  await page.locator(".review-now").click();
+  await expect(page.locator(".editorial-progress")).toContainText("Complete");
+  return { scope, reviewed };
+}
+
+test("the prompt comes first and one scope drives inline notes, review and revision", async ({
+  page,
+  request,
+}) => {
+  const { scope, reviewed } = await openWithNotes(page, request);
+  const notes = page.locator(".passage-notes");
+  const prompt = page.locator("#workspace-ask");
+  await expect(scope).toHaveCount(1);
+  await expect(page.locator(".editorial-open")).toContainText("3 total");
+  await expect(notes).toContainText("Note 1 of 3 in the manuscript");
+  await expect(notes).toContainText("surrogate keys");
+  await notes.getByLabel("Next note").click();
+  await expect(notes).toContainText("displayed name");
+  await notes.getByLabel("Previous note").click();
+  await expect(notes).toContainText("surrogate keys");
+  await scope.selectOption("Paragraph");
+  await expect(notes).toContainText("1 note in this paragraph");
+  await expect(notes).toContainText("displayed name");
+  await expect(page.locator(".desk-log h2")).toHaveText("Key choices");
+  const positions = await Promise.all(
+    [prompt, scope, page.locator(".editorial-progress"), notes, page.locator(".desk-starters")].map(
+      async (l) => (await l.boundingBox())!.y,
+    ),
+  );
+  expect(positions).toEqual([...positions].sort((a, b) => a - b));
+  await scope.selectOption("Section");
+  await expect(notes).toContainText("Note 1 of 3 in this section");
+  await page.locator(".review-now").click();
+  await expect.poll(() => reviewed.length).toBe(8);
+  expect(reviewed.slice(4)).toEqual(["Key choices", first, second, third]);
+  await page.getByRole("button", { name: /Revise section/ }).click();
+  await expect(scope).toHaveValue("Section");
+  await expect(prompt).toBeFocused();
+  await expect(prompt).toHaveValue(/Revise this passage/);
+  await expect(page.locator(".live-flow")).toHaveCount(0);
+});
+
+test("card backgrounds and keyboard quotes select the exact range, while actions and copying stay independent", async ({
+  page,
+  request,
+}) => {
+  const { scope } = await openWithNotes(page, request);
+  await scope.selectOption("Paragraph");
+  const mark = page.locator(".ProseMirror .write-selection");
+  const inline = page.locator(".passage-notes .card-suggestion");
+  await inline.click({ position: { x: 7, y: 7 } });
+  await expect(mark).toHaveText("displayed name");
+  // Browsing a note doesn't silently override a scope the author set.
+  await expect(scope).toHaveValue("Paragraph");
+  await scope.selectOption("Selection");
+  await expect(inline).toContainText("displayed name");
+  await expect(page.locator(".anno-pop")).toHaveCount(0);
+  await page.locator(".editorial-open").click();
+  const margin = page.locator(".margin");
+  const suggestion = margin.locator(".card-suggestion").first();
+  await suggestion.getByText("Reply", { exact: true }).click();
+  await suggestion.getByLabel("Reply to this note").fill("An unsent reply");
+  await expect(mark).toHaveText("displayed name");
+  const explanation = suggestion.locator(".card-text");
+  const box = (await explanation.boundingBox())!;
+  await page.mouse.move(box.x + 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 80, box.y + box.height / 2, { steps: 8 });
+  await page.mouse.up();
+  expect(await page.evaluate(() => window.getSelection()?.toString())).toContain("Use");
+  await expect(mark).toHaveText("displayed name");
+  await suggestion.click({ position: { x: 7, y: 7 } });
+  await expect(mark).toHaveText("surrogate keys");
+  const claim = margin.locator(".card-claim");
+  await claim.getByText("I confirm this claim").click();
+  await expect(mark).toHaveText("surrogate keys");
+  await claim.click({ position: { x: 7, y: 7 } });
+  await expect(mark).toHaveText("referencing column");
+  await suggestion.locator(".note-passage").press("Enter");
+  await expect(mark).toHaveText("surrogate keys");
+  await expect(suggestion.getByLabel("Reply to this note")).toHaveValue("An unsent reply");
+  await expect(page.locator(".anno-pop")).toHaveCount(0);
 });

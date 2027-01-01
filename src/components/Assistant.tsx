@@ -2,7 +2,7 @@ import { EditorialProgress } from "./EditorialProgress";
 import { ToolIntro } from "./ToolIntro";
 import { loadUsage, usageStore } from "../lib/usage";
 import { ResearchTab } from "./ResearchTab";
-import { counted, everyOne } from "../../shared/counts";
+import { everyOne } from "../../shared/counts";
 import { authorText } from "../lib/models";
 
 import type { Editor } from "@tiptap/core";
@@ -13,7 +13,6 @@ import { stream } from "../lib/api";
 
 import {
   app,
-  backendLabel,
   documentSignal,
   docContext,
   editorRef,
@@ -133,7 +132,6 @@ export function Assistant({ hidden = false }: { hidden?: boolean }) {
 
 function Margin({ annos }: { annos: Annotation[] }) {
   const [filter, setFilter] = useState<"all" | "suggestion" | "claim">("all");
-  const activity = useStore(app, (s) => s.activity);
   const mode = useStore(app, (s) => s.settings?.watch.mode ?? "pauses");
   const docMode = useStore(app, (s) => s.meta.mode);
   const shown = annos.filter((a) => filter === "all" || a.type === filter);
@@ -142,21 +140,6 @@ function Margin({ annos }: { annos: Annotation[] }) {
   return (
     <div className="margin">
       <div className="watch-head">
-        <div className={`watch-state ${mode === "off" ? "off" : ""}`}>
-          <span className={`pulse ${activity.reviewing || activity.checking ? "busy" : ""}`} />
-          <div>
-            <div className="watch-title">
-              {activity.reviewing
-                ? "Reading what you wrote…"
-                : activity.checking
-                  ? `Checking ${counted(activity.checking, "claim")}…`
-                  : mode === "off"
-                    ? "Not watching"
-                    : "Watching as you write"}
-            </div>
-            <div className="muted small">{backendLabel("watcher")}</div>
-          </div>
-        </div>
         <div className="row">
           <button className="btn btn-small" onClick={reviewParagraphAtCursor} title="⌘⇧↵">
             Review paragraph

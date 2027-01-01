@@ -431,7 +431,7 @@ test("heading citations match Write in replies, history and local answers withou
   expect((await sent).postDataJSON().messages[1].content).toBe(response);
   await side.getByText("New conversation", { exact: true }).click();
   await side.getByTitle("Conversation history").click();
-  await side.locator("summary").first().click();
+  await side.locator(".desk-log summary").first().click();
   await expect(pill).toHaveText(label);
   await ask.fill("Where do I introduce primary keys?");
   await ask.press("Enter");

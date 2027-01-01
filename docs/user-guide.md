@@ -72,6 +72,7 @@ To try the first tour’s steps in your own library, choose **New document**, en
 | If you want to… | Start with |
 |---|---|
 | Find a phrase without searching the sidebar | **Find and select a phrase in Write** |
+| Review a passage, locate a note and confirm a claim | **Review a passage before making edits** |
 | Follow the checks behind a response | **See how an answer is built** |
 | Get a rewrite without duplicating text | **Revise a passage and inspect the reply** |
 | Check what a model would receive | **Inspect a cloud request safely** |
@@ -106,7 +107,11 @@ Live Flow, Connections, learning outcomes, course pathways and the evidence map 
 
 ### Start with the passage
 
-**In this passage** follows the cursor. The pill beside it matches the heading in Write. Click the pill to center the heading and flash it yellow, even if another section has the same title. Use **Back** to return to your reading position. The passage selector beneath the prompt controls how much text to include in a request.
+Start in **How can I help?** at the top of the sidebar. Press **⌘K** to focus it. Choose a passage under the prompt. That one selector sets the text for your question, **Review now** and the notes shown on the writing desk. A revision shortcut uses the same choice. For example, change **This paragraph** to **This section** to see its notes and prepare a section revision. Selecting the scope alone sends nothing.
+
+**Editorial notes** opens all annotations. The number beside it is the manuscript total. On the desk, the arrows step through the notes in your chosen passage, one at a time. Click the note count above a card to collapse it and reach the contextual suggestions below. The header buttons open **Live flow** and **Behind the scenes** on demand.
+
+**In this passage** follows the cursor. Choosing a lesson or unit shows that heading instead. The pill beside it matches the heading in Write. Click the pill to center the heading and flash it yellow, even if another section has the same title. Use **Back** to return to your reading position.
 
 Put the cursor in a lesson in *Relational Database Design*. Look for **Am I introducing too much at once?** in the right panel. Choose it to open **Concept load**. From a lesson heading, the heatmap starts at the teaching passage with the highest estimated load in that lesson. From a topic it stays on the topic. Select a dark tile, check the new terms, and decide whether one of them deserves a worked example. If the desk has already flagged a cluster of new terms, choose **Explore concept load** in that observation.
 
@@ -613,11 +618,17 @@ Fields Amanuensis doesn't use, such as `author`, `bibliography` or `tags`, stay 
 
 With watching enabled, opening a manuscript starts a paragraph-by-paragraph review. It uses Demo or a confirmed local **Watcher**. If you see **Confirm local Watcher access**, choose **Review model access**. Confirm only a model you control. Confirmation starts the review even before you type.
 
-Amanuensis reads near your cursor first. Move elsewhere and it will give nearby paragraphs priority after the current one. It skips headings, code blocks and tables during background review. Click **Editorial notes** at the top of the sidebar to open all annotations. Its badge counts notes. The progress bar counts paragraphs read, including those with no suggestions. If you close the sidebar, progress and controls move below Write. Reopening the same saved document with the same model reuses completed work.
+Amanuensis reads near your cursor first. Move elsewhere and it will give nearby paragraphs priority after the current one. It skips headings, code blocks and tables during background review. Click **Editorial notes** beneath the prompt to open all annotations. Its badge counts notes. The progress bar counts paragraphs read, including those with no suggestions. If you close the sidebar, progress and controls move below Write. Reopening the same saved document with the same model reuses completed work.
+
+![An active review shows Pause and Cancel beside Editorial notes and a progress bar for the manuscript.](images/editorial-progress.png)
+
+In this example the Watcher is reading the first of three paragraphs. **Pause** appears while a review is running or queued. If you see **Watching off**, choose a scope and **Review now** to start a single pass. A short review may finish before you need the controls.
 
 - **Pause** holds your place. **Resume** continues. **Cancel** ends the current request and stops background reading until you resume watching. Completed notes stay available. After an error, choose **Retry**.
 - For a fresh reading, choose a scope beneath the prompt and click **Review now**. This works even with **Watching off**. Selecting a few words limits the target to those words. The local reviewer also receives context, including preceding text. Editing ends a manual pass so it cannot leave notes on stale text.
 - **Annotations** opens the findings. To try it on a practice copy, take the tour **Review a passage before making edits**.
+
+Click the background or quoted text of a suggestion or claim to select the exact words and center them in Write. You can also Tab to the quotation and press Enter. Use **Back** to return. Clicking a control, replying or dragging to copy words from the card leaves your reading position alone. A scope you chose explicitly stays in place as you inspect notes. Choose **Selection** to ask about just the marked words.
 
 The reviewer can leave two kinds of notes.
 
@@ -634,7 +645,7 @@ As you write, **Watching on pauses** waits for punctuation or for you to move on
 
 **What you decide stays decided.** Changes you accept from a card don't set off another review. When you edit a paragraph that has already been reviewed, the next review comments only on the sentences you changed, plus outright errors in the rest. No review will undo a change you accepted, rework its wording as a matter of taste, or repeat a suggestion you dismissed. For a fresh look, choose the paragraph in the passage selector and click **Review now**. Your decisions still hold there. They're kept with the document's other notes.
 
-The watching mode is in the status bar; click it to cycle through:
+**Editorial notes** shows what the Watcher is doing, including when it is waiting for permission or paused. The same controls stay with you in the full annotations list. Use **Resume** to continue a paused review. To change when reviews run, click the watching control in the status bar to cycle through these modes.
 
 - **Watching on pauses** (the default): as described above.
 - **Watching actively**: reviews every changed paragraph after each pause, even mid-sentence, and checks more claims. Uses the most AI time.

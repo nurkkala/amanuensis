@@ -4,8 +4,8 @@ import { workspaceNavigation } from "./lib/navigation";
 import { WriteFind } from "./components/WriteFind";
 import type { TourRequest } from "./lib/discovery";
 import { Help } from "./components/Help";
-import {access,reviewAccess} from "./lib/privacy";
-import {identity,localCandidate} from "../shared/privacy";
+import { reviewAccess } from "./lib/privacy";
+import { reviewProgress } from "./lib/editorial";
 import {Privacy} from "./components/Privacy";
 import { tally } from "../shared/counts";
 import { UsageDialog } from "./components/Usage";
@@ -379,15 +379,18 @@ function StatusBar({ contents }: { contents: ContentsState }) {
   const words = useStore(app, (s) => s.words);
   const save = useStore(app, (s) => s.saveState);
   const activity = useStore(app, (s) => s.activity);
-  const trust=useStore(access,s=>s.trust);
-  const watcher=useStore(app,s=>s.settings?.backends.find(b=>b.id===s.settings?.roles.watcher));
-  const blocked=watcher&&watcher.kind!=="demo"&&(!localCandidate(watcher)||identity(watcher)!==trust);
+  const phase = useStore(reviewProgress, s => s.phase);
+  const suspended = phase === "paused" || phase === "cancelled" || phase === "error" || phase === "blocked";
   const mode = useStore(app, (s) => s.settings?.watch.mode);
   const settings = useStore(app, (s) => s.settings);
   const docId = useStore(app, (s) => s.docId);
   const markdown = useStore(raw, (s) => s.text !== null);
   if (!docId) return null;
   const busy = activity.reviewing + activity.checking + activity.researching;
+  const watchLabel = mode === "off" || settings?.offline ? "Watching off"
+    : phase === "blocked" ? "Watcher blocked"
+    : suspended ? "Watching paused"
+    : mode === "active" ? "Watching actively" : "Watching on pauses";
   const cycle = () => {
     if (!settings) return;
     const next = settings.watch.mode === "off" ? "pauses" : settings.watch.mode === "pauses" ? "active" : "off";
@@ -408,8 +411,8 @@ function StatusBar({ contents }: { contents: ContentsState }) {
         </button>
       )}
       <button className="watch-toggle" onClick={cycle} title="Click to change how actively Amanuensis watches">
-        <span className={`pulse ${busy ? "busy" : ""} ${mode === "off" ? "off" : ""}`} />
-        {mode === "off" ? "Watching off" : blocked ? "Watcher paused for privacy" : mode === "active" ? "Watching actively" : "Watching on pauses"}
+        <span className={`pulse ${busy ? "busy" : ""} ${mode === "off" || settings?.offline || suspended ? "off" : ""}`} />
+        {watchLabel}
         <span className="muted"> · {backendLabel("watcher")}</span>
       </button>
     </div>

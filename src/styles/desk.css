@@ -314,7 +314,7 @@
   overflow-wrap: anywhere;
   min-height: 0;
   flex: 1;
-  padding: 30px 22px 20px;
+  padding: 18px 20px 20px;
   line-height: 1.6;
 }
 .desk-log p {
@@ -371,7 +371,7 @@
   color: var(--subtle);
 }
 .desk-input {
-  padding: 12px 18px 16px;
+  padding: 14px 16px 10px;
   font-size: 12px;
   color: var(--subtle);
   max-height: 45%;
@@ -418,12 +418,68 @@
   color: var(--subtle);
   cursor: default;
 }
-.desk-input > small {
+.desk-input > small,
+.desk-prompt-meta > small {
   display: block;
   font-size: 12px;
 }
-.desk-input details {
-  margin: 4px 0 0;
+.desk-prompt-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+.desk-prompt-meta details {
+  margin: 0 0 0 auto;
+}
+.desk-prompt-meta details[open] {
+  width: 100%;
+  line-height: 1.5;
+}
+.desk-prompt-meta details[open] summary { color: var(--accent); }
+.desk-compose .row { gap: 8px; }
+.desk-compose .row select {
+  flex: 0 1 auto;
+  max-width: min(55%, 175px);
+  min-width: 60px;
+  font-weight: 550;
+}
+.desk-compose .review-now, .desk-send { flex-shrink: 0; }
+.passage-notes {
+  margin-bottom: 18px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line-2);
+}
+.passage-notes-head {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.passage-notes-head button {
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  padding: 2px 4px;
+  font: 550 14px/1.5 var(--sans);
+  cursor: pointer;
+}
+.passage-notes-head button:first-child {
+  margin-right: auto;
+  display: flex;
+  gap: 6px;
+  padding-left: 0;
+  font-size: 12px;
+}
+.passage-notes-head button:disabled { opacity: .35; cursor: default; }
+.passage-notes-head button:hover:not(:disabled) { background: var(--accent-soft); }
+.passage-notes .card { margin: 0; }
+.companion-body { overflow: auto; }
+.companion-body .desk-log { min-height: 96px; }
+@media screen and (max-width: 900px), screen and (max-height: 540px) {
+  .companion-body .desk-log { min-height: 92px; }
+  .companion-body > .desk-input { flex-shrink: 0; }
+  .companion-body .desk-prompt-meta { font-size: 11px; }
 }
 .desk-input summary {
   font-weight: 400;

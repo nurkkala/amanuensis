@@ -1,5 +1,5 @@
 import { ReviewNow } from "./EditorialProgress";
-import { leavingPassage } from "../lib/navigation";
+import { PassageNotes } from "./PassageNotes";
 import { useWorkspaceNavigation } from "./useWorkspaceNavigation";
 import { queryFlow } from "../lib/queryFlow";
 import { Cited, CitationContext, useCitations } from "./Cited";
@@ -12,7 +12,6 @@ import {
   closeProposal,
   propose,
   selectionMarkdown,
-  dismiss as dismissNote,
   editProposal,
   showVersion,
 } from "../lib/amanuensis";
@@ -288,16 +287,24 @@ export default function Companion({ editor, id, send, stop, progress }: Props) {
     }
   }, [tab]);
   const thinking = p?.status === "streaming" || busy;
-  const lesson = model.headings.find((h) => h.pos === ranges.Lesson?.[0].from);
-  const outcomes = useMemo(() => (curriculum && lesson ? outcomesOf(doc, lesson) : []), [doc, lesson, curriculum]);
-  const notes = annoState(editor).annos.filter(
-    (a) =>
-      !a.withdrawn &&
-      a.suggestion &&
-      a.from >= (current?.pos ?? 0) &&
-      a.from < (current?.bodyEnd ?? doc.content.size),
+  // Use the same ranges for the prompt, local review and visible notes. Only
+  // offer edits fully inside a selected range, including disjoint selections.
+  const focusSection =
+    !blocks || scope === "Document"
+      ? undefined
+      : scope === "Lesson" || scope === "Unit" || scope === "Section"
+        ? model.headings.find((h) => h.pos === blocks[0].from)
+        : current;
+  const focusHeading = focusSection ? model.headings.indexOf(focusSection) : -1;
+  const lesson =
+    focusSection && scope !== "Unit" && model.headings.find((h) => h.pos === ranges.Lesson?.[0].from);
+  const outcomes = useMemo(
+    () => (curriculum && lesson ? outcomesOf(doc, lesson) : []),
+    [doc, lesson, curriculum],
   );
-  const important = notes.find((a) => a.suggestion?.severity === "important");
+  const notes = annoState(editor).annos.filter(
+    (a) => !a.withdrawn && blocks?.some((b) => a.from >= b.from && a.to <= b.to),
+  );
   const selected = doc.textBetween(from, to, " ");
   useEffect(() => {
     const t = setTimeout(() => {
@@ -305,7 +312,10 @@ export default function Companion({ editor, id, send, stop, progress }: Props) {
     }, 300);
     return () => clearTimeout(t);
   }, [doc, id, meta]);
-  const localCourse = useMemo(() => course([{ id, markdown: snapshot, order: 0, links: [] }]), [id, snapshot]);
+  const localCourse = useMemo(
+    () => course([{ id, markdown: snapshot, order: 0, links: [] }]),
+    [id, snapshot],
+  );
   const { steps } = localCourse;
   const loads = useMemo(() => (curriculum ? workload(localCourse) : []), [localCourse, curriculum]);
   // Follow names from an opening example even when they have no formal definition.
@@ -316,7 +326,7 @@ export default function Companion({ editor, id, send, stop, progress }: Props) {
     );
     return buildAtlas(steps, false, recurring);
   }, [steps]);
-  const here = steps.find((s) => s.heading === heading);
+  const here = focusSection && steps.find((s) => s.heading === focusHeading);
   const resume = useContinuity(id, steps, heading);
   const choices = useStore(app, (s) => s.accepted);
   const recurring = useMemo(() => conventions(choices, messages)[0], [choices, messages]);
@@ -325,36 +335,32 @@ export default function Companion({ editor, id, send, stop, progress }: Props) {
   const disagreements = useMemo(() => conflicts(steps), [steps]);
   const collision = disagreements.find((c) => c.step === here && c.earlier.step !== here);
   const localTerm =
-    findTerm(selected, index.terms) ||
+    (scope === "Selection" && findTerm(selected, index.terms)) ||
     here?.defines.keys().next().value ||
     here?.mentions[0] ||
     index.terms.find((t) => index.hits.get(t)?.some((h) => h.step === here));
   const matches = localTerm ? index.hits.get(localTerm) : undefined;
   const elsewhere =
-    matches?.find((h) => h.step !== here && h.relation === "Defines") ?? matches?.find((h) => h.step !== here);
-  const concern =
-    (!important &&
-      (collision
-        ? {
-            step: collision.earlier.step,
-            text:
-              "Compare “" +
-              collision.quote +
-              "” with “" +
-              collision.earlier.quote +
-              "” in “" +
-              collision.earlier.step.title +
-              "”.",
-          }
-        : localConcern(steps, here))) ||
-    undefined;
-  const note = important ?? (concern ? undefined : (notes.find((a) => a.from <= to && a.to >= from) ?? notes[0]));
+    matches?.find((h) => h.step !== here && h.relation === "Defines") ??
+    matches?.find((h) => h.step !== here);
+  const concern = collision
+    ? {
+        step: collision.earlier.step,
+        text:
+          "Compare “" +
+          collision.quote +
+          "” with “" +
+          collision.earlier.quote +
+          "” in “" +
+          collision.earlier.step.title +
+          "”.",
+      }
+    : localConcern(steps, here);
   const convention = recurring && !dismissed.includes("desk:" + hash(recurring.rule)) ? recurring : undefined;
-  const reminder = !note && !concern && recent && (recent.related || recent.last !== here) ? recent : undefined;
-  const suggestion = !note && !concern && !reminder && convention;
+  const reminder = !concern && recent && (recent.related || recent.last !== here) ? recent : undefined;
+  const suggestion = !concern && !reminder && convention;
   const load = loads.find((row) => row.step === here);
   const dense =
-    !note &&
     !concern &&
     !reminder &&
     !suggestion &&
@@ -362,7 +368,6 @@ export default function Companion({ editor, id, send, stop, progress }: Props) {
     here?.stage === "Teaching" &&
     (load.fresh.length >= 4 || (load.fresh.length >= 2 && load.pending.length >= 7));
   const thought =
-    note?.suggestion?.explanation ||
     concern?.text ||
     (reminder &&
       (reminder.related
@@ -383,35 +388,43 @@ export default function Companion({ editor, id, send, stop, progress }: Props) {
         " in “" +
         elsewhere.step.title +
         "”."
-      : outcomes[0] || current?.intent);
+      : outcomes[0] || focusSection?.intent);
   const thoughtId = "desk:" + hash(suggestion ? suggestion.rule : here?.key + ":" + thought);
-  const where = lab ? "lab" : locationFor(current, preferred, curriculum);
+  const where =
+    lab && focusSection === current && scope !== "Document"
+      ? "lab"
+      : locationFor(focusSection, scope, curriculum);
   const observing = thought && !dismissed.includes(thoughtId);
   const tip = useTip(
     where,
     curriculum,
-    !observing && !input && !busy && !thread.length && !p && view.kind === "conversation" && tab === "write",
+    !notes.length &&
+      !observing &&
+      !input &&
+      !busy &&
+      !thread.length &&
+      !p &&
+      view.kind === "conversation" &&
+      tab === "write",
     doc,
     heading,
   );
   const choicesHere = starters(where, editor.isEmpty, observing && dense ? "Concept load" : undefined);
-  const example = note
-    ? "margin"
-    : concern
-      ? collision
-        ? "Contradictions"
-        : "path"
-      : reminder
-        ? undefined
-        : suggestion
-          ? "Memory"
-          : dense
-            ? "Concept load"
-            : elsewhere
-              ? "graph"
-              : outcomes.length
-                ? "overview"
-                : undefined;
+  const example = concern
+    ? collision
+      ? "Contradictions"
+      : "path"
+    : reminder
+      ? undefined
+      : suggestion
+        ? "Memory"
+        : dense
+          ? "Concept load"
+          : elsewhere
+            ? "graph"
+            : outcomes.length
+              ? "overview"
+              : undefined;
   useEffect(() => {
     const overview = () => show({ kind: "overview" });
     const evidence = () => show({ kind: "evidence", key: uid() });
@@ -503,7 +516,9 @@ export default function Companion({ editor, id, send, stop, progress }: Props) {
             origin: fromQuestion ? "question" : "shortcut",
             question: q,
             scope: focus,
-            blocks: sourceHeading ? [{ from: sourceHeading.pos, to: sourceHeading.end }] : (ranges[focus] ?? []),
+            blocks: sourceHeading
+              ? [{ from: sourceHeading.pos, to: sourceHeading.end }]
+              : (ranges[focus] ?? []),
             heading: sourceHeading ? model.headings.indexOf(sourceHeading) : index < 0 ? heading : index,
           },
         });
@@ -534,7 +549,10 @@ export default function Companion({ editor, id, send, stop, progress }: Props) {
             "Document",
           );
         if (action === "draft") return prepare("Draft a paragraph introducing ");
-        return prepare("Revise this passage for clarity. Preserve my voice and meaning.", preferred);
+        return prepare(
+          "Revise this passage for clarity. Preserve my voice and meaning.",
+          choice || preferred,
+        );
       default:
         return show({ kind: action });
     }
@@ -553,12 +571,18 @@ export default function Companion({ editor, id, send, stop, progress }: Props) {
   const settings = useStore(app, (s) => s.settings);
   const checking = view.kind === "investigation" || view.kind === "graph" || view.kind === "evidence";
   const topic =
-    !p && checking ? followTopic(input, view.kind === "investigation" ? view.target.mode : view.kind) : undefined;
+    !p && checking
+      ? followTopic(input, view.kind === "investigation" ? view.target.mode : view.kind)
+      : undefined;
   const about = !p && view.kind === "graph" && input.trim().match(/^(?:what|how) about (.+?)[?.!]*$/i);
   const another =
     about && index.terms.find((t) => t === about[1].toLowerCase() || t + "s" === about[1].toLowerCase());
   const local =
-    !!topic || !!another || !!match || !!task || ["graph", "overview", "evidence", "combine"].includes(intent);
+    !!topic ||
+    !!another ||
+    !!match ||
+    !!task ||
+    ["graph", "overview", "evidence", "combine"].includes(intent);
   const validReply =
     latest?.role === "assistant" && !latest.streaming && !latest.error && !!latest.content && !latest.applied;
   const targetTitle = usePrevious
@@ -765,9 +789,9 @@ export default function Companion({ editor, id, send, stop, progress }: Props) {
     includeWeb(false);
   }
   const [live, setLive] = useState(() => localStorage.getItem("am-live-flow") === "on");
-  const title = current?.title || meta.title;
+  const title = focusSection?.title || meta.title || "Untitled";
   const citations = useCitations(id, doc, meta);
-  const location = current && citations.locations.find((h) => h.pos === current.pos);
+  const location = focusSection && citations.locations.find((h) => h.pos === focusSection.pos);
   return (
     <CitationContext.Provider value={citations}>
       <header className="companion-head">
@@ -799,6 +823,149 @@ export default function Companion({ editor, id, send, stop, progress }: Props) {
           </button>
         )}
       </header>
+      <div
+        className="desk-input"
+        hidden={
+          ((view.kind === "private" || view.kind === "combine" || view.kind === "review") && !p) ||
+          (!!p && p.status !== "streaming" && !p.refine)
+        }
+      >
+        <div className="desk-compose">
+          <textarea
+            id="workspace-ask"
+            aria-label="Ask Amanuensis"
+            placeholder={p ? "Refine this proposal…" : "How can I help?"}
+            ref={area}
+            value={input}
+            rows={2}
+            onChange={(e) => {
+              if (!input) hold(preferred);
+              type(e.target.value);
+              if (!e.target.value) {
+                includeWeb(false);
+              }
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                submit();
+              }
+            }}
+          />
+          <div className="row">
+            {!p && !local && (
+              <select aria-label="Passage to include" value={scope} onChange={(e) => choose(e.target.value)}>
+                {usePrevious && blocks && <option value={scope}>Previous passage</option>}
+                {!blocks && (
+                  <option value={scope} disabled>
+                    {scope} unavailable
+                  </option>
+                )}
+                {options.map((k) => (
+                  <option key={k} value={k}>
+                    {k === "Document"
+                      ? "Whole manuscript"
+                      : k === "Selection"
+                        ? k
+                        : "This " + k.toLowerCase()}
+                  </option>
+                ))}
+              </select>
+            )}
+            {!p && !local && <ReviewNow scope={scope} ranges={blocks} />}
+            <span className="grow" />
+            {thinking ? (
+              <button className="btn btn-small" onClick={p ? closeProposal : stop}>
+                Stop
+              </button>
+            ) : (
+              <button
+                className="desk-send"
+                aria-label="Send request"
+                onClick={submit}
+                disabled={
+                  !input.trim() ||
+                  (p ? !p.refine || p.status === "error" : !local && (!blocks || (following && !validReply)))
+                }
+              >
+                ↑
+              </button>
+            )}
+          </div>
+        </div>
+        {!p && !local && (!blocks || input.trim()) && (
+          <small className="scope-title">
+            {following && !validReply
+              ? "Ask for a suggestion first, or describe the change."
+              : !blocks
+                ? usePrevious
+                  ? wholeReply
+                    ? "Choose Work through suggestions or select a specific passage above."
+                    : "Earlier passage unavailable or changed. Choose a target above."
+                  : "Select the intended passage to continue."
+                : usePrevious
+                  ? saved?.scope + " · " + saved?.title
+                  : scope === "Document"
+                    ? meta.title
+                    : scope === "Selection"
+                      ? selected.slice(0, 72)
+                      : model.headings.find((h) => h.pos === blocks[0].from)?.title || title}
+          </small>
+        )}
+        {!p && !local && <ChatSourceChip />}
+        {input.trim() && !thinking && unconfirmed && (
+          <div className="desk-permission" role="status">
+            <strong>Nothing sent.</strong> Confirm that you control {unconfirmed.model} in this tab before
+            sending.
+            <button type="button" className="btn btn-small" onClick={reviewAccess}>
+              Review model access
+            </button>
+          </div>
+        )}
+        <div className="desk-prompt-meta">
+          <small>
+            {p
+              ? "Refine the proposed wording"
+              : topic || another
+                ? "Follow up locally"
+                : match
+                  ? "Open locally · " + tools[match].name
+                  : task
+                    ? plan
+                      ? "Prepare a coordinated revision plan locally"
+                      : "Open locally · " + task
+                    : intent === "combine"
+                      ? "Choose passages locally"
+                      : local
+                        ? "Search this document locally"
+                        : intent === "revise"
+                          ? "Preview replacement"
+                          : intent === "draft"
+                            ? "Preview insertion at cursor"
+                            : web
+                              ? "Ask with web research"
+                              : "Ask about the text"}{" "}
+            {input.trim() && !local && !unconfirmed && !thinking ? "· Press Enter or ↑ to send" : "· ⌘K"}
+          </small>
+          <details>
+            <summary>What’s included?</summary>
+            <p>
+              Review now asks the local Watcher to read the chosen passage with preceding text and document
+              context. Questions include the chosen passage, relevant library excerpts and up to three
+              previous exchanges in this conversation. Revisions and drafts include nearby text and up to
+              6,000 characters from the last reply. Both include the document description and outline. Graphs
+              and course navigation run locally.
+            </p>
+            {!p && !local && intent === "ask" && (
+              <label>
+                <input type="checkbox" checked={web} onChange={(e) => includeWeb(e.target.checked)} /> Request
+                web research with this question
+              </label>
+            )}
+            <p>Writer · {backendLabel("writer")}</p>
+          </details>
+        </div>
+      </div>
       {progress}
       {live && (
         <Suspense fallback={<small>Opening live flow…</small>}>
@@ -886,7 +1053,11 @@ export default function Companion({ editor, id, send, stop, progress }: Props) {
                   aria-label="Passages to combine"
                   value={view.unit}
                   onChange={(e) =>
-                    show({ kind: "combine", unit: e.target.value, ask: "Combine these " + e.target.value + "." })
+                    show({
+                      kind: "combine",
+                      unit: e.target.value,
+                      ask: "Combine these " + e.target.value + ".",
+                    })
                   }
                 >
                   <option value="paragraphs">Paragraphs</option>
@@ -960,29 +1131,16 @@ export default function Companion({ editor, id, send, stop, progress }: Props) {
                   m.content &&
                   thread[i - 1]?.target?.scope === "Document" && (
                     <div className="desk-reply-actions">
-                      <button className="btn btn-small" onClick={() => show({ kind: "review", replyId: m.id })}>
+                      <button
+                        className="btn btn-small"
+                        onClick={() => show({ kind: "review", replyId: m.id })}
+                      >
                         Work through suggestions
                       </button>
                     </div>
                   )}
               </div>
             ))}
-            {!busy && note?.suggestion?.severity === "important" && (
-              <details>
-                <summary>One concern in this section</summary>
-                <p>
-                  <Cited text={note.suggestion.explanation} />
-                </p>
-                <button
-                  className="btn btn-small"
-                  onClick={() =>
-                    prepare("Consider this observation in context. " + note.suggestion!.explanation, "Section")
-                  }
-                >
-                  Discuss
-                </button>
-              </details>
-            )}
             {!busy && (
               <div className="desk-reply-actions">
                 {validReply && previous?.target && !wholeReply && (
@@ -1005,8 +1163,15 @@ export default function Companion({ editor, id, send, stop, progress }: Props) {
           </>
         ) : (
           <>
+            {notes.length > 0 && <PassageNotes notes={notes} scope={scope} />}
             <small className="passage-location">
-              In this passage
+              {scope === "Document"
+                ? "Whole manuscript"
+                : scope === "Lesson"
+                  ? "In this lesson"
+                  : scope === "Unit"
+                    ? "In this unit"
+                    : "In this passage"}
               {location && (
                 <button
                   type="button"
@@ -1024,9 +1189,7 @@ export default function Companion({ editor, id, send, stop, progress }: Props) {
             {observing ? (
               <section className="desk-thought">
                 <small>
-                  {note ? (
-                    "An editorial note"
-                  ) : concern ? (
+                  {concern ? (
                     "Worth checking"
                   ) : reminder ? (
                     <>
@@ -1048,16 +1211,7 @@ export default function Companion({ editor, id, send, stop, progress }: Props) {
                   <Cited text={thought} />
                 </p>
                 <div className="row">
-                  {note ? (
-                    <button
-                      onClick={() => {
-                        leavingPassage();
-                        editor.chain().focus().setTextSelection({ from: note.from, to: note.to }).scrollIntoView().run();
-                      }}
-                    >
-                      Show passage
-                    </button>
-                  ) : concern ? (
+                  {concern ? (
                     <button onClick={() => visit(concern.step)}>Read the other passage →</button>
                   ) : reminder ? (
                     <button
@@ -1097,25 +1251,14 @@ export default function Companion({ editor, id, send, stop, progress }: Props) {
                       </button>
                     )
                   )}
-                  {note && (
-                    <button
-                      onClick={() =>
-                        prepare("What would you change here, and why? " + note.suggestion?.explanation, "Section")
-                      }
-                    >
-                      Discuss
-                    </button>
-                  )}
                   {example && <button onClick={() => watch(example)}>Show me an example</button>}
                   <button
                     onClick={() =>
                       reminder
                         ? finishResume(true)
-                        : note
-                          ? dismissNote(note)
-                          : app.set({
-                              dismissed: [...dismissed, thoughtId].slice(-300),
-                            })
+                        : app.set({
+                            dismissed: [...dismissed, thoughtId].slice(-300),
+                          })
                     }
                   >
                     Dismiss
@@ -1132,14 +1275,19 @@ export default function Companion({ editor, id, send, stop, progress }: Props) {
                   <button onClick={() => skipTip(tip)}>Dismiss</button>
                 </div>
               </section>
-            ) : (
-              <p>What would you like to work on here?</p>
-            )}
-            <div className="desk-starters">
+            ) : null}
+            <div className="desk-starters" role="group" aria-label="Contextual suggestions">
               {choicesHere.map((key) => (
-                <button key={key} data-starter={key} title={tools[key].name} onClick={() => runTool(key)}>
+                <button
+                  key={key}
+                  data-starter={key}
+                  title={tools[key].name}
+                  onClick={() =>
+                    runTool(key, undefined, focusHeading >= 0 ? { heading: focusHeading } : undefined)
+                  }
+                >
                   {key === "revise"
-                    ? "Revise " + preferred.toLowerCase()
+                    ? "Revise " + scope.toLowerCase()
                     : key === "review" || key === "draft" || key === "outline"
                       ? tools[key].name
                       : tools[key].question}
@@ -1168,141 +1316,6 @@ export default function Companion({ editor, id, send, stop, progress }: Props) {
         )}
       </div>
       {scroll.button}
-      <div
-        className="desk-input"
-        hidden={
-          ((view.kind === "private" || view.kind === "combine" || view.kind === "review") && !p) ||
-          (!!p && p.status !== "streaming" && !p.refine)
-        }
-      >
-        {!p && !local && (!blocks || input.trim()) && (
-          <small className="scope-title">
-            {following && !validReply
-              ? "Ask for a suggestion first, or describe the change."
-              : !blocks
-                ? usePrevious
-                  ? wholeReply
-                    ? "Choose Work through suggestions or select a specific passage below."
-                    : "Earlier passage unavailable or changed. Choose a target below."
-                  : "Select the intended passage to continue."
-                : usePrevious
-                  ? saved?.scope + " · " + saved?.title
-                  : scope === "Document"
-                    ? meta.title
-                    : scope === "Selection"
-                      ? selected.slice(0, 72)
-                      : model.headings.find((h) => h.pos === blocks[0].from)?.title || title}
-          </small>
-        )}
-        {!p && !local && <ChatSourceChip />}
-        {input.trim() && !thinking && unconfirmed && (
-          <div className="desk-permission" role="status">
-            <strong>Nothing sent.</strong> Confirm that you control {unconfirmed.model} in this tab before sending.
-            <button type="button" className="btn btn-small" onClick={reviewAccess}>
-              Review model access
-            </button>
-          </div>
-        )}
-        <div className="desk-compose">
-          <textarea
-            id="workspace-ask"
-            aria-label="Ask Amanuensis"
-            placeholder={p ? "Refine this proposal…" : "How can I help?"}
-            ref={area}
-            value={input}
-            rows={3}
-            onChange={(e) => {
-              if (!input) hold(preferred);
-              type(e.target.value);
-              if (!e.target.value) {
-                choose("");
-                includeWeb(false);
-              }
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault();
-                submit();
-              }
-            }}
-          />
-          <div className="row">
-            {!p && !local && (
-              <select aria-label="Passage to include" value={scope} onChange={(e) => choose(e.target.value)}>
-                {usePrevious && blocks && <option value={scope}>Previous passage</option>}
-                {!blocks && (
-                  <option value={scope} disabled>
-                    {scope} unavailable
-                  </option>
-                )}
-                {options.map((k) => (
-                  <option key={k} value={k}>
-                    {k === "Document" ? "Whole manuscript" : k === "Selection" ? k : "This " + k.toLowerCase()}
-                  </option>
-                ))}
-              </select>
-            )}
-            {!p && !local && <ReviewNow scope={scope} ranges={blocks} />}
-            <span className="grow" />
-            {thinking ? (
-              <button className="btn btn-small" onClick={p ? closeProposal : stop}>
-                Stop
-              </button>
-            ) : (
-              <button
-                className="desk-send"
-                aria-label="Send request"
-                onClick={submit}
-                disabled={
-                  !input.trim() ||
-                  (p ? !p.refine || p.status === "error" : !local && (!blocks || (following && !validReply)))
-                }
-              >
-                ↑
-              </button>
-            )}
-          </div>
-        </div>
-        <small>
-          {p
-            ? "Refine the proposed wording"
-            : topic || another
-              ? "Follow up locally"
-              : match
-                ? "Open locally · " + tools[match].name
-                : task
-                  ? plan
-                    ? "Prepare a coordinated revision plan locally"
-                    : "Open locally · " + task
-                  : intent === "combine"
-                    ? "Choose passages locally"
-                    : local
-                      ? "Search this document locally"
-                      : intent === "revise"
-                        ? "Preview replacement"
-                        : intent === "draft"
-                          ? "Preview insertion at cursor"
-                          : web
-                            ? "Ask with web research"
-                            : "Ask about the text"}{" "}
-          {input.trim() && !local && !unconfirmed && !thinking ? "· Press Enter or ↑ to send" : "· ⌘K"}
-        </small>
-        <details>
-          <summary>What’s included?</summary>
-          <p>
-            Questions include the chosen passage, relevant library excerpts and up to three previous exchanges in
-            this conversation. Revisions and drafts include nearby text and up to 6,000 characters from the last
-            reply. Both include the document description and outline. Graphs and course navigation run locally.
-          </p>
-          {!p && !local && intent === "ask" && (
-            <label>
-              <input type="checkbox" checked={web} onChange={(e) => includeWeb(e.target.checked)} /> Request web
-              research with this question
-            </label>
-          )}
-          <p>Writer · {backendLabel("writer")}</p>
-        </details>
-      </div>
     </CitationContext.Provider>
   );
 }

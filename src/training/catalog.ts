@@ -127,7 +127,7 @@ export const tours: Tour[] = [
   {
     id: "desk",
     group: "Start here",
-    version: 6,
+    version: 7,
     title: "Find your way around the desk",
     steps: [
       step(
@@ -188,6 +188,12 @@ export const tours: Tour[] = [
         click(".close-contents"),
       ),
       step(
+        "Find the question box at the top of the sidebar.",
+        "Start with your question",
+        "Use the selector beneath the prompt to choose your passage. Review now and the notes below follow that choice. Live flow and Behind the scenes are available from the header when you want to inspect an answer.",
+        ".desk-compose",
+      ),
+      step(
         "Look at how the assistant follows the passage.",
         "Work from the passage",
         "The lab offers a readiness check and a beginner’s perspective. A lesson would offer help with pacing instead. Help → Browse all tools opens the full directory.",
@@ -242,7 +248,7 @@ export const tours: Tour[] = [
   {
     id: "editorial-notes",
     group: "Writing and revision",
-    version: 1,
+    version: 2,
     title: "Review a passage before making edits",
     steps: [
       step(
@@ -268,14 +274,28 @@ export const tours: Tour[] = [
       step(
         "Request editorial notes.",
         "Follow the review",
-        "Editorial notes at the top of the sidebar shows how many notes you have. The progress bar counts reviewed passages. For longer reviews, Pause keeps your place and Cancel stops the pass. With watching enabled, a confirmed local model starts near your cursor and reuses completed work.",
+        "The badge counts all notes in the manuscript. The progress bar counts reviewed passages. Pause keeps your place and Cancel stops the pass. With watching enabled, a confirmed local model starts near your cursor and reuses completed work.",
         ".editorial-progress",
         click(".review-now"),
       ),
       step(
-        "Open the annotations.",
-        "Read the suggestion in context",
-        "The suggestion points to the words it concerns. You decide whether to use it. Requesting a review never applies an edit.",
+        "Click the background of the first note.",
+        "Find those words in Write",
+        "The marked words are selected. Clicking the quote does the same thing. You can also copy text out of a card without jumping. Nothing has changed in the manuscript.",
+        ".passage-notes .card-suggestion",
+        click(".passage-notes .card-suggestion"),
+      ),
+      step(
+        "Move to the next note in this section.",
+        "Read one note at a time",
+        "The arrows step through the notes inside your chosen scope. This one flags a claim. You can check it against evidence or confirm it yourself.",
+        ".passage-notes .card-claim",
+        click('.passage-notes [aria-label="Next note"]'),
+      ),
+      step(
+        "Open the manuscript’s full list of annotations.",
+        "See all the notes",
+        "The Editorial notes button always opens the whole list. Use the filters here to see just suggestions or just claims.",
         ".margin",
         click(".editorial-open"),
       ),
