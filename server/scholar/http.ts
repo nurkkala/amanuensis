@@ -128,9 +128,7 @@ const MAX_PAGE = 4_000_000;
 
 /** Fetch a public web page, checking every redirect, and stop reading at a sensible size. */
 export async function fetchPage(url: string, signal?: AbortSignal, timeoutMs = 12_000): Promise<{ url: string; type: string; body: string }> {
-  const limit = AbortSignal.timeout(timeoutMs);
-  const both = signal ? AbortSignal.any([signal, limit]) : limit;
-  const res = await guardedFetch(url, { signal: both, maxRedirects: 8, headers: { "user-agent": CLIENT, accept: "text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.5" } });
+  const res = await guardedFetch(url, { signal, timeoutMs, maxRedirects: 8, headers: { "user-agent": CLIENT, accept: "text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.5" } });
   const type = res.headers.get("content-type") ?? "";
   if (!res.ok || !/text|html|xml|json/.test(type)) {
     await res.body?.cancel();

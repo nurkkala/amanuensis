@@ -81,11 +81,10 @@ const safeDecode = (s: string) => {
 // ------------------------------------------------------------------ the web
 
 async function fetchImage(src: string, opts: GuardOptions): Promise<Picture> {
-  const limit = AbortSignal.timeout(30_000);
   try {
     const res = await guardedFetch(src, {
       ...opts,
-      signal: opts.signal ? AbortSignal.any([opts.signal, limit]) : limit,
+      timeoutMs: 30_000,
       maxRedirects: 3,
       maxBytes: MAX_IMAGE,
       headers: { "user-agent": "Mozilla/5.0 (compatible; writing-assistant)", accept: "image/*" },
@@ -98,7 +97,7 @@ async function fetchImage(src: string, opts: GuardOptions): Promise<Picture> {
     if (!picture) throw new Error("what the site sent isn't an image");
     return picture;
   } catch (err) {
-    if (limit.aborted && !opts.signal?.aborted) throw new Error("the site took too long");
+    if ((err as Error).name === "TimeoutError") throw new Error("the site took too long");
     throw err;
   }
 }
