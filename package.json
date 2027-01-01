@@ -12,6 +12,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "test:e2e": "npm run build && playwright test",
+    "test:e2e:fast": "npm run build && node e2e/shards.mjs",
     "lint": "eslint src server shared e2e",
     "benchmark": "node --import tsx e2e/benchmark.ts"
   },

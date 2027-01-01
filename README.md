@@ -36,7 +36,7 @@ npm install
 npm run dev        # http://localhost:5173  (API server on :8787)
 ```
 
-Exporting to anything but Markdown needs [Pandoc](https://pandoc.org/installing.html) 3 or newer. PDFs use Chrome, Edge, Chromium or Brave unless you have Typst, Tectonic, XeLaTeX or WeasyPrint.
+Exporting to anything but Markdown needs [Pandoc](https://pandoc.org/installing.html) 3.6.1 or newer. PDFs use Chrome, Edge, Chromium or Brave unless you have Typst, Tectonic, XeLaTeX or WeasyPrint.
 
 For a single-process build: `npm run build && npm start`, then open http://127.0.0.1:8787.
 
@@ -114,6 +114,7 @@ npm test           # vitest
 npm run typecheck
 npm run lint
 npm run test:e2e   # production build, isolated demo server and Chrome
+npm run test:e2e:fast  # the same tests in four groups at once
 npm run benchmark  # 500 synthetic manuscripts
 ```
 
