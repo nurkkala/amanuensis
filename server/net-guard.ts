@@ -51,6 +51,8 @@ export interface GuardOptions {
   signal?: AbortSignal;
   headers?: Record<string, string>;
   maxRedirects?: number;
+  /** Time for the request and its body, counted from when the author has approved it. */
+  timeoutMs?: number;
   /** Give up on responses larger than this once unpacked. */
   maxBytes?: number;
   /** For tests. */
@@ -70,6 +72,10 @@ const resolveAll = (host: string) =>
 export async function guardedFetch(url: string, opts: GuardOptions = {}): Promise<Response> {
   if(process.env.AMANUENSIS_OFFLINE==="1")throw Error("Network access is disabled offline.");
   await publicWeb("Open public page",url,opts.signal);
+  if (opts.timeoutMs) {
+    const limit = AbortSignal.timeout(opts.timeoutMs);
+    opts = { ...opts, signal: opts.signal ? AbortSignal.any([opts.signal, limit]) : limit };
+  }
   let at = new URL(url);
   let headers = { ...opts.headers };
   for (let hop = 0; ; hop++) {
@@ -141,7 +147,7 @@ function toResponse(res: http.IncomingMessage, maxBytes: number): Response {
   const cap = new Transform({
     transform(chunk: Buffer, _enc, next) {
       size += chunk.length;
-      if (size > maxBytes) next(new Error("That page is too large to read."));
+      if (size > maxBytes) next(new Error("It's too large to read."));
       else next(null, chunk);
     },
   });

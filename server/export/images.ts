@@ -1,13 +1,11 @@
 // Where a document's images may come from: its own assets folder, inline data, and (if the
 // author agrees) the web. Everything else is refused.
-import { lookup } from "node:dns/promises";
 import { readFile, realpath, stat, writeFile } from "node:fs/promises";
-import { request as httpRequest } from "node:http";
-import { request as httpsRequest } from "node:https";
-import { BlockList, isIP } from "node:net";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { rm } from "node:fs/promises";
+import { guardedFetch, type GuardOptions } from "../net-guard.js";
+import { approveTogether } from "../privacy.js";
 import { sanitiseSvg, svgSize } from "./svg.js";
 import { chromeArgs, findChrome, run } from "./tools.js";
 
@@ -82,73 +80,48 @@ const safeDecode = (s: string) => {
 
 // ------------------------------------------------------------------ the web
 
-const PRIVATE = new BlockList();
-for (const [net, bits] of [["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16], ["172.16.0.0", 12], ["192.0.0.0", 24], ["192.168.0.0", 16], ["198.18.0.0", 15], ["224.0.0.0", 3]] as const) PRIVATE.addSubnet(net, bits, "ipv4");
-for (const [net, bits] of [["::", 128], ["::1", 128], ["fc00::", 7], ["fe80::", 10], ["ff00::", 8], ["64:ff9b::", 96], ["2002::", 16]] as const) PRIVATE.addSubnet(net, bits, "ipv6");
-
-export function isPrivateAddress(ip: string): boolean {
-  const mapped = ip.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i)?.[1];
-  if (mapped) return PRIVATE.check(mapped, "ipv4");
-  if (/^::ffff:/i.test(ip)) return true;
-  const version = isIP(ip);
-  return version === 0 || PRIVATE.check(ip, version === 6 ? "ipv6" : "ipv4");
+async function fetchImage(src: string, opts: GuardOptions): Promise<Picture> {
+  try {
+    const res = await guardedFetch(src, {
+      ...opts,
+      timeoutMs: 30_000,
+      maxRedirects: 3,
+      maxBytes: MAX_IMAGE,
+      headers: { "user-agent": "Mozilla/5.0 (compatible; writing-assistant)", accept: "image/*" },
+    });
+    if (res.status !== 200) {
+      await res.body?.cancel();
+      throw new Error(`the site answered ${res.status}`);
+    }
+    const picture = identify(Buffer.from(await res.arrayBuffer()));
+    if (!picture) throw new Error("what the site sent isn't an image");
+    return picture;
+  } catch (err) {
+    if ((err as Error).name === "TimeoutError") throw new Error("the site took too long");
+    throw err;
+  }
 }
 
-/** Fetch an image, refusing addresses on this machine or network, with limits on time, size and redirects. */
-export async function fetchImage(src: string, signal?: AbortSignal, redirects = 3): Promise<Picture> {
-  if(process.env.AMANUENSIS_OFFLINE==="1")throw Error("Network access is disabled offline.");
-  const url = new URL(src);
-  if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error("only web addresses can be downloaded");
-  const host = url.hostname.replace(/^\[|\]$/g, "");
-  const addresses = isIP(host) ? [{ address: host, family: isIP(host) }] : await lookup(host, { all: true }).catch(() => []);
-  if (!addresses.length) throw new Error("the site can't be reached");
-  if (addresses.some((a) => isPrivateAddress(a.address))) throw new Error("it's on a private network");
-  const { address, family } = addresses[0];
-  const request = url.protocol === "https:" ? httpsRequest : httpRequest;
-  const result = await new Promise<{ redirect: string } | { data: Buffer }>((resolve, reject) => {
-    const req = request(
-      url,
-      {
-        signal,
-        timeout: 15_000,
-        headers: { "user-agent": "Mozilla/5.0 (compatible; writing-assistant)", accept: "image/*" },
-        // Connect to the address that was checked, whatever DNS says a moment later.
-        lookup: (_h, opts, cb) => (opts.all ? cb(null, [{ address, family }]) : cb(null, address, family)),
-      },
-      (res) => {
-        const status = res.statusCode ?? 0;
-        if (status >= 300 && status < 400 && res.headers.location) {
-          res.destroy();
-          return resolve({ redirect: new URL(res.headers.location, url).href });
-        }
-        if (status !== 200) {
-          res.destroy();
-          return reject(new Error(`the site answered ${status}`));
-        }
-        const parts: Buffer[] = [];
-        let size = 0;
-        res.on("data", (d: Buffer) => {
-          size += d.length;
-          if (size > MAX_IMAGE) req.destroy(new Error("it's larger than 25 MB"));
-          else parts.push(d);
-        });
-        res.on("end", () => resolve({ data: Buffer.concat(parts) }));
-        res.on("error", reject);
-      },
+/**
+ * Download images, asking the author about all of their addresses together. Each address gets
+ * its picture, or the reason there is none. Addresses on this machine or network are refused.
+ */
+export async function fetchImages(urls: string[], opts: GuardOptions = {}): Promise<Map<string, Picture | Error>> {
+  const found = new Map<string, Picture | Error>();
+  if (!urls.length) return found;
+  const fetchAll = () =>
+    Promise.all(
+      urls.map(async (url) => {
+        found.set(url, await fetchImage(url, opts).catch((err: Error) => err));
+      }),
     );
-    const limit = setTimeout(() => req.destroy(new Error("the site took too long")), 30_000);
-    req.on("close", () => clearTimeout(limit));
-    req.on("timeout", () => req.destroy(new Error("the site took too long")));
-    req.on("error", reject);
-    req.end();
-  });
-  if ("redirect" in result) {
-    if (redirects <= 0) throw new Error("the site redirects too many times");
-    return fetchImage(result.redirect, signal, redirects - 1);
+  try {
+    await approveTogether("Download images for this export", urls, fetchAll, opts.signal);
+  } catch (err) {
+    for (const url of urls) found.set(url, err as Error); // not approved
   }
-  const picture = identify(result.data);
-  if (!picture) throw new Error("what the site sent isn't an image");
-  return picture;
+  opts.signal?.throwIfAborted();
+  return found;
 }
 
 // ------------------------------------------------------------------ converting

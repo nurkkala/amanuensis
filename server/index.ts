@@ -2,12 +2,13 @@ import {batchRoutes} from "./routes/batch.js";
 import { rewriteRoutes } from "./routes/rewrite.js";
 import express from "express";
 import { existsSync } from "node:fs";
+import type { AddressInfo } from "node:net";
 import path from "node:path";
 import type { Backend } from "./backends/types.js";
 import type { Role, Settled, StreamEvent } from "../shared/schemas.js";
 import type { ChatTurn } from "./backends/types.js";
 import { describeError } from "./errors.js";
-import { abortOnClose, ctxOf, json, sse } from "./http-helpers.js";
+import { abortOnClose, ctxOf, errorPage, json, sse } from "./http-helpers.js";
 import { localOnly } from "./local-only.js";
 import { libraryTextFor } from "./library/store.js";
 import { authoring } from "./routes/authoring.js";
@@ -16,6 +17,7 @@ import { scholarship } from "./routes/scholarship.js";
 import { registerCitationTextProvider } from "./scholar/evidence.js";
 import { checksRouter, styleContext } from "./routes/checks.js";
 import { readCodexLimits } from "./backends/cli.js";
+import { stopProgramsOnExit } from "./subprocess.js";
 import { usageReport } from "./usage.js";
 import { backendById, backendFor, createBackend, getSettings, publicSettings, resolveBackendKey, saveSettings } from "./settings.js";
 import { checkBackend } from "./settings-check.js";
@@ -272,6 +274,9 @@ if (existsSync(dist)) {
   app.get(/^(?!\/api).*/, (_req, res) => res.sendFile(path.join(dist, "index.html")));
 }
 
-app.listen(PORT, "127.0.0.1", () => {
-  console.log(`Amanuensis server on http://127.0.0.1:${PORT}`);
+app.use(errorPage);
+
+stopProgramsOnExit();
+const server = app.listen(PORT, "127.0.0.1", () => {
+  console.log(`Amanuensis server on http://127.0.0.1:${(server.address() as AddressInfo).port}`); // PORT=0 picks a free one
 });

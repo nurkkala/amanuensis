@@ -1,4 +1,4 @@
-import type { Request, Response } from "express";
+import type { NextFunction, Request, Response } from "express";
 import type { DocContext, StreamEvent } from "../shared/schemas.js";
 import { describeError } from "./errors.js";
 import { currentActivity, withActivity } from "./trace.js";
@@ -17,6 +17,16 @@ export function fail(res: Response, err: unknown) {
   const message = describeError(err);
   console.error("[amanuensis]", message);
   if (!res.headersSent) res.status(500).json({ error: message });
+}
+
+/** The last stop for what no route handled, such as a body that isn't JSON. Express's own page shows a stack trace with local paths. */
+export function errorPage(err: unknown, _req: Request, res: Response, next: NextFunction) {
+  if (res.headersSent) return next(err);
+  const { status, type } = (err ?? {}) as { status?: unknown; type?: unknown };
+  const refused = typeof status === "number" && status >= 400 && status < 500;
+  if (!refused) console.error("[amanuensis]", err);
+  const error = type === "entity.parse.failed" ? "The request isn't valid JSON." : type === "entity.too.large" ? "That's too large to send." : refused ? "The request can't be read." : "Something went wrong in the Amanuensis server. Its terminal window has the details.";
+  res.status(refused ? status : 500).json({ error });
 }
 
 export const json =

@@ -98,13 +98,14 @@ export function resolveBackendKey(config: BackendConfig, saved = getSettings().b
 export function saveSettings(input: unknown): Settings {
   const next = checkSettings(input);
   const prev = getSettings();
-  // A masked value coming back from the browser means "unchanged".
-  const keep = (incoming: string, old: string) => (incoming.startsWith(MASK) ? old : incoming);
+  // A masked value coming back from the browser means "unchanged". A search key is only ever for its own service.
+  const typed = next.search.apiKey ?? "";
+  const searchKey = !typed.startsWith(MASK) ? typed : next.search.provider === prev.search.provider ? prev.search.apiKey : "";
   const merged: Settings = {
     ...next,
     curriculum: next.curriculum ?? prev.curriculum,
     backends: next.backends.map(b => resolveBackendKey(b, prev.backends)),
-    search: { ...next.search, apiKey: keep(next.search.apiKey ?? "", prev.search.apiKey) },
+    search: { ...next.search, apiKey: searchKey },
   };
   repairRoles(merged, () => merged.backends[0]?.id ?? "demo");
   mkdirSync(DATA_DIR, { recursive: true });

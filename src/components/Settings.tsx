@@ -248,7 +248,11 @@ export function SettingsDialog() {
             <h3>Web research for local models</h3>
             <p className="muted small">Claude Code and Codex search the web themselves. For Ollama and local servers, Amanuensis searches with this provider, reads the top pages, and passes them to the model as evidence.</p>
             <div className="row">
-              <select className="input" value={draft.search.provider} onChange={(e) => setDraft({ ...draft, search: { ...draft.search, provider: e.target.value as Settings["search"]["provider"] } })}>
+              <select className="input" value={draft.search.provider} onChange={(e) => {
+                // A key belongs to one service, so another service starts without one.
+                const provider = e.target.value as Settings["search"]["provider"];
+                setDraft({ ...draft, search: { ...draft.search, provider, apiKey: provider === saved?.search.provider ? saved.search.apiKey : "" } });
+              }}>
                 <option value="wikipedia">Wikipedia (no key needed)</option>
                 <option value="searxng">SearXNG (self-hosted)</option>
                 <option value="brave">Brave Search API</option>

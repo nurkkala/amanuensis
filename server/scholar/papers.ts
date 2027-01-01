@@ -125,9 +125,11 @@ export interface PaperHit {
   text: string;
 }
 
-/** Papers as evidence for a model: those with abstracts, never retracted ones. */
+/** Papers as evidence for a model: those with abstracts, never retracted ones. Throws if none of the services could be searched. */
 export async function paperEvidence(query: string, limit: number, signal?: AbortSignal): Promise<PaperHit[]> {
-  const { papers } = await searchPapers(query, { limit: 6, signal });
+  const sources = pickSources(query);
+  const { papers, notes } = await searchPapers(query, { sources, limit: 6, signal });
+  if (notes.length === sources.length) throw new Error(notes[0]);
   return papers
     .filter((p) => p.abstract.length > 150 && p.notice?.kind !== "retracted")
     .slice(0, limit)

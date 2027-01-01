@@ -14,9 +14,18 @@ type Access = {
   ask: boolean;
   headings: Pending["headings"];
   signal: AbortSignal;
+  /** Addresses the author has just approved together, each good for one request. */
+  granted?: Set<string>;
 };
 const scope = new AsyncLocalStorage<Access>();
-const waiting = new Map<string, { request: Pending; settle: (allow: boolean) => void }>();
+interface Waiting {
+  request: Pending;
+  settle: (allow: boolean) => void;
+  /** Start the two minutes the author has to decide. */
+  show: () => void;
+}
+/** What each tab has to decide. The first is on show, and the rest wait behind it. */
+const waiting = new Map<string, Waiting[]>();
 export const privacy = Router();
 privacy.use((req, res, next) => {
   const controller = new AbortController();
@@ -33,10 +42,10 @@ privacy.use((req, res, next) => {
   );
 });
 privacy.get("/privacy/pending", (_req, res) => {
-  res.set("Cache-Control", "no-store").json(waiting.get(scope.getStore()!.tab)?.request ?? null);
+  res.set("Cache-Control", "no-store").json(waiting.get(scope.getStore()!.tab)?.[0].request ?? null);
 });
 privacy.post("/privacy/decision", (req, res) => {
-  const item = waiting.get(scope.getStore()!.tab);
+  const item = waiting.get(scope.getStore()!.tab)?.[0];
   if (!item || item.request.id !== req.body?.id) {
     res.sendStatus(409);
     return;
@@ -59,23 +68,31 @@ export async function approve(destination: string, content: string, web: boolean
     if (content !== expected) throw Error("Only the approved public heading pair may be sent.");
     s.headings = null;
   }
-  if (waiting.has(tab)) throw Error("Another request is awaiting cloud approval. Try again after reviewing it.");
   const cancel = signal ? AbortSignal.any([signal, s.signal]) : s.signal;
   cancel.throwIfAborted();
   await new Promise<void>((resolve, reject) => {
     const deny = () => settle(false);
-    const timer = setTimeout(deny, 120000);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const item: Waiting = {
+      request: { id: randomUUID(), destination, content, web, headings },
+      settle,
+      show: () => void (timer = setTimeout(deny, 120000)),
+    };
     function settle(allow: boolean) {
       clearTimeout(timer);
       cancel.removeEventListener("abort", deny);
-      waiting.delete(tab);
+      const line = waiting.get(tab) ?? [];
+      const wasShown = line[0] === item;
+      const rest = line.filter((other) => other !== item);
+      if (rest.length) waiting.set(tab, rest);
+      else waiting.delete(tab);
+      if (wasShown) rest[0]?.show();
       if (allow && !cancel.aborted) resolve();
       else reject(Error("External request cancelled or expired."));
     }
-    waiting.set(tab, {
-      request: { id: randomUUID(), destination, content, web, headings },
-      settle,
-    });
+    const line = waiting.get(tab) ?? [];
+    waiting.set(tab, [...line, item]);
+    if (!line.length) item.show();
     cancel.addEventListener("abort", deny, { once: true });
   });
   cancel.throwIfAborted();
@@ -91,5 +108,14 @@ export async function authorizeModel(b: BackendConfig, content: string, web: boo
 }
 // The public-web helpers are also used outside HTTP handlers by standalone tests.
 export async function publicWeb(destination: string, query: string, signal?: AbortSignal) {
-  if (scope.getStore()) await approve(destination, query, true, signal);
+  const s = scope.getStore();
+  if (!s || s.granted?.delete(query)) return;
+  await approve(destination, query, true, signal);
+}
+/** Ask once about a list of addresses. Inside `fn`, and only there, each of them then passes `publicWeb` once. */
+export async function approveTogether<T>(destination: string, urls: string[], fn: () => Promise<T>, signal?: AbortSignal) {
+  const s = scope.getStore();
+  if (!s) return fn();
+  await approve(destination, urls.join("\n"), true, signal);
+  return scope.run({ ...s, granted: new Set(urls) }, fn);
 }

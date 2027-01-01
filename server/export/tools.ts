@@ -1,11 +1,11 @@
 // Finding and running the programs an export needs: Pandoc, a PDF engine, a Chromium browser.
-import { spawn } from "node:child_process";
 import { accessSync, constants, statSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { PANDOC_MINIMUM, type PdfEngine } from "../../shared/export.js";
+import { startGroup } from "../subprocess.js";
 
 export interface RunResult {
   code: number | null;
@@ -38,21 +38,12 @@ function cleanEnv(extra: Record<string, string> = {}): NodeJS.ProcessEnv {
 export function run(command: string, args: string[], opts: RunOptions): Promise<RunResult> {
   return new Promise((resolve, reject) => {
     if (opts.signal?.aborted) return reject(Object.assign(new Error("Cancelled"), { name: "AbortError" }));
-    const grouped = process.platform !== "win32";
-    const child = spawn(command, args, { cwd: opts.cwd, env: cleanEnv(opts.env), shell: false, windowsHide: true, detached: grouped, stdio: ["pipe", "pipe", "pipe"] });
+    const { child, kill: stop } = startGroup(command, args, { cwd: opts.cwd, env: cleanEnv(opts.env) });
     const out: Buffer[] = [];
     let size = 0;
     let stderr = "";
     let failure: Error | null = null;
     let done = false;
-    const stop = () => {
-      try {
-        if (grouped && child.pid) process.kill(-child.pid, "SIGKILL");
-        else child.kill("SIGKILL");
-      } catch {
-        /* already gone */
-      }
-    };
     const name = path.basename(command).replace(/\.exe$/i, "");
     const timer = setTimeout(() => {
       failure = new Error(`${name} took too long and was stopped.`);

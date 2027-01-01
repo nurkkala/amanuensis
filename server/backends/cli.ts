@@ -1,6 +1,5 @@
 // Backends that drive the `claude` and `codex` command-line tools as subprocesses,
 // so writing help can run on a Claude or ChatGPT subscription instead of API billing.
-import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -8,9 +7,10 @@ import { randomUUID } from "node:crypto";
 import type { BackendConfig, StreamEvent } from "../../shared/schemas.js";
 import { CLAUDE_MODELS, claudeDefault, codexDefault, codexModels } from "./cli-defaults.js";
 import { extractJson, strictJsonSchema, validate } from "../json.js";
+import { startGroup } from "../subprocess.js";
 import { currentTrace } from "../trace.js";
 import { claudeWindows, codexWindows, noteLimits } from "../usage.js";
-import { lines } from "./http.js";
+import { cutOff, lines } from "./http.js";
 import { transcript, type Backend, type JsonRequest, type JsonResult, type StreamRequest } from "./types.js";
 
 // An empty working directory, so the CLIs don't pick up project files or instructions.
@@ -36,32 +36,46 @@ interface Proc {
 }
 
 function run(command: string, args: string[], stdin: string, signal?: AbortSignal, timeoutMs = 10 * 60_000): Proc {
+  signal?.throwIfAborted();
   const trace = currentTrace();
   trace?.command(command, args, stdin);
-  const child = spawn(command, args, { cwd: WORKDIR, env: childEnv(), stdio: ["pipe", "pipe", "pipe"] });
+  const { child, stop } = startGroup(command, args, { cwd: WORKDIR, env: childEnv() });
   let stderr = "";
   child.stderr.on("data", (d) => {
     stderr += d.toString();
     trace?.set({ stderr: stderr.slice(-20_000) });
   });
   child.stdout.on("data", (d) => trace?.raw(d.toString()));
-  const kill = () => child.kill("SIGTERM");
-  signal?.addEventListener("abort", kill, { once: true });
-  const timer = setTimeout(kill, timeoutMs);
+  signal?.addEventListener("abort", stop, { once: true });
+  const timer = setTimeout(stop, timeoutMs);
   const done = new Promise<{ code: number | null; stderr: string }>((resolve, reject) => {
-    child.on("error", (err) =>
-      reject((err as NodeJS.ErrnoException).code === "ENOENT" ? new Error(`Can't find the \`${command}\` command. Is it installed and on PATH?`) : err),
-    );
+    const finish = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", stop);
+    };
+    child.on("error", (err) => {
+      finish();
+      reject((err as NodeJS.ErrnoException).code === "ENOENT" ? new Error(`Can't find the \`${command}\` command. Is it installed and on PATH?`) : err);
+    });
     child.on("close", (code) => {
       trace?.set({ exitCode: code });
-      clearTimeout(timer);
-      signal?.removeEventListener("abort", kill);
+      finish();
       resolve({ code, stderr });
     });
   });
+  // Callers read the output before they wait for `done`, and a failure in between is not an unhandled one.
+  done.catch(() => {});
+  child.stdin.on("error", () => {}); // it stopped without reading everything; its exit code says why
   child.stdin.end(stdin);
-  const stdout = lines(child.stdout as unknown as ReadableStream<Uint8Array>);
-  return { stdout, done };
+  async function* output() {
+    try {
+      yield* lines(child.stdout as unknown as ReadableStream<Uint8Array>);
+    } catch (err) {
+      await done; // why it couldn't run says more than that its output broke off
+      throw err;
+    }
+  }
+  return { stdout: output(), done };
 }
 
 async function collect(proc: Proc): Promise<string> {
@@ -175,6 +189,7 @@ export class ClaudeCliBackend implements Backend {
     const proc = run(this.cmd, args, transcript(req.messages), req.signal);
     let streamed = false;
     let finalText = "";
+    let finished = false;
     for await (const line of proc.stdout) {
       let msg: any;
       try {
@@ -202,10 +217,12 @@ export class ClaudeCliBackend implements Backend {
         if (model) currentTrace()?.set({ model });
         if (msg.is_error) throw new Error(`claude: ${msg.result ?? "unknown error"}`);
         finalText = msg.result ?? "";
+        finished = true;
       }
     }
     const { code, stderr } = await proc.done;
     if (code !== 0 && !finalText) throw new Error(`claude exited with code ${code}: ${stderr.trim().slice(-500)}`);
+    if (!finished) throw cutOff("claude");
     if (!streamed && finalText) yield { type: "text", text: finalText };
   }
 
@@ -273,6 +290,7 @@ export class CodexCliBackend implements Backend {
     const model = this.config.model || codexDefault();
     if (model) currentTrace()?.set({ model });
     let yielded = false;
+    let finished = false;
     try {
       for await (const line of proc.stdout) {
         let ev: any;
@@ -287,13 +305,15 @@ export class CodexCliBackend implements Backend {
         } else if (ev.type === "item.completed" && item.type === "agent_message" && typeof item.text === "string") {
           yield { type: "text", text: (yielded ? "\n\n" : "") + item.text };
           yielded = true;
-        } else if (ev.type === "turn.completed" && ev.usage) {
-          recordCodexUsage(ev.usage);
+        } else if (ev.type === "turn.completed") {
+          finished = true;
+          if (ev.usage) recordCodexUsage(ev.usage);
         } else if (ev.type === "error" || ev.type === "turn.failed") {
           throw new Error(`codex: ${ev.message ?? ev.error?.message ?? "failed"}`);
         }
       }
       const { code, stderr } = await proc.done;
+      if (yielded && !finished) throw cutOff("codex");
       if (!yielded) {
         let text = "";
         try {
@@ -321,8 +341,9 @@ export class CodexCliBackend implements Backend {
 
 /** Ask Codex how much of the subscription is used. This uses none of it. */
 export async function readCodexLimits(command: string): Promise<void> {
-  const child = spawn(command || "codex", ["app-server"], { cwd: WORKDIR, env: childEnv(), stdio: ["pipe", "pipe", "ignore"] });
-  const timer = setTimeout(() => child.kill("SIGTERM"), 15_000);
+  const { child, stop } = startGroup(command || "codex", ["app-server"], { cwd: WORKDIR, env: childEnv() });
+  child.stderr.resume(); // nobody reads it
+  const timer = setTimeout(stop, 15_000);
   const failed = new Promise<never>((_, reject) => child.on("error", reject));
   child.stdin.on("error", () => {}); // it may be gone already
   const send = (m: object) => child.stdin.write(`${JSON.stringify(m)}\n`);
@@ -344,6 +365,6 @@ export async function readCodexLimits(command: string): Promise<void> {
     await Promise.race([answer(), failed]);
   } finally {
     clearTimeout(timer);
-    child.kill("SIGTERM");
+    stop();
   }
 }

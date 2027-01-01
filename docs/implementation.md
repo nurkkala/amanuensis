@@ -82,7 +82,7 @@ The editor and publication pipeline share activity counters scoped to the parent
 | Ordinary model calls | Prompt, system instructions and context for the requested task | Local trust or an explicit external approval. Automatic watching stays local. |
 | Public searches and scholarly requests | Query or requested URL | Separate external approval. Offline mode rejects these requests. |
 
-Every approval belongs to one tab and the pending server operation. Cancellation, disconnection and timeout reject the operation. A second simultaneous request cannot reuse the first approval. The app does not control external tools after launch. In particular, a server listening on localhost can itself forward requests. Treat inference hosts, CLI configuration, browser extensions and local files as part of the trust boundary.
+Every approval belongs to one tab and the pending server operation. Cancellation, disconnection and timeout reject the operation. A second simultaneous request waits its turn and cannot reuse the first approval. The app does not control external tools after launch. In particular, a server listening on localhost can itself forward requests. Treat inference hosts, CLI configuration, browser extensions and local files as part of the trust boundary.
 
 Private records and general records have separate API views and revision checks. They share the local document journal. Neither that journal nor Activity traces provide encrypted storage. General record downloads exclude private units. Back up the hidden document state with the same safeguards as the proprietary source.
 

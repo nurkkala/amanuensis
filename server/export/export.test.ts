@@ -7,7 +7,7 @@ import { partLevels } from "../../shared/curriculum.js";
 import { diagramKey, ExportOptionsSchema, type ExportOptions } from "../../shared/export.js";
 import { splitDocument, toCsl } from "./frontmatter.js";
 import { setMath } from "./html.js";
-import { fetchImage, identify, isPrivateAddress, readLocalImage } from "./images.js";
+import { fetchImages, identify, readLocalImage } from "./images.js";
 import { ASSETS, checkStyle, checkTemplate, listStyles, styleFile } from "./library.js";
 import { choosePdfEngine, exportDocument, fileName, inspect, nameHeadings, readArgs, READER, stripNotes, writeArgs } from "./pipeline.js";
 import { sanitiseSvg, svgSize } from "./svg.js";
@@ -122,10 +122,9 @@ describe("images", () => {
     await expect(readLocalImage("assets/doc/fake.png", docsDir, "doc")).rejects.toThrow("image type");
   });
   it("won't fetch from this machine or network", async () => {
-    for (const ip of ["127.0.0.1", "10.1.2.3", "192.168.1.1", "169.254.169.254", "::1", "fd00::1", "::ffff:127.0.0.1", "0.0.0.0"]) expect(isPrivateAddress(ip), ip).toBe(true);
-    expect(isPrivateAddress("93.184.215.14")).toBe(false);
-    for (const url of ["http://127.0.0.1:8787/x.png", "http://[::1]/x.png", "http://localhost/x.png", "http://2130706433/x.png"]) await expect(fetchImage(url), url).rejects.toThrow("private network");
-    await expect(fetchImage("file:///etc/passwd")).rejects.toThrow("only web addresses");
+    const inside = ["http://127.0.0.1:8787/x.png", "http://[::1]/x.png", "http://localhost/x.png", "http://2130706433/x.png"];
+    for (const [url, got] of await fetchImages(inside)) expect(String(got), url).toContain("local-network");
+    expect(String((await fetchImages(["file:///etc/passwd"])).get("file:///etc/passwd"))).toContain("Only http(s)");
   });
   it("goes by an image's content", () => {
     expect(identify(PNG)?.type).toBe("png");

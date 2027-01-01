@@ -78,12 +78,13 @@ export const contracts = new Map<string, [z.ZodType, z.ZodType]>([
   [
     "/api/chat",
     [
-      z.object({
+      z.strictObject({
         context,
         backend,
         markdown: text,
         messages: z.array(turn).min(1),
         web: z.boolean().optional(),
+        desk: z.boolean().optional(),
         librarySource: text.optional(),
       }),
       z.unknown(),

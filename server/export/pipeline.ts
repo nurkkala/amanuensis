@@ -18,7 +18,7 @@ import { PANDOC_MINIMUM, type ExportFormat, type ExportOptions, type ExportWarni
 import { addDiagrams, endsWithReferencesHeading, hasCitations, imageSources, makeSafe, nameParts, naturalWidth, placeImages, promoteHeadings, alignColumns, type Block, type MetaValue, type PandocDoc, type PlacedImage } from "./ast.js";
 import { metaInlines, metaList, metaNocite, metaParagraphs, splitDocument, type FrontMatter } from "./frontmatter.js";
 import { finishHtml } from "./html.js";
-import { fetchImage, MIME, readDataImage, readLocalImage, toPng, type ImageType } from "./images.js";
+import { fetchImages, MIME, readDataImage, readLocalImage, toPng, type ImageType, type Picture } from "./images.js";
 import { ASSETS, lookFile, styleFile, templateFile } from "./library.js";
 import { engineLabel, findChrome, findEngine, findEngines, findPandoc, printWithChrome, run } from "./tools.js";
 import { readWarnings, tidyWarnings } from "./warnings.js";
@@ -130,11 +130,15 @@ interface ImageJob {
   docsDir: string;
   dir: string;
   target: Target;
-  remote: boolean;
+  /** What came of downloading the images on the web, by address, or null if they weren't wanted. */
+  web: Map<string, Picture | Error> | null;
   /** Whether a browser will show the result. Other programs can't draw HTML labels or CSS variables in an SVG. */
   browser: boolean;
   signal?: AbortSignal;
 }
+
+/** The address of an image on the web, or null for any other image. */
+const webAddress = (src: string) => (src.startsWith("//") ? `https:${src}` : /^https?:\/\//i.test(src) ? src : null);
 
 /** Collect, check and convert the images. Returns the tree pointing at the vetted copies. */
 async function resolveImages(blocks: Block[], placed: Map<string, PlacedImage>, job: ImageJob, warnings: ExportWarning[]): Promise<{ blocks: Block[]; files: string[] }> {
@@ -143,13 +147,14 @@ async function resolveImages(blocks: Block[], placed: Map<string, PlacedImage>, 
   await Promise.all(
     imageSources(blocks).map(async (src) => {
       if (placed.has(src)) return;
-      const web = /^(https?:)?\/\//i.test(src);
+      const web = webAddress(src);
       try {
-        if (web && !job.remote) {
+        if (web && !job.web) {
           warnings.push({ kind: "image", message: "An image on the web was left out, and shown as a link instead.", detail: short(src) });
           return;
         }
-        const picture = web ? await fetchImage(src.startsWith("//") ? `https:${src}` : src, job.signal) : /^data:/i.test(src) ? readDataImage(src) : await readLocalImage(src, job.docsDir, job.docId);
+        const picture = web ? job.web!.get(web)! : /^data:/i.test(src) ? readDataImage(src) : await readLocalImage(src, job.docsDir, job.docId);
+        if (picture instanceof Error) throw picture;
         placed.set(src, { picture });
       } catch (err) {
         if (job.signal?.aborted) throw err;
@@ -296,11 +301,15 @@ export async function exportDocument(job: ExportJob): Promise<Exported> {
     const blocks = levels && !parts ? whole : nameParts(whole, parts);
     if (blocks.length === 0) warnings.push({ kind: "other", message: "The document is empty." });
 
+    // Downloaded once, with one approval, even when a second PDF engine has to be tried.
+    const addresses = imageSources(blocks).flatMap((src) => webAddress(src) ?? []);
+    const web = opts.remoteImages && opts.format !== "text" ? await fetchImages([...new Set(addresses)], { signal: job.signal }) : null;
+
     const write = async (target: Target, pdf: boolean, browser = target === "html") => {
       const placed = new Map<string, PlacedImage>();
       const own: ExportWarning[] = [];
       const diagrams = await addDiagrams(blocks, job.diagrams ?? {}, placed);
-      const images = await resolveImages(diagrams.blocks, placed, { docId: job.docId, docsDir: job.docsDir, dir, target, remote: opts.remoteImages, browser, signal: job.signal }, own);
+      const images = await resolveImages(diagrams.blocks, placed, { docId: job.docId, docsDir: job.docsDir, dir, target, web, browser, signal: job.signal }, own);
       const cite = hasCitations(images.blocks) || front.nocite.length > 0;
       const doc: PandocDoc = { ...safe.doc, meta: buildMeta(front, opts, target, { addHeading: cite && !endsWithReferencesHeading(images.blocks) }), blocks: target === "typst" ? alignColumns(images.blocks) : images.blocks };
       await writeFile(path.join(dir, "document.json"), JSON.stringify(doc));
