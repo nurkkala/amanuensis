@@ -5,7 +5,7 @@ import { rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import type { PdfEngine } from "../../shared/export.js";
+import { PANDOC_MINIMUM, type PdfEngine } from "../../shared/export.js";
 
 export interface RunResult {
   code: number | null;
@@ -173,8 +173,15 @@ export async function findPandoc(): Promise<{ file: string; version: string; too
     const { stdout } = await run(file, ["--version"], { cwd: os.tmpdir(), timeoutMs: 15_000 });
     pandocCache = { file, version: stdout.toString().match(/pandoc\S*\s+([\d.]+)/)?.[1] ?? "0", at: Date.now() };
   }
-  // 3.0 brought the Figure element and native numbering that the filters rely on.
-  return { file, version: pandocCache.version, tooOld: Number(pandocCache.version.split(".")[0]) < 3 };
+  return { file, version: pandocCache.version, tooOld: pandocTooOld(pandocCache.version) };
+}
+
+/** The cross-reference filter calls pandoc.Caption, which older releases lack. */
+export function pandocTooOld(version: string): boolean {
+  const found = version.split(".").map(Number);
+  const needed = PANDOC_MINIMUM.split(".").map(Number);
+  for (let i = 0; i < needed.length; i++) if ((found[i] || 0) !== needed[i]) return (found[i] || 0) < needed[i];
+  return false;
 }
 
 // ------------------------------------------------------------------ headless Chrome

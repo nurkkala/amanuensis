@@ -3,6 +3,7 @@ import { existsSync, lstatSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import { journal, saveEntry, generation, planSchema, claimSchema, type Scope, type Records, type Journal } from "../../shared/production.js";
+import { PANDOC_MINIMUM } from "../../shared/export.js";
 import { docExists, sidecarDir, revision } from "../docs.js";
 import { writeFileAtomic } from "../fs-safe.js";
 import { DATA_DIR, backendFor } from "../settings.js";
@@ -146,7 +147,7 @@ production.post("/slides", async (req, res) => {
   try {
     const { markdown } = z.strictObject({ markdown: z.string().min(1).max(1500000) }).parse(req.body);
     const tool = await findPandoc();
-    if (!tool || tool.tooOld) throw Error("Install Pandoc 3 or newer for PowerPoint.");
+    if (!tool || tool.tooOld) throw Error(`Install Pandoc ${PANDOC_MINIMUM} or newer for PowerPoint.`);
     const output = await run(
       tool.file,
       ["--sandbox", "--from=markdown-raw_html-raw_tex-yaml_metadata_block", "--to=pptx", "--output=-"],
