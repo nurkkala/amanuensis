@@ -1,3 +1,4 @@
+import { queryFlow } from "./queryFlow";
 // A visit, not a filename, defines the lifetime of a document-bound request.
 // Saving uses its own revision queue and must survive cancellation here.
 class DocumentSession {
@@ -11,6 +12,7 @@ class DocumentSession {
 }
 let active = new DocumentSession();
 export function renewSession() {
+  queryFlow.set({ current: undefined });
   const last = active;
   active = new DocumentSession();
   last.dispose();

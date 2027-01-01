@@ -37,6 +37,7 @@ const paths: Record<string, string> = {
   print: "M6 9V3h12v6M6 18H4v-7h16v7h-2M8 14h8v7H8z",
   outline: "M4 5h4M4 12h4M4 19h4M11 5h9M14 12h6M14 19h6",
   eye: "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12ZM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z",
+  flow: "M3 9h6v6H3z M15 3h6v6h-6z M15 15h6v6h-6z M9 12h3V6h3 M12 12v6h3",
   pulse: "M3 12h4l3-8 4 16 3-8h4",
   history: "M4 4v5h5M4.6 9a8 8 0 1 1-.6 4.5M12 8v4.5l3 2",
   refresh: "M20 11a8 8 0 0 0-14.7-4.3L4 8M4 4v4h4M4 13a8 8 0 0 0 14.7 4.3L20 16m0 4v-4h-4",

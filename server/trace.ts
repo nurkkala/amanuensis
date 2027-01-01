@@ -26,8 +26,8 @@ function trimHistory() {
 }
 
 export function traceSummary(e: TraceEntry): TraceEntry {
-  const { id, activityId, activity, kind, step, backendLabel, backendKind, model, startedAt, endedAt, status, usage } = e;
-  return { id, activityId, activity, kind, step, backendLabel, backendKind, model, startedAt, endedAt, status, usage, notes: [], raw: "", output: "" };
+  const { id, flowId, destination, activityId, activity, kind, step, backendLabel, backendKind, model, startedAt, endedAt, status, usage } = e;
+  return { id, flowId, destination, activityId, activity, kind, step, backendLabel, backendKind, model, startedAt, endedAt, status, usage, notes: [], raw: "", output: "" };
 }
 
 export const traceEvents = new EventEmitter();
@@ -63,15 +63,21 @@ interface Activity {
 }
 
 interface Ctx {
+  flowId?: string;
   activity?: Activity;
   trace?: TraceHandle;
 }
 
 const als = new AsyncLocalStorage<Ctx>();
 
+/** A request can span multiple activities. Never use this display key for authorization. */
+export function withFlow<T>(id: string | undefined, fn: () => T): T {
+  return id && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id) ? als.run({ flowId: id }, fn) : fn();
+}
+
 /** Run `fn` as one user-level activity (e.g. "Fact-check"), grouping the calls it makes. */
 export function withActivity<T>(label: string, fn: () => T): T {
-  return als.run({ activity: { id: randomUUID(), label } }, fn);
+  return als.run({ flowId: als.getStore()?.flowId, activity: { id: randomUUID(), label } }, fn);
 }
 
 export function currentActivity(): Activity | undefined {
@@ -110,6 +116,7 @@ export class TraceHandle {
     const activity = als.getStore()?.activity ?? { id: randomUUID(), label: "Other" };
     this.entry = {
       id: randomUUID(),
+      flowId: als.getStore()?.flowId,
       activityId: activity.id,
       activity: activity.label,
       startedAt: Date.now(),

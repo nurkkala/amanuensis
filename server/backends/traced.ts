@@ -1,3 +1,4 @@
+import { localCandidate } from "../../shared/privacy.js";
 import {authorizeModel} from "../privacy.js";
 import type { StreamEvent } from "../../shared/schemas.js";
 import { strictJsonSchema } from "../json.js";
@@ -25,6 +26,7 @@ export class TracedBackend implements Backend {
       backendId: c.id,
       backendLabel: c.label,
       backendKind: c.kind,
+      destination: c.kind === "demo" ? "Demo" : localCandidate(c) ? "Local model" : "External model",
       model: c.model || "default",
       web: req.web && this.inner.nativeWeb,
       effort: req.effort,

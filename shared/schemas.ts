@@ -284,6 +284,9 @@ export interface Author {
 
 /** One exchange behind the scenes: a model call, a web search or a page read. */
 export interface TraceEntry {
+  /** Opaque correlation key for the requesting browser's Live flow. */
+  flowId?: string;
+  destination?: "Demo" | "Local model" | "External model";
   id: string;
   /** Groups the calls made for one user-level action, e.g. one fact-check. */
   activityId: string;

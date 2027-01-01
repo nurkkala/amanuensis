@@ -1,3 +1,4 @@
+import { tools } from "../lib/capabilities";
 import { Cited, StepPill } from "./Cited";
 import { usePassageRanges } from "./usePassageRanges";
 import { Recheck } from "./Recheck";
@@ -205,6 +206,10 @@ function Findings({
         <Cited text={report.answer} />
       </p>
       <Recheck
+        label={tools[mode].name}
+        focus={focus}
+        question={question}
+        answer={report.answer}
         version={report}
         follow={follow}
         facts={facts}

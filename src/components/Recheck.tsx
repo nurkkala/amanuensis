@@ -1,9 +1,14 @@
 import { Cited } from "./Cited";
-import { useEffect, useRef, useState } from "react";
+import { queryFlow } from "../lib/queryFlow";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { Packet } from "../../shared/investigation";
 import { compareFindings, type FollowUp } from "../lib/recheck";
 
 type Props = {
+  label: string;
+  focus: string;
+  question: string;
+  answer: string;
   version: object;
   items: string[];
   links?: boolean;
@@ -14,7 +19,20 @@ type Props = {
   why?: string;
 };
 
-export function Recheck({ version, items, links, follow, facts, next, gaps, why }: Props) {
+export function Recheck({
+  label,
+  focus,
+  question,
+  answer,
+  version,
+  items,
+  links,
+  follow,
+  facts,
+  next,
+  gaps,
+  why,
+}: Props) {
   const [opening] = useState(() => ({ items, version }));
   const { removed, added } = compareFindings(opening.items, items);
   const target = useRef<HTMLDivElement>(null);
@@ -30,6 +48,28 @@ export function Recheck({ version, items, links, follow, facts, next, gaps, why 
         : topic === "why"
           ? why || facts[0]?.result
           : facts.find((f) => f.tool === topic)?.result;
+  // A follow-up can reuse a single finding. Publish only when the underlying
+  // check changes, never when an unrelated sidebar control re-renders.
+  const publish = useEffectEvent(() => {
+    const selected = facts.filter((fact) => fact.tool === topic);
+    queryFlow.set({
+      current: {
+        kind: "local",
+        label,
+        focus,
+        question: follow?.question || question,
+        facts: selected.length ? selected : facts,
+        answer:
+          topic === "changes"
+            ? removed.length + " removed · " + added.length + " new · " + items.length + " now"
+            : reply || answer,
+        recheck: version !== opening.version,
+      },
+    });
+  });
+  useEffect(() => {
+    publish();
+  }, [version, follow, focus, label, question]);
   if (!follow && version === opening.version && !removed.length && !added.length) return null;
   const lost = links ? "Removed" : "Cleared";
   return (

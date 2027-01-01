@@ -36,6 +36,10 @@ export default function DeskEvidence({
     <>
       <h2>Evidence here</h2>
       <Recheck
+        label="Evidence"
+        focus="Current passage"
+        question="What supports this passage?"
+        answer={answer.answer}
         version={passages}
         links
         follow={follow}

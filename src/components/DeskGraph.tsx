@@ -93,6 +93,10 @@ export default function DeskGraph({ index, initial, visit, close, follow }: Prop
       </div>
       {term && !close && (
         <Recheck
+          label="Concept connections"
+          focus={term}
+          question={"Where does “" + term + "” appear?"}
+          answer={answer.answer}
           key={term}
           version={index}
           links

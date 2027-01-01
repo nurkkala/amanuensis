@@ -23,7 +23,7 @@ import { libraryRouter } from "./routes/sources.js";
 import { studio } from "./routes/studio.js";
 import { exportRouter } from "./routes/export.js";
 import * as tasks from "./tasks.js";
-import { clearTraces, recentTraces, traceSummary, removeTrace, traceEvents, withActivity } from "./trace.js";
+import { clearTraces, recentTraces, traceSummary, removeTrace, traceEvents, withActivity, withFlow } from "./trace.js";
 
 import { samples } from "./routes/samples.js";
 import {production} from "./routes/production.js";
@@ -55,7 +55,7 @@ app.use((req,res,next)=>{
 });
 import {privacy} from "./privacy.js";
 import {curriculum} from "./routes/curriculum.js";
-app.use("/api",privacy,curriculum);
+app.use("/api", (req, _res, next) => withFlow(req.get("x-am-flow"), next), privacy, curriculum);
 app.use(styleContext); // adds the style guide to the document context sent with AI requests
 app.use("/api", safetyRoutes);
 app.use("/api",production,batchRoutes,samples);

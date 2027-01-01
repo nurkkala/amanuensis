@@ -1,3 +1,4 @@
+import { trackQuery } from "./queryFlow";
 import {guardedRequest} from "./privacy";
 import type { ElsewhereEdit, RewrittenPart, NoteReply, NoteTurn } from "../../shared/rewrite";
 import type {
@@ -26,11 +27,15 @@ import {documentSignal} from "./session";
 import {contract} from "../../shared/contracts";
 export async function call<T>(method: string, url: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   if(body&&typeof body==="object"&&"context" in body)signal=documentSignal(signal);
+  return trackQuery(method === "POST" ? url : "", body, signal, headers => request<T>(method, url, body, signal, headers));
+}
+
+async function request<T>(method: string, url: string, body: unknown, signal: AbortSignal | undefined, headers: Record<string, string>): Promise<T> {
   const raw=body instanceof Blob;
   const res = await guardedRequest(url, {
     method,
     signal,
-    headers: body === undefined ? undefined : { "content-type": raw?"application/octet-stream":"application/json" },
+    headers: body === undefined ? undefined : { ...headers, "content-type": raw?"application/octet-stream":"application/json" },
     body: body === undefined ? undefined : raw?body:JSON.stringify(body),
   });
   const data = await res.json().catch(() => {signal?.throwIfAborted();throw Error("Unreadable response from "+url+" ("+res.status+")")});
@@ -72,9 +77,13 @@ export const api = {
 /** POST and read a server-sent event stream of StreamEvents. */
 export async function stream(url: string, body: unknown, onEvent: (e: StreamEvent) => void, signal?: AbortSignal) {
   if(body&&typeof body==="object"&&"context" in body)signal=documentSignal(signal);
+  return trackQuery(url, body, signal, headers => readStream(url, body, onEvent, signal, headers));
+}
+
+async function readStream(url: string, body: unknown, onEvent: (e: StreamEvent) => void, signal: AbortSignal | undefined, headers: Record<string, string>) {
   const res = await guardedRequest(url, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { ...headers, "content-type": "application/json" },
     body: JSON.stringify(body),
     signal,
   });

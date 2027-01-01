@@ -71,6 +71,8 @@ To try the first tour’s steps in your own library, choose **New document**, en
 
 | If you want to… | Start with |
 |---|---|
+| Find a phrase without searching the sidebar | **Find and select a phrase in Write** |
+| Follow the checks behind a response | **See how an answer is built** |
 | Get a rewrite without duplicating text | **Revise a passage and inspect the reply** |
 | Check what a model would receive | **Inspect a cloud request safely** |
 | Find where a lesson first explains a key | **Follow a concept to its definition** |
@@ -98,6 +100,14 @@ Move to a lab. Start with **Are my students ready for this lab?** Move to an ass
 
 The desk shows at most one observation and two or three starting points. **Dismiss** clears the observation. If the desk is quiet, it may occasionally offer a tool you haven’t used. Choose **Show me an example** to watch it on a practice copy. Turn off **Occasional tool tips** at the bottom of **Browse all tools** to stop these suggestions. Passage observations remain available.
 
+### Find text in Write
+
+Click the **magnifying glass** beside the view tabs or press **⌘F**. Select a short phrase first to search for it immediately. Find searches the open manuscript, including headings, table cells and code examples. It skips sidebar answers and hidden heading attributes.
+
+Try “primary key” in the sample course. Yellow highlights show all matches. The orange highlight and the location below the filters identify the current one. Use **Match case**, **Whole words** or **Headings only** to narrow the search. **Enter** or **⌘G** moves forward. Hold **Shift** to go back. The arrows wrap around the manuscript.
+
+Choose **Select match** to work on those words in Write or ask about them in the sidebar. **Esc** closes Find without changing the selection. Markdown has its own find and replace.
+
 ### Ask about a passage
 
 Put the cursor in a passage and press ⌘K. Look below the question before pressing Enter. **Open locally** identifies a question the desk can answer using your files. Other wording can start a model conversation. Use **Browse all tools** if you want to pick a check directly.
@@ -122,6 +132,16 @@ Ask “Where did they practice that?” and then “What about concept load?” 
 Try writing a warm-up immediately before the lab. Give its heading the Exercise role and mention the term in the instructions. The check updates while it is open. **Preview an exercise before this task** asks the writer model to draft one using the task and surrounding context. Inspect or edit the proposal, then choose **Insert draft** or **Discard**. After insertion or undo, compare the cleared, new and remaining items. If a heading moved or changed and the passage is unavailable, select it again. **Try as a beginner** opens the separate simulation setup.
 
 All six checks compare your edits with the findings at the time you opened the check. Ask “What changed?” to see the details. Writing, readiness and alignment track gaps. Alignment counts each missing stage separately. Connections, evidence and impact show removed and new links, even when the total stays the same. Rewording can replace one match with another. Undo compares against the same starting point. Opening another check, changing the task or term, or choosing **Include project chapters** starts a fresh comparison.
+
+#### See how an answer is built
+
+Click the **Live flow** branching icon beside Amanuensis. It remembers whether you left it open in this browser. Try it on *Test the curator’s proposals*.
+
+1. Type “Are my students ready for this lab?” Dashed arrows preview the suggested route. You can change the question before submitting it.
+2. Send it. Arrows connect the question to the local findings and the answer. Click **Earlier practice** to see the matches. **Expand** opens a larger diagram. On small screens, use **Expand** to see the graph beneath the status line. Ask “Where did they practice?” to follow just that finding.
+3. Optionally choose **Ask a model about these findings**. The diagram follows the calls and the specific results the model requests. Click a step, then **Inspect exchange** to see its exact record in **Behind the scenes**. **Back** returns to the desk.
+
+Live flow shows the latest check or tracked request for this visit. **Start order** means steps may overlap. **Read sequence** shows the order of the model’s requests for findings. The diagram shows recorded activity, with no access to a model’s private reasoning. Opening the diagram makes no model request.
 
 #### Ask a model for a second opinion
 
@@ -1285,6 +1305,8 @@ Settings are saved in `data/settings.json`, readable only by you. Keys are maske
 | Shortcut | Action |
 | --- | --- |
 | `/` | Slash menu: blocks, equations, figures, citations, outline, and Amanuensis |
+| ⌘F | Find in the manuscript in Write, or find and replace in Markdown |
+| ⌘G / ⌘⇧G | Next / previous match while Find is open |
 | ⌘K | Focus the writing composer |
 | Click, ⇧-click or ⌘-click the bar left of a paragraph | Select one paragraph, a run, or several apart |
 | ⌘J | Continue writing |

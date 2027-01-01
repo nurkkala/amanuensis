@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { recentTraces, removeTrace, TraceHandle, traceEvents } from "./trace.js";
+import { recentTraces, removeTrace, TraceHandle, traceEvents, traceSummary, withActivity, withFlow } from "./trace.js";
 
 it("removes one finished exchange, for good", () => {
   const [a, b] = [new TraceHandle({ kind: "model", step: "chat" }), new TraceHandle({ kind: "model", step: "review" })];
@@ -18,4 +18,19 @@ it("removes one finished exchange, for good", () => {
   vi.useRealTimers();
   expect(changed).not.toHaveBeenCalled();
   expect(removeTrace(a.entry.id)).toBe(false);
+});
+
+it("correlates only opaque request IDs across concurrent activities without copying prompt text", async () => {
+  const run = (id: string) => withFlow(id, () => withActivity("Question", async () => {
+    await Promise.resolve();
+    const trace = new TraceHandle({ kind: "model", step: "chat", destination: "Demo", prompt: "Private" });
+    trace.finish();
+    const summary = traceSummary(trace.entry);
+    expect(summary.destination).toBe("Demo");
+    expect(summary.prompt).toBeUndefined();
+    removeTrace(trace.entry.id);
+    return summary.flowId;
+  }));
+  const ids = [crypto.randomUUID(), crypto.randomUUID()];
+  expect(await Promise.all([...ids, "Private"].map(run))).toEqual([...ids, undefined]);
 });

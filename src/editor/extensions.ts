@@ -1,3 +1,4 @@
+import { WriteHighlights } from "./writeFind";
 import type { Extensions } from "@tiptap/core";
 import Code from "@tiptap/extension-code";
 import Highlight from "@tiptap/extension-highlight";
@@ -92,6 +93,7 @@ export function buildExtensions(): Extensions {
     SlashCommands,
     Picks,
     Pills,
+    WriteHighlights,
     PandocAttributes,
     RawBlock,
     RawInline,

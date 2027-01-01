@@ -1,3 +1,4 @@
+import { WriteFind } from "./components/WriteFind";
 import type { TourRequest } from "./lib/discovery";
 import { Help } from "./components/Help";
 import {access} from "./lib/privacy";
@@ -117,7 +118,10 @@ export function App() {
       // Nothing is written while the editor is out of sight.
       const editor = app.get().preview || raw.get().text !== null ? null : editorRef.current;
       const k = e.key.toLowerCase();
-      if (k === "s") {
+      if (k === "f" && !e.shiftKey && !e.altKey && !e.defaultPrevented && editor && app.get().docId && !document.querySelector('[role="dialog"],dialog[open]')) {
+        e.preventDefault();
+        window.dispatchEvent(new Event("am-write-find"));
+      } else if (k === "s") {
         e.preventDefault();
         void saveNow();
       } else if (k === "k" && !e.shiftKey && editor) {
@@ -195,6 +199,7 @@ export function App() {
         {showSidebar && <ColumnGrip side="left" column="side" label="Width of contents" />}
         {showPanel && <ColumnGrip side="right" column="panel" label="Width of the side panel" />}
         <TopBar panel={panel} setPanel={setPanel} />
+        {writing && docId && <WriteFind key={docId} />}
         <div className={`stage ${writing ? "" : "previewing"}`}>
           <EditorPane />
           {preview && <Suspense fallback={null}><Preview docId={docId!} /></Suspense>}
@@ -251,6 +256,11 @@ function TopBar({ panel, setPanel }: { panel: boolean; setPanel: (v: boolean) =>
             </button>
           ))}
         </div>
+      )}
+      {docId && view === "write" && (
+        <button className="icon-btn" title="Find in manuscript (⌘F)" aria-label="Find in manuscript" onClick={() => window.dispatchEvent(new Event("am-write-find"))}>
+          <Icon name="search" size={18} />
+        </button>
       )}
       {docId && <SaveMark key={docId} />}
       <span className="grow" />

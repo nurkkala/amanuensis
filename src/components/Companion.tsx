@@ -1,3 +1,4 @@
+import { queryFlow } from "../lib/queryFlow";
 import { Cited, CitationContext, useCitations } from "./Cited";
 import { useChatScroll } from "./useChatScroll";
 import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
@@ -47,6 +48,7 @@ import "../styles/desk.css";
 
 import { followTopic, type FollowUp } from "../lib/recheck";
 import type { InvestigationTarget } from "./Investigation";
+const LiveFlow = lazy(() => import("./LiveFlow"));
 const Investigation = lazy(() => import("./Investigation"));
 const Findings = lazy(() => import("./ReviewFindings"));
 const Paths = lazy(() => import("./DeskPaths"));
@@ -438,6 +440,8 @@ export default function Companion({ editor, id, send, stop }: Props) {
     show({ kind: "graph", term, key: uid() });
   }
   function performDesk(action: DeskAction, fromQuestion = false) {
+    if (!fromQuestion)
+      queryFlow.set({ current: { kind: "route", label: tools[action].name, question: tools[action].question } });
     switch (action) {
       case "writing":
       case "readiness":
@@ -584,6 +588,29 @@ export default function Companion({ editor, id, send, stop }: Props) {
     );
   }
   const unconfirmed = (p || !local) && needsConfirmation(settings, "writer", p?.backend, trust);
+  const tool = task === "preflight" ? "Preflight" : task || match;
+  const route = p
+    ? "Refine revision"
+    : topic
+      ? "Local follow-up"
+      : another
+        ? tools.graph.name
+        : tool
+          ? tools[tool].name
+          : {
+              graph: tools.graph.name,
+              evidence: tools.evidence.name,
+              overview: tools.overview.name,
+              combine: tools.combine.name,
+              follow: "Revision preview",
+              revise: "Revision preview",
+              draft: "Draft",
+              ask: "Conversation",
+            }[intent];
+  function backToConversation() {
+    queryFlow.set({ current: undefined });
+    show(conversation);
+  }
   function submit() {
     const text = input.trim();
     if (!text || thinking || sync.id !== id) return;
@@ -595,6 +622,7 @@ export default function Companion({ editor, id, send, stop }: Props) {
       }
       return;
     }
+    if (local) queryFlow.set({ current: { kind: "route", label: route, question: text } });
     if (checking && (topic || another)) {
       includeWeb(false);
       type("");
@@ -604,7 +632,7 @@ export default function Companion({ editor, id, send, stop }: Props) {
       return;
     }
     if (intent !== "ask" || task || match) includeWeb(false);
-    if (task || match) {
+    if (tool) {
       type("");
       choose("");
       if (
@@ -612,7 +640,7 @@ export default function Companion({ editor, id, send, stop }: Props) {
         ["review", "revise", "draft", "writing", "readiness", "alignment", "dependencies"].includes(match)
       )
         performDesk(match as DeskAction, true);
-      else runTool(task === "preflight" ? "Preflight" : (task ?? match!), plan ? text : undefined);
+      else runTool(tool, plan ? text : undefined);
       return;
     }
     if (request.kind === "combine") {
@@ -691,6 +719,7 @@ export default function Companion({ editor, id, send, stop }: Props) {
     choose("");
     includeWeb(false);
   }
+  const [live, setLive] = useState(() => localStorage.getItem("am-live-flow") === "on");
   const title = current?.title || meta.title;
   const citations = useCitations(id, doc, meta);
   return (
@@ -698,6 +727,18 @@ export default function Companion({ editor, id, send, stop }: Props) {
       <header className="companion-head">
         <Icon name="nib" size={19} /> Amanuensis
         <span className="grow" />
+        <button
+          className="icon-btn flow-toggle"
+          aria-label="Live flow"
+          title="Live flow · see how answers are built"
+          aria-pressed={live}
+          onClick={() => {
+            setLive(!live);
+            localStorage.setItem("am-live-flow", live ? "off" : "on");
+          }}
+        >
+          <Icon name="flow" size={18} />
+        </button>
         <button
           className={"icon-btn desk-activity" + (running ? " running" : "")}
           aria-label="Behind the scenes"
@@ -712,10 +753,28 @@ export default function Companion({ editor, id, send, stop }: Props) {
           </button>
         )}
       </header>
+      {live && (
+        <Suspense fallback={<small>Opening live flow…</small>}>
+          <LiveFlow
+            title={title}
+            choices={choicesHere.map((k) => tools[k])}
+            preview={
+              input.trim()
+                ? {
+                    question: input.trim(),
+                    scope,
+                    route,
+                    access: unconfirmed ? "Permission needed" : local && !p ? "Open tool" : "Model request",
+                  }
+                : undefined
+            }
+          />
+        </Suspense>
+      )}
       <div className="desk-log" {...scroll.log}>
         {privateOpened && (
           <div hidden={!!p || view.kind !== "private"}>
-            <button className="desk-back" onClick={() => show(conversation)}>
+            <button className="desk-back" onClick={backToConversation}>
               ‹ Back to conversation
             </button>
             <Suspense fallback={<Spinner />}>
@@ -726,7 +785,7 @@ export default function Companion({ editor, id, send, stop }: Props) {
         )}
         {view.kind === "investigation" && (
           <div hidden={!!p}>
-            <button className="desk-back" onClick={() => show(conversation)}>
+            <button className="desk-back" onClick={backToConversation}>
               ‹ Back to conversation
             </button>
             <Suspense fallback={<Spinner />}>
@@ -743,7 +802,7 @@ export default function Companion({ editor, id, send, stop }: Props) {
         )}
         {review && (
           <div hidden={!!p}>
-            <button className="desk-back" onClick={() => show(conversation)}>
+            <button className="desk-back" onClick={backToConversation}>
               ‹ Back to conversation
             </button>
             <ReviewSteps
@@ -764,7 +823,7 @@ export default function Companion({ editor, id, send, stop }: Props) {
           view.kind === "review" ||
           view.kind === "investigation" ? null : view.kind !== "conversation" ? (
           <>
-            <button className="desk-back" onClick={() => show(conversation)}>
+            <button className="desk-back" onClick={backToConversation}>
               ‹ Back to conversation
             </button>
             {view.kind !== "history" && <ToolIntro id={view.kind} />}
@@ -871,6 +930,7 @@ export default function Companion({ editor, id, send, stop }: Props) {
                 <button
                   className="desk-back"
                   onClick={() => {
+                    queryFlow.set({ current: undefined });
                     begin("");
                     choose("");
                   }}

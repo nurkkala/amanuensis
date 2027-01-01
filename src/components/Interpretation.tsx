@@ -6,17 +6,7 @@ import { access, needsConfirmation, reviewAccess } from "../lib/privacy";
 import { call } from "../lib/api";
 import { hash, useStore } from "../lib/store";
 
-const names: Record<ReadName, string> = {
-  inspectPassage: "Passage text",
-  findDefinitions: "Definitions",
-  findPrerequisites: "Prerequisites",
-  findEarlierPractice: "Earlier practice",
-  checkConceptLoad: "Concept load",
-  checkOutcomeCoverage: "Learning outcome coverage",
-  findAffectedPassages: "Affected passages",
-  compareVersions: "Version comparison",
-  checkEvidence: "Saved evidence",
-};
+import { readNames as names } from "../lib/queryFlow";
 
 export function AskReader(props: Packet) {
   const writer = useStore(app, (s) => s.settings?.roles.writer);
