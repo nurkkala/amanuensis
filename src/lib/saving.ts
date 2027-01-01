@@ -405,10 +405,14 @@ export const useTheirs = () => {
   return sync.useTheirs((mine) => safetyApi.keep(id!, "mine", mine));
 };
 
-/** Put a recovered draft in the document. The file's own text stays in the history. */
+/** Put a recovered draft in the document. The file's own text, and anything typed since, stay in the history. */
 export async function useDraft(d: Draft) {
   if (sync.id !== d.docId) return;
   await safetyApi.keep(d.docId, "restore");
+  for (let kept = ""; sync.id === d.docId && sync.dirty() && kept !== currentMarkdown(); ) {
+    kept = currentMarkdown();
+    await safetyApi.keep(d.docId, "restore", kept);
+  }
   if (sync.id !== d.docId) return;
   showInPlace(d.markdown, true);
   safety.set({ recovery: null });
