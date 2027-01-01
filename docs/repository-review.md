@@ -250,6 +250,7 @@ The documentation is careful in detail and hard to enter. The guide runs to 1,47
 | D7-requirements | Node 26 and most environment variables are documented only in the Theory of Operation, or nowhere. | Read |
 | D8-status-copies | Four documents track status and disagree. Test counts of 766, 809 and 822 appear. The real count is 911. | Confirmed |
 | D9-license | GitHub showed the repository as **public**, with no license. It stays public and now has an MIT license in [pull request 2](https://github.com/nurkkala/amanuensis/pull/2). | Confirmed |
+| D10-guide-labels | The guide says to choose **Evidence map** in the top bar (line 1106). No such button exists, and the tool list calls it "Evidence here". It also names a **Draft with AI** button (line 997) that reads "Draft practice with AI" or similar. | Confirmed in code |
 
 ### A simpler set of documents
 
@@ -369,7 +370,7 @@ Today an outcome link matches the outcome's exact wording (`sameOutcome` in `src
 - Numbered releases that keep the exact text, questions and scoring.
 - Five places as navigation: Write, Review, Outcomes, Sources and Publish. No tool is removed.
 
-*Done when* it finds practice removed and assessments misplaced on purpose, leaks no instructor material, recovers an old release exactly, and works on one real course and one document that is not a course. The target for extra work is under two minutes a lesson, which is untested.
+*Done when* it finds practice removed and assessments misplaced on purpose, leaks no instructor material, recovers an old release exactly, and works on one real course and on the user guide. The target for extra work is under two minutes a lesson, which is untested.
 
 **Release 2: practice, checks and evidence**
 
@@ -387,6 +388,26 @@ Today an outcome link matches the outcome's exact wording (`sameOutcome` in `src
 - Overlapping tools combined, based on use.
 
 *Done when* an author can follow one piece of feedback through a revision to the next offering.
+
+### Trial on a document that is not a course
+
+The [user guide](user-guide.md) is the second test document. It is a real manual of about 24,000 words, it is public, and readers depend on its steps, labels and limits. A throwaway script and a reading of the code tried the design on it.
+
+| Promise in the guide | Result |
+|---|---|
+| Button and menu names | 695 different bold phrases. 602 match text in the app, and two match the sample course. |
+| The other 91 | Mostly lead-ins, menu paths and labels the app assembles. Two are mistakes: see D10-guide-labels. |
+| Limits, such as 25 MB a picture or 2,000 pages a PDF | The 11 checked all match the code |
+| Links and pictures | The 11 pictures exist, as do the targets of links inside the repository. Web links were not tried. |
+| Numbered steps | 62, not checked. They need a browser to follow them. |
+| Keyboard shortcuts | Not checked |
+
+What this changes in the design:
+
+- **Nothing may assume a course.** The guide has no outcomes, and Ready to publish must not ask for any.
+- **A match is a suggestion.** A phrase can match unrelated text, and most unmatched phrases are fine. The author confirms which ones are promises.
+- **Menu paths need splitting,** so that each part of "Help → Browse all tools" is checked.
+- **Manuals get little from Release 1 as planned.** Linked values and labels would help them most. *Proposed:* move linked values and labels from Release 2 to Release 1, limited to one folder.
 
 ### Dropped
 
