@@ -368,6 +368,8 @@ Use **Earlier**, **Later**, the slider or **Play history**. The comparison below
 
 Your document is saved a moment after you stop typing. The status bar says where things stand: **Saved**, **Edited**, **Saving…**, or, if a save fails, **Not saved, trying again**. At the top left of the page, a small dot shows while something is unsaved, and a check mark appears briefly when it has been saved; the browser tab has the same dot before the document's title. The dot turns red if a save fails. Amanuensis keeps trying until it succeeds. ⌘S saves at once. Opening a document without editing it never changes the file.
 
+You can switch documents without waiting for a save. The document you're leaving stays on screen and takes what you type until the next one is ready. If the last words can't be saved, they are offered when you open that document again. If the next document can't be opened, the one you were in stays open.
+
 If you close the tab with something unsaved, Amanuensis sends a last save and also keeps the text in this browser. If that save didn't get through, a bar offers the text the next time you open the document: **Restore them**, **Compare** or **Discard**. (What you discard is still kept in History. So is the text that **Restore them** replaces, with anything you typed since opening the document.)
 
 ### When a document changes elsewhere

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { app, reportError, toast } from "../lib/app";
-import { currentMarkdown, discardDraft, safety, sync, useDraft as recoverDraft, useTheirs as takeTheirs } from "../lib/saving";
+import { abandonDocument, currentMarkdown, discardDraft, safety, sync, useDraft as recoverDraft, useTheirs as takeTheirs } from "../lib/saving";
 import { useStore } from "../lib/store";
 import { openDialog } from "./common";
 import { DiffView } from "./DiffView";
@@ -41,7 +41,7 @@ export function SafetyBars() {
           className="btn btn-small"
           disabled={busy}
           onClick={() => {
-            sync.stop();
+            abandonDocument();
             app.set({ docId: null });
           }}
         >

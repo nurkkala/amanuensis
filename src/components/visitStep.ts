@@ -6,7 +6,7 @@ import { parseAttrs } from "../lib/pandoc";
 import { hideMarkdown } from "./MarkdownView";
 export async function visitStep(step: Step, close?: () => void) {
   const id = step.chapter.id;
-  const changing = id !== sync.id;
+  const changing = id !== sync.id || id !== app.get().docId;
   if (changing && !(await readyToLeave())) return;
   function reveal() {
     if (sync.id !== id || !editorRef.current) return;

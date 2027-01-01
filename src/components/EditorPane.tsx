@@ -18,7 +18,7 @@ import { draftSection, expandSection, onDocLoaded, proposeOutline, sections, set
 import { slashActions, slashState } from "../editor/slash";
 import { checkAlignment, PRESETS, presetsFor, propose, researchSelection, runPreset, watcher } from "../lib/amanuensis";
 import { app, editorRef, reportError, toast } from "../lib/app";
-import { edited, isPlacing, onEditorTransaction, onShown, openDocument, releaseDocument, sync, watchWindow } from "../lib/saving";
+import { edited, isPlacing, onEditorTransaction, onShown, releaseDocument, showDocument, sync, watchWindow } from "../lib/saving";
 import { useStore } from "../lib/store";
 import { ClaimCard, SuggestionCard } from "./cards";
 import { pickReference } from "./ReferencePicker";
@@ -78,9 +78,9 @@ export function EditorPane() {
 
   // Load the document when it changes.
   useEffect(() => {
-    if (!editor || !docId || sync.id === docId) return;
+    if (!editor || !docId) return;
     onShown(afterChange);
-    openDocument(editor, docId)
+    showDocument(editor, docId)
       .then((opened) => {
         if (!opened) return;
         afterChange(editor);
