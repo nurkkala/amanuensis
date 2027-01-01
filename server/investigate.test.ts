@@ -46,11 +46,24 @@ it("rejects unknown, repeated, unavailable and excessive reads and stops on canc
     ["answer"],
     ["checkEvidence"],
     ["inspectPassage", "inspectPassage"],
-    packet.facts.map((f) => f.tool),
+    [...packet.facts.map((f) => f.tool), "inspectPassage"],
   ])
     await expect(investigate(mock(sequence, []), packet, signal)).rejects.toThrow();
   const prompts: string[] = [];
   await expect(investigate(mock([], prompts), packet, AbortSignal.abort())).rejects.toThrow();
   expect(prompts).toEqual([]);
   expect(investigationRequest.safeParse({ ...packet, context: "extras" }).success).toBe(false);
+});
+it("can read the entire offered set once, or stop at the author's limit", async () => {
+  const prompts: string[] = [];
+  const names = packet.facts.map((f) => f.tool);
+  const history = [{ question: "Why?", answer: "Check earlier practice." }];
+  const result = await investigate(mock([...names, "answer"], prompts), { ...packet, history }, signal);
+  expect(result.used).toEqual(names);
+  expect(prompts.map((p) => JSON.parse(p).remaining)).toEqual([4, 3, 2, 1, 0]);
+  expect(JSON.parse(prompts[4])).toMatchObject({ available: [], history });
+  await expect(investigate(mock(names, []), { ...packet, limit: 1 }, signal)).rejects.toThrow();
+  for (const limit of [0, 1.5, 5])
+    expect(investigationRequest.safeParse({ ...packet, limit }).success).toBe(false);
+  expect(investigationRequest.safeParse({ ...packet, history: Array(4).fill(history[0]) }).success).toBe(false);
 });

@@ -582,3 +582,11 @@
 .desk-reader textarea { width:100%; resize:vertical; }
 .review-findings .desk-row { display:flex; flex-wrap:wrap; gap:.5rem; }
 .review-findings select { max-width:100%; }
+.desk-recheck {
+  border-inline-start: 3px solid var(--accent);
+  padding-inline-start: .8rem;
+  margin-block: 1rem;
+  overflow-wrap: anywhere;
+}
+.desk-recheck > p { max-height: 32vh; overflow: auto; }
+.desk-reader select { font: inherit; color: inherit; background: inherit; }

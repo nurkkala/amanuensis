@@ -1,3 +1,6 @@
+import { usePassageRanges } from "./usePassageRanges";
+import { Recheck } from "./Recheck";
+import type { FollowUp } from "../lib/recheck";
 import { evidenceAnswer } from "../lib/investigations";
 import { AskReader } from "./Interpretation";
 import type { Editor } from "@tiptap/core";
@@ -9,18 +12,50 @@ import { evidenceMap } from "../lib/evidenceMap";
 import { Graph } from "./EvidenceMap";
 import { openDialog } from "./common";
 
-export default function DeskEvidence({ editor, from, to }: { editor: Editor; from: number; to: number }) {
+export default function DeskEvidence({
+  editor,
+  from,
+  to,
+  follow,
+}: {
+  follow?: FollowUp;
+  editor: Editor;
+  from: number;
+  to: number;
+}) {
+  const [range] = usePassageRanges(editor, [{ from, to }]);
   const refs = useStore(app, (s) => s.meta.references);
   const items = useStore(app, (s) => s.research);
   const theme = useStore(app, (s) => s.theme);
   const annos = annoState(editor).annos;
   const doc = editor.state.doc;
   const passages = useMemo(() => evidenceMap(doc, refs, items, annos), [doc, refs, items, annos]);
-  const nearby = passages.filter((p) => p.pos >= from && p.pos < to);
+  const nearby = passages.filter((p) => p.pos >= range.from && p.pos < range.to);
   const answer = evidenceAnswer(nearby);
   return (
     <>
       <h2>Evidence here</h2>
+      <Recheck
+        version={passages}
+        links
+        follow={follow}
+        facts={answer.facts}
+        next={nearby.length ? answer.next : "Add a source for the claim or check another passage."}
+        gaps={
+          !nearby.length
+            ? ["No saved evidence in the checked passage."]
+            : nearby.filter((p) => p.attention || !p.links.length).map((p) => p.title)
+        }
+        items={nearby.flatMap((p) =>
+          p.links.length
+            ? p.links.map((l) =>
+                [p.kind, p.title, l.key, l.name, l.status, l.url, l.attention ? "Check source" : ""]
+                  .filter(Boolean)
+                  .join(" · "),
+              )
+            : [p.kind + " · " + p.title + " · No source"],
+        )}
+      />
       {!!nearby.length && (
         <p>
           {answer.answer} {answer.next}

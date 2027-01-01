@@ -147,3 +147,105 @@ test("a local check stays available before model trust and refuses to send its f
   await expect(page.getByRole("dialog", { name: "Model access" })).toBeVisible();
   expect(calls).toEqual([]);
 });
+
+test("local follow-ups stay on the lab, model follow-ups share only the reviewed exchange", async ({
+  page,
+  request,
+}) => {
+  const { id } = await (await request.post("/api/samples/gallery", { data: {} })).json();
+  const calls: string[] = [];
+  page.on("request", (r) => {
+    if (/\/(chat|investigate|transform|compose)$/.test(r.url())) calls.push(r.url());
+  });
+  await page.goto("/?doc=" + id);
+  const ask = page.locator("#workspace-ask");
+  await ask.fill("Have they practiced what this lab requires?");
+  await ask.press("Enter");
+  const desk = page.locator(".investigation");
+  await desk.getByLabel("Task to check").selectOption({ label: "Test the curator's proposals" });
+  await page.locator(".ProseMirror h1").first().click();
+  await page.keyboard.press("ControlOrMeta+k");
+  for (const [q, expected] of [
+    ["Where did they practice that?", "associative table"],
+    ["What about concept load?", "relevant terms"],
+    ["What changed?", "match the opening check"],
+  ]) {
+    await ask.fill(q);
+    await expect(page.locator(".desk-input")).toContainText("Follow up locally");
+    await ask.press("Enter");
+    await expect(desk.locator(".desk-recheck")).toContainText(expected);
+  }
+  expect(calls).toEqual([]);
+  await desk.getByText("Ask a model about these findings").click();
+  await desk.getByText("Review available material").click();
+  await desk.getByLabel("Learning outcome coverage").uncheck();
+  await desk.getByText("Review available material").click();
+  await desk.getByLabel("Maximum reads per question").selectOption("1");
+  await desk.getByText("Ask about findings", { exact: true }).click();
+  await expect(desk.locator(".desk-reader")).toContainText("Reads · findPrerequisites");
+  await desk.getByLabel("Question about findings").fill("Which part would you practice first?");
+  const next = page.waitForRequest("**/api/investigate");
+  await desk.getByRole("button", { name: "Ask follow-up" }).click();
+  const packet = (await next).postDataJSON();
+  expect(packet.facts).not.toContainEqual(expect.objectContaining({ tool: "checkOutcomeCoverage" }));
+  expect(packet).toMatchObject({
+    limit: 1,
+    history: [{ question: "Have they practiced what this lab requires?", answer: expect.stringMatching(/Demo/) }],
+  });
+  await expect(desk.locator(".desk-reader [role=status]")).toHaveCount(2);
+  await desk.getByText("Start fresh").click();
+  await expect(desk.locator(".desk-reader [role=status]")).toHaveCount(0);
+});
+
+for (const kind of ["graph", "dependencies", "evidence", "alignment"]) {
+  test(kind + " compares with the opening check after an edit and undo", async ({ page, request }) => {
+    const { id } = await (
+      await request.post("/api/docs", { data: { title: "Check " + kind, mode: "curriculum" } })
+    ).json();
+    await request.put("/api/docs/" + id, {
+      data: {
+        markdown:
+          "---\ntitle: Check\nmode: curriculum\nreferences:\n  - id: smith\n    title: The garden\n    type: book\n---\n\n# Plants {.lesson}\n\nLearning outcomes:\n\n- Identify a flower.\n\n## First {.topic}\n\nAster means a flower.\n\n## Second {.topic}\n\nStudy the aster [@smith].\n\n## Third {.topic}\n\nStudy a leaf.",
+      },
+    });
+    await page.goto("/?doc=" + id);
+    const main = page.locator(".ProseMirror").first();
+    const ask = page.locator("#workspace-ask");
+    const second = main.getByText("Study the aster", { exact: false }).first();
+    const first = main.getByText("Aster means", { exact: false }).first();
+    const outcome = main.getByText("Identify a flower.", { exact: true }).first();
+    const focus = kind === "alignment" ? outcome : kind === "evidence" ? second : first;
+    await focus.click();
+    await ask.fill(
+      kind === "alignment"
+        ? "Is every outcome taught and assessed?"
+        : kind === "evidence"
+          ? "Is this claim well supported?"
+          : kind === "graph"
+            ? "Which sections use asters?"
+            : "What depends on this section?",
+    );
+    await ask.press("Enter");
+    const log = page.locator(".desk-log");
+    await expect(log).toContainText(
+      kind === "alignment"
+        ? "at least one confirmed link"
+        : kind === "graph"
+          ? "is defined in"
+          : kind === "evidence"
+            ? "saved evidence items"
+            : "other section",
+    );
+    await (kind === "alignment" ? outcome : second).click();
+    await page.keyboard.press("Home");
+    await page.keyboard.insertText("Now ");
+    const diff = log.locator(".desk-recheck");
+    await expect(diff).toContainText(kind === "alignment" ? "4 cleared · 4 new" : "1 removed · 1 new");
+    await ask.fill("What changed?");
+    await ask.press("Enter");
+    await expect(diff.locator("details[open]")).toContainText("Now ");
+    await (kind === "alignment" ? main.getByText("Now Identify", { exact: false }).first() : second).click();
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(diff).toContainText("match the opening check");
+  });
+}

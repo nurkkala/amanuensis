@@ -46,7 +46,7 @@ type Options = {
   course?: boolean;
   tour?: string;
   words?: string;
-  examples?: RegExp;
+  examples?: RegExp | RegExp[];
   access?: "Model on request" | "External approval" | "Local";
   target?: string;
 };
@@ -77,8 +77,12 @@ export const tools: Record<CapabilityId, ReturnType<typeof tool>> = {
     {
       target: ".investigation",
       words: "writing clarity length",
-      examples:
-        /^(?:how (?:can|could) i make this(?: paragraph| selection| section| lesson| unit| manuscript)? easier to read|is this (?:paragraph |passage |section )?(?:clear|readable|easy to follow))$/,
+      examples: [
+        /^how (?:readable|clear|easy to (?:read|follow)) is (?:this|my)(?: paragraph| passage| section| selection| lesson| unit| manuscript| document)?$/,
+        /^(?:will|can) (?:my |a )?readers? (?:understand|follow) this(?: paragraph| passage| section)?$/,
+        /^how (?:can|could) i make this(?: paragraph| selection| section| lesson| unit| manuscript)? easier to read$/,
+        /^is this (?:paragraph |passage |section )?(?:clear|readable|easy to follow)$/,
+      ],
     },
   ),
   readiness: tool(
@@ -91,8 +95,14 @@ export const tools: Record<CapabilityId, ReturnType<typeof tool>> = {
       tour: "readiness",
       course: true,
       words: "prepared prerequisites exercise",
-      examples:
-        /^(?:are (?:my |the )?(?:students|learners|they) (?:ready|prepared) for (?:this|the) (?:lab|exercise|task)|(?:check )?(?:lab|exercise) readiness|what (?:do|should) (?:students|learners) (?:need to )?know before this (?:lab|exercise))$/,
+      examples: [
+        /^do (?:my |the )?(?:students|learners|they) have (?:enough|the (?:necessary|required)) (?:background|practice|preparation|prior knowledge) (?:for|to (?:tackle|do|complete|attempt)) (?:this|the) (?:lab|exercise|task)$/,
+        /^have (?:my |the )?(?:students|learners|they) practi[cs]ed (?:what (?:this|the) (?:lab|exercise|task) requires|enough for this (?:lab|exercise))$/,
+        /^(?:can|could) (?:my |the )?(?:students|learners|they) (?:handle|tackle|complete) this (?:lab|exercise)$/,
+        /^are (?:my |the )?(?:students|learners|they) (?:ready|prepared) for (?:this|the) (?:lab|exercise|task)$/,
+        /^(?:check )?(?:lab|exercise) readiness$/,
+        /^what (?:do|should) (?:students|learners) (?:need to )?know before this (?:lab|exercise)$/,
+      ],
     },
   ),
   alignment: tool(
@@ -105,8 +115,12 @@ export const tools: Record<CapabilityId, ReturnType<typeof tool>> = {
       target: ".investigation",
       course: true,
       words: "alignment outcomes",
-      examples:
-        /^(?:are (?:my |the |these )?(?:learning )?outcomes (?:covered|aligned|assessed)|what (?:learning )?outcomes (?:are missing|lack practice))$/,
+      examples: [
+        /^(?:is (?:every|each|this) (?:learning )?outcome|are (?:all |all my |the )?(?:learning )?outcomes) (?:taught and (?:assessed|tested)|covered|assessed|aligned)$/,
+        /^(?:do|did|have) i (?:teach and assess|taught and assessed|cover|covered|assess|assessed) (?:all|each|every) (?:the |my )?(?:learning )?outcomes?$/,
+        /^are (?:my |the |these )?(?:learning )?outcomes (?:covered|aligned|assessed)$/,
+        /^what (?:learning )?outcomes (?:are missing|lack practice)$/,
+      ],
     },
   ),
   dependencies: tool(
@@ -118,8 +132,13 @@ export const tools: Record<CapabilityId, ReturnType<typeof tool>> = {
     {
       target: ".investigation",
       words: "impact dependencies affected",
-      examples:
-        /^(?:what depends on this|what (?:else )?(?:would|will|could) (?:break|change|be affected) if i (?:change|remove|revise) this)(?: section| passage| lesson| topic| unit)?$/,
+      examples: [
+        /^what (?:else )?(?:would|will|do|might) i (?:need|have) to (?:change|update|revise) if i (?:rewrite|rewrote|change|changed|remove|removed|delete|deleted|revise|revised) this(?: section| passage| lesson| topic| unit)?$/,
+        /^which (?:other )?(?:sections|lessons|passages) (?:rely|depend) on this(?: section| passage| lesson| topic| unit)?$/,
+        /^what (?:else )?(?:would|might) (?:break|change|be affected) if i (?:removed|changed|rewrote|deleted|revised) this(?: section| passage| lesson| topic| unit)?$/,
+        /^what depends on this(?: section| passage| lesson| topic| unit)?$/,
+        /^what (?:else )?(?:would|will|could) (?:break|change|be affected) if i (?:change|remove|revise) this(?: section| passage| lesson| topic| unit)?$/,
+      ],
     },
   ),
   findings: tool(
@@ -421,7 +440,12 @@ export const tools: Record<CapabilityId, ReturnType<typeof tool>> = {
     "What supports this claim?",
     "Read the citations and saved checks for this passage. Open a source to check the claim against its wording.",
     "evidence-map",
-    { target: ".desk-log h2", words: "references local support" },
+    {
+      target: ".desk-log h2",
+      words: "references local support",
+      examples:
+        /^(?:what (?:evidence|sources|citations) (?:support|back up) this(?: claim| paragraph| statement| passage)?|is this(?: claim| statement| passage)? (?:well )?(?:supported|sourced|cited)|do i have (?:a source|evidence|a citation) for this(?: claim| paragraph| statement)?)$/,
+    },
   ),
   All: tool(
     "Verify",
@@ -574,13 +598,16 @@ const normalized = (s: string) =>
     .replace(/\s+/g, " ");
 const questions = new Map(ids.map((id) => [normalized(tools[id].question), id]));
 export function questionFor(text: string, curriculum: boolean) {
-  const q = normalized(text);
+  const q = normalized(text).replace(/^(?:(?:could|can|would) you (?:please )?(?:tell me |check )?|please )/, "");
   if (!q || q.length > 180) return;
   const requested = q.match(/^(?:please )?(?:open|show)(?: me)? (?:the )?(.+)$/)?.[1];
   const id =
     questions.get(q) ??
     (requested && ids.find((k) => normalized(tools[k].name) === requested)) ??
-    ids.find((k) => tools[k].examples?.test(q));
+    ids.find((k) => {
+      const patterns = tools[k].examples;
+      return Array.isArray(patterns) ? patterns.some((pattern) => pattern.test(q)) : patterns?.test(q);
+    });
   return id && available(id, curriculum) ? id : undefined;
 }
 export function searchTools(query: string, curriculum: boolean) {

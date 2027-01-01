@@ -14,6 +14,7 @@ export type Report = {
   gaps: string[];
   facts: Packet["facts"];
   practice?: string;
+  inspect?: "Outcomes" | "Concept load";
 };
 const unique = (terms: string[]) => Array.from(new Set(terms));
 const same = (s: Step, loc?: { chapter: { id: string }; heading: number }) =>
@@ -69,7 +70,7 @@ export function analyze(
       }
     }
     findings.sort((a, b) => parseInt(b.label) - parseInt(a.label));
-    for (const f of findings) gaps.push(f.step.title + " · " + f.detail.slice(0, 50));
+    for (const f of findings) gaps.push(f.step.title + " · " + f.detail);
     fact(
       "inspectPassage",
       findings.length
@@ -141,10 +142,36 @@ export function analyze(
   const lesson = steps
     .slice(0, at + 1)
     .findLast((s) => s.chapter.id === root.chapter.id && s.kind === outcomesLevel() && s.lesson === root.lesson);
-  const owners = kind === "alignment" && group.some((s) => s.outcomes.length) ? group : lesson ? [lesson] : [root];
+  const taskLinks =
+    kind === "alignment"
+      ? []
+      : model.checkedLinks.filter((c) => group.some((s) => same(s, c.source)) && c.link.stage === "Practice");
+  const linked = taskLinks.filter((c) => !c.changes.length);
+  const localOwners = lesson
+    ? steps.filter((s) => s.chapter.id === lesson.chapter.id && s.lesson === lesson.lesson && s.outcomes.length)
+    : [];
+  const owners =
+    kind === "alignment" && group.some((s) => s.outcomes.length)
+      ? group
+      : kind === "readiness" && linked.length
+        ? steps.filter((s) => linked.some((c) => same(s, c.outcome)))
+        : localOwners.length
+          ? localOwners
+          : [root];
   const coverage: string[] = [];
+  const alignment: string[] = [];
+  let incomplete = 0;
+  if (taskLinks.length > linked.length) alignment.push("Recheck the changed practice link for this task.");
+  else if (kind === "readiness" && !linked.length && localOwners.length)
+    alignment.push("Check which learning outcome this task practices. I found no confirmed practice link.");
   for (const owner of owners)
     for (const outcome of owner.outcomes) {
+      if (
+        kind === "readiness" &&
+        linked.length &&
+        !linked.some((c) => same(owner, c.outcome) && c.outcome?.text === outcome)
+      )
+        continue;
       const links = valid.filter((c) => same(owner, c.outcome) && c.outcome?.text === outcome);
       const stages = new Set(links.map((c) => c.link.stage));
       const missing = [
@@ -162,10 +189,21 @@ export function analyze(
       coverage.push(detail);
 
       findings.push({ step: owner, label: "Outcome", detail });
-      if (kind === "alignment" && missing.length) gaps.push(detail);
+      if (kind === "alignment" && missing.length) {
+        incomplete++;
+        for (const stage of missing) gaps.push(owner.section + " · " + outcome + " · no confirmed " + stage);
+      }
+      if (
+        kind === "readiness" &&
+        linked.length &&
+        !links.some((c) => c.link.stage === "Teaching" && steps.some((s) => earlier(s) && same(s, c.source)))
+      )
+        alignment.push(
+          "Check for earlier teaching. I found no confirmed teaching link before this task for “" + outcome + "”",
+        );
       for (const c of links) {
         const step = steps.find((s) => same(s, c.source));
-        if (step && (kind === "alignment" || step === root || earlier(step))) {
+        if (step && (kind === "alignment" || group.includes(step) || earlier(step))) {
           coverage.push(c.link.stage + " · " + step.section);
           findings.push({ step, label: c.link.stage, detail: outcome, outgoing: !earlier(step) });
         }
@@ -180,7 +218,7 @@ export function analyze(
         ? count === 1
           ? "This learning outcome has all four confirmed links."
           : "All " + count + " learning outcomes have all four confirmed links."
-        : gaps.length +
+        : incomplete +
           " of " +
           count +
           (count === 1 ? " learning outcome lacks" : " learning outcomes lack") +
@@ -249,11 +287,13 @@ export function analyze(
   fact("findPrerequisites", requirements);
   fact("findEarlierPractice", practice);
   fact("findDefinitions", definitions);
-  fact("checkOutcomeCoverage", coverage);
+  fact("checkOutcomeCoverage", [...coverage, ...alignment]);
   const pending = load?.pending ?? [];
+  const waiting = pending.filter((t) => terms.includes(t));
   fact("inspectPassage", [root.title, ...group.map((s) => s.text)]);
   fact("checkConceptLoad", [
-    "Terms awaiting practice before the task: " + (pending.join(", ") || "none detected"),
+    waiting.length + " relevant terms awaiting practice · " + (waiting.join(", ") || "none detected"),
+    "All terms awaiting practice before the task · " + (pending.join(", ") || "none detected"),
   ]);
   if (load && pending.length)
     findings.push({
@@ -262,21 +302,42 @@ export function analyze(
       detail: "Still awaiting practice before this task · " + pending.join(", "),
       inferred: true,
     });
-  return report(
-    !terms.length
-      ? "I couldn’t identify prerequisites for this task."
-      : gaps.length
-        ? concern
-        : "I found an earlier definition and a practice match for each candidate term.",
-    !terms.length
-      ? "Add a Requires line naming what students should already know."
-      : candidate
-        ? "Consider a short exercise on “" + candidate + "” before the task."
-        : gaps.length
-          ? "Confirm the prerequisite and introduce it before the task."
-          : "Read the earlier exercises to judge whether they prepare students for this task.",
-    candidate,
-  );
+  // Only count terms relevant to this task. An unrelated backlog in another
+  // chapter shouldn't by itself trigger a recommendation to split a lab.
+  const heavy = waiting.length >= 4;
+  const summary = !terms.length
+    ? "I couldn’t identify prerequisites for this task."
+    : concern || "I found an earlier definition and a practice match for each candidate term.";
+  const warmup = candidate && "Consider a short exercise on “" + candidate + "” before the task.";
+  const next = !terms.length
+    ? "Add a Requires line naming what students should already know."
+    : warmup ||
+      (gaps.length
+        ? "Confirm the prerequisite and introduce it before the task."
+        : "Read the earlier exercises to judge whether they prepare students for this task.");
+  gaps.push(...alignment);
+  if (heavy) {
+    gaps.push("Four or more relevant terms await practice");
+    return {
+      ...report(
+        summary + " " + waiting.length + " relevant terms are still awaiting practice.",
+        "Consider splitting the task. Give students a first pass at “" +
+          waiting[0] +
+          "” and “" +
+          waiting[1] +
+          "” together before introducing the rest. " +
+          (alignment[0] ?? ""),
+        candidate,
+      ),
+      inspect: "Concept load" as const,
+    };
+  }
+  if (alignment.length)
+    return {
+      ...report(summary, alignment[0] + (warmup ? " " + warmup : ""), candidate),
+      inspect: "Outcomes" as const,
+    };
+  return report(summary, next, candidate);
 }
 
 export function evidenceAnswer(items: Passage[]) {

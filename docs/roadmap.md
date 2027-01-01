@@ -172,15 +172,15 @@ The writing desk replaces the older interface throughout. The [user guide](user-
 
 | Step | Implemented behavior | Verification |
 |---|---|---|
-| 1 | Route recognized questions locally and show the intended action before submission. | [Catalog and question routing](../src/lib/capabilities.test.ts) |
+| 1 | Route recognized questions and [contextual follow-ups](../src/lib/recheck.test.ts) locally. Show the action before submission. | [Catalog and question routing](../src/lib/capabilities.test.ts) |
 | 2 | Resolve a passage, curriculum section or manuscript. Offer project context explicitly. | [Scope and project review](../e2e/workspace.pw.ts) |
 | 3 | Show a finding, supporting passages and a next step for writing, readiness, connections, alignment, evidence and impact. | [Local checks](../src/lib/investigations.test.ts) and [desk workflows](../e2e/writingDesk.pw.ts) |
-| 4 | Check lab preparation against earlier teaching, practice, concept load and learning outcomes. Separate declarations from inferences. | [Curator’s lab and reading order](../src/lib/investigations.test.ts) |
+| 4 | Use earlier teaching, practice, pending concept load and confirmed outcome links to recommend the next preparation step. Separate declarations from inferences. | [Curator’s lab and reading order](../src/lib/investigations.test.ts) |
 | 5 | Connect definitions, use, prerequisites and impact to the text through navigable graphs. | [Connections and library navigation](../e2e/atlas.pw.ts) |
 | 6 | Connect analysis to a passage and keep individual review decisions accessible. | [Findings and decisions](../e2e/workspace.pw.ts) and [individual suggestions](../e2e/reviewSteps.pw.ts) |
-| 7 | Let an optional model request up to three named reads. Record calls and results and require fresh approval per outbound request. | [Read limits](../server/investigate.test.ts) and [privacy boundaries](../server/privacy.test.ts) |
+| 7 | Let the author choose available results and cap model reads per question. Keep up to three exchanges for follow-ups. Record calls and results and require fresh approval per outbound request. | [Read limits](../server/investigate.test.ts) and [privacy boundaries](../server/privacy.test.ts) |
 | 8 | Preview a rewrite or warm-up at the original target. The author decides whether to edit, apply or discard. | [Exercise insertion and anchored edits](../e2e/investigation.pw.ts) |
-| 9 | Recheck after editing or undo. Compare cleared, new and remaining findings against the opening state. | [Recheck scenarios](../e2e/investigation.pw.ts) |
+| 9 | Recheck all six investigations after editing or undo. Compare gaps and changes to individual links against the opening state. | [Recheck scenarios](../e2e/investigation.pw.ts) |
 | 10 | Retire Classic and keep the remaining workflows, guide and tours accessible from one desk. | [Retired links](../e2e/writingDesk.pw.ts) and [every guided tour](../e2e/tours.pw.ts) |
 
 Automated model tests use scripted responses. Instructors still need to judge whether matched exercises actually prepare students for a task.

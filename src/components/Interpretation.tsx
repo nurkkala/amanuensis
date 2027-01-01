@@ -1,40 +1,62 @@
 import { useEffect, useState } from "react";
-import type { Packet, Interpretation } from "../../shared/investigation";
+import type { Packet, Interpretation, ReadName } from "../../shared/investigation";
 import { app, backendLabel, documentSignal } from "../lib/app";
 import { access, needsConfirmation, reviewAccess } from "../lib/privacy";
 import { call } from "../lib/api";
 import { hash, useStore } from "../lib/store";
 
+const names: Record<ReadName, string> = {
+  inspectPassage: "Passage text",
+  findDefinitions: "Definitions",
+  findPrerequisites: "Prerequisites",
+  findEarlierPractice: "Earlier practice",
+  checkConceptLoad: "Concept load",
+  checkOutcomeCoverage: "Learning outcome coverage",
+  findAffectedPassages: "Affected passages",
+  compareVersions: "Version comparison",
+  checkEvidence: "Saved evidence",
+};
+
 export function AskReader(props: Packet) {
-  return <Reader key={hash(JSON.stringify(props))} {...props} />;
+  const writer = useStore(app, (s) => s.settings?.roles.writer);
+  return <Reader key={hash(JSON.stringify([writer, props]))} {...props} />;
 }
 
 function Reader({ question, focus, facts }: Packet) {
   const [query, set] = useState(question);
   const [active, start] = useState<AbortController>();
-  const [answer, show] = useState<Interpretation>();
+  const [thread, show] = useState<(Interpretation & { question: string })[]>([]);
+  const [maximum, restrict] = useState(facts.length);
+  const [excluded, exclude] = useState<ReadName[]>([]);
+  const offered = facts.filter((f) => !excluded.includes(f.tool));
+  const limit = Math.min(maximum, offered.length);
+  const history = thread.map(({ question, answer }) => ({ question, answer: answer.slice(0, 4000) }));
   const [error, fail] = useState("");
   const settings = useStore(app, (s) => s.settings);
   const trust = useStore(access, (s) => s.trust);
   const unconfirmed = needsConfirmation(settings, "writer", undefined, trust);
   useEffect(() => () => active?.abort(), [active]);
   async function ask() {
-    if (active || !query.trim()) return;
+    if (active || !limit || !query.trim()) return;
     if (unconfirmed) return reviewAccess();
     const controller = new AbortController();
     const signal = documentSignal(controller.signal);
     start(controller);
     fail("");
-    show(undefined);
+
     try {
-      show(
-        await call<Interpretation>(
-          "POST",
-          "/api/investigate",
-          { question: query, focus: focus.slice(0, 500), facts },
-          signal,
-        ),
-      );
+      const packet: Packet = {
+        question: query,
+        focus: focus.slice(0, 500),
+        facts: offered,
+        ...(limit < offered.length && { limit }),
+        ...(history.length && { history }),
+      };
+      const reply = await call<Interpretation>("POST", "/api/investigate", packet, signal);
+      if (!signal.aborted) {
+        show([...thread, { ...reply, question: query }].slice(-3));
+        set("");
+      }
     } catch (err) {
       if (!signal.aborted) fail((err as Error).message);
     } finally {
@@ -45,10 +67,44 @@ function Reader({ question, focus, facts }: Packet) {
     <details className="desk-reader">
       <summary>Ask a model about these findings</summary>
       <p>
-        {backendLabel("writer")} can request up to three of the reads below. Each round includes the question,
-        focus and previous results. No web search or edits.
+        {backendLabel("writer")} can request up to {limit} {limit === 1 ? "result" : "results"}, one per round.
+        Each call includes the question, focus and results so far. No web search or edits.
       </p>
+      {offered.length > 1 && (
+        <label>
+          Maximum reads per question{" "}
+          <select disabled={!!active} value={limit} onChange={(e) => restrict(Number(e.target.value))}>
+            {offered.map((_, i) => (
+              <option key={i}>{i + 1}</option>
+            ))}
+          </select>
+        </label>
+      )}
+      {thread.map((turn, i) => (
+        <div key={i} role="status">
+          <strong>{turn.question}</strong>
+          <p style={{ whiteSpace: "pre-wrap" }}>{turn.answer}</p>
+          <small>Reads · {turn.used.join(" → ")}</small>
+        </div>
+      ))}
+      {!!thread.length && (
+        <p>
+          Follow-ups include the last three exchanges shown here, up to 4,000 characters per answer.{" "}
+          <button
+            disabled={!!active}
+            className="desk-back"
+            onClick={() => {
+              show([]);
+              set(question);
+              fail("");
+            }}
+          >
+            Start fresh
+          </button>
+        </p>
+      )}
       <textarea
+        placeholder="Ask a follow-up about these findings…"
         className="input"
         aria-label="Question about findings"
         rows={3}
@@ -60,30 +116,44 @@ function Reader({ question, focus, facts }: Packet) {
       <details>
         <summary>Review available material</summary>
         <p>{focus.slice(0, 500)}</p>
+        {facts.length > 1 && (
+          <p>
+            Only checked results are available. Review the text itself for private material. Changing this list
+            clears prior answers here.
+          </p>
+        )}
         {facts.map((f) => (
           <div key={f.tool}>
-            <strong>{f.tool}</strong>
+            <label>
+              {facts.length > 1 && (
+                <input
+                  type="checkbox"
+                  disabled={!!active}
+                  checked={!excluded.includes(f.tool)}
+                  onChange={(e) => {
+                    exclude(e.target.checked ? excluded.filter((x) => x !== f.tool) : [...excluded, f.tool]);
+                    show([]);
+                  }}
+                />
+              )}{" "}
+              <strong>{names[f.tool]}</strong>
+            </label>
             <p style={{ whiteSpace: "pre-wrap" }}>{f.result}</p>
           </div>
         ))}
       </details>
+      {!limit && <p>Choose at least one result to ask about.</p>}
       {unconfirmed && <p>Nothing sent. Confirm control of this model before asking.</p>}
       {active ? (
         <button className="btn btn-small" onClick={() => active.abort()}>
           Stop reading
         </button>
       ) : (
-        <button disabled={!query.trim()} className="btn btn-small" onClick={() => void ask()}>
-          {unconfirmed ? "Review model access" : "Ask about findings"}
+        <button disabled={!limit || !query.trim()} className="btn btn-small" onClick={() => void ask()}>
+          {unconfirmed ? "Review model access" : thread.length ? "Ask follow-up" : "Ask about findings"}
         </button>
       )}
       {error && <p role="alert">{error}</p>}
-      {answer && (
-        <div role="status">
-          <p style={{ whiteSpace: "pre-wrap" }}>{answer.answer}</p>
-          <small>Reads · {answer.used.join(" → ")}</small>
-        </div>
-      )}
       <button className="desk-back" onClick={() => app.set({ tab: "scenes" })}>
         Behind the scenes
       </button>

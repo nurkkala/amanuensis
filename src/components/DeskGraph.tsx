@@ -1,3 +1,5 @@
+import { Recheck } from "./Recheck";
+import type { FollowUp } from "../lib/recheck";
 import { conceptAnswer } from "../lib/investigations";
 import { AskReader } from "./Interpretation";
 import { trace } from "./openTrace";
@@ -9,12 +11,30 @@ import { ConceptMap, type Arc } from "./ConceptMap";
 import { openDialog } from "./common";
 import "../styles/atlas.css";
 
-type Props = { index: AtlasIndex; initial: string; visit: (step: Step) => void; close?: () => void };
+type Props = {
+  follow?: FollowUp;
+  index: AtlasIndex;
+  initial: string;
+  visit: (step: Step) => void;
+  close?: () => void;
+};
 
-export default function DeskGraph({ index, initial, visit, close }: Props) {
-  const [query, set] = useState(initial);
-  const matches = index.terms.filter((t) => t.includes(query.toLowerCase().trim()));
-  const term = query.trim() ? (matches.find((t) => t === query.toLowerCase().trim()) ?? matches[0]) : "";
+export default function DeskGraph({ index, initial, visit, close, follow }: Props) {
+  function lookup(query: string) {
+    const q = query.toLowerCase().trim();
+    return {
+      query,
+      term: q ? (index.terms.find((t) => t === q) ?? index.terms.find((t) => t.includes(q)) ?? q) : "",
+    };
+  }
+  const [{ query, term, prior }, select] = useState(() => ({
+    ...lookup(initial),
+    prior: undefined as FollowUp | undefined,
+  }));
+  function set(value: string) {
+    select({ ...lookup(value), prior: follow });
+  }
+  const matches = index.terms;
   const hits = [...(index.hits.get(term) ?? [])].sort(
     (a, b) => Number(b.relation === "Defines") - Number(a.relation === "Defines"),
   );
@@ -70,6 +90,27 @@ export default function DeskGraph({ index, initial, visit, close }: Props) {
           </button>
         )}
       </div>
+      {term && !close && (
+        <Recheck
+          key={term}
+          version={index}
+          links
+          follow={prior === follow ? undefined : follow}
+          facts={answer.facts}
+          next={answer.next}
+          why={answer.facts.map((f) => f.result).join("\n")}
+          gaps={[
+            ...(!hits.some((h) => h.relation === "Defines") ? ["No standalone definition found."] : []),
+            ...hits.filter((h) => h.early).map((h) => "Early use · " + h.step.section),
+          ]}
+          items={[
+            ...hits.map((h) =>
+              [h.step.section, h.relation, h.snippet, h.early ? "Early use" : ""].filter(Boolean).join(" · "),
+            ),
+            ...[...related, ...family].map((r) => [r.from, r.label, r.to, r.evidence.section].join(" · ")),
+          ]}
+        />
+      )}
       {!query.trim() && matches.length ? (
         <>
           <p>Which term would you like to follow?</p>

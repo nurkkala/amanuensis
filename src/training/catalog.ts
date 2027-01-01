@@ -406,7 +406,7 @@ export const tours: Tour[] = [
   {
     id: "readiness",
     group: "Curriculum",
-    version: 1,
+    version: 2,
     title: "Check preparation before a lab",
     steps: [
       step(
@@ -437,6 +437,30 @@ export const tours: Tour[] = [
         ".investigation",
         send,
         choose("[aria-label='Task to check']", "Test the curator"),
+      ),
+      step(
+        "Ask where students practiced the material.",
+        "Stay with the lab",
+        "A follow-up uses the same task, even if you have moved the cursor. Try asking about concept load or which outcome the task supports.",
+        ".desk-recheck",
+        ask("Where did they practice that?"),
+        send,
+      ),
+      step(
+        "Compare the findings with the opening check.",
+        "See what changed",
+        "We haven’t edited the course yet. After a change or undo, this comparison shows what appeared or disappeared. The same question works for the other five checks.",
+        find(".desk-recheck", "opening check"),
+        ask("What changed?"),
+        send,
+      ),
+      step(
+        "Look at the optional model controls.",
+        "Decide how much to share",
+        "You can inspect the material and lower the number of results the model may request. A follow-up here includes prior answers. We’ll leave the findings on this device.",
+        ".investigation .desk-reader select",
+        click(".investigation summary", "Ask a model"),
+        choose(".investigation .desk-reader select", "2"),
       ),
       step(
         "Show the connections.",

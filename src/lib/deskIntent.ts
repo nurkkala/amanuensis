@@ -10,7 +10,9 @@ export function deskIntent(text: string) {
     return "revise";
   if (/^(draft|write|compose|generate|create|add)\b/i.test(ask)) return "draft";
   if (
-    /^(?:(?:show|open)(?: me)? )?(?:the )?(?:course overview|learning outcomes)(?: for this lesson)?[.?!]?$/i.test(ask)
+    /^(?:(?:show|open)(?: me)? )?(?:the )?(?:course overview|learning outcomes)(?: for this lesson)?[.?!]?$/i.test(
+      ask,
+    )
   )
     return "overview";
   if (
@@ -20,7 +22,7 @@ export function deskIntent(text: string) {
   )
     return "evidence";
   if (
-    /^(trace|map|graph|visuali[sz]e|where (?:do|is|are|did|have|does)\b.*\b(?:defin\w*|introduc\w*|use[ds]?|appear\w*|mention\w*|discuss\w*|occur\w*)|what depends on|show (me )?.*(dependencies|connections|graph))\b/i.test(
+    /^(trace|map|graph|visuali[sz]e|which (?:passages|sections|lessons|topics) (?:define|introduce|use|mention|discuss)|where (?:do|is|are|did|have|does|was|were)\b.*\b(?:defin\w*|introduc\w*|use[ds]?|appear\w*|mention\w*|discuss\w*|occur\w*)|what depends on|show (me )?.*(dependencies|connections|graph))\b/i.test(
       ask,
     )
   )
@@ -89,7 +91,8 @@ export function localTask(text: string) {
     .toLowerCase()
     .replace(/^(?:please )?(?:(?:show|open|view|check|trace|map|graph|visualize)(?: me)? (?:the |my )?)?/, "")
     .replace(/[.?!]+$/, "");
-  if (/^(?:replay(?: (?:passage |lesson )?history)?|manuscript time travel|time travel)$/.test(query)) return "Replay";
+  if (/^(?:replay(?: (?:passage |lesson )?history)?|manuscript time travel|time travel)$/.test(query))
+    return "Replay";
   if (/^(?:contradictions?|contradiction detection|find contradictions|conflicting claims)$/.test(query))
     return "Contradictions";
   if (/^(?:experiments|live calculations|living computational documents?)$/.test(query)) return "Experiments";
@@ -98,7 +101,9 @@ export function localTask(text: string) {
   if (/^(?:concept load|(?:cognitive load ?)?heat ?map|cognitive load)$/.test(query)) return "Concept load";
   if (/^(?:assessment quality(?: analysis)?|assess this assessment)$/.test(query)) return "Assessment quality";
   if (
-    /^(?:(?:simulate|try|attempt) (?:a |this |the )?(?:lab|exercise)|(?:adversarial )?student simulation)$/.test(query)
+    /^(?:(?:simulate|try|attempt) (?:a |this |the )?(?:lab|exercise)|(?:adversarial )?student simulation)$/.test(
+      query,
+    )
   )
     return "Try a lab";
   if (/^(?:curriculum debugger|debug (?:the |my )?(?:course|curriculum))$/.test(query)) return "Debug";

@@ -1,3 +1,6 @@
+import { usePassageRanges } from "./usePassageRanges";
+import { Recheck } from "./Recheck";
+import type { FollowUp } from "../lib/recheck";
 import { useEffect, useMemo, useState } from "react";
 import type { Editor } from "@tiptap/core";
 import { useDesk } from "./useDesk";
@@ -25,6 +28,7 @@ export type InvestigationTarget = {
   blocks: Range[];
 };
 type Props = {
+  follow?: FollowUp;
   id: string;
   editor: Editor;
   target: InvestigationTarget;
@@ -36,20 +40,8 @@ export default function Investigation(props: Props) {
   const desk = useDesk(id);
   const [project, include] = useState(false);
   const [picked, pick] = useState("");
-  const [blocks, track] = useState(target.blocks);
+  const blocks = usePassageRanges(editor, target.blocks);
   const doc = editor.state.doc;
-  useEffect(() => {
-    function map({ transaction: t }: { transaction: import("@tiptap/pm/state").Transaction }) {
-      if (t.docChanged)
-        track((previous) =>
-          previous.map((r) => ({ from: t.mapping.map(r.from, -1), to: t.mapping.map(r.to, 1) })),
-        );
-    }
-    editor.on("transaction", map);
-    return () => {
-      editor.off("transaction", map);
-    };
-  }, [editor]);
   const [snapshot, update] = useState(() => ({ doc, markdown: currentMarkdown(), blocks }));
   useEffect(() => {
     if (snapshot.doc === doc) return;
@@ -145,16 +137,13 @@ function Findings({
   root,
   blocks,
   report,
+  follow,
   applied,
 }: Props & { root: Step; blocks: Range[]; report: Report }) {
-  const [initial] = useState(report);
   const [expanded, toggle] = useState(false);
   const { mode, question, scope } = target;
   const { gaps, findings, facts, practice } = report;
   const doc = editor.state.doc;
-  const changed = initial !== report;
-  const cleared = initial.gaps.filter((g) => !gaps.includes(g));
-  const fresh = gaps.filter((g) => !initial.gaps.includes(g));
   const focus =
     mode === "readiness" ? root.title : scope === "Document" ? root.chapter.title : scope + " · " + root.title;
   function map(close?: () => void) {
@@ -208,30 +197,38 @@ function Findings({
     <>
       {mode !== "readiness" && <strong>{focus}</strong>}
       <p>{report.answer}</p>
-      {changed && (
-        <div role="status">
-          {mode === "dependencies" ? (
-            <p>
-              Rechecked · {initial.findings.length} linked sections at first, {findings.length} now
-            </p>
-          ) : (
-            <p>
-              Rechecked · {cleared.length} cleared · {fresh.length} new · {gaps.length} remaining
-            </p>
-          )}
-          {!!(cleared.length || fresh.length) && (
-            <details>
-              <summary>What changed?</summary>
-              {cleared.map((item, i) => (
-                <p key={"c" + i}>Cleared · {item}</p>
-              ))}
-              {fresh.map((item, i) => (
-                <p key={"n" + i}>New · {item}</p>
-              ))}
-            </details>
-          )}
-        </div>
-      )}
+      <Recheck
+        version={report}
+        follow={follow}
+        facts={facts}
+        next={report.next}
+        links={mode === "dependencies"}
+        gaps={mode === "dependencies" ? findings.map((f) => f.step.section + " · " + f.detail) : gaps}
+        why={
+          mode === "writing"
+            ? findings.length
+              ? "I flagged sentences of 30 words or more. The longest has " +
+                findings[0].label +
+                ". " +
+                findings[0].detail
+              : "I checked sentence length using a threshold of 30 words. A short sentence can still be unclear."
+            : mode === "readiness"
+              ? facts
+                  .filter((f) =>
+                    ["findEarlierPractice", "checkOutcomeCoverage", "checkConceptLoad"].includes(f.tool),
+                  )
+                  .map((f) => f.result)
+                  .join("\n")
+              : mode === "dependencies"
+                ? facts.find((f) => f.tool === "findAffectedPassages")?.result
+                : undefined
+        }
+        items={
+          mode === "dependencies"
+            ? findings.map((f) => [f.step.chapter.title, f.step.section, f.label, f.detail].join(" · "))
+            : gaps
+        }
+      />
       {!!gaps.length && (
         <details>
           <summary>What to check ({gaps.length})</summary>
@@ -242,7 +239,12 @@ function Findings({
           </ul>
         </details>
       )}
-      <p>{report.next}</p>
+      {follow?.topic !== "next" && <p>{report.next}</p>}
+      {report.inspect && (
+        <button className="passage-link" onClick={() => trace(report.inspect!, root.heading)}>
+          {report.inspect === "Outcomes" ? "Inspect outcome links" : "Inspect concept load"}
+        </button>
+      )}
       {(practice || (mode === "writing" && scope !== "Document" && blocks.length === 1)) && (
         <div>
           <small>
@@ -263,7 +265,9 @@ function Findings({
           <p>
             I looked for a Requires line in the task, terms in its wording and earlier teaching in this lesson. A
             mention in an earlier exercise is a possible practice match. It cannot show what a student has
-            mastered.
+            mastered. Four or more relevant terms still awaiting practice suggest splitting the task. I check for a
+            confirmed practice link from the task to an outcome and teaching of that outcome before the task.
+            Missing links can mean the record is incomplete.
           </p>
           {facts
             .filter((f) => f.tool === "findPrerequisites" || f.tool === "checkConceptLoad")
@@ -272,9 +276,11 @@ function Findings({
                 {f.result}
               </p>
             ))}
-          <button className="desk-back" onClick={() => trace("Concept load", root.heading)}>
-            Inspect concept load
-          </button>
+          {report.inspect !== "Concept load" && (
+            <button className="desk-back" onClick={() => trace("Concept load", root.heading)}>
+              Inspect concept load
+            </button>
+          )}
         </details>
       )}
       {mode === "alignment" && (

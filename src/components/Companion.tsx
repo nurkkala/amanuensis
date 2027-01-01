@@ -44,6 +44,7 @@ import { stamp, savedPassage, localConcern, wordingChoices } from "../lib/deskCo
 import { ProposalWarnings } from "./ProposalParts";
 import "../styles/desk.css";
 
+import { followTopic, type FollowUp } from "../lib/recheck";
 import type { InvestigationTarget } from "./Investigation";
 const Investigation = lazy(() => import("./Investigation"));
 const Findings = lazy(() => import("./ReviewFindings"));
@@ -58,13 +59,14 @@ type Props = {
   stop: () => void;
 };
 type View =
-  | { kind: "investigation"; target: InvestigationTarget; key: string }
+  | { kind: "investigation"; target: InvestigationTarget; key: string; follow?: FollowUp }
   | { kind: "findings" }
   | { kind: "review"; replyId: string }
   | { kind: "combine"; unit: string; ask: string }
   | { kind: "path" | "coverage" | "impact" }
-  | { kind: "conversation" | "overview" | "history" | "evidence" | "private" }
-  | { kind: "graph"; term: string };
+  | { kind: "conversation" | "overview" | "history" | "private" }
+  | { kind: "evidence"; key: string; follow?: FollowUp }
+  | { kind: "graph"; term: string; key: string; follow?: FollowUp };
 const conversation = { kind: "conversation" } as const;
 
 function Revision({ p }: { p: Proposal }) {
@@ -391,10 +393,14 @@ export default function Companion({ editor, id, send, stop }: Props) {
                 : undefined;
   useEffect(() => {
     const overview = () => show({ kind: "overview" });
-    const evidence = () => show({ kind: "evidence" });
+    const evidence = () => show({ kind: "evidence", key: uid() });
     window.addEventListener("am-evidence", evidence);
     const ask = () => {
-      show(conversation);
+      show((current) =>
+        current.kind === "graph" || current.kind === "evidence" || current.kind === "investigation"
+          ? current
+          : conversation,
+      );
       choose("");
       hold("");
       area.current?.focus();
@@ -422,7 +428,7 @@ export default function Companion({ editor, id, send, stop }: Props) {
   }
   function graph(term = localTerm ?? "") {
     update(currentMarkdown());
-    show({ kind: "graph", term });
+    show({ kind: "graph", term, key: uid() });
   }
   function performDesk(action: DeskAction, fromQuestion = false) {
     switch (action) {
@@ -466,6 +472,8 @@ export default function Companion({ editor, id, send, stop }: Props) {
           },
         });
       }
+      case "evidence":
+        return show({ kind: "evidence", key: uid() });
       case "graph":
         return graph();
       case "private":
@@ -499,7 +507,14 @@ export default function Companion({ editor, id, send, stop }: Props) {
   const intent = following ? "revise" : request.kind === "overview" && !curriculum ? "ask" : request.kind;
   const trust = useStore(access, (s) => s.trust);
   const settings = useStore(app, (s) => s.settings);
-  const local = !!match || !!task || ["graph", "overview", "evidence", "combine"].includes(intent);
+  const checking = view.kind === "investigation" || view.kind === "graph" || view.kind === "evidence";
+  const topic =
+    !p && checking ? followTopic(input, view.kind === "investigation" ? view.target.mode : view.kind) : undefined;
+  const about = !p && view.kind === "graph" && input.trim().match(/^(?:what|how) about (.+?)[?.!]*$/i);
+  const another =
+    about && index.terms.find((t) => t === about[1].toLowerCase() || t + "s" === about[1].toLowerCase());
+  const local =
+    !!topic || !!another || !!match || !!task || ["graph", "overview", "evidence", "combine"].includes(intent);
   const validReply =
     latest?.role === "assistant" && !latest.streaming && !latest.error && !!latest.content && !latest.applied;
   const targetTitle = usePrevious
@@ -573,6 +588,14 @@ export default function Companion({ editor, id, send, stop }: Props) {
       }
       return;
     }
+    if (checking && (topic || another)) {
+      includeWeb(false);
+      type("");
+      choose("");
+      if (topic) show({ ...view, follow: { topic, question: text, key: uid() } });
+      else if (another) graph(another);
+      return;
+    }
     if (intent !== "ask" || task || match) includeWeb(false);
     if (task || match) {
       type("");
@@ -606,7 +629,7 @@ export default function Companion({ editor, id, send, stop }: Props) {
       return;
     }
     if (intent === "evidence") {
-      show({ kind: "evidence" });
+      show({ kind: "evidence", key: uid() });
       type("");
       return;
     }
@@ -709,7 +732,14 @@ export default function Companion({ editor, id, send, stop }: Props) {
               ‹ Back to conversation
             </button>
             <Suspense fallback={<Spinner />}>
-              <Investigation key={view.key} editor={editor} id={id} target={view.target} applied={applied} />
+              <Investigation
+                key={view.key}
+                editor={editor}
+                id={id}
+                target={view.target}
+                follow={view.follow}
+                applied={applied}
+              />
             </Suspense>
           </div>
         )}
@@ -779,14 +809,20 @@ export default function Companion({ editor, id, send, stop }: Props) {
               </>
             ) : view.kind === "evidence" ? (
               <Suspense fallback={<Spinner />}>
-                <Evidence editor={editor} from={blocks?.[0]?.from ?? from} to={blocks?.at(-1)?.to ?? to} />
+                <Evidence
+                  key={view.key}
+                  follow={view.follow}
+                  editor={editor}
+                  from={blocks?.[0]?.from ?? from}
+                  to={blocks?.at(-1)?.to ?? to}
+                />
               </Suspense>
             ) : (
               view.kind === "graph" && (
                 <>
                   <h2>Connections</h2>
                   <Suspense fallback={<Spinner />}>
-                    <Graph key={view.term} initial={view.term} index={index} visit={visit} />
+                    <Graph key={view.key} follow={view.follow} initial={view.term} index={index} visit={visit} />
                   </Suspense>
                 </>
               )
@@ -1094,23 +1130,25 @@ export default function Companion({ editor, id, send, stop }: Props) {
         <small>
           {p
             ? "Refine the proposed wording"
-            : match
-              ? "Open locally · " + tools[match].name
-              : task
-                ? plan
-                  ? "Prepare a coordinated revision plan locally"
-                  : "Open locally · " + task
-                : intent === "combine"
-                  ? "Choose passages locally"
-                  : local
-                    ? "Search this document locally"
-                    : intent === "revise"
-                      ? "Preview replacement"
-                      : intent === "draft"
-                        ? "Preview insertion at cursor"
-                        : web
-                          ? "Ask with web research"
-                          : "Ask about the text"}{" "}
+            : topic || another
+              ? "Follow up locally"
+              : match
+                ? "Open locally · " + tools[match].name
+                : task
+                  ? plan
+                    ? "Prepare a coordinated revision plan locally"
+                    : "Open locally · " + task
+                  : intent === "combine"
+                    ? "Choose passages locally"
+                    : local
+                      ? "Search this document locally"
+                      : intent === "revise"
+                        ? "Preview replacement"
+                        : intent === "draft"
+                          ? "Preview insertion at cursor"
+                          : web
+                            ? "Ask with web research"
+                            : "Ask about the text"}{" "}
           {input.trim() && !local && !unconfirmed && !thinking ? "· Press Enter or ↑ to send" : "· ⌘K"}
         </small>
         <details>
