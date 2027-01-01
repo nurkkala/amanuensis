@@ -158,7 +158,7 @@ Click the **Live flow** branching icon beside Amanuensis. It remembers whether y
 
 ![The curator lab check connects the question to six local findings. The inspector compares definitions and earlier practice for each term.](images/live-flow-request.png)
 
-**Reading the graph.** Teal boxes identify tools, blue boxes show local checks, gray boxes show content and green boxes show results. Purple identifies a model step. Black and yellow stripes mark external exchanges. Solid arrows follow a recorded path. Dashed arrows show suggestions or relationships, including tools you could open. **Concept load** can appear twice. The blue finding counts terms relevant to this task. The teal tool opens a wider view of pacing across the course.
+**Reading the graph.** Match the colored edge of each box to the legend or select the box to read its type in the inspector. Teal identifies tools, blue identifies local analysis, orange marks content and green marks results. Purple identifies a model step. Black and yellow stripes mark external exchanges. Gray marks shared topics in the capability map. Solid arrows follow a recorded path. Dashed arrows show suggestions or relationships, including tools you could open. **Concept load** can appear twice. The blue finding counts terms relevant to this task. The teal tool opens a wider view of pacing across the course.
 
 ![The overview highlights tools related to earlier practice across the Understand and Teach categories.](images/live-flow-capabilities.png)
 

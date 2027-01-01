@@ -1,4 +1,31 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Locator } from "@playwright/test";
+
+async function checkLegend(dialog: Locator) {
+  const legend = dialog.getByRole("group", { name: "Graph legend" });
+  const colors = new Set<string>();
+  for (const [id, kind] of [
+    ["tool", "tool"],
+    ["findEarlierPractice", "analysis"],
+    ["inspectPassage", "text"],
+    ["answer", "result"],
+    ["optional", "model"],
+  ]) {
+    const key = legend.locator(".lf-" + kind);
+    const color = await key.evaluate((el) => getComputedStyle(el, "::before").borderLeftColor);
+    colors.add(color);
+    const node = dialog.locator('[data-id="' + id + '"] button');
+    await expect(node).toHaveCSS("border-left-color", color);
+    await expect(node).toHaveCSS("border-left-width", "8px");
+  }
+  expect(colors.size).toBe(5);
+  const swatch = (el: Element) => getComputedStyle(el, "::before").borderLeftColor;
+  expect(await dialog.locator(".lf-overline").evaluate(swatch)).toBe(
+    await legend.locator(".lf-analysis").evaluate(swatch),
+  );
+  expect(
+    await legend.locator(".lf-external").evaluate((el) => getComputedStyle(el, "::before").backgroundImage),
+  ).toContain("repeating-linear-gradient");
+}
 
 test("Live flow distinguishes suggestions, local findings and the model's actual reads", async ({
   page,
@@ -45,6 +72,7 @@ test("Live flow distinguishes suggestions, local findings and the model's actual
   await canvas.getByText("Earlier practice", { exact: true }).click();
   await expect(detail).toContainText("associative table");
   await expect(detail).toContainText("A mention can be incidental");
+  await checkLegend(explorer);
   await expect(detail.locator(".lf-terms tbody tr").first()).toContainText("No match");
   await expect(detail.locator(".lf-terms .heading-cite").first()).toContainText("U2");
   if (process.env.FLOW_SHOTS) await page.screenshot({ path: "/tmp/am-expanded.png" });
@@ -153,6 +181,7 @@ test("dark overview opens a related tool only on demand and respects narrow scre
   const dialog = page.locator(".expanded.live-flow");
   await dialog.locator('[data-id="findEarlierPractice"] button').click();
   await expect(dialog.locator(".lf-terms")).toBeVisible();
+  await checkLegend(dialog);
   if (process.env.FLOW_SHOTS) await page.screenshot({ path: "/tmp/am-dark.png", animations: "disabled" });
   await dialog.getByText("All capabilities", { exact: true }).click();
   await page.setViewportSize({ width: 390, height: 800 });
@@ -160,6 +189,9 @@ test("dark overview opens a related tool only on demand and respects narrow scre
   await dialog.getByLabel("Zoom out").click();
   await expect(dialog.locator(".lf-inspector")).toBeInViewport();
   await expect(dialog.locator(".lf-category")).toHaveCount(8);
+  await expect(dialog.locator(".lf-legend .lf-key:visible")).toHaveCount(7);
+  await expect(dialog.locator('[data-id="group-Passage text"]')).toHaveClass(/lf-text/);
+  await expect(dialog.locator(".lf-legend .lf-topic")).toBeInViewport();
   if (process.env.FLOW_SHOTS) await page.screenshot({ path: "/tmp/am-narrow.png", animations: "disabled" });
   await dialog.getByLabel("Find a capability").fill("Concept load");
   await dialog.locator(".lf-results button").first().click();

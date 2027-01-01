@@ -19,6 +19,16 @@ import { readGuide, watch } from "../lib/discovery";
 import { runTool } from "./DeskCommands";
 import { Cited } from "./Cited";
 
+const kindLabels: Record<Box["type"], string> = {
+  tool: "Tool",
+  analysis: "Analysis",
+  text: "Content",
+  result: "Result",
+  model: "Model",
+  external: "External",
+  topic: "Shared topic",
+};
+
 function boxHeight(b: Box) {
   return b.members ? 36 + 46 * b.members.length : 56;
 }
@@ -46,7 +56,7 @@ function Canvas({
       id: b.id,
       type: !incoming ? "input" : !outgoing ? "output" : "default",
       position: { x: b.x - b.width / 2, y: b.y },
-      className: ["lf-" + b.type, b.active ? "lf-active" : "", b.entry?.status].join(" "),
+      className: [b.members ? "lf-group" : "lf-" + b.type, b.active ? "lf-active" : "", b.entry?.status].join(" "),
       targetPosition: incoming?.horizontal ? Position.Left : Position.Top,
       sourcePosition: outgoing?.horizontal ? Position.Right : Position.Bottom,
       style: { width: b.width, height: boxHeight(b) },
@@ -58,7 +68,7 @@ function Canvas({
               <button
                 type="button"
                 className={
-                  "nodrag" + (b.highlight?.includes(k) ? " lf-peer" : "") + (k === active ? " lf-on" : "")
+                  "nodrag lf-tool" + (b.highlight?.includes(k) ? " lf-peer" : "") + (k === active ? " lf-on" : "")
                 }
                 key={k}
                 aria-pressed={tool === k}
@@ -72,7 +82,7 @@ function Canvas({
           <button
             type="button"
             className="nodrag"
-            title={b.label + " · " + b.role}
+            title={kindLabels[b.type] + " · " + b.label + " · " + b.role}
             onClick={() => choose(b)}
             aria-pressed={b.id === selected}
           >
@@ -168,7 +178,10 @@ function Inspector({
         if ((e.target as Element).closest(".heading-cite")) close();
       }}
     >
-      <div className="lf-overline">{box.role}</div>
+      <div className={"lf-overline lf-key lf-" + box.type}>
+        {kindLabels[box.type]}
+        {box.role !== kindLabels[box.type] && " · " + box.role}
+      </div>
       <h3>{box.label}</h3>
       {op && owner && (
         <p>
@@ -576,20 +589,27 @@ export function FlowExplorer({
               />
             </div>
           </div>
-          <div className="lf-legend">
-            <span className="lf-solid">
-              {map
-                ? "In this request"
-                : flow?.kind === "request" && !flow.investigation
-                  ? "Start order · calls may overlap"
-                  : "Recorded path"}
-            </span>
-            <span className="lf-dashed">{map ? "Related or possible" : "Suggested or related"}</span>
-            {["tool", "analysis", "text", "result", "model", "external"].map((kind, i) => (
-              <span key={kind} className={"lf-key lf-" + kind}>
-                {["Tool", "Local check", "Content", "Result", "Model", "External"][i]}
+          <div className="lf-legend" role="group" aria-label="Graph legend">
+            <div className="lf-kinds">
+              {Object.entries(kindLabels).map(
+                ([kind, label]) =>
+                  (kind !== "topic" || map) && (
+                    <span key={kind} className={"lf-key lf-" + kind}>
+                      {label}
+                    </span>
+                  ),
+              )}
+            </div>
+            <div className="lf-lines">
+              <span className="lf-solid">
+                {map
+                  ? "In this request"
+                  : flow?.kind === "request" && !flow.investigation
+                    ? "Start order · calls may overlap"
+                    : "Recorded path"}
               </span>
-            ))}
+              <span className="lf-dashed">{map ? "Related or possible" : "Suggested or related"}</span>
+            </div>
           </div>
         </div>
         <Inspector

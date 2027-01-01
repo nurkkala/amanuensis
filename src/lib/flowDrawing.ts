@@ -81,6 +81,10 @@ export function readStatus(round: Round, op: ReadName, entries: TraceEntry[], ru
   return round.reply ? "Not requested" : running ? "Offered" : "No recorded read";
 }
 
+function findingType(read: ReadName): Box["type"] {
+  return read === "inspectPassage" ? "text" : "analysis";
+}
+
 export function exchangeInfo(entry: TraceEntry) {
   const read = entry.kind === "read" ? operationIds.find((op) => op === entry.step) : undefined;
   const external =
@@ -211,7 +215,7 @@ export function requestDrawing(
         id: op,
         label: readNames[op],
         role,
-        type: op === "inspectPassage" ? "text" : "analysis",
+        type: findingType(op),
         read: op,
         detail: result,
       });
@@ -311,7 +315,7 @@ export function requestDrawing(
             id: entry.id,
             label,
             role: i + 1 + " · " + entry.status,
-            type: external ? "external" : read ? "analysis" : "model",
+            type: external ? "external" : read ? findingType(read) : "model",
             entry,
             read,
             detail: detail + inputs + (result ? "\n\n" + result : ""),
@@ -381,7 +385,7 @@ export function capabilityDrawing(
       id: "group-" + name,
       label: name,
       role: result ? "In this request" : read ? "Possible finding" : "Shared topic",
-      type: read ? "analysis" : "topic",
+      type: read ? findingType(read) : "topic",
       read,
       detail:
         result?.result ??
@@ -425,7 +429,7 @@ export function overviewDrawing(
       id: "group-" + name,
       label: name,
       read,
-      type: read ? "analysis" : "topic",
+      type: read ? findingType(read) : "topic",
       role: result ? "In this request" : read ? "Possible finding" : "Shared topic",
       detail:
         result?.result ?? (read ? operations[read].method : "Select a highlighted tool to follow the connection."),
