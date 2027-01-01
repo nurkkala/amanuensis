@@ -579,6 +579,9 @@
   font-weight: 550;
 }
 .desk-reader { margin-block: 1rem; }
+/* The access notice and its action stay available before the question is expanded. */
+.desk-reader:not([open]) + .desk-reader-controls:not(.needs-access),
+.desk-reader:not([open]) + .desk-reader-controls .desk-back { display: none; }
 .desk-reader textarea { width:100%; resize:vertical; }
 .review-findings .desk-row { display:flex; flex-wrap:wrap; gap:.5rem; }
 .review-findings select { max-width:100%; }

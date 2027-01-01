@@ -139,14 +139,16 @@ Click the **Live flow** branching icon beside Amanuensis. It remembers whether y
 
 1. Type “Are my students ready for this lab?” Dashed arrows preview the suggested route. You can change the question before submitting it.
 2. Send it. Arrows connect the question to the local findings and the answer. Click **Earlier practice** to see the matches. **Expand** opens a larger diagram. On small screens, use **Expand** to see the graph beneath the status line. Ask “Where did they practice?” to follow just that finding.
-3. Optionally choose **Ask a model about these findings**. The diagram follows the calls and the specific results the model requests. Click a step, then **Inspect exchange** to see its exact record in **Behind the scenes**. **Back** returns to the desk.
+3. For a second opinion, open **Ask a model about these findings**, review what the model can read, then choose **Ask about findings**. The diagram follows the calls and the specific results the model requests. Click a step, then **Inspect exchange** to see its exact record in **Behind the scenes**. **Back** returns to the desk.
 
 Live flow shows the latest check or tracked request for this visit. **Start order** means steps may overlap. **Read sequence** shows the order of the model’s requests for findings. The diagram shows recorded activity, with no access to a model’s private reasoning. Opening the diagram makes no model request.
 
 #### Ask a model for a second opinion
 
-1. Open **Ask a model about these findings** and **Review available material**. Inspect the focus and every checked result. Uncheck anything the model should not receive. Read the text even when you exclude learning outcome coverage. Other results may quote the same material. Keep proprietary outcomes under local control.
-2. **Maximum reads per question** limits how many different results the model may request. The default allows all checked results. The first call includes the question, focus and available result names. Each later call adds one requested result and retains the earlier ones. The model can finish early. Check the destination and outgoing preview every time. **Stop reading** cancels the investigation.
+If you see **Local model access required**, choose **Review model access** directly below the closed section. Choose **I control this model** only if you control the named server and know it runs offline without forwarding prompts. Select **Done** to return to the open question. Confirming access sends nothing. You can keep using the local checks without granting access.
+
+1. Under **Ask a model about these findings**, open **Review available material**. Inspect the focus and every checked result. Uncheck anything the model should not receive. Read the text even when you exclude learning outcome coverage. Other results may quote the same material. Keep proprietary outcomes under local control.
+2. **Maximum reads per question** limits how many different results the model may request. The default allows all checked results. Choose **Ask about findings** to send the question. The first call includes the question, focus and available result names. Each later call adds one requested result and retains the earlier ones. The model can finish early. Check the destination and outgoing preview every time. **Stop reading** cancels the investigation.
 3. Use **Ask follow-up** inside this panel to include up to three recent exchanges, with up to 4,000 characters from each answer. **Start fresh** leaves those exchanges out. Changing the offered results or the findings clears the panel’s earlier answers. **Behind the scenes** shows the actual requests and reads. You decide whether to change the manuscript.
 
 Try **Help → Guided tours → Curriculum → Check preparation before a lab** to practice the local questions and inspect the model controls without sending anything.

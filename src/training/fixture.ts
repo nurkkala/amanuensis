@@ -95,7 +95,7 @@ const settings: Settings = {
   watch: { mode: "off", delayMs: 5000, autoFactCheck: false },
   search: { provider: "none", apiKey: "", baseUrl: "" },
 };
-if (tour === "revision") settings.roles.writer = "practice";
+if (tour === "revision" || tour === "readiness") settings.roles.writer = "practice";
 let pending: Pending | null = null;
 window.addEventListener("am-training-warning", () => {
   pending = {

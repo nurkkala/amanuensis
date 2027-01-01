@@ -120,7 +120,7 @@ test("a readability check follows a manual change and keeps a proposed edit on t
   await expect(desk).toContainText("0 cleared · 1 new · 2 remaining");
 });
 
-test("a local check stays available before model trust and refuses to send its facts", async ({
+test("a collapsed check flags missing access and sends only after confirmation and an explicit ask", async ({
   page,
   request,
 }) => {
@@ -141,11 +141,50 @@ test("a local check stays available before model trust and refuses to send its f
   const desk = page.locator(".investigation");
   await desk.getByLabel("Task to check").selectOption({ label: "Test the curator's proposals" });
   await expect(desk).toContainText("associative table");
-  await desk.getByText("Ask a model about these findings").click();
-  await expect(desk).toContainText("Nothing sent");
-  await desk.getByText("Review model access").click();
-  await expect(page.getByRole("dialog", { name: "Model access" })).toBeVisible();
+  const notice = desk.locator(".desk-permission");
+  const review = desk.getByRole("button", { name: "Review model access" });
+  const question = desk.getByLabel("Question about findings");
+  const send = desk.getByRole("button", { name: "Ask about findings" });
+  await expect(question).toBeHidden();
+  await expect(notice).toBeVisible();
+  await expect(notice).toContainText("Local model access required");
+  await expect(notice).toContainText("controlled");
+  await expect(notice).toContainText("Nothing sent");
+  await expect(send).toHaveCount(0);
+  await review.click();
+  const dialog = page.getByRole("dialog", { name: "Model access" });
+  await dialog.getByText("Done", { exact: true }).click();
+  await expect(question).toHaveValue("Are my students ready for this lab?");
+  await expect(review).toBeVisible();
+  await expect(send).toHaveCount(0);
+  const behind = desk.getByRole("button", { name: "Behind the scenes" });
+  const verifyGap = async () => {
+    const first = (await desk.locator(".desk-reader-controls .btn").boundingBox())!;
+    const second = (await behind.boundingBox())!;
+    expect(second.x >= first.x + first.width + 10 || second.y >= first.y + first.height + 8).toBe(true);
+  };
+  await verifyGap();
+  const draft = "Where should students practice first?";
+  await question.fill(draft);
+  await desk.getByText("Review available material").click();
+  await desk.getByLabel("Learning outcome coverage").uncheck();
+  await desk.getByText("Review available material").click();
+  await desk.getByLabel("Maximum reads per question").selectOption("2");
+  await review.click();
+  await dialog.getByText(/I control this model/).click();
+  await dialog.getByText("Done", { exact: true }).click();
+  await expect(notice).toHaveCount(0);
+  await expect(question).toHaveValue(draft);
+  await expect(send).toBeEnabled();
+  await verifyGap();
   expect(calls).toEqual([]);
+  const posted = page.waitForRequest("**/api/investigate");
+  await send.click();
+  const packet = (await posted).postDataJSON();
+  expect(packet).toMatchObject({ question: draft, limit: 2 });
+  expect(packet.facts).not.toContainEqual(expect.objectContaining({ tool: "checkOutcomeCoverage" }));
+  await expect(desk.locator(".desk-reader")).toContainText("Reads · findPrerequisites");
+  expect(calls).toHaveLength(1);
 });
 
 test("local follow-ups stay on the lab, model follow-ups share only the reviewed exchange", async ({

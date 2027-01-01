@@ -492,7 +492,7 @@ export const tours: Tour[] = [
   {
     id: "readiness",
     group: "Curriculum",
-    version: 2,
+    version: 3,
     title: "Check preparation before a lab",
     steps: [
       step(
@@ -541,11 +541,25 @@ export const tours: Tour[] = [
         send,
       ),
       step(
-        "Look at the optional model controls.",
+        "Find the model access notice below the findings.",
+        "The check worked without a model",
+        "A second opinion is optional. The notice names the local model that needs confirmation. You can keep using the local checks without granting access.",
+        ".investigation .desk-reader-controls",
+      ),
+      step(
+        "Open Review model access.",
+        "Check who controls the model",
+        "The practice model is simulated. In your own work, confirm only a server you control and know runs offline without forwarding prompts.",
+        ".privacy-dialog[open]",
+        click(".investigation .desk-reader-controls button", "Review model access"),
+      ),
+      step(
+        "Confirm the practice model and limit it to two results.",
         "Decide how much to share",
-        "You can inspect the material and lower the number of results the model may request. A follow-up here includes prior answers. We’ll leave the findings on this device.",
+        "Confirming access opens the question for review. Inspect the available material and choose Ask about findings when ready. We’ll stop here without sending anything.",
         ".investigation .desk-reader select",
-        click(".investigation summary", "Ask a model"),
+        click(".privacy-dialog button", "I control this model"),
+        click(".privacy-dialog button", "Done"),
         choose(".investigation .desk-reader select", "2"),
       ),
       step(

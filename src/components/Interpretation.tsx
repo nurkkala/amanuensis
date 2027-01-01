@@ -1,11 +1,10 @@
 import { Cited } from "./Cited";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Packet, Interpretation, ReadName } from "../../shared/investigation";
 import { app, backendLabel, documentSignal } from "../lib/app";
 import { access, needsConfirmation, reviewAccess } from "../lib/privacy";
 import { call } from "../lib/api";
 import { hash, useStore } from "../lib/store";
-
 import { readNames as names } from "../lib/queryFlow";
 
 export function AskReader(props: Packet) {
@@ -14,6 +13,7 @@ export function AskReader(props: Packet) {
 }
 
 function Reader({ question, focus, facts }: Packet) {
+  const panel = useRef<HTMLDetailsElement>(null);
   const [query, set] = useState(question);
   const [active, start] = useState<AbortController>();
   const [thread, show] = useState<(Interpretation & { question: string })[]>([]);
@@ -29,7 +29,7 @@ function Reader({ question, focus, facts }: Packet) {
   useEffect(() => () => active?.abort(), [active]);
   async function ask() {
     if (active || !limit || !query.trim()) return;
-    if (unconfirmed) return reviewAccess();
+    if (unconfirmed) return;
     const controller = new AbortController();
     const signal = documentSignal(controller.signal);
     start(controller);
@@ -55,101 +55,125 @@ function Reader({ question, focus, facts }: Packet) {
     }
   }
   return (
-    <details className="desk-reader">
-      <summary>Ask a model about these findings</summary>
-      <p>
-        {backendLabel("writer")} can request up to {limit} {limit === 1 ? "result" : "results"}, one per round.
-        Each call includes the question, focus and results so far. No web search or edits.
-      </p>
-      {offered.length > 1 && (
-        <label>
-          Maximum reads per question{" "}
-          <select disabled={!!active} value={limit} onChange={(e) => restrict(Number(e.target.value))}>
-            {offered.map((_, i) => (
-              <option key={i}>{i + 1}</option>
-            ))}
-          </select>
-        </label>
-      )}
-      {thread.map((turn, i) => (
-        <div key={i} role="status">
-          <strong>{turn.question}</strong>
-          <p style={{ whiteSpace: "pre-wrap" }}>
-            <Cited text={turn.answer} />
-          </p>
-          <small>Reads · {turn.used.join(" → ")}</small>
-        </div>
-      ))}
-      {!!thread.length && (
+    <>
+      <details className="desk-reader" ref={panel}>
+        <summary>Ask a model about these findings</summary>
         <p>
-          Follow-ups include the last three exchanges shown here, up to 4,000 characters per answer.{" "}
-          <button
-            disabled={!!active}
-            className="desk-back"
-            onClick={() => {
-              show([]);
-              set(question);
-              fail("");
-            }}
-          >
-            Start fresh
-          </button>
+          {backendLabel("writer")} can request up to {limit} {limit === 1 ? "result" : "results"}, one per round.
+          Each call includes the question, focus and results so far. No web search or edits.
         </p>
-      )}
-      <textarea
-        placeholder="Ask a follow-up about these findings…"
-        className="input"
-        aria-label="Question about findings"
-        rows={3}
-        maxLength={1200}
-        disabled={!!active}
-        value={query}
-        onChange={(e) => set(e.target.value)}
-      />
-      <details>
-        <summary>Review available material</summary>
-        <p>{focus.slice(0, 500)}</p>
-        {facts.length > 1 && (
-          <p>
-            Only checked results are available. Review the text itself for private material. Changing this list
-            clears prior answers here.
-          </p>
+        {offered.length > 1 && (
+          <label>
+            Maximum reads per question{" "}
+            <select disabled={!!active} value={limit} onChange={(e) => restrict(Number(e.target.value))}>
+              {offered.map((_, i) => (
+                <option key={i}>{i + 1}</option>
+              ))}
+            </select>
+          </label>
         )}
-        {facts.map((f) => (
-          <div key={f.tool}>
-            <label>
-              {facts.length > 1 && (
-                <input
-                  type="checkbox"
-                  disabled={!!active}
-                  checked={!excluded.includes(f.tool)}
-                  onChange={(e) => {
-                    exclude(e.target.checked ? excluded.filter((x) => x !== f.tool) : [...excluded, f.tool]);
-                    show([]);
-                  }}
-                />
-              )}{" "}
-              <strong>{names[f.tool]}</strong>
-            </label>
-            <p style={{ whiteSpace: "pre-wrap" }}>{f.result}</p>
+        {thread.map((turn, i) => (
+          <div key={i} role="status">
+            <strong>{turn.question}</strong>
+            <p style={{ whiteSpace: "pre-wrap" }}>
+              <Cited text={turn.answer} />
+            </p>
+            <small>Reads · {turn.used.join(" → ")}</small>
           </div>
         ))}
+        {!!thread.length && (
+          <p>
+            Follow-ups include the last three exchanges shown here, up to 4,000 characters per answer.{" "}
+            <button
+              disabled={!!active}
+              className="desk-back"
+              onClick={() => {
+                show([]);
+                set(question);
+                fail("");
+              }}
+            >
+              Start fresh
+            </button>
+          </p>
+        )}
+        <textarea
+          placeholder="Ask a follow-up about these findings…"
+          className="input"
+          aria-label="Question about findings"
+          rows={3}
+          maxLength={1200}
+          disabled={!!active}
+          value={query}
+          onChange={(e) => set(e.target.value)}
+        />
+        <details>
+          <summary>Review available material</summary>
+          <p>{focus.slice(0, 500)}</p>
+          {facts.length > 1 && (
+            <p>
+              Only checked results are available. Review the text itself for private material. Changing this list
+              clears prior answers here.
+            </p>
+          )}
+          {facts.map((f) => (
+            <div key={f.tool}>
+              <label>
+                {facts.length > 1 && (
+                  <input
+                    type="checkbox"
+                    disabled={!!active}
+                    checked={!excluded.includes(f.tool)}
+                    onChange={(e) => {
+                      exclude(e.target.checked ? excluded.filter((x) => x !== f.tool) : [...excluded, f.tool]);
+                      show([]);
+                    }}
+                  />
+                )}{" "}
+                <strong>{names[f.tool]}</strong>
+              </label>
+              <p style={{ whiteSpace: "pre-wrap" }}>{f.result}</p>
+            </div>
+          ))}
+        </details>
+        {!limit && <p>Choose at least one result to ask about.</p>}
       </details>
-      {!limit && <p>Choose at least one result to ask about.</p>}
-      {unconfirmed && <p>Nothing sent. Confirm control of this model before asking.</p>}
-      {active ? (
-        <button className="btn btn-small" onClick={() => active.abort()}>
-          Stop reading
-        </button>
-      ) : (
-        <button disabled={!limit || !query.trim()} className="btn btn-small" onClick={() => void ask()}>
-          {unconfirmed ? "Review model access" : thread.length ? "Ask follow-up" : "Ask about findings"}
-        </button>
-      )}
-      {error && <p role="alert">{error}</p>}
-      <button className="desk-back" onClick={() => app.set({ tab: "scenes" })}>
-        Behind the scenes
-      </button>
-    </details>
+      <div className={"desk-reader-controls" + (unconfirmed ? " needs-access" : "")}>
+        {unconfirmed && (
+          <div className="desk-permission" role="status">
+            <strong>Local model access required</strong>
+            <br />
+            Nothing sent. Confirm that you control {unconfirmed.model} before asking.
+          </div>
+        )}
+        <div className="desk-reply-actions">
+          {active ? (
+            <button className="btn btn-small" onClick={() => active.abort()}>
+              Stop reading
+            </button>
+          ) : unconfirmed ? (
+            <button
+              className="btn btn-small"
+              onClick={(event) => {
+                // Leave the question ready for review after the dialog. Only Ask sends it.
+                if (panel.current) panel.current.open = true;
+                event.currentTarget.scrollIntoView({ block: "nearest" });
+                reviewAccess();
+              }}
+            >
+              Review model access
+            </button>
+          ) : (
+            <button disabled={!limit || !query.trim()} className="btn btn-small" onClick={() => void ask()}>
+              {thread.length ? "Ask follow-up" : "Ask about findings"}
+            </button>
+          )}
+          <button className="desk-back" onClick={() => app.set({ tab: "scenes" })}>
+            Behind the scenes
+          </button>
+        </div>
+        {error && <p role="alert">{error}</p>}
+      </div>
+    </>
   );
 }
