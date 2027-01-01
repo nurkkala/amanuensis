@@ -1,5 +1,5 @@
-import { expect, it } from "vitest";
-import { edition } from "./production";
+import { describe, expect, it } from "vitest";
+import { edition, publishedEdition } from "./production";
 import { answersLeft } from "./studentText";
 
 const student = (markdown: string) => edition(markdown, "Student");
@@ -123,4 +123,22 @@ it("reports text it kept next to an answer, or removed after an open block", () 
   expect(notes("::: {.solution}\nSecret.\n\nAfter.")).toEqual(["Removed to the end, because this block is never closed: ::: {.solution}"]);
   expect(notes("1. Why?\n\n**Answer:** b\n\n2. How?\n\n**Answer:** c\n\nDone.")).toEqual([]);
   expect(notes("**Answers**\n\n1. b\n2. c")).toEqual([]);
+});
+
+describe("answers that carry no clear label", () => {
+  const warnings = (text: string) => {
+    const notes: string[] = [];
+    const left = answersLeft(publishedEdition(text, "Student", (p) => notes.push(p)));
+    return [...notes, ...left];
+  };
+  it.each([
+    ["a short answer", "Q: What is it?\n\nA: A key"],
+    ["an abbreviation", "1. What is it?\n\n**Ans:** A key"],
+    ["a rationale", "1. Which?\n\n**Answer:** b\n\n**Rationale:** It is unique"],
+    ["an explanation in the next paragraph", "1. Which?\n\n**Answer:** b\n\nBecause it is unique."],
+    ["a checked choice", "1. Which?\n\n- [ ] a\n- [x] b"],
+  ])("warns about %s", (_, text) => expect(warnings(text)).not.toEqual([]));
+  it("stays quiet about choices, tasks to do and ordinary text", () => {
+    expect(warnings("1. Which?\n\nA: a name\n\nB: a key\n\n- [ ] Try it\n\nThe explanation is in Lesson 2.")).toEqual([]);
+  });
 });

@@ -78,6 +78,9 @@ function labelOn(line: string, wholeBlock: boolean) {
   return own && (own[1] || wholeBlock) ? { name: own[2], bare: true } : null;
 }
 
+/** How a paragraph that explains the answer before it often starts. */
+const explanation = /^[*_]*(?:because|since|this is|it is|the (?:correct|right|other)|options?|choices?)\b/i;
+
 /** The number a question or an answer starts with, or 0. */
 function numberOf(token: Token) {
   if (token.type === "list") return token.ordered ? Number(token.start) : 0;
@@ -133,7 +136,8 @@ function answerLines(lines: string[], unsure?: Unsure) {
     if (!bare) {
       // A code sample, table or new list can belong to the answer. Numbered questions carry on from before.
       const following = more() && blocks[next].token;
-      if (following && ["code", "table", "list"].includes(following.type) && numberOf(following) < 2) keep();
+      const explains = following && following.type === "paragraph" && explanation.test(following.raw);
+      if (following && (explains || (["code", "table", "list"].includes(following.type) && numberOf(following) < 2))) keep();
       return;
     }
     // "Answer:" can be a blank for the student, followed by the next question.
@@ -178,7 +182,13 @@ const hints = [
   new RegExp(`<summary[^>]*>[^<]*\\b${answerWord}\\b`, "i"),
   /\{[^{}\n]*\.(?:instructor|answer|solution|teacher|key)\b[^{}\n]*\}|class="[^"]*\b(?:instructor|answer|solution|teacher)\b/,
   /<!--/,
+  /^[\s>]*(?:(?:[-*+]|\d+[.)])\s+)*(?:\*\*|__)?(?:ans|rationale|explanation)\b\.?(?:\*\*|__)?\s*:/i,
+  // The choice marked as correct.
+  /^[\s>]*(?:[-*+]|\d+[.)])\s+\[[xX]\]\s/,
 ];
+/** "A:" is an answer only beside a "Q:". Alone it can be one of the choices. */
+const questionLine = /^[\s>]*(?:\*\*|__)?Q\d*\s*[:.]/m;
+const shortAnswer = /^[\s>]*(?:\*\*|__)?A\d*(?:\*\*|__)?\s*[:.]/;
 const codeHints = [
   /^[ \t>]*(?:`{3,}|~{3,}).*\bfile=\S*(?:answer|solution)/i,
   new RegExp(`^\\s*(?:#|//|--|/\\*|<!--)\\s*${answerWord}\\s*(?::|\\*/|-->|$)`, "i"),
@@ -195,6 +205,6 @@ export function answersLeft(text: string) {
     check(sample, codeHints);
     return "";
   });
-  check(prose, hints);
+  check(prose, questionLine.test(prose) ? [...hints, shortAnswer] : hints);
   return [...found];
 }
