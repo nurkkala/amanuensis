@@ -1373,7 +1373,7 @@ Each backend has a **Test** button and a model menu. If you choose **Its own def
 
 Amanuensis never uses pay-per-token APIs. If your shell has `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` set, they're removed before `claude` or `codex` runs, so those tools always use your subscription. The local-server backend refuses any address that isn't on this machine or your local network.
 
-**Local models and the web.** Ollama and local servers can't browse, so Amanuensis researches for them: the model suggests search queries, Amanuensis searches and reads the top pages, and the model works only from those excerpts. Sources it never saw are dropped. Choose the search service under **Search**: Wikipedia (the default, no key needed; scholarly papers are searched too when the topic calls for it), SearXNG (self-hosted), Brave Search or Tavily (these need a key).
+**Local models and the web.** Ollama and local servers can't browse, so Amanuensis researches for them: the model suggests search queries, Amanuensis searches and reads the top pages, and the model works only from those excerpts. Sources it never saw are dropped. Choose the search service under **Search**: Wikipedia (the default, no key needed; scholarly papers are searched too when the topic calls for it), SearXNG (self-hosted), Brave Search or Tavily (these need a key). A key is kept only for the service you entered it for, so changing the service clears it.
 
 **Local models and speed.** With Gemma 4 12B on a Mac, a paragraph review takes about 6 seconds, and a fact-check (with three web pages of evidence) or an alignment check about 16. The Activity tab shows where the time goes.
 
