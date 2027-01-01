@@ -1,6 +1,6 @@
 # Product roadmap
 
-The [original review](code-review.md) records the ideas. The [implementation report](implementation.md) covers the first release. This list tracks follow-up work and acceptance criteria. The first three items are the priority sequence for curriculum authors.
+The [original review](code-review.md) records the ideas. The [implementation report](implementation.md) covers the first release. This list tracks follow-up work and acceptance criteria. The first three items are the priority sequence for curriculum authors. The [sidebar prototype](sidebar-prototype.md) records a design that was set aside, with two document maps to bring back.
 
 ## Implemented priorities
 
