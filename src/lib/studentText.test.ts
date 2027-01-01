@@ -16,3 +16,38 @@ it("keeps code samples whole when they mention answers or contain comments", () 
 it("removes a code sample that belongs to an answer as a whole", () => {
   expect(student("# Task\n\nAnswer: use a join.\n```sql\nSELECT 1;\n\nSELECT 2;\n```\n\nAfter.")).toBe("# Task\n\n\nAfter.");
 });
+it("removes an answer list under a label of its own, in the forms writers use", () => {
+  const labels = ["**Answers**", "**Answers:**", "**Answers**:", "__Answer key__", "Answers:", "Answer key", "**Answers (1–2)**", "*Solutions*", "**Correct answers**"];
+  for (const label of labels)
+    for (const gap of ["\n", "\n\n"]) {
+      const text = student("# Quiz\n\n1. Why?\n2. How?\n\n" + label + gap + "1. b. Because.\n\n   More.\n2. c. Since.\n\n## Next\n\nRead on.");
+      expect(text, label).not.toMatch(/Because|More|Since|nswer|olution/);
+      expect(text).toContain("1. Why?\n2. How?");
+      expect(text).toContain("## Next\n\nRead on.");
+    }
+});
+it("removes numbered explanations that continue an answer list", () => {
+  const text = student("# Quiz\n\n**Answers**\n\n**1. b** Because.\n\n**2. c** Since.\n\nNow compare notes.");
+  expect(text).not.toMatch(/Because|Since/);
+  expect(text).toContain("Now compare notes.");
+});
+it("removes the worked steps that an answer introduces", () => {
+  expect(student("# Task\n\nSolution:\n\n```sql\nSELECT 1;\n```\n\nAfter.")).not.toContain("SELECT");
+  expect(student("# Task\n\nAnswer: there are two reasons:\n\n- One.\n- Two.\n\nAfter.")).not.toMatch(/One|Two/);
+});
+it("removes answers labeled as correct, numbered or ending with a period", () => {
+  for (const label of ["**Correct answer:** b", "**Answer 1:** b", "Answer to question 2: b", "**Answer.** b", "Answers: 1b", "Model answer: b"])
+    expect(student("# Quiz\n\nWhy?\n\n" + label + "\n\nAfter."), label).toBe("# Quiz\n\nWhy?\n\n\nAfter.");
+});
+it("keeps student text that only mentions answers", () => {
+  const passages = [
+    "Answer the questions in order.\n\n1. Why?",
+    "Answers vary with the cache size.\n\n- Try two.",
+    "Write down the\nsolution\nof the equation.",
+    "**Solution architecture** joins the parts.\n\n1. One.",
+    "Answer: ________\n\n2. What next?",
+    "**Answer:**\n\n2. What next?",
+  ];
+  for (const text of passages.slice(0, 5)) expect(student("# Task\n\n" + text)).toBe("# Task\n\n" + text);
+  expect(student("# Task\n\n" + passages[5])).toContain("2. What next?");
+});
