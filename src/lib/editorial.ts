@@ -80,6 +80,12 @@ function config() {
   };
 }
 
+/** Why a review can't start yet, if it can't. */
+export function reviewBlocked() {
+  const { ready, reason } = config();
+  return ready ? undefined : reason;
+}
+
 // Only one model request at a time. Recompute priority from the current
 // selection between requests, without interrupting work on every cursor move.
 export class EditorialQueue {
@@ -205,6 +211,22 @@ export class EditorialQueue {
         .map((b) => b.key),
     );
     app.set({ reviewCache: { model: this.model, keys: [...this.completed].slice(-10000) } });
+  }
+
+  /** Paragraphs the current Watcher has not read as they now stand. */
+  unreviewed(): Range[] {
+    if (!this.editor) return [];
+    return this.items()
+      .filter((b) => b.type !== "heading" && !this.completed.has(b.key))
+      .map((b) => ({ from: b.pos, to: b.end }));
+  }
+
+  /** Every paragraph that can be reviewed. */
+  reviewable(): Range[] {
+    if (!this.editor) return [];
+    return this.items()
+      .filter((b) => b.type !== "heading")
+      .map((b) => ({ from: b.pos, to: b.end }));
   }
 
   keepReviewed(edit: () => void, mark: (before: string, after: string) => void) {

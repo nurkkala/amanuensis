@@ -1,5 +1,6 @@
 import { ReviewNow } from "./EditorialProgress";
 import { PassageNotes } from "./PassageNotes";
+import { NextStep, sidebarLayout, switchSidebar } from "./NextStep";
 import { useWorkspaceNavigation } from "./useWorkspaceNavigation";
 import { queryFlow } from "../lib/queryFlow";
 import { Cited, CitationContext, useCitations } from "./Cited";
@@ -44,6 +45,7 @@ import { RevisionChoices } from "./RevisionChoices";
 import { ReviewSteps } from "./ReviewSteps";
 import DeskCombine from "./DeskCombine";
 import { trace } from "./openTrace";
+import { reviewProgress } from "../lib/editorial";
 import { stamp, savedPassage, localConcern, wordingChoices } from "../lib/deskContext";
 import { ProposalWarnings } from "./ProposalParts";
 import "../styles/desk.css";
@@ -236,11 +238,14 @@ export default function Companion({ editor, id, send, stop, progress }: Props) {
   const [snapshot, update] = useState(() => (sync.id === id ? currentMarkdown() : ""));
   const area = useRef<HTMLTextAreaElement>(null);
   const busy = messages.some((m) => m.streaming);
+  const nextLayout = useStore(sidebarLayout, (s) => s.next);
   const options = Object.keys(ranges);
   const [held, hold] = useState("");
   // Keep a selection or paragraph from turning into the whole manuscript
   // if the cursor moves while the author is composing a request.
-  const preferred = options[0];
+  const preferred = nextLayout
+    ? (["Selection", "Section"].find((k) => ranges[k]) ?? "Document")
+    : options[0];
 
   const thread = threadId ? messages.filter((m) => m.thread === threadId) : [];
   const latest = thread.at(-1);
@@ -789,6 +794,29 @@ export default function Companion({ editor, id, send, stop, progress }: Props) {
     includeWeb(false);
   }
   const [live, setLive] = useState(() => localStorage.getItem("am-live-flow") === "on");
+  const reviewing = useStore(reviewProgress, (s) => !!s.manual || s.phase === "error");
+  const curious = [
+    reminder && {
+      text: reminder.related
+        ? "You revised “" + reminder.changed!.title + "”. It may no longer fit."
+        : "You were in “" + reminder.last!.title + "”.",
+      label: reminder.related ? "Check “" + reminder.related.title + "”" : "Return to where you left off",
+      go: () => {
+        finishResume(true);
+        visit((reminder.related ?? reminder.last)!);
+      },
+    },
+    elsewhere && {
+      text: "It also appears in “" + elsewhere.step.title + "”.",
+      label: "Follow “" + localTerm + "”",
+      go: () => graph(),
+    },
+    lastThread?.thread && {
+      text: lastThread.content.slice(0, 65),
+      label: "Resume the last conversation",
+      go: () => begin(lastThread.thread!),
+    },
+  ].filter((c) => !!c);
   const title = focusSection?.title || meta.title || "Untitled";
   const citations = useCitations(id, doc, meta);
   const location = focusSection && citations.locations.find((h) => h.pos === focusSection.pos);
@@ -872,7 +900,7 @@ export default function Companion({ editor, id, send, stop, progress }: Props) {
                 ))}
               </select>
             )}
-            {!p && !local && <ReviewNow scope={scope} ranges={blocks} />}
+            {!p && !local && !nextLayout && <ReviewNow scope={scope} ranges={blocks} />}
             <span className="grow" />
             {thinking ? (
               <button className="btn btn-small" onClick={p ? closeProposal : stop}>
@@ -966,7 +994,7 @@ export default function Companion({ editor, id, send, stop, progress }: Props) {
           </details>
         </div>
       </div>
-      {progress}
+      {(!nextLayout || (reviewing && (view.kind !== "conversation" || !!thread.length || !!p))) && progress}
       {live && (
         <Suspense fallback={<small>Opening live flow…</small>}>
           <LiveFlow
@@ -1161,6 +1189,28 @@ export default function Companion({ editor, id, send, stop, progress }: Props) {
               </div>
             )}
           </>
+        ) : nextLayout ? (
+          <>
+            <NextStep
+              editor={editor}
+              headings={model.headings}
+              heading={focusHeading}
+              title={title}
+              location={location}
+              scope={blocks && ranges[scope] ? scope : preferred}
+              ranges={blocks ?? ranges[preferred]}
+              selected={scope === "Selection"}
+              notes={notes}
+              concern={concern && { text: concern.text, go: () => visit(concern.step) }}
+              choices={choicesHere}
+              curious={curious}
+              prepare={prepare}
+              runTool={(k) => runTool(k, undefined, focusHeading >= 0 ? { heading: focusHeading } : undefined)}
+            />
+            <button className="desk-back sidebar-switch" onClick={switchSidebar}>
+              Prototype · switch to the old sidebar
+            </button>
+          </>
         ) : (
           <>
             {notes.length > 0 && <PassageNotes notes={notes} scope={scope} />}
@@ -1310,6 +1360,11 @@ export default function Companion({ editor, id, send, stop, progress }: Props) {
                 }}
               >
                 Resume · {lastThread.content.slice(0, 65)}
+              </button>
+            )}
+            {localStorage.getItem("am-sidebar") && (
+              <button className="desk-back sidebar-switch" onClick={switchSidebar}>
+                Prototype · switch to the new sidebar
               </button>
             )}
           </>

@@ -1,0 +1,16 @@
+.next-card { padding-bottom: 16px; }
+.next-label { display: flex; align-items: center; gap: 8px; font: 600 10px/1.45 var(--sans); text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); }
+.desk-log .next-card h2 { font-size: 21px; margin: 6px 0 8px; }
+.next-card > p { margin: 0 0 14px; font-size: 14px; color: var(--ink-2); }
+.next-action { width: 100%; justify-content: center; padding: 10px 14px; font-size: 14px; }
+.next-effect { display: block; margin-top: 7px; font-size: 12px; color: var(--subtle); }
+.next-later.next-later { display: block; margin-top: 12px; color: var(--subtle); }
+.next-others { display: flex; align-items: center; gap: 4px; padding-top: 10px; border-top: 1px solid var(--line-2); font-size: 13px; color: var(--subtle); }
+.next-others button, .next-menu button { border: 0; background: none; cursor: pointer; color: var(--ink-2); font-size: 13px; padding: 7px 9px; border-radius: 6px; }
+.next-others button:hover, .next-menu button:hover { background: var(--accent-soft); color: var(--accent); }
+.next-menu button { display: block; width: 100%; text-align: left; }
+.next-menu small { display: block; margin-top: 2px; font-size: 12px; line-height: 1.4; color: var(--subtle); }
+.next-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; font-size: 12px; color: var(--subtle); }
+[data-step="writing"] h2, [data-step="writing"] p { color: var(--subtle); }
+.sidebar-switch.sidebar-switch { display: block; margin-top: 26px; color: var(--subtle); }
+.next-foot .desk-back { margin: 0; }
