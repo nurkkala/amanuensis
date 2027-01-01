@@ -49,19 +49,33 @@ function run(command: string, args: string[], stdin: string, signal?: AbortSigna
   signal?.addEventListener("abort", kill, { once: true });
   const timer = setTimeout(kill, timeoutMs);
   const done = new Promise<{ code: number | null; stderr: string }>((resolve, reject) => {
-    child.on("error", (err) =>
-      reject((err as NodeJS.ErrnoException).code === "ENOENT" ? new Error(`Can't find the \`${command}\` command. Is it installed and on PATH?`) : err),
-    );
-    child.on("close", (code) => {
-      trace?.set({ exitCode: code });
+    const finish = () => {
       clearTimeout(timer);
       signal?.removeEventListener("abort", kill);
+    };
+    child.on("error", (err) => {
+      finish();
+      reject((err as NodeJS.ErrnoException).code === "ENOENT" ? new Error(`Can't find the \`${command}\` command. Is it installed and on PATH?`) : err);
+    });
+    child.on("close", (code) => {
+      trace?.set({ exitCode: code });
+      finish();
       resolve({ code, stderr });
     });
   });
+  // Callers read the output before they wait for `done`, and a failure in between is not an unhandled one.
+  done.catch(() => {});
+  child.stdin.on("error", () => {}); // it stopped without reading everything; its exit code says why
   child.stdin.end(stdin);
-  const stdout = lines(child.stdout as unknown as ReadableStream<Uint8Array>);
-  return { stdout, done };
+  async function* output() {
+    try {
+      yield* lines(child.stdout as unknown as ReadableStream<Uint8Array>);
+    } catch (err) {
+      await done; // why it couldn't run says more than that its output broke off
+      throw err;
+    }
+  }
+  return { stdout: output(), done };
 }
 
 async function collect(proc: Proc): Promise<string> {

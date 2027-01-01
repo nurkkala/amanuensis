@@ -2,6 +2,7 @@ import {batchRoutes} from "./routes/batch.js";
 import { rewriteRoutes } from "./routes/rewrite.js";
 import express from "express";
 import { existsSync } from "node:fs";
+import type { AddressInfo } from "node:net";
 import path from "node:path";
 import type { Backend } from "./backends/types.js";
 import type { Role, Settled, StreamEvent } from "../shared/schemas.js";
@@ -272,6 +273,6 @@ if (existsSync(dist)) {
   app.get(/^(?!\/api).*/, (_req, res) => res.sendFile(path.join(dist, "index.html")));
 }
 
-app.listen(PORT, "127.0.0.1", () => {
-  console.log(`Amanuensis server on http://127.0.0.1:${PORT}`);
+const server = app.listen(PORT, "127.0.0.1", () => {
+  console.log(`Amanuensis server on http://127.0.0.1:${(server.address() as AddressInfo).port}`); // PORT=0 picks a free one
 });
