@@ -333,3 +333,43 @@ test("a chat rewrite can remove a redundant paragraph without inserting another 
   await page.keyboard.press("ControlOrMeta+z");
   await expect(editor).toContainText("Keep this passage.");
 });
+
+test("selection popup exposes formatting, rewrites and curriculum actions in one rectangle",async ({page})=>{
+  const editor = await open(page);
+  const bar = page.locator(".bubble:not(.picked-bar)");
+  await editor.getByText("First idea.").click({clickCount:3});
+  await expect(bar).toBeVisible();
+  await expect(bar.getByText(/More/)).toHaveCount(0);
+  await expect(bar.getByText("Simplify")).toBeVisible();
+  await expect(bar.getByText("Draft from its purpose")).toHaveCount(0);
+  await bar.getByTitle("Bold (⌘B)").click();
+  await expect(editor.locator("strong")).toContainText("First idea.");
+  await editor.locator(".section-pill").first().click();
+  await expect(bar.getByText("Break into subsections")).toBeVisible();
+  await expect(bar.getByText("Make it a lab")).toBeVisible();
+  await expect(bar.getByText("Draw a figure…")).toBeVisible();
+  await expect(bar).toBeInViewport({ratio:0.99});
+  if(process.env.FLOW_SHOTS) await bar.screenshot({path:"/tmp/am-toolbar.png"});
+  await page.setViewportSize({width:390,height:800});
+  await expect(bar).toBeInViewport({ratio:0.98});
+  expect(await bar.evaluate(el=>el.scrollWidth<=el.clientWidth && el.scrollHeight<=el.clientHeight)).toBe(true);
+  if(process.env.FLOW_SHOTS) await page.screenshot({path:"/tmp/am-toolbar-mobile.png"});
+});
+
+test("nonadjacent paragraphs have their own visible rewrite actions",async ({page})=>{
+  const editor = await open(page);
+  const pick=page.getByLabel("Select this paragraph");
+  await editor.getByText("First idea.").hover();
+  await pick.click();
+  await editor.getByText("Third idea.").hover();
+  const target = await editor.getByText("Third idea.").boundingBox();
+  await expect.poll(async()=>Math.abs(((await pick.boundingBox())?.y??0)-target!.y)).toBeLessThan(3);
+  await pick.click({modifiers:["ControlOrMeta"]});
+  const bar=page.getByRole("toolbar",{name:"Selected paragraphs"});
+  await expect(bar.getByText("Shorten")).toBeVisible();
+  await expect(bar.getByText(/More|Add example/)).toHaveCount(0);
+  await expect(bar).toBeInViewport({ratio:0.99});
+  if(process.env.FLOW_SHOTS) await bar.screenshot({path:"/tmp/am-picked.png"});
+  await bar.getByLabel("Clear the selection").click();
+  await expect(bar).toHaveCount(0);
+});

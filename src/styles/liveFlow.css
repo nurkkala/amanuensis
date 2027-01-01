@@ -134,6 +134,8 @@
   --content: #cb600d;
   --result: #4b851b;
   --model: #9238ce;
+  --wand: #7048b4;
+  --research: #075ea0;
   --topic: #667085;
   --tint: 13%;
   flex: 1;
@@ -151,6 +153,8 @@
   --content: #ffa54f;
   --result: #a3df58;
   --model: #d295ff;
+  --wand: #ccb8ff;
+  --research: #76c9ff;
   --topic: #b0bace;
   --tint: 18%;
 }
@@ -279,6 +283,50 @@
   padding-block: 8px;
   background-image: radial-gradient(color-mix(in srgb, var(--ink) 10%, transparent) 0.75px, transparent 0.85px);
   background-size: 16px 16px;
+}
+.lf-legend button {
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  border-radius: 4px;
+  padding: 2px 3px;
+  margin: -2px 0;
+  color: inherit;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+.lf-legend button:disabled {
+  cursor: default;
+  color: var(--ink-2);
+}
+.lf-legend button:enabled:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  background: var(--accent-soft);
+  outline: 1px solid var(--accent);
+}
+.lf-legend button[aria-current="true"] {
+  text-decoration: underline 3px var(--accent);
+  text-underline-offset: 4px;
+}
+.lf-legend button[aria-current="true"] .lf-badge {
+  text-decoration: underline 3px var(--accent);
+  text-underline-offset: 4px;
+}
+.lf-legend button[aria-pressed="true"] {
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.lf-report .lf-link {
+  color: var(--accent);
+  padding: 0 5px;
+  text-decoration: underline;
+}
+.live-flow.expanded .react-flow__node button.lf-hit {
+  background-color: color-mix(in srgb, var(--accent) 19%, var(--raised));
+  box-shadow: inset 0 0 0 2px var(--ink);
+  font-weight: 700;
+}
+.live-flow.expanded .react-flow__node button.lf-muted[aria-pressed="true"] {
+  outline-style: dashed;
 }
 .lf-legend {
   flex-direction: column;
@@ -595,6 +643,15 @@
 }
 .live-flow :is(.lf-badge-optional, .lf-badge-ai, .lf-badge-research, .lf-badge-local, .lf-badge-answer) {
   color: var(--model, var(--accent));
+}
+.live-flow .lf-badge-optional {
+  color: var(--wand, var(--accent));
+}
+.live-flow .lf-badge-research {
+  color: var(--research, var(--accent));
+}
+.live-flow :is(.lf-badge-optional, .lf-badge-research) svg {
+  stroke-width: 2.1;
 }
 .live-flow .lf-badge-ai svg {
   fill: currentColor;

@@ -271,7 +271,7 @@ export const tours: Tour[] = [
       step(
         "Expand the diagram.",
         "Compare the findings",
-        "This request shows the question, the local rule and the tool that ran. The inspector compares definitions and practice. A dashed arrow offers another tool you can explore.",
+        "This request shows the question, the local rule and the tool that ran. The inspector compares definitions and practice. Underlines in the legend identify the selected card’s color and icon. A dashed arrow offers another tool you can explore.",
         ".lf-inspector",
         click(".live-flow .live-caption button", "Expand"),
       ),
@@ -293,9 +293,16 @@ export const tours: Tour[] = [
       step(
         "Highlight the tools that use AI.",
         "Separate possibilities from activity",
-        "An outlined sparkle marks optional AI. The gear marks local code. Hover over an icon or select a card to see its meaning. Lab readiness ran in local code. In This request, the same switch highlights recorded calls and distinguishes local AI from cloud AI. You can return to this map from Help → Browse all tools → View as map.",
+        "A wand marks optional AI. The gear marks local code. Hover over an icon or select a card to see its meaning. Lab readiness ran in local code. In This request, the same switch highlights recorded calls and distinguishes local AI from cloud AI. You can return to this map from Help → Browse all tools → View as map.",
         ".lf-report",
         click(".lf-focus"),
+      ),
+      step(
+        "Select Optional AI in the legend.",
+        "Pick out one kind of card",
+        "The wand selects every card with an optional model action. The count includes the selected tool shown again above the categories. Choose another icon or color to switch groups. Choose the same one again to clear it.",
+        ".lf-legend",
+        click(".lf-symbols button", "Optional AI"),
       ),
     ],
   },

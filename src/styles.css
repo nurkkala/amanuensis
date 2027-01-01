@@ -1127,10 +1127,16 @@ button:is(:hover, :focus-visible) > .location-pill,
 /* ───────────── floating UI */
 
 .bubble {
-  display: flex;
-  align-items: center;
-  gap: 1px;
-  padding: 3px;
+  /* Tiptap sets an inline max-content width after positioning. Keep the
+     measured and rendered width identical, including on a narrow desk. */
+  width: min(448px, 100% - 16px) !important;
+  container-type: inline-size;
+  box-sizing: border-box;
+  max-height: min(70vh, 360px);
+  overflow: auto;
+  padding: 5px 7px;
+  font-family: var(--sans);
+  line-height: 1.2;
   border-radius: 10px;
   background: var(--ink);
   color: var(--paper);
@@ -1142,10 +1148,10 @@ button:is(:hover, :focus-visible) > .location-pill,
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 28px;
+  min-height: 28px;
   min-width: 28px;
   justify-content: center;
-  padding: 0 7px;
+  padding: 2px 5px;
   border: 0;
   border-radius: 7px;
   background: none;
@@ -1166,25 +1172,41 @@ button:is(:hover, :focus-visible) > .location-pill,
   background: color-mix(in srgb, var(--paper) 25%, transparent);
   margin: 0 4px;
 }
-.bubble-more {
-  position: relative;
-}
-.bubble-dropdown {
-  width: max-content;
-  position: absolute;
-  right: 0;
-  top: 32px;
+.bubble-primary {
   display: flex;
-  flex-direction: column;
-  min-width: 150px;
-  padding: 4px;
-  border-radius: 10px;
-  background: var(--ink);
-  box-shadow: var(--shadow-lg);
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-evenly;
 }
-.bubble-dropdown button {
-  white-space: nowrap;
-  justify-content: flex-start;
+.bubble-actions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: 3px;
+  padding-top: 3px;
+  border-top: 1px solid color-mix(in srgb, var(--paper) 20%, transparent);
+}
+.bubble-course, .bubble-rewrites {
+  grid-template-columns: 1.25fr 1fr 1fr;
+}
+.bubble-section {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.bubble-primary .ai {
+  font-weight: 650;
+}
+.bubble button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+@container (max-width: 380px) {
+  .bubble .sep {
+    height: 0;
+    flex-basis: 100%;
+  }
+  .bubble-actions:not(.bubble-course, .bubble-section) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .bubble button { font-size: 12px; }
 }
 
 .slash {

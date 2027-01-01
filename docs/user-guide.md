@@ -162,14 +162,16 @@ Click the **Live flow** branching icon beside Amanuensis. It remembers whether y
 
 ![The overview highlights tools related to earlier practice across the Understand and Teach categories.](images/live-flow-capabilities.png)
 
+**Use the legend in both directions.** Click a card to underline its color and icon in the legend. Click a color or icon to highlight every matching card. The count includes any repeated cards, such as the tool shown above the overview and in its category. You can inspect another card while the group stays highlighted. Click the same legend button again or choose **Clear selection** to reset. The graph leaves your text selection alone.
+
 **Which steps use AI?** Hover over the icon at the right of a card or select the card to see its meaning. Choose **Show AI involvement**. In **This request**, the highlighted calls show where a model participated. The count covers the exchanges still available in this diagram. The same switch in **All capabilities** highlights tools with AI actions, even if you have never used them.
 
 | Icon | What it means |
 | --- | --- |
 | **Gear · Local code** | The app handles this step locally. The lab readiness check and all six findings work this way. |
-| **Outlined sparkle · Optional AI** | The tool has a separate AI action. For example, you can ask a model about the local findings. |
+| **Wand · Optional AI** | The tool has a separate AI action. For example, you can ask a model about the local findings. |
 | **Solid sparkle · AI task** | The main action, such as generating a revision, uses a model when you request it. |
-| **Globe with sparkle · AI and web** | The tool offers model actions and external research. Select it to see which actions use each. |
+| **Globe with star · AI & web** | The tool offers model actions and external research. Select it to see which actions use each. |
 | **Chip · Local AI** | A call to a model on a local endpoint you confirmed you control. |
 | **Cloud · Cloud AI** | A call treated as external under the app’s model access rules. This includes external command-line providers. |
 | **Globe · Web lookup** | An external lookup or page read. A search of your own library shows a gear. |
@@ -449,7 +451,7 @@ Amanuensis draws three kinds of figure:
 
 There are five ways to start one:
 
-- Select the text that describes it and choose **More → Draw a figure…**.
+- Select the text that describes it and choose **Draw a figure…**.
 - Type `/draw`, then choose what to draw it from: the section, a table, or only what you say.
 - Put the cursor in a table of numbers and click **Draw a chart** below it.
 - Type `/chart` to choose a table, paste data, or open a CSV file.
@@ -486,7 +488,7 @@ Charts can be bars (grouped, stacked, or sideways), lines, scatter plots, areas,
 - Numbers may have units and separators, such as `1,200 ms`. A column should keep to one unit.
 - An empty cell shows as a gap.
 - A cell that isn't a number stops the chart, and you'll see which one. Correct it, or tick **Leave out cells that aren't numbers**.
-- A chart needs a table or pasted data. To chart numbers from a paragraph, select it and choose **More → To table** first.
+- A chart needs a table or pasted data. To chart numbers from a paragraph, select it and choose **To table** first.
 
 A chart converted to SVG can be changed only by hand, because asking the AI to redraw it could change your numbers.
 
@@ -631,7 +633,9 @@ Press ⌘K and [ask for a change](#ask-for-a-change). Check the passage and mode
 
 ## Asking for help
 
-Select text and use **Ask**, **Revise** or **Evidence**. Press ⌘K to write your own request. Begin with “Draft” for new material at the cursor.
+Select text and use **Ask**, **Revise** or **Evidence**. The first row also includes formatting. Choose a rewrite, conversion or figure directly from the rows beneath it. Press ⌘K to write your own request. Begin with “Draft” for new material at the cursor.
+
+![Selecting a whole section in a course adds two section actions to the bottom of the toolbar.](images/selection-toolbar.png)
 
 ### Working on a rewrite
 
@@ -645,7 +649,7 @@ Point at any paragraph, list, table or figure and a bar appears in the left marg
 - **⇧-click** another to select everything from the first to that one.
 - **⌘-click** to add or remove one, anywhere in the document.
 
-Neighboring paragraphs become an ordinary selection, with the usual toolbar. Paragraphs that aren't neighbors are shaded and get a toolbar of their own: **Improve**, **Ask…** (⌘K) and, under **More**, the other rewrites. Amanuensis reads them together and shows a new version of each, with **Replace** and **Ignore** beside it. The text between them isn't touched. **Copy** and **Delete** work on all of them too, and Esc lets them go.
+Neighboring paragraphs become an ordinary selection, with the usual toolbar. Paragraphs that aren't neighbors are shaded. Their toolbar shows **Improve**, **Ask…** (⌘K) and two rows of rewrite actions. Amanuensis reads them together and shows a new version of each, with **Replace** and **Ignore** beside it. The text between them isn't touched. **Copy** and **Delete** work on all of them too, and Esc lets them go.
 
 **Review document** (in Annotations) reads the whole document as an expert reviewer would and lists its strengths and prioritized issues in the Research tab.
 
@@ -661,7 +665,7 @@ Each heading has a label showing its number or role. The numbers follow the head
 
 In curriculum material the label names the part: **Unit 2**, **U2·Lesson 1** for that unit's first lesson, and **U2·L1·Topic 3** for that lesson's third topic. The name comes from how deep the heading is, whatever its title says, so every heading right under a unit is a lesson. Headings below your last level get a number alone. If two of your [levels](#change-the-levels) start with the same letter, the short form uses as many letters as it needs to tell them apart.
 
-**Click a label** to select the whole section, with its subsections, figures and notes. The toolbar appears with everything it offers for selected text, and **More** adds **Draft from its purpose** and **Break into subsections**. Click again, or anywhere in the text, to let go. ⇧-click another label to select everything between; ⌘-click to add or remove a section. Delete removes a selected section and everything in it (⌘Z undoes it).
+**Click a label** to select the whole section, with its subsections, figures and notes. The last row of the selection toolbar adds **Draft from its purpose** and **Break into subsections**. Click again, or anywhere in the text, to let go. ⇧-click another label to select everything between; ⌘-click to add or remove a section. Delete removes a selected section and everything in it (⌘Z undoes it).
 
 **Titles don't need “Unit 2:” in front**: the label says it, and [exports](#exporting) add it. If some have it, the Outline tab offers to remove them all; ⌘Z puts them back. References in the text, such as “see Lesson 1.3”, stay as you wrote them.
 
@@ -851,7 +855,7 @@ The heading is marked with its purpose (`{.assessment .formative}`), which shows
 - Exercises and assessments that serve no outcome are listed separately, followed by suggestions in order of priority.
 - If a lesson states no outcomes, Amanuensis infers them from its content and says so.
 
-These tools are also in the toolbar's **More** menu.
+Select text in a course to see **Learning outcomes**, **Assessment…** and **Make it a lab** together on the selection toolbar.
 
 ---
 

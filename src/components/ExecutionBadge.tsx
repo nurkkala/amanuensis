@@ -8,8 +8,8 @@ const icons: Record<Execution, string> = {
   web: "globe",
   demo: "flask",
   unknown: "question",
-  optional: "sparkle",
-  ai: "sparkle",
+  optional: "wand",
+  ai: "starburst",
   answer: "chat",
   research: "orbit",
   pending: "history",
@@ -24,7 +24,7 @@ export const meanings: Record<Execution, string> = {
   optional: "Optional AI",
   ai: "AI task",
   answer: "AI output",
-  research: "AI and web",
+  research: "AI & web",
   pending: "Pending",
 };
 export function ExecutionBadge({ kind, label = false }: { kind: Execution; label?: boolean }) {
@@ -35,7 +35,7 @@ export function ExecutionBadge({ kind, label = false }: { kind: Execution; label
       role={label ? undefined : "img"}
       aria-label={label ? undefined : meanings[kind]}
     >
-      <Icon name={icons[kind]} size={16} />
+      <Icon name={icons[kind]} size={label ? 19 : 17} />
       {label && meanings[kind]}
     </i>
   );

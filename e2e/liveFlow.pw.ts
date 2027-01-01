@@ -108,6 +108,23 @@ test("Live flow distinguishes suggestions, local findings and the model's actual
   await expect(detail).toContainText("associative table");
   await expect(detail).toContainText("A mention can be incidental");
   await checkLegend(explorer);
+  const legend = explorer.getByRole("group", { name: "Graph legend" });
+  const analysis = legend.getByRole("button", { name: "Analysis", exact: true });
+  await expect(analysis).toHaveAttribute("aria-current", "true");
+  await expect(legend.getByRole("button", { name: "Local code" })).toHaveAttribute("aria-current", "true");
+  await analysis.click();
+  await expect(canvas.locator(".lf-hit")).toHaveCount(6);
+  await expect(explorer.locator(".lf-report")).toContainText("6 cards selected");
+  await canvas.locator('[data-id="optional"] button').click();
+  await expect(legend.getByRole("button", { name: "Model", exact: true })).toHaveAttribute("aria-current", "true");
+  const optional = legend.getByRole("button", { name: "Optional AI" });
+  await expect(optional).toHaveAttribute("aria-current", "true");
+  await expect(analysis).toHaveAttribute("aria-pressed", "true");
+  await optional.click();
+  await expect(canvas.locator(".lf-hit")).toHaveCount(await canvas.locator(".lf-badge-optional").count());
+  await optional.click();
+  await expect(canvas.locator(".lf-hit")).toHaveCount(0);
+  await canvas.getByText("Earlier practice", { exact: true }).click();
   const ai = explorer.getByRole("button", { name: "Show AI involvement" });
   await ai.click();
   await expect(explorer.locator(".lf-report")).toContainText("No model calls recorded");
@@ -270,6 +287,25 @@ test("Browse all tools opens the full map and preserves the list search", async 
   await expect(page.locator(".lf-category button")).toHaveCount(51);
   await expect(page.locator(".lf-report")).toContainText("51 of 51");
   await expect(page.locator(".lf-inspector")).toContainText("Readiness and all six");
+  const legend = page.getByRole("group", { name: "Graph legend" });
+  await legend.getByRole("button", { name: "Tool", exact: true }).click();
+  await expect(page.locator(".lf-category .lf-hit")).toHaveCount(51);
+  const symbols = new Set<string | null>();
+  for (const name of ["AI task", "Optional AI", "AI & web"]) {
+    const key = legend.getByRole("button", { name, exact: true });
+    symbols.add(await key.locator("path").getAttribute("d"));
+    await key.click();
+    await expect(key).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(".lf-category .lf-hit")).toHaveCount(
+      await page.locator('.lf-category [aria-label="' + name + '"]').count(),
+    );
+  }
+  expect(symbols.size).toBe(3);
+  await page.locator(".lf-category .lf-hit").first().click();
+  await expect(legend.getByRole("button", { name: "AI & web" })).toHaveAttribute("aria-current", "true");
+  await expect(legend.getByRole("button", { name: "Tool", exact: true })).toHaveAttribute("aria-current", "true");
+  await page.getByText("Clear selection", { exact: true }).click();
+  await expect(page.locator(".lf-hit")).toHaveCount(0);
   await page.getByText("Show AI involvement").click();
   await expect(page.locator(".lf-category .lf-emphasis").first()).toBeVisible();
   await expect(page.locator(".lf-category .lf-muted").first()).toBeVisible();

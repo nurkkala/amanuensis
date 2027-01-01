@@ -178,14 +178,13 @@ function SelectionBar({ editor }: { editor: Editor }) {
       section: pickedSection(editor.state)?.from ?? null,
     }),
   });
-  const [more, setMore] = useState(false);
   const mode = useStore(app, (s) => s.meta.mode);
   const run = (id: string) => void runPreset(id);
-  useEffect(() => setMore(false), [state.section]);
+  const courseActions = presetsFor(mode, (p) => !!p.section);
   return (
     <BubbleMenu
       editor={editor}
-      options={{ placement: "top", offset: 8 }}
+      options={{ placement: "top", offset: 8, flip: { padding: 12 }, shift: { padding: 8 } }}
       // A section can be longer than the window: stay by its heading.
       getReferencedVirtualElement={() => {
         const section = pickedSection(editor.state);
@@ -200,66 +199,57 @@ function SelectionBar({ editor }: { editor: Editor }) {
         return true;
       }}
       className="bubble"
+      role="toolbar"
+      aria-label="Selected text"
     >
-      <button className={state.bold ? "on" : ""} title="Bold (⌘B)" onClick={() => editor.chain().focus().toggleBold().run()}>
-        <Icon name="bold" size={15} />
-      </button>
-      <button className={state.italic ? "on" : ""} title="Italic (⌘I)" onClick={() => editor.chain().focus().toggleItalic().run()}>
-        <Icon name="italic" size={15} />
-      </button>
-      <button className={state.code ? "on" : ""} title="Code (⌘E)" onClick={() => editor.chain().focus().toggleCode().run()}>
-        <Icon name="code" size={15} />
-      </button>
-      <button className={state.link ? "on" : ""} title="Link (⌘⇧K)" onClick={() => editLink(editor)}>
-        <Icon name="link" size={15} />
-      </button>
-      <button
-        title="Make inline math"
-        onClick={() => {
-          const { from, to } = editor.state.selection;
-          const latex = editor.state.doc.textBetween(from, to);
-          editor.chain().focus().insertContentAt({ from, to }, { type: "inlineMath", attrs: { latex } }).run();
-        }}
-      >
-        <Icon name="sigma" size={15} />
-      </button>
-      <span className="sep" />
-      <>
+      <div className="bubble-primary">
+        <button className={state.bold ? "on" : ""} title="Bold (⌘B)" onClick={() => editor.chain().focus().toggleBold().run()}>
+          <Icon name="bold" size={15} />
+        </button>
+        <button className={state.italic ? "on" : ""} title="Italic (⌘I)" onClick={() => editor.chain().focus().toggleItalic().run()}>
+          <Icon name="italic" size={15} />
+        </button>
+        <button className={state.code ? "on" : ""} title="Code (⌘E)" onClick={() => editor.chain().focus().toggleCode().run()}>
+          <Icon name="code" size={15} />
+        </button>
+        <button className={state.link ? "on" : ""} title="Link (⌘⇧K)" onClick={() => editLink(editor)}>
+          <Icon name="link" size={15} />
+        </button>
+        <button
+          title="Make inline math"
+          onClick={() => {
+            const { from, to } = editor.state.selection;
+            const latex = editor.state.doc.textBetween(from, to);
+            editor.chain().focus().insertContentAt({ from, to }, { type: "inlineMath", attrs: { latex } }).run();
+          }}
+        >
+          <Icon name="sigma" size={15} />
+        </button>
+        <span className="sep" />
         <button className="ai" onClick={() => askAmanuensis(editor)}>Ask</button>
         <button className="ai" onClick={() => run("improve")}>Revise</button>
         <button className="ai" onClick={() => {
           askAmanuensis(editor);
           requestAnimationFrame(()=>window.dispatchEvent(new Event("am-evidence")));
         }}>Evidence</button>
-      </>
-      <div className="bubble-more">
-        <button className="ai" onClick={() => setMore(!more)} aria-expanded={more}>
-          More ▾
-        </button>
-        {more && (
-          <div className="bubble-dropdown" onMouseLeave={() => setMore(false)}>
-            {state.section !== null && (
-              <>
-                <button onClick={() => (setMore(false), void draftSection(state.section!))}>Draft from its purpose</button>
-                <button onClick={() => (setMore(false), void expandSection(state.section!))}>Break into subsections</button>
-                <div className="dropdown-sep" />
-              </>
-            )}
-            {presetsFor(mode, (p) => p.needsSelection && p.id !== "improve").map((p) => (
-              <button key={p.id} onClick={() => (setMore(false), run(p.id))}>
-                {p.label}
-              </button>
-            ))}
-            <button onClick={() => (setMore(false), newFigure(editor))}>Draw a figure…</button>
-            {presetsFor(mode, (p) => !!p.section).length > 0 && <div className="dropdown-sep" />}
-            {presetsFor(mode, (p) => !!p.section).map((p) => (
-              <button key={p.id} onClick={() => (setMore(false), run(p.id))}>
-                {p.label}
-              </button>
-            ))}
-          </div>
-        )}
       </div>
+      <div className="bubble-actions">
+        {presetsFor(mode, (p) => p.needsSelection && p.id !== "improve").map((p) => (
+          <button key={p.id} onClick={() => run(p.id)}>{p.label}</button>
+        ))}
+        <button onClick={() => newFigure(editor)}>Draw a figure…</button>
+      </div>
+      {courseActions.length > 0 && (
+        <div className="bubble-actions bubble-course">
+          {courseActions.map((p) => <button key={p.id} onClick={() => run(p.id)}>{p.label}</button>)}
+        </div>
+      )}
+      {state.section !== null && (
+        <div className="bubble-actions bubble-section">
+          <button onClick={() => void draftSection(state.section!)}>Draft from its purpose</button>
+          <button onClick={() => void expandSection(state.section!)}>Break into subsections</button>
+        </div>
+      )}
     </BubbleMenu>
   );
 }

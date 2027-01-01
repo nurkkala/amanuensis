@@ -35,7 +35,11 @@ const kindLabels: Record<Box["type"], string> = {
   topic: "Shared topic",
 };
 
-function emphasis(kind: Execution, focus: boolean, potential: boolean) {
+type Highlight = Box["type"] | Execution;
+const labels: Record<Highlight, string> = { ...kindLabels, ...meanings };
+
+function emphasis(type: Box["type"], kind: Execution, focus: boolean, potential: boolean, highlight?: Highlight) {
+  if (highlight) return highlight === type || highlight === kind ? " lf-hit" : " lf-muted";
   if (!focus) return "";
   if (kind === "local" || kind === "cloud" || (potential && ["ai", "optional", "research"].includes(kind)))
     return " lf-emphasis";
@@ -48,6 +52,7 @@ function boxHeight(b: Box) {
 }
 function Canvas({
   drawing,
+  highlight,
   focus,
   potential,
   width,
@@ -56,6 +61,7 @@ function Canvas({
   active,
   tool,
 }: {
+  highlight?: Highlight;
   focus: boolean;
   potential: boolean;
   drawing: ReturnType<typeof requestDrawing>;
@@ -90,7 +96,7 @@ function Canvas({
                   "nodrag lf-tool" +
                   (b.highlight?.includes(k) ? " lf-peer" : "") +
                   (k === active ? " lf-on" : "") +
-                  emphasis(profiles[k].kind, focus, true)
+                  emphasis("tool", profiles[k].kind, focus, true, highlight)
                 }
                 title={tools[k].name + " · " + meanings[profiles[k].kind]}
                 key={k}
@@ -105,7 +111,7 @@ function Canvas({
         ) : (
           <button
             type="button"
-            className={"nodrag" + emphasis(kind, focus, potential)}
+            className={"nodrag" + emphasis(b.type, kind, focus, potential, highlight)}
             title={kindLabels[b.type] + " · " + b.label + " · " + b.role + " · " + meanings[kind]}
             onClick={() => choose(b)}
             aria-pressed={b.id === selected}
@@ -415,7 +421,8 @@ export function FlowExplorer({
   const { curriculum, preview } = context;
   const owner = flow?.capability ?? (!flow ? preview?.capability : undefined);
   const check = flow?.kind === "local" ? flow : flow?.kind === "request" ? flow.context?.check : undefined;
-  const [focus, setFocus] = useState(false);
+  const [mark, setMark] = useState<Highlight | "ai-focus">();
+  const focus = mark === "ai-focus";
   const [map, setMap] = useState(!!directory);
   const [overview, overviewMode] = useState(!!directory);
   const [selection, select] = useState(initial);
@@ -492,9 +499,36 @@ export function FlowExplorer({
   const matches = filter.trim() ? searchTools(filter, curriculum) : [];
   const total = ids.filter((k) => available(k, curriculum)).length;
   const potential = map || !flow || flow.kind === "route";
-  const symbols = new Set(
-    drawing.boxes.flatMap((b) => (b.members ? b.members.map((k) => profiles[k].kind) : [executionFor(b)])),
-  );
+  // Overview category boxes contain actual tool cards. Count those individually,
+  // including the selected tool displayed again above its findings.
+  const totals = new Map<Highlight, number>();
+  const symbols = new Set<Execution>();
+  function countCard(type: Box["type"], execution: Execution) {
+    symbols.add(execution);
+    totals.set(type, (totals.get(type) ?? 0) + 1);
+    totals.set(execution, (totals.get(execution) ?? 0) + 1);
+  }
+  for (const b of drawing.boxes) {
+    if (b.members) b.members.forEach((k) => countCard("tool", profiles[k].kind));
+    else countCard(b.type, executionFor(b));
+  }
+  const highlight = mark && mark !== "ai-focus" && totals.has(mark) ? mark : undefined;
+  function legendButton(item: Highlight) {
+    const n = totals.get(item) ?? 0;
+    const pressed = highlight === item;
+    return {
+      type: "button" as const,
+      "aria-pressed": pressed,
+      "aria-current": item === selected.type || item === executionFor(selected) ? ("true" as const) : undefined,
+      disabled: n === 0,
+      title: pressed
+        ? "Clear selection"
+        : n
+          ? "Highlight " + n + " matching " + (n === 1 ? "card" : "cards")
+          : "No matching cards",
+      onClick: () => setMark(pressed ? undefined : item),
+    };
+  }
   const calls = drawing.boxes.filter((b) => b.entry);
   const count = (...kinds: Execution[]) => calls.filter((b) => kinds.includes(executionFor(b))).length;
   const models = count("local", "cloud");
@@ -521,15 +555,27 @@ export function FlowExplorer({
           </button>
         ) : (
           <div className="lf-tabs">
-            <button aria-pressed={!map} onClick={() => setMap(false)}>
+            <button
+              aria-pressed={!map}
+              onClick={() => {
+                setMap(false);
+                if (!focus) setMark(undefined);
+              }}
+            >
               This request
             </button>
-            <button aria-pressed={map} onClick={() => setMap(true)}>
+            <button
+              aria-pressed={map}
+              onClick={() => {
+                setMap(true);
+                if (!focus) setMark(undefined);
+              }}
+            >
               All capabilities
             </button>
           </div>
         )}
-        <button className="lf-focus" aria-pressed={focus} onClick={() => setFocus(!focus)}>
+        <button className="lf-focus" aria-pressed={focus} onClick={() => setMark(focus ? undefined : "ai-focus")}>
           Show AI involvement
         </button>
         <span className="lf-summary" role="status">
@@ -606,7 +652,7 @@ export function FlowExplorer({
           )}
         </div>
       )}
-      {(map || focus) && (
+      {(map || focus || highlight) && (
         <div className="lf-report" role="status">
           {map && (
             <b>
@@ -614,13 +660,25 @@ export function FlowExplorer({
               {!curriculum && "Course-only tools hidden. "}
             </b>
           )}
-          {potential
-            ? focus
-              ? "Highlighted tools can use AI. No calls are made here."
-              : full
-                ? "Icons show possible actions."
-                : "Choose Overview to see them all."
-            : record}
+          {highlight ? (
+            <>
+              {labels[highlight]} · {totals.get(highlight)} {totals.get(highlight) === 1 ? "card" : "cards"}{" "}
+              selected{" "}
+              <button className="lf-link" onClick={() => setMark(undefined)}>
+                Clear selection
+              </button>
+            </>
+          ) : potential ? (
+            focus ? (
+              "Highlighted tools can use AI. No calls are made here."
+            ) : full ? (
+              "Icons show possible actions."
+            ) : (
+              "Choose Overview to see them all."
+            )
+          ) : (
+            record
+          )}
         </div>
       )}
       <div className="lf-body">
@@ -651,6 +709,7 @@ export function FlowExplorer({
           >
             <div style={{ zoom: factor }}>
               <Canvas
+                highlight={highlight}
                 focus={focus}
                 potential={potential}
                 active={active}
@@ -667,15 +726,17 @@ export function FlowExplorer({
               {Object.entries(kindLabels).map(
                 ([kind, label]) =>
                   (kind !== "topic" || map) && (
-                    <span key={kind} className={"lf-key lf-" + kind}>
+                    <button key={kind} className={"lf-key lf-" + kind} {...legendButton(kind as Box["type"])}>
                       {label}
-                    </span>
+                    </button>
                   ),
               )}
             </div>
             <div className="lf-symbols">
               {Array.from(symbols, (kind) => (
-                <ExecutionBadge key={kind} kind={kind} label />
+                <button key={kind} {...legendButton(kind)}>
+                  <ExecutionBadge kind={kind} label />
+                </button>
               ))}
             </div>
             <div className="lf-lines">

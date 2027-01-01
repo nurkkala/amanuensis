@@ -96,47 +96,54 @@ function sectionsIn(blocks: Block[]): number {
 /** The toolbar for paragraphs that aren't neighbors, above the one clicked last. */
 function PickedBar({ editor, pageRef, picks, anchor, count }: { editor: Editor; pageRef: RefObject<HTMLDivElement | null>; picks: string; anchor: number; count: number }) {
   const mode = useStore(app, (s) => s.meta.mode);
-  const [more, setMore] = useState(false);
-  const [top, setTop] = useState<number | null>(null);
+  const bar = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const { apart } = picked(editor.state);
     const block = apart.find((b) => b.index === anchor) ?? apart[apart.length - 1];
     const dom = block && editor.view.nodeDOM(block.from);
-    if (dom instanceof HTMLElement && pageRef.current) setTop(Math.max(0, dom.getBoundingClientRect().top - pageRef.current.getBoundingClientRect().top - 42));
+    const page = pageRef.current;
+    const toolbar = bar.current;
+    if (!(dom instanceof HTMLElement) || !page || !toolbar) return;
+    const position = () => {
+      const rect = dom.getBoundingClientRect();
+      const start = page.getBoundingClientRect().top;
+      const visible = page.closest(".page-scroll")?.getBoundingClientRect();
+      const above = rect.top - toolbar.offsetHeight - 8;
+      const below = rect.bottom + 8;
+      const flip = visible && above < visible.top && below + toolbar.offsetHeight <= visible.bottom;
+      toolbar.style.top = Math.max(0, (flip ? below : above) - start) + "px";
+    };
+    position();
+    const resize = new ResizeObserver(position);
+    resize.observe(toolbar);
+    resize.observe(page);
+    return () => resize.disconnect();
   }, [editor, pageRef, picks, anchor]);
-  if (top === null) return null;
   const sections = sectionsIn(picked(editor.state).apart);
   const run = (id: string) => rewritePicked(editor, PRESETS.find((p) => p.id === id)!.instruction);
   return (
-    <div className="bubble picked-bar" style={{ top }} role="toolbar" aria-label="Selected paragraphs" onMouseDown={(e) => e.preventDefault()}>
-      <span className="picked-count">{sections ? capital(counted(sections, "section")) : count === 1 ? "One selected" : capital(counted(count, "paragraph"))}</span>
-      <span className="sep" />
-      <button className="ai" onClick={() => run("improve")}>
-        <Icon name="sparkle" size={14} /> Improve
-      </button>
-      <button className="ai" onClick={() => askAmanuensis(editor)} title="Ask anything (⌘K)">
-        Ask…
-      </button>
-      <div className="bubble-more">
-        <button className="ai" onClick={() => setMore(!more)} aria-expanded={more}>
-          More ▾
+    <div ref={bar} className="bubble picked-bar" role="toolbar" aria-label="Selected paragraphs" onMouseDown={(e) => e.preventDefault()}>
+      <div className="bubble-primary">
+        <span className="picked-count">{sections ? capital(counted(sections, "section")) : count === 1 ? "One selected" : capital(counted(count, "paragraph"))}</span>
+        <span className="sep" />
+        <button className="ai" onClick={() => run("improve")}>
+          <Icon name="sparkle" size={14} /> Improve
         </button>
-        {more && (
-          <div className="bubble-dropdown" onMouseLeave={() => setMore(false)}>
-            {presetsFor(mode, (p) => p.needsSelection && !p.place && p.id !== "improve").map((p) => (
-              <button key={p.id} onClick={() => (setMore(false), run(p.id))}>
-                {p.label}
-              </button>
-            ))}
-          </div>
-        )}
+        <button className="ai" onClick={() => askAmanuensis(editor)} title="Ask anything (⌘K)">
+          Ask…
+        </button>
+        <span className="sep" />
+        <button onClick={() => void navigator.clipboard.writeText(picked(editor.state).apart.map((b) => selectionMarkdown(editor, b.from, b.to)).join("\n\n")).then(() => toast("Copied"))}>Copy</button>
+        <button onClick={() => (deletePicked(editor), toast("Deleted. ⌘Z undoes it."))}>Delete</button>
+        <button title="Let them go (Esc)" aria-label="Clear the selection" onClick={() => setPicks(editor, [])}>
+          <Icon name="x" size={13} />
+        </button>
       </div>
-      <span className="sep" />
-      <button onClick={() => void navigator.clipboard.writeText(picked(editor.state).apart.map((b) => selectionMarkdown(editor, b.from, b.to)).join("\n\n")).then(() => toast("Copied"))}>Copy</button>
-      <button onClick={() => (deletePicked(editor), toast("Deleted. ⌘Z undoes it."))}>Delete</button>
-      <button title="Let them go (Esc)" aria-label="Clear the selection" onClick={() => setPicks(editor, [])}>
-        <Icon name="x" size={13} />
-      </button>
+      <div className="bubble-actions bubble-rewrites">
+        {presetsFor(mode, (p) => p.needsSelection && !p.place && p.id !== "improve").map((p) => (
+          <button key={p.id} onClick={() => run(p.id)}>{p.label}</button>
+        ))}
+      </div>
     </div>
   );
 }

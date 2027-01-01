@@ -39,6 +39,6 @@
 .para-pick:hover::before { left: 8px; width: 6px; background: var(--accent); }
 .para-pick.on::before { background: var(--accent); }
 .prose .picked { background: var(--accent-soft); box-shadow: 0 0 0 6px var(--accent-soft); border-radius: 2px; }
-.picked-bar { position: absolute; left: 40px; }
+.picked-bar { position: absolute; left: 50%; transform: translateX(-50%); }
 .picked-count { padding: 0 7px; white-space: nowrap; opacity: 0.8; }
 @media print { .para-pick, .picked-bar { display: none; } }
