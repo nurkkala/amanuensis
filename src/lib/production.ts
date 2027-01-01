@@ -7,6 +7,7 @@ import { readFrontMatter, writeFrontMatter } from "./frontmatter";
 import { computeDocument } from "../../shared/quantities";
 import type { Plan } from "../../shared/production";
 import { hash } from "./store";
+import { withoutAnswers, withoutComments } from "./studentText";
 
 export type Part = {
   index: number;
@@ -150,12 +151,8 @@ export function edition(markdown: string, mode: string) {
         skip = p.end;
         return "";
       }
-      let text = p.text.replace(/<!--[^]*?-->/g, "");
-      if (!teacher)
-        text = text.replace(
-          /^(?:\*\*)?(?:answer(?: key)?|solution|instructor note|teacher note)\s*:(?:\*\*)?[^\n]*(?:\n(?!\s*$|#)[^\n]+)*/gim,
-          "",
-        );
+      let text = withoutComments(p.text);
+      if (!teacher) text = withoutAnswers(text);
       if (mode === "Self-paced" && book.lessons.includes(p))
         text += "\n\n> Before you continue, explain the main idea in your own words and identify one question.\n\n";
       if (mode === "Accessible")
