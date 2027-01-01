@@ -11,6 +11,7 @@ export function Privacy() {
   const settings = useStore(app, (s) => s.settings);
   const { ask, trust } = useStore(access, (s) => s);
   const statuses = useStore(app, (s) => s.statuses);
+  useEffect(() => access.set({ offline: settings?.offline === true }), [settings?.offline]);
   const [checking, setChecking] = useState(false);
   const [problem, setProblem] = useState("");
   const local = settings?.backends.filter(localCandidate) ?? [];

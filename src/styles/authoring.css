@@ -44,6 +44,37 @@
   text-align: center;
   overflow-wrap: anywhere;
 }
+/* A picture on the web that hasn't been fetched. */
+.fig-web .fig-problem {
+  color: var(--ink-2);
+}
+.fig-web .web-picture > * {
+  display: block;
+  margin: 0.3em auto;
+}
+.web-picture {
+  font: 13px/1.5 var(--sans);
+  overflow-wrap: anywhere;
+}
+.web-picture-address {
+  font: 12px/1.5 var(--mono);
+  color: var(--ink-2);
+}
+.web-picture button {
+  padding: 1px 8px;
+  border: 1px solid var(--line-2);
+  border-radius: 5px;
+  background: var(--raised);
+  color: var(--ink);
+  font: 12px/1.5 var(--sans);
+  cursor: pointer;
+}
+.inline-web-picture .web-picture,
+.md .web-picture {
+  padding: 1px 6px;
+  border: 1px dashed var(--line-2);
+  border-radius: 6px;
+}
 .fig-handle {
   position: absolute;
   right: 6px;

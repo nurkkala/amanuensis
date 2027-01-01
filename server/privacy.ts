@@ -58,10 +58,10 @@ export function headingsOnly<T>(headings: Pending["headings"], fn: () => T) {
   if (!s || s.ask) throw Error("Switch to Local only before using private curriculum planning.");
   return scope.run({ ...s, headings }, fn);
 }
+const BLOCKED = "External request blocked by Local only. Use the privacy control in the top bar.";
 export async function approve(destination: string, content: string, web: boolean, signal?: AbortSignal) {
   const s = scope.getStore();
-  if (!s || !s.tab || offline || (!s.ask && !s.headings))
-    throw Error("External request blocked by Local only. Use the privacy control in the top bar.");
+  if (!s || !s.tab || offline || (!s.ask && !s.headings)) throw Error(BLOCKED);
   const { tab, headings } = s;
   if (headings) {
     const expected = JSON.stringify({ system: researchSystem, prompt: publicPrompt(headings.lesson, headings.topic) }, null, 2);
@@ -117,5 +117,14 @@ export async function approveTogether<T>(destination: string, urls: string[], fn
   const s = scope.getStore();
   if (!s) return fn();
   await approve(destination, urls.join("\n"), true, signal);
+  return scope.run({ ...s, granted: new Set(urls) }, fn);
+}
+/**
+ * For the pictures an author has put in a document: outside Local only they load without a
+ * question each. Inside `fn`, each address passes `publicWeb` once. Never for a model's words.
+ */
+export async function withoutAsking<T>(urls: string[], fn: () => Promise<T>) {
+  const s = scope.getStore();
+  if (!s?.ask || offline) throw Error(BLOCKED);
   return scope.run({ ...s, granted: new Set(urls) }, fn);
 }

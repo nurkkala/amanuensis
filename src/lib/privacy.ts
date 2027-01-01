@@ -6,6 +6,8 @@ export const access = createStore({
   trust: "",
   tab: crypto.randomUUID(),
   active: 0,
+  /** Nothing outside can be approved either. */
+  offline: false,
 });
 export function tabHeaders() {
   return { "x-tab": access.get().tab };

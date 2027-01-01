@@ -9,6 +9,7 @@ import { getKv, readInfo, withKv, writeInfo } from "../lib/codeinfo";
 import { kindOf, makeLabel, renderRefs } from "../lib/crossref";
 import { drawFigure, FigureError, figureTheme, svgUrl } from "../lib/figures";
 import { imageUrl } from "../lib/images";
+import { loadOwnPicture, pictureClick, pictureNotice, SHOW_PICTURE, watchPictures, webAddress, webPictures } from "../lib/webPictures";
 import { formatAttrs, parseAttrs, parseCitation } from "../lib/pandoc";
 import { crossRefIndex, labelHandlers, labelTaken, numberSpec, type NumberSpec } from "./crossrefs";
 import { CodeEditor, labelOf } from "./codeEditor";
@@ -174,12 +175,20 @@ export function captionImage(editor: Editor, node: PMNode, caption: string): Rec
   return { ...node.attrs, alt: caption ? safeAlt(node.attrs, caption) : null, pandocAttrs: formatAttrs(attrs) };
 }
 
+/** The copy of a web picture that has been fetched, if it has. */
+const ownUrl = (address: string) => {
+  const state = webPictures.get()[address];
+  return state?.is === "shown" ? state.url : null;
+};
+
 class ImageView implements NodeView {
   dom = el("figure", "fig");
   private box = el("div", "fig-box");
   private img = el("img", "");
   private problem = el("div", "fig-problem");
   private caption: CaptionField;
+  private unwatch: () => void;
+  private notice = "";
 
   constructor(
     private node: PMNode,
@@ -202,10 +211,12 @@ class ImageView implements NodeView {
     this.img.draggable = false;
     this.img.addEventListener("error", () => this.broken("This picture can't be shown. Its file may have been moved or deleted."));
     this.img.addEventListener("load", () => this.broken(""));
+    this.problem.addEventListener("click", pictureClick);
     this.box.append(this.img, resizeHandle(this.box, width), this.problem, bar);
     this.caption = new CaptionField(editor, getPos, true, (c) => this.set((n) => captionImage(editor, n, c)), () => leaveFigure(editor, getPos));
     this.dom.append(this.box, this.caption.dom);
     this.show(decorations);
+    this.unwatch = watchPictures(() => this.picture());
   }
 
   private set(change: (node: PMNode) => Record<string, unknown>) {
@@ -218,16 +229,35 @@ class ImageView implements NodeView {
   }
 
   private broken(why: string) {
+    this.notice = "";
     this.problem.textContent = why && `${why} (${this.node.attrs.src})`;
     this.box.classList.toggle("fig-broken", !!why);
+    this.box.classList.remove("fig-web");
+  }
+
+  /** A picture on the web is a notice until it has been fetched. */
+  private picture() {
+    const { src } = this.node.attrs;
+    const web = webAddress(src);
+    if (web) loadOwnPicture(web);
+    const url = web ? ownUrl(web) : imageUrl(src);
+    if (url) {
+      if (this.img.getAttribute("src") !== url) this.img.src = url;
+      return;
+    }
+    this.img.removeAttribute("src");
+    if (!web) return this.broken("Pictures have to be on the web or in this document's own folder. Drop the file here to add it.");
+    const notice = pictureNotice(web);
+    if (this.notice === notice.outerHTML) return; // keep the button that may have the focus
+    this.notice = notice.outerHTML;
+    this.problem.replaceChildren(notice);
+    this.box.classList.add("fig-broken", "fig-web");
   }
 
   private show(decorations: readonly Decoration[]) {
-    const { src, alt, title, pandocAttrs } = this.node.attrs;
+    const { alt, title, pandocAttrs } = this.node.attrs;
     const attrs = parseAttrs(pandocAttrs);
-    const url = imageUrl(src);
-    if (!url) this.broken("Pictures have to be on the web or in this document's own folder. Drop the file here to add it.");
-    else if (this.img.getAttribute("src") !== url) this.img.src = url;
+    this.picture();
     this.img.alt = getKv(attrs, "alt") || (alt ?? "");
     this.img.title = title ?? "";
     setWidth(this.box, cssWidth(getKv(attrs, "width")));
@@ -249,12 +279,13 @@ class ImageView implements NodeView {
   }
   stopEvent(e: Event) {
     const t = e.target as HTMLElement;
-    return this.caption.dom.contains(t) || !!t.closest?.(".fig-bar, .fig-handle");
+    return this.caption.dom.contains(t) || !!t.closest?.(`.fig-bar, .fig-handle, [${SHOW_PICTURE}]`);
   }
   ignoreMutation() {
     return true;
   }
   destroy() {
+    this.unwatch();
     this.caption.destroy();
   }
 }
@@ -267,14 +298,37 @@ export const FigureImage = Image.extend({
 
 /** Where a picture in the middle of a line is shown from. */
 export function inlineImageView(node: PMNode) {
-  const dom = el("img", "inline-image");
-  dom.src = imageUrl(node.attrs.src) ?? "";
+  const img = el("img", "inline-image");
   const attrs = parseAttrs(node.attrs.pandocAttrs);
-  dom.alt = getKv(attrs, "alt") || node.attrs.alt || "Picture";
-  dom.title = node.attrs.title ?? "";
+  img.alt = getKv(attrs, "alt") || node.attrs.alt || "Picture";
+  img.title = node.attrs.title ?? "";
   const width = cssWidth(getKv(attrs, "width"));
-  if (width) Object.assign(dom.style, { width, maxHeight: "none" });
-  return { dom };
+  if (width) Object.assign(img.style, { width, maxHeight: "none" });
+  const web = webAddress(node.attrs.src);
+  if (!web) {
+    img.src = imageUrl(node.attrs.src) ?? "";
+    return { dom: img };
+  }
+  const dom = el("span", "inline-web-picture");
+  dom.contentEditable = "false";
+  dom.addEventListener("click", pictureClick);
+  let last = "";
+  const show = () => {
+    loadOwnPicture(web);
+    const url = ownUrl(web);
+    if (url) img.src = url;
+    const content = url ? img : pictureNotice(web, node.attrs.alt ?? "");
+    if (content.outerHTML === last) return;
+    last = content.outerHTML;
+    dom.replaceChildren(content);
+  };
+  show();
+  return {
+    dom,
+    stopEvent: (e: Event) => !!(e.target as Element).closest?.(`[${SHOW_PICTURE}]`),
+    ignoreMutation: () => true,
+    destroy: watchPictures(show),
+  };
 }
 
 // ------------------------------------------------------------------ code blocks, drawn or listed
