@@ -21,6 +21,10 @@ dialog.manual {
   padding: 10px 14px;
   border-radius: 6px;
 }
+#help-menu button span {
+  float: right;
+  color: var(--subtle);
+}
 #help-menu button:hover,
 #help-menu button:focus-visible {
   background: var(--accent-soft);

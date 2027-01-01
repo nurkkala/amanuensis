@@ -23,7 +23,7 @@ It also:
 
 Open **Help → Guided tours → Start here → Build your first course** for a short, self-paced introduction on a blank page. **Help** also opens the illustrated [user guide](docs/user-guide.md) and [Theory of Operation](docs/thop/README.md) offline.
 
-Start in the [writing desk](docs/user-guide.md#the-writing-desk). Ask a question with ⌘K, choose **Browse all tools** with ⌘⇧P or follow live model calls with ⌘⌥B. [Ask about a passage](docs/user-guide.md#ask-about-a-passage) for a local check of writing, readiness, connections, alignment, evidence or impact. Use `npm run offline` for [offline writing](docs/user-guide.md#offline-writing).
+Start in the [writing desk](docs/user-guide.md#the-writing-desk). Ask a question with ⌘K, choose **Help → Browse all tools** (⌘⇧P) or follow live model calls with ⌘⌥B. [Ask about a passage](docs/user-guide.md#ask-about-a-passage) for a local check of writing, readiness, connections, alignment, evidence or impact. Use `npm run offline` for [offline writing](docs/user-guide.md#offline-writing).
 
 Explore the [Evidence map](docs/user-guide.md#evidence-map) from the Write toolbar. See the [original code review](docs/code-review.md) and [implementation notes](docs/implementation.md) for the engineering roadmap.
 

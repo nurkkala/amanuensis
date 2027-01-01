@@ -181,6 +181,8 @@ The desk shows one observation at a time. Important notes and local inconsistenc
 
 A quiet desk can offer a tool after 4.5 seconds. An active text field, hidden desk or open dialog suppresses the offer. The browser record `am-tool-discovery` stores a preference, tool identifiers, a timestamp and visit counts capped at three. The desk offers at most one tip per 24 hours. It skips previously shown, dismissed and opened tools and checks for completed tours. Disabling tips leaves document observations intact. The practice frame cannot increment the author’s visit counts.
 
+**Help → Browse all tools** and ⌘⇧P open the same directory while writing. Opening the directory reveals the side panel. The sidebar’s speech bubble opens conversations for the current manuscript. The main toolbar clock opens saved document versions.
+
 The [tool catalog](../../src/lib/capabilities.ts) supplies questions, access labels, destinations, applicable modes, guide headings and tour links. The desk matches a limited set of complete questions and explicit commands locally. It displays the interpreted action before submission. Unrecognized prose continues through the usual writing workflow. A match opens a view or prepares a request. It cannot submit a model request or bypass the access check.
 
 See [passage choices](../../src/lib/discovery.ts), [the writing desk](../../src/components/Companion.tsx), [tool routing](../../src/components/DeskCommands.tsx) and [catalog checks](../../src/lib/capabilities.test.ts).

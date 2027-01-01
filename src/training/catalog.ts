@@ -31,7 +31,7 @@ const write = (value: string): Action => ({ kind: "write", value });
 const pick = (title: string): Action => ({ kind: "pick", target: find(".slash button", title) });
 const ask = (q: string) => type("#workspace-ask", q);
 const send = click(".desk-send:not(:disabled)");
-const finder = click('.companion [aria-label="Browse all tools"]');
+const finder = [click('[popovertarget="help-menu"]'), click("#help-menu button", "Browse all tools")];
 const query = '[aria-label="Search tools"]';
 const sequence = '[aria-label="Lesson sequence"]';
 const lab = "Resolve the packing slip";
@@ -126,7 +126,7 @@ export const tours: Tour[] = [
   {
     id: "desk",
     group: "Start here",
-    version: 3,
+    version: 4,
     title: "Find your way around the desk",
     steps: [
       step(
@@ -152,15 +152,15 @@ export const tours: Tour[] = [
       step(
         "Look at how the assistant follows the passage.",
         "Work from the passage",
-        "The lab offers a readiness check and a beginner’s perspective. A lesson would offer help with pacing instead. Browse all tools goes further.",
+        "The lab offers a readiness check and a beginner’s perspective. A lesson would offer help with pacing instead. Help → Browse all tools opens the full directory.",
         ".desk-starters",
       ),
       step(
-        "Choose Browse all tools and search for assessment.",
+        "Choose Help → Browse all tools and search for assessment.",
         "Find a specialist tool",
         "Search by what you want to do. Here, searching for assessment shows several ways to check what learners can demonstrate.",
         ".desk-finder",
-        finder,
+        ...finder,
         type(query, "assessment"),
       ),
     ],
@@ -996,13 +996,13 @@ for (const id of ids) {
   const destination = item.target!;
   tours.push({
     id: tourFor(id),
-    version: id === "review" ? 4 : 1,
+    version: id === "review" ? 5 : 2,
     title: item.question,
     group: "Quick tours",
     steps: [
       step("", item.name, situations[id] ?? "", ".ProseMirror h1"),
       step(
-        "Choose Browse all tools, then " + item.category + ".",
+        "Choose Help → Browse all tools, then " + item.category + ".",
         "Find the question",
         "In " +
           item.category +
@@ -1010,7 +1010,7 @@ for (const id of ids) {
           item.question +
           "” The smaller line gives the name of the tool and tells you how it runs.",
         target,
-        finder,
+        ...finder,
         click(".tool-categories strong", item.category),
       ),
       step("Open " + item.name + ".", item.name, item.description, destination, click(target)),

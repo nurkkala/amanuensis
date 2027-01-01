@@ -32,7 +32,7 @@ import { questionFor, tools, type DeskAction } from "../lib/capabilities";
 import { locationFor, starters, watch, tried, skipTip, useTip } from "../lib/discovery";
 import { workload } from "../lib/curriculumReview";
 import { ToolIntro } from "./ToolIntro";
-import { commands, runTool } from "./DeskCommands";
+import { runTool } from "./DeskCommands";
 
 import { DiffView } from "./DiffView";
 import { PassageButtons } from "./PassageChange";
@@ -698,19 +698,9 @@ export default function Companion({ editor, id, send, stop }: Props) {
         >
           <Icon name="pulse" size={18} />
         </button>
-        {!p && (
-          <button
-            className="browse-tools"
-            title="Browse all tools (⌘⇧P)"
-            aria-label="Browse all tools"
-            onClick={() => void commands()}
-          >
-            Browse all tools
-          </button>
-        )}
         {messages.length > 0 && !p && (
           <button className="icon-btn" title="Conversation history" onClick={() => show({ kind: "history" })}>
-            <Icon name="history" size={16} />
+            <Icon name="chat" size={18} />
           </button>
         )}
       </header>

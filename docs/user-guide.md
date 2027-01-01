@@ -8,7 +8,7 @@ The editor and document store run on your machine. **Claude and Codex send promp
 
 **[Watch a guided tour](#help-and-guided-tours)** · **[Start with the writing desk](#the-writing-desk)** · [Test a lesson](#test-a-lesson-before-teaching-it) · [New tools](roadmap.md#fourteen-writing-desk-additions) · [Inspect model activity](#activity) · [Theory of Operation](thop/README.md)
 
-Use the [writing desk](#the-writing-desk) for all documents. Start with a question or press ⌘⇧P for **Browse all tools**. Older links open the same desk.
+Use the [writing desk](#the-writing-desk) for all documents. Start with a question or choose **Help → Browse all tools** (⌘⇧P). Older links open the same desk.
 
 **Contents**
 
@@ -113,7 +113,7 @@ Put the cursor in a passage and press ⌘K. Look below the question before press
 
 Keep the check open and ask a short follow-up in the same box. Look for **Follow up locally**. Try “Why?”, “What’s still missing?” or “What should I do next?” Click in another paragraph and press ⌘K to keep asking about the original check. In Connections, “Where else is it used?” follows the current term. “What about foreign key?” switches to that term if it appears in the index. Free-form questions outside these patterns can still go to the writer model. Check the label before sending.
 
-In *Relational Database Design*, find **Test the curator’s proposals** in Contents. Choose the readiness question. The task has no explicit prerequisites. Expand **How did you check?** for the terms and their origins. The desk looks back to **From a line to a table** for clues. Expand **Supporting passages** to see where *associative table* came from. **Show connections** draws the links. Dashed lines mark inferences. A text match can miss practice described in different words or count a passing mention. Read the exercise before deciding what students need.
+In *Relational Database Design*, search Contents for **Test the curator’s proposals** and open that lab in Lesson 2.2, *A work can travel*. The gallery curator chooses prints for exhibitions. In this lab, students check whether the proposed placements obey the database rules. Choose the readiness question. The task has no explicit prerequisites. Expand **How did you check?** for the terms and their origins. The desk looks back to **From a line to a table** for clues. Expand **Supporting passages** to see where *associative table* came from. **Show connections** draws the links. Dashed lines mark inferences. A text match can miss practice described in different words or count a passing mention. Read the exercise before deciding what students need.
 
 Ask “Where did they practice that?” and then “What about concept load?” If four or more relevant terms still await practice, the desk suggests splitting the task. Use this rule of thumb to decide where to look more closely. **Inspect outcome links** helps when the task has no confirmed practice link, a link needs review or the associated learning outcome has no confirmed earlier teaching. Check the record before adding new material.
 
@@ -133,7 +133,7 @@ For a saved list of decisions, open **Review findings**. **Request a review** le
 
 ### Browse all tools
 
-Use ⌘⇧P or the link beside Amanuensis. Choose **Write** for drafting and combining passages, **Improve** for reviews, **Understand** for connections, **Verify** for evidence, **Organize** for structure or **Publish** for the final copy. Courses also offer **Teach** for pacing and practice, and **Assess** for learning outcome alignment. Search works across categories.
+With a manuscript open in Write, choose **Help → Browse all tools** or press ⌘⇧P. Finish or discard any pending proposal first. Choose **Write** for drafting and combining passages, **Improve** for reviews, **Understand** for connections, **Verify** for evidence, **Organize** for structure or **Publish** for the final copy. Courses also offer **Teach** for pacing and practice, and **Assess** for learning outcome alignment. Search works across categories.
 
 ![The Teach category offers questions, with links to demonstrations and the guide.](images/browse-teach.png)
 
@@ -143,7 +143,7 @@ You can also type “Is this lesson too dense?” or “Where might a student ge
 
 ### Work through a manuscript review
 
-Choose **Review manuscript** from **Browse all tools → Improve**, check **Whole manuscript** and send your request. The reply is advice. Your draft stays as written.
+Choose **Review manuscript** from **Help → Browse all tools → Improve**, check **Whole manuscript** and send your request. The reply is advice. Your draft stays as written.
 
 1. Under the reply, choose **Work through suggestions**. For a saved review, open **Conversation history**, expand the conversation and choose **Continue conversation**. You can use the original reply without requesting another review.
 2. Choose a suggestion. **Where** shows the heading and the quoted words. **Show in manuscript** centers and highlights the passage in Write. **What** describes the problem and **Why** explains its effect on the reader. You can change the **Suggested action** before asking for a revision.
@@ -185,7 +185,7 @@ Try “Move the explanation of candidate keys into Lesson 1 and update the affec
 
 Two similar accepted choices can surface a suggested teaching convention. **Review convention** shows the supporting decisions and an editable rule. Choose a scope and **Save rule** to activate it. Opening or dismissing the suggestion leaves your instructions unchanged.
 
-**Review manuscript** prepares a request for up to three improvements. Edit the question before sending. **New conversation** starts fresh. The clock button opens saved conversations for this manuscript. Expand one and choose **Continue conversation**. Older messages remain available for reading. **Resume** reopens the most recent conversation. When the last question’s passage still matches, the editor returns to it.
+**Review manuscript** prepares a request for up to three improvements. Edit the question before sending. **New conversation** starts fresh. Once you have a conversation, the speech bubble at the top of the sidebar opens **Conversation history** for this manuscript. The clock in the main toolbar opens earlier drafts. Expand one and choose **Continue conversation**. Older messages remain available for reading. **Resume** reopens the most recent conversation. When the last question’s passage still matches, the editor returns to it.
 
 A revision shows one change at a time. **Apply** immediately changes just the displayed passage. **Edit** lets you adjust the proposed wording and compare it again before you choose **Apply**. **Ignore** keeps the original. Use ⌘Z or Ctrl+Z to undo one applied edit at a time. A merge or a rewrite that needs to stay together appears as one change. You can ask for a different version before the first decision.
 
@@ -193,7 +193,7 @@ A revision shows one change at a time. **Apply** immediately changes just the di
 
 The desk can point out a prerequisite defined later or a term given different definitions. These observations come from the manuscript itself. Follow the link to compare the wording. **Dismiss** remembers your choice for that observation.
 
-**What’s included?** explains what the model receives. Questions can include relevant library excerpts and up to three previous exchanges in the current conversation. Rewrites and drafts include nearby text and can include the latest reply. Document descriptions and outlines also travel with model requests. The web research checkbox applies to one question. Keep proprietary outcomes outside the manuscript in **Browse all tools → Write → Plan a private unit**. See [private planning](#private-curriculum-planning-and-cloud-approval).
+**What’s included?** explains what the model receives. Questions can include relevant library excerpts and up to three previous exchanges in the current conversation. Rewrites and drafts include nearby text and can include the latest reply. Document descriptions and outlines also travel with model requests. The web research checkbox applies to one question. Keep proprietary outcomes outside the manuscript in **Help → Browse all tools → Write → Plan a private unit**. See [private planning](#private-curriculum-planning-and-cloud-approval).
 
 **Learning outcomes** at the foot of Contents opens the current lesson. Choose an outcome to see the passages that support it. The arrows from **Teaching** and **Practice** lead to the outcome. The arrows from the outcome lead to **Form** and **Sum** assessments. Numbers count confirmed links. A gap means there is no current confirmed link for that stage. The material may already exist.
 
@@ -209,7 +209,7 @@ Try these local requests beside your manuscript. Each graph uses the open text a
 
 To open a specialist tool directly, type “Open teaching materials”, “Open coordinated revisions”, “Open editorial memory”, “Open preflight” or “Open export”. Opening a tool leaves your manuscript unchanged.
 
-Choose **Browse all tools** beside Amanuensis. Search by words like “sources”, “changes”, “materials”, “project” or “preflight”. The pulse button beside it opens **Behind the scenes** (⌘⌥B). Open it while a model is working to follow the response. Return to the conversation with **Back** or the same shortcut.
+Choose **Help → Browse all tools**. Search by words like “sources”, “changes”, “materials”, “project” or “preflight”. The pulse button in the sidebar opens **Behind the scenes** (⌘⌥B). Open it while a model is working to follow the response. Return to the conversation with **Back** or the same shortcut.
 
 **To change the width of a column**, drag the line between it and the editor. Double-click the line to go back to the usual width. The widths are remembered in this browser.
 
@@ -550,7 +550,7 @@ You can always ask directly: **Review paragraph** in Annotations (⌘⇧↵), or
 
 ## The writing workspace
 
-Open **Review findings** from **Browse all tools → Improve**.
+Open **Review findings** from **Help → Browse all tools → Improve**.
 
 **Review findings** brings together checks, annotations, evidence warnings, reading dependencies, alignment gaps and model reports. Findings with a known location appear in manuscript order. Reports without a unique heading may have no jump target. A model report is a snapshot. Rerun it after substantial edits. Resolve, defer or dismiss an item to share its status with other browsers connected to the same local server. Changes refresh on focus and every five seconds. Use the status filter to reopen it. These decisions leave the manuscript and the underlying checks alone. Unique findings follow matching wording. Duplicates retain a position key. Changed wording can reopen an issue.
 
@@ -1297,7 +1297,7 @@ Settings are saved in `data/settings.json`, readable only by you. Keys are maske
 | ⌘⌥P | Preview, and back to writing |
 | ⌘\\ | Show or hide documents |
 | ⌘⌥B | Behind the scenes, and back to the previous view |
-| ⌘⇧P | Browse all tools in the writing desk |
+| ⌘⇧P | Open Help → Browse all tools in Write |
 | ⌘, | Settings |
 
 On Windows and Linux, use Ctrl in place of ⌘.

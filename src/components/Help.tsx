@@ -7,7 +7,7 @@ export function showTours() {
   window.dispatchEvent(new Event("am-tours"));
 }
 
-export function Help() {
+export function Help({ browse }: { browse?: () => void }) {
   const menu = useRef<HTMLDivElement>(null);
   const [guide, setGuide] = useState<"guide" | "theory">();
   const [section, setSection] = useState("");
@@ -67,6 +67,17 @@ export function Help() {
         >
           Theory of Operation
         </button>
+        {browse && (
+          <button
+            title="Browse all tools (⌘⇧P)"
+            onClick={() => {
+              menu.current?.hidePopover();
+              browse();
+            }}
+          >
+            Browse all tools <span aria-hidden="true">⌘⇧P</span>
+          </button>
+        )}
       </div>
       {guide && (
         <Suspense fallback={null}>

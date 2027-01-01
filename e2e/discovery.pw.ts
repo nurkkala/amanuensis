@@ -1,3 +1,4 @@
+import { browseTools } from "./openTool";
 import { expect, test, type Page, type APIRequestContext } from "@playwright/test";
 async function sample(page: Page, request: APIRequestContext) {
   const { id } = await (await request.post("/api/samples/gallery", { data: {} })).json();
@@ -92,7 +93,7 @@ test("a quick tour hands off to a live tool only after consent and preserves an 
   await sample(page, request);
   const ask = page.locator("#workspace-ask");
   await ask.fill("Keep my draft");
-  await page.getByText("Browse all tools", { exact: true }).click();
+  await browseTools(page);
   await page.locator(".tool-categories strong").getByText("Assess", { exact: true }).click();
   await page.getByTitle("Watch Assessment coverage").click();
   const player = page.locator("dialog.tours");
@@ -114,7 +115,7 @@ test("directory and manual lead to the same demo, with course-only tools hidden 
     await request.post("/api/docs", { data: { title: "Technical note", mode: "technical" } })
   ).json();
   await page.goto("/?doc=" + id);
-  await page.getByText("Browse all tools", { exact: true }).click();
+  await browseTools(page);
   await expect(page.locator(".tool-categories button")).toHaveCount(6);
   await page.getByLabel("Occasional tool tips").uncheck();
   await page.getByLabel("Search tools").fill("Is this ready to publish?");
@@ -127,7 +128,7 @@ test("directory and manual lead to the same demo, with course-only tools hidden 
   await page.getByRole("button", { name: "End tour", exact: true }).click();
   await expect(chapter).toBeInViewport();
   await page.reload();
-  await page.getByText("Browse all tools", { exact: true }).click();
+  await browseTools(page);
   await expect(page.getByLabel("Occasional tool tips")).not.toBeChecked();
 });
 test("tips wait for an idle visible desk and can be dismissed without saving manuscript text", async ({

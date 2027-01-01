@@ -1,3 +1,4 @@
+import { browseTools } from "./openTool";
 import { expect, test } from "@playwright/test";
 
 test("the writing desk traces terms locally, previews edits and ignores retired Classic links", async ({
@@ -16,6 +17,7 @@ test("the writing desk traces terms locally, previews edits and ignores retired 
   };
   await expect(main).toContainText("The courier");
   await expect(aside).toContainText("Review manuscript");
+  await expect(aside.getByText("Browse all tools", { exact: true })).toHaveCount(0);
   await expect(page.getByText("Evidence map", { exact: true })).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
   await expect(page.getByLabel("Find a passage")).toBeVisible();
@@ -63,7 +65,7 @@ test("the writing desk traces terms locally, previews edits and ignores retired 
   await page.locator(".modal-body .atlas-map").getByRole("button", { name: "Teaching · Start with one row" }).click();
   await expect(main.locator("h3").filter({ hasText: "Start with one row" })).toBeInViewport();
   await aside.getByText("‹ Back to conversation").click();
-  await aside.getByText("Browse all tools").click();
+  await browseTools(page);
   await page.locator(".tool-categories").getByText("Improve").click();
   await page.locator('[data-tool="review"]').click();
   await expect(page.getByLabel("Passage to include")).toHaveValue("Document");
@@ -74,12 +76,21 @@ test("the writing desk traces terms locally, previews edits and ignores retired 
   await field.press("Enter");
   expect((await followup).postDataJSON().messages).toHaveLength(3);
   await aside.getByText("New conversation").click();
-  await aside.getByTitle("Conversation history").click();
+  const drafts = page.getByTitle("History: earlier versions");
+  const chats = aside.getByTitle("Conversation history");
+  const bubble = await chats.locator("svg path").getAttribute("d");
+  expect(bubble).toBeTruthy();
+  expect(bubble).not.toBe(await drafts.locator("svg path").getAttribute("d"));
+  await drafts.click();
+  await expect(page.getByRole("dialog", { name: "History", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await chats.click();
+  await expect(aside.getByRole("heading", { name: "Conversation history" })).toBeVisible();
   await aside.locator("summary").first().click();
   await aside.getByText("Continue conversation").click();
   await expect(aside).toContainText("How could I address that?");
   await aside.getByText("New conversation").click();
-  await aside.getByRole("button", { name: "Browse all tools" }).click();
+  await browseTools(page);
   await page.locator(".tool-categories").getByText("Write").click();
   await page.locator('[data-tool="private"]').click();
   await expect(page.getByPlaceholder("Private unit name")).toBeEnabled();
@@ -138,7 +149,7 @@ test("new default follows local evidence and keeps help accessible on a smaller 
   await expect(page.locator(".workshop")).toBeVisible();
   await expect(page.getByLabel("Trace tools")).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Browse all tools" }).click();
+  await browseTools(page);
   await search.fill("activity");
   await search.press("Enter");
   await page.getByText("‹ Back", { exact: true }).click();

@@ -31,6 +31,12 @@ const StudioHost = lazy(() => import("./components/FigureStudio").then(m => ({ d
 const SettingsDialog = lazy(() => import("./components/Settings").then(m => ({ default: m.SettingsDialog })));
 
 
+function browseTools(setPanel: (open: boolean) => void) {
+  setPanel(true);
+  app.set({ focus: false });
+  void import("./components/DeskCommands").then((m) => m.commands()).catch(reportError);
+}
+
 export function App() {
   const studioOpen = useStore(studio, s => !!s.session || s.suggesting);
   const settingsOpen = useStore(app, s => s.settingsOpen);
@@ -90,9 +96,7 @@ export function App() {
       if (!mod) return;
       if (e.shiftKey && e.code==="KeyP" && app.get().docId && !app.get().preview && raw.get().text===null && !document.querySelector('[role="dialog"],dialog[open]')) {
         e.preventDefault();
-        setPanel(true);
-        app.set({focus:false});
-        void import("./components/DeskCommands").then(m=>m.commands());
+        browseTools(setPanel);
         return;
       }
       if (e.altKey && e.code === "KeyB") {
@@ -230,6 +234,7 @@ function TopBar({ panel, setPanel }: { panel: boolean; setPanel: (v: boolean) =>
   const docId = useStore(app, (s) => s.docId);
   const preview = useStore(app, (s) => s.preview);
   const markdown = useStore(raw, (s) => s.text !== null);
+  const proposing = useStore(app, (s) => !!s.proposal);
   const view: View = markdown ? "markdown" : preview ? "preview" : "write";
   return (
     <div className="topbar">
@@ -265,7 +270,7 @@ function TopBar({ panel, setPanel }: { panel: boolean; setPanel: (v: boolean) =>
       <button className={`icon-btn ${focus ? "on" : ""}`} onClick={() => app.set({ focus: !focus })} title="Focus mode (⌘.)">
         <Icon name="focus" />
       </button>
-      {!trainingFrame && <Help />}
+      <Help browse={docId && view === "write" && !proposing ? () => browseTools(setPanel) : undefined} />
       <Privacy/>{offline&&<strong>Offline</strong>}
       <button className="icon-btn" onClick={() => app.set({ settingsOpen: true })} title="Settings (⌘,)">
         <Icon name="gear" />
