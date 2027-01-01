@@ -265,6 +265,29 @@ describe("pipes inside a table cell", () => {
   });
 });
 
+describe("the closing line of a fenced block", () => {
+  it.each([
+    ["a list", "- one\n- last"],
+    ["a numbered list", "1. one\n\n   more\n2. last"],
+    ["a list in a list", "- one\n  - last"],
+    ["a quotation", "> one\n> last"],
+    ["a list in a quotation", "> - one\n> - last"],
+    ["a table", "| a | b |\n|---|---|\n| 1 | last |"],
+  ])("isn't taken into %s before it", (_, inner) => {
+    const md = `::: note\n${inner}\n:::\n\nAfter.\n`;
+    const e = open(md);
+    typeAfter(e, "last", "Z");
+    expect(e.getMarkdown()).toBe(md.replace("last", "lastZ"));
+    expect(e.state.doc.child(2).textContent).toBe(":::");
+  });
+  it("still belongs to the list when the block is inside an item", () => {
+    const md = "- ::: note\n  - one\n  - last\n  :::\n- two\n";
+    const e = open(md);
+    typeAfter(e, "last", "Z");
+    expect(e.getMarkdown()).toBe(md.replace("last", "lastZ"));
+  });
+});
+
 describe("editing never brings back stale source", () => {
   const md = "# H\nfirst __para__ here\n\n\n\nsecond para\n\n* item\n* item\n\nthird";
 

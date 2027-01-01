@@ -360,6 +360,10 @@ const maskForEmphasis = (masked: string) =>
     .replace(/(?<!\\)\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s)\$(?!\d)/g, (m) => "a".repeat(m.length))
     .replace(/(?<![\p{L}\p{N}])@[\w:.#$%&+?<>~/-]*\w/gu, (m) => "a".repeat(m.length));
 
+/** A bare `:::` at the left edge closes a fenced block, and whatever is still open in it. */
+const DIV_END = /\n:{3,}[ \t]*(?=\n|$)/;
+const beforeDivEnd = (src: string) => src.slice(0, DIV_END.exec(src)?.index);
+
 export function installPandoc(instance: Marked) {
   instance.use({
     extensions: [inline, block],
@@ -369,11 +373,18 @@ export function installPandoc(instance: Marked) {
       del(src) {
         return src.startsWith("~~") && !src.startsWith("~~~") ? false : (undefined as unknown as false);
       },
+      // Marked would take the line that closes a fenced block into the last item or quotation.
+      list(src) {
+        return /^ {0,3}(?:[*+-]|\d{1,9}[.)])/.test(src) ? Tokenizer.prototype.list.call(this, beforeDivEnd(src)) : false;
+      },
+      blockquote(src) {
+        return /^ {0,3}>/.test(src) ? Tokenizer.prototype.blockquote.call(this, beforeDivEnd(src)) : false;
+      },
       // Marked splits rows at every pipe. Show it the table without the ones that aren't
       // borders, then read the cells from the text itself.
       table(src) {
         if (!TABLE_START.test(src)) return false;
-        const text = (CAPTION_IN_TABLE.exec(src)?.[1] ?? src).split(/\n[ \t]*(?=\n)/, 1)[0];
+        const text = beforeDivEnd(CAPTION_IN_TABLE.exec(src)?.[1] ?? src).split(/\n[ \t]*(?=\n)/, 1)[0];
         const lines = text.split("\n");
         const plain = lines.map((l) => {
           const borders = new Set<number>();
