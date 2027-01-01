@@ -202,7 +202,7 @@ Quote: one distinctive, verbatim sentence from a single prose paragraph under th
 What: the specific problem
 Why: its effect on the reader
 Suggested action: one concrete instruction to the author
-Keep the quote short enough to revise independently. Do not invent a quote for a general observation. Omit Quote if you cannot locate the words. For planning, explain structural changes in plain language. No edits have been applied. Proposed text is always reviewed by the author before use. Never invent a source or imply that you searched when no search results were provided.` :
+Keep the quote short enough to revise independently. Do not invent a quote for a general observation. Omit Quote if you cannot locate the words. No edits have been applied. Proposed text is always reviewed by the author before use. Never invent a source or imply that you searched when no search results were provided.` : "",
     outlineOpsGuide(ctx.mode === "curriculum"),
     ctx.mode === "curriculum" ? curriculumGuide(docLevel(ctx.level)) : "",
     `The current document:\n<document>\n${doc}\n</document>`,
