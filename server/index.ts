@@ -17,6 +17,7 @@ import { scholarship } from "./routes/scholarship.js";
 import { registerCitationTextProvider } from "./scholar/evidence.js";
 import { checksRouter, styleContext } from "./routes/checks.js";
 import { readCodexLimits } from "./backends/cli.js";
+import { stopProgramsOnExit } from "./subprocess.js";
 import { usageReport } from "./usage.js";
 import { backendById, backendFor, createBackend, getSettings, publicSettings, resolveBackendKey, saveSettings } from "./settings.js";
 import { checkBackend } from "./settings-check.js";
@@ -273,6 +274,7 @@ if (existsSync(dist)) {
   app.get(/^(?!\/api).*/, (_req, res) => res.sendFile(path.join(dist, "index.html")));
 }
 
+stopProgramsOnExit();
 const server = app.listen(PORT, "127.0.0.1", () => {
   console.log(`Amanuensis server on http://127.0.0.1:${(server.address() as AddressInfo).port}`); // PORT=0 picks a free one
 });
