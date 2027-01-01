@@ -2,7 +2,7 @@
 // Edits every block of a document in turn and checks that nothing else in the file changes.
 import { execFileSync } from "node:child_process";
 import { afterEach, describe, expect, it } from "vitest";
-import { open as openEditor } from "./testing";
+import { find, open as openEditor } from "./testing";
 
 /** One of every kind of block, each as it is written and with what follows it. */
 const BLOCKS: [source: string, after: string][] = [
@@ -171,5 +171,32 @@ describe("editing any block", () => {
     // Another edit doesn't pile up more of the same.
     again.view.dispatch(again.state.tr.insertText("!", again.state.doc.content.size - 1));
     expect(again.getMarkdown()).toBe(`See ${saved}!\n`);
+  });
+
+  describe("a table without outer pipes", () => {
+    const TABLE = "name | size | note\n---- | ---- | ----\nred | 2 | x\nblue | 3 | y\n";
+    /** Empty the cell holding `text`, and give each row's cells as the file is read again. */
+    const empty = (text: string) => {
+      const e = open(TABLE);
+      const at = find(e, text);
+      e.view.dispatch(e.state.tr.delete(at.from, at.to));
+      const now = e.getMarkdown();
+      const rows: string[][] = [];
+      open(now).state.doc.firstChild!.forEach((r) => void rows.push(Array.from({ length: r.childCount }, (_, i) => r.child(i).textContent)));
+      return { now, rows };
+    };
+    it.each([
+      ["red", 1, ["", "2", "x"]],
+      ["name", 0, ["", "size", "note"]],
+      ["2", 1, ["red", "", "x"]],
+      ["x", 1, ["red", "2", ""]],
+    ])("keeps the other cells in place when “%s” is emptied", (text, row, cells) => {
+      const { now, rows } = empty(text);
+      expect(rows[row]).toEqual(cells);
+      expect(rows.filter((_, i) => i !== row)).toEqual([["name", "size", "note"], ["red", "2", "x"], ["blue", "3", "y"]].filter((_, i) => i !== row));
+      // The other rows are as they were.
+      expect(now.split("\n").filter((_, i) => i !== (row ? row + 1 : 0))).toEqual(TABLE.split("\n").filter((_, i) => i !== (row ? row + 1 : 0)));
+      if (pandocWorks) expect(pandoc(now)).toBe(pandoc(`| ${TABLE.trim().replace(text, " ").split("\n").join(" |\n| ")} |\n`));
+    });
   });
 });

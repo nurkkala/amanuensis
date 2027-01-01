@@ -730,7 +730,8 @@ export class PandocManager extends MarkdownManager {
       const read = splitRow(`| ${cells.join(" | ")} |`);
       if (read.length !== cells.length || read.some((c, i) => c !== cells[i].trim())) cells = cells.map(escapeOpeners);
       const padded = Array.from({ length: count }, (_, i) => (cells[i] ?? "").padEnd(width(i)));
-      return outer ? `| ${padded.join(" | ")} |` : padded.join(" | ").trimEnd();
+      // A row that starts with an empty cell needs its outer pipes, or its first pipe is taken for one.
+      return outer || !cells[0]?.trim() ? `| ${padded.join(" | ")} |` : padded.join(" | ").trimEnd();
     };
     const delims = Array.from({ length: count }, (_, i) => {
       const [l, r] = [aligns[i] === "left" || aligns[i] === "center" ? ":" : "", aligns[i] === "right" || aligns[i] === "center" ? ":" : ""];
