@@ -228,7 +228,7 @@ export const tours: Tour[] = [
   {
     id: "live-flow",
     group: "Writing and revision",
-    version: 4,
+    version: 5,
     title: "See how an answer is built",
     steps: [
       step(
@@ -303,6 +303,20 @@ export const tours: Tour[] = [
         "The wand selects every card with an optional model action. The count includes the selected tool shown again above the categories. Choose another icon or color to switch groups. Choose the same one again to clear it.",
         ".lf-legend",
         click(".lf-symbols button", "Optional AI"),
+      ),
+      step(
+        "Inspect Explore connections.",
+        "Which model would answer?",
+        "The graph runs on your computer. Configured model shows which writer could answer a follow-up. In your own document, Review model access lets you check a local connection. This tour uses simulated replies.",
+        ".lf-inspector .lf-model-access",
+        click(".lf-category button", "Explore connections"),
+      ),
+      step(
+        "Expand Technical details.",
+        "See what the writer could read",
+        "The local index separates definitions from uses and requirements. Ask about findings lets a model request one offered finding per round. Opening these details sends nothing.",
+        ".lf-inspector details",
+        click(".lf-inspector summary", "Technical details"),
       ),
     ],
   },

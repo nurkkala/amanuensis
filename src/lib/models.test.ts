@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { BackendConfig, Settings } from "../../shared/schemas";
+import { identity } from "../../shared/privacy";
+import { configuredModels } from "./flowModels";
 import { modelChoices } from "./models";
 
 const backend = (id: string, kind: BackendConfig["kind"], label: string, model = "", baseUrl = ""): BackendConfig => ({ id, kind, label, model, baseUrl, apiKey: "", command: "" });
@@ -30,5 +32,33 @@ describe("choosing a model", () => {
     expect(list.map((c) => c.id)).toEqual(["", "ollama", "lan"]);
     expect(list[0].service).toBe("Claude");
     expect(list[2]).toMatchObject({ available: false, detail: "not available" });
+  });
+});
+
+describe("configured models in the capability map", () => {
+  it("leaves local code and missing settings unclassified", () => {
+    expect(configuredModels("graph", null, "")).toEqual([]);
+    expect(configuredModels("Reading", settings(), "")).toEqual([]);
+  });
+  it("distinguishes an unconfirmed local writer, a cloud model and simulated replies", () => {
+    const s = settings();
+    expect(configuredModels("graph", s, "")).toMatchObject([{ role: "Writer", kind: "local" }]);
+    s.backends[1].model = "example:cloud";
+    expect(configuredModels("graph", s, "")[0].kind).toBe("cloud");
+    s.roles.writer = "demo";
+    expect(configuredModels("graph", s, "")[0].kind).toBe("demo");
+  });
+  it("uses the assigned roles when a tool has more than one destination", () => {
+    const s = settings();
+    s.roles.researcher = "claude";
+    expect(configuredModels("sources", s, "").map((r) => r.kind)).toEqual(["local", "cloud"]);
+    expect(configuredModels("research", s, "")[0].backend.id).toBe("claude");
+  });
+  it("does not guess which of two local models will receive private outcomes", () => {
+    const s = settings();
+    const other = backend("second", "ollama", "Other", "small", "http://127.0.0.1:11434");
+    s.backends.push(other);
+    expect(configuredModels("private", s, "").map((r) => r.role)).toEqual(["Public headings only"]);
+    expect(configuredModels("private", s, identity(other))[0]).toMatchObject({ kind: "local", backend: other });
   });
 });

@@ -162,7 +162,11 @@ Click the **Live flow** branching icon beside Amanuensis. It remembers whether y
 
 ![The overview highlights tools related to earlier practice across the Understand and Teach categories.](images/live-flow-capabilities.png)
 
-**Use the legend in both directions.** Click a card to underline its color and icon in the legend. Click a color or icon to highlight every matching card. The count includes any repeated cards, such as the tool shown above the overview and in its category. You can inspect another card while the group stays highlighted. Click the same legend button again or choose **Clear selection** to reset. The graph leaves your text selection alone.
+**Which local model would answer?** In **All capabilities**, select **Explore connections**. The wand means AI is optional. **Configured model** shows the default writer and whether this tab has confirmation. Select **Local AI** in the legend to find tools configured for a local model. The map includes tools awaiting confirmation. Model overrides can change the destination of an individual call. **This request** shows the recorded destination for each exchange.
+
+Expand **Technical details** to see how the app looks up definitions and collects uses and requirements. The graph runs on your computer. **Ask about findings** lets the writer request one of the offered results at a time. You can review the material before asking.
+
+**Use the legend in both directions.** Click a card to underline its color and icon in the legend. In **All capabilities**, the underline also identifies configured model destinations. Click a color or icon to highlight every matching card. The count includes any repeated cards, such as the tool shown above the overview and in its category. You can inspect another card while the group stays highlighted. Click the same legend button again or choose **Clear selection** to reset. The graph leaves your text selection alone.
 
 **Which steps use AI?** Hover over the icon at the right of a card or select the card to see its meaning. Choose **Show AI involvement**. In **This request**, the highlighted calls show where a model participated. The count covers the exchanges still available in this diagram. The same switch in **All capabilities** highlights tools with AI actions, even if you have never used them.
 
@@ -1037,7 +1041,9 @@ If two tabs edit notes concurrently, reopen the document to load the latest save
 
 ## Private curriculum planning and cloud approval
 
-Every tab starts in **Local only**. The server blocks ordinary cloud generation, chat, external searches and web page retrieval in this mode. Automatic paragraph monitoring runs only with Demo or a trusted local watcher. To use general cloud tools, click **Local only** and allow individual approvals. A striped black and yellow warning shows the destination and prompt or query. Read it, check the sharing box and choose **Send once**. Escape cancels. A pending approval expires after two minutes. Reload the page to clear access. A multi-step review can trigger several approvals.
+Every tab starts in **Local only**. A page reload clears confirmation even if Ollama is still running. **Confirm AI** means the local writer needs your confirmation. Open **Local only** or **Review model access**. Use **Check connections** to check whether your configured services are reachable. If the list failed to load, use **Retry settings**. Choose **I control this model** only if you control the listed endpoint and know it runs offline without forwarding prompts. **AI confirmed** applies to this tab. Confirming alone does not send a pending question.
+
+The server blocks ordinary cloud generation, chat, external searches and web page retrieval in this mode. Automatic paragraph monitoring runs only with Demo or a trusted local watcher. To use general cloud tools, click **Local only** and allow individual approvals. A striped black and yellow warning shows the destination and prompt or query. Read it, check the sharing box and choose **Send once**. Escape cancels. A pending approval expires after two minutes. Reload the page to clear access. A multi-step review can trigger several approvals.
 
 ![One-time cloud release with a striped border. The author can inspect the lesson Concurrency and the topic Load balancing, open the full prompt or cancel.](images/cloud-approval.png)
 

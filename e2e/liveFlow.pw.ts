@@ -328,3 +328,77 @@ test("Browse all tools explains the smaller non-course map", async ({ page, requ
   await page.getByLabel("Find a capability").fill("Lab readiness");
   await expect(page.locator(".lf-results")).toHaveText("No matching tools");
 });
+
+test("Explore connections separates local analysis from the configured writer and recovers missing settings", async ({
+  page,
+  request,
+}) => {
+  const { id } = await (await request.post("/api/samples/gallery", { data: {} })).json();
+  let loading = true;
+  let reachable = false;
+  await page.route("**/api/backends/status", (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: "local",
+          ok: reachable,
+          models: reachable ? ["controlled"] : [],
+          detail: reachable ? "Connected" : "Ollama unreachable",
+          nativeWeb: false,
+        },
+      ],
+    }),
+  );
+  await page.route("**/api/settings", async (route) => {
+    if (loading) {
+      loading = false;
+      return route.fulfill({ status: 503, json: { error: "Settings not loaded" } });
+    }
+    const settings = await (await route.fetch()).json();
+    settings.roles.writer = "local";
+    await route.fulfill({ json: settings });
+  });
+  const calls: string[] = [];
+  page.on("request", (r) => {
+    if (/\/(chat|investigate|transform|compose)$/.test(r.url())) calls.push(r.url());
+  });
+  await page.goto("/?doc=" + id);
+  const button = page.locator(".privacy-switch");
+  await expect(button).toContainText("Settings unavailable");
+  await button.click();
+  const dialog = page.getByRole("dialog", { name: "Model access" });
+  await dialog.getByText("Retry settings").click();
+  await expect(dialog).toContainText("controlled");
+  await expect(button).toContainText("AI unavailable");
+  await expect(dialog).toContainText("Ollama unreachable");
+  reachable = true;
+  await dialog.getByText("Check connections").click();
+  await expect(dialog).toContainText("Reachable");
+  await dialog.getByText("Done", { exact: true }).click();
+  await expect(button).toContainText("Confirm AI");
+  await browseTools(page);
+  await page.getByLabel("Search tools").fill("Explore connections");
+  await page.getByText("View as map").click();
+  const detail = page.locator(".lf-inspector");
+  await expect(detail).toContainText("Explore connections");
+  await expect(detail).toContainText("Fixture · controlled");
+  await expect(detail).toContainText("Confirmation needed");
+  const key = page.locator(".lf-legend").getByRole("button", { name: "Local AI" });
+  await expect(key).toHaveAttribute("aria-current", "true");
+  await key.click();
+  await expect(page.locator(".lf-report")).toContainText("Configured for Local AI");
+  await expect(page.locator(".lf-category .lf-hit").getByText("Explore connections")).toBeVisible();
+  await detail.getByText("Review model access").click();
+  await dialog.getByText(/I control this model/).click();
+  await dialog.getByText("Done", { exact: true }).click();
+  await expect(detail).toContainText("Confirmed in this tab");
+  await detail.getByText("Technical details").click();
+  await expect(detail.getByText("findDefinitions", { exact: true })).toBeVisible();
+  await expect(detail.getByText("findAffectedPassages", { exact: true })).toBeVisible();
+  await expect(detail).toContainText("POST /api/investigate");
+  await expect(detail.getByText("Local analysis", { exact: true })).toBeInViewport();
+  if (process.env.FLOW_SHOTS) await detail.screenshot({ path: "/tmp/am-inspector.png" });
+  expect(calls).toEqual([]);
+  await page.reload();
+  await expect(button).toContainText("Confirm AI");
+});

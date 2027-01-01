@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { identity, localCandidate, type Pending } from "../../shared/privacy";
 import { access, tabHeaders } from "../lib/privacy";
+import { api } from "../lib/api";
 import { app } from "../lib/app";
 import { useStore } from "../lib/store";
 import "../styles/privacy.css";
@@ -8,6 +9,37 @@ import "../styles/privacy.css";
 export function Privacy() {
   const settings = useStore(app, (s) => s.settings);
   const { ask, trust } = useStore(access, (s) => s);
+  const statuses = useStore(app, (s) => s.statuses);
+  const [checking, setChecking] = useState(false);
+  const [problem, setProblem] = useState("");
+  const local = settings?.backends.filter(localCandidate) ?? [];
+  const writer = local.find((b) => b.id === settings?.roles.writer);
+  const state = !settings
+    ? "Settings unavailable"
+    : !writer
+      ? ""
+      : statuses.some((s) => s.id === writer.id && !s.ok)
+        ? "AI unavailable"
+        : identity(writer) === trust
+          ? "AI confirmed"
+          : "Confirm AI";
+  async function refresh() {
+    setChecking(true);
+    setProblem("");
+    try {
+      if (!settings) {
+        const loaded = await api.settings();
+        if (!app.get().settings) app.set({ settings: loaded });
+      } else {
+        const list = await api.status();
+        if (app.get().settings === settings) app.set({ statuses: list });
+      }
+    } catch {
+      setProblem("Could not reach the app server. Check the connection and try again.");
+    } finally {
+      setChecking(false);
+    }
+  }
   const [open, set] = useState(false);
   const [pending, show] = useState<Pending | null>(null);
   const control = useRef<HTMLDialogElement>(null);
@@ -64,37 +96,66 @@ export function Privacy() {
   }
   return (
     <>
-      <button className={"privacy-switch " + (ask ? "caution" : "")} onClick={() => set(true)}>
+      <button
+        className={"privacy-switch " + (ask ? "caution" : "")}
+        aria-label={ask ? "⚠ Cloud · ask" : "Local only"}
+        aria-description={state}
+        title={writer ? writer.model + " · " + state : "Model access"}
+        onClick={() => set(true)}
+      >
         {ask ? "⚠ Cloud · ask" : "Local only"}
+        {!ask && state && <span> · {state}</span>}
       </button>
       {open && (
         <dialog aria-label="Model access" className="privacy-dialog" ref={control} onClose={() => set(false)}>
           <h2>Model access</h2>
           <p>
-            Local only blocks ordinary cloud prompts and web research. Private unit research has a separate, one-time approval for
-            public headings. Reloading resets access.
+            Local only blocks ordinary cloud prompts and web research. Private unit research has a separate,
+            one-time approval for public headings. Reloading resets access.
           </p>
           <p>
-            Confirm a model only if you control the server and know it runs offline without forwarding prompts. A localhost
-            address alone cannot prove this.
+            Confirm a model only if you control the server and know it runs offline without forwarding prompts. A
+            localhost address alone cannot prove this.
           </p>
           <button className="btn" onClick={() => access.set({ trust: "", ask: false })}>
             Lock external access and clear trust
           </button>
-          {settings?.backends.filter(localCandidate).map((b) => (
-            <p key={b.id}>
-              <button className="btn" onClick={() => access.set({ trust: identity(b), ask: false })}>
-                {trust === identity(b) ? "✓ Trusted" : "I control this model"} · {b.model} · {b.baseUrl}
-              </button>
-            </p>
-          ))}
-          <p>Set a model name and loopback address in Settings to enable local use.</p>
-          {!settings?.offline && (
+          <h3>Local models</h3>
+          {!settings && <p role="alert">Model settings are unavailable. Retry to load the list.</p>}
+          {local.map((b) => {
+            const status = statuses.find((s) => s.id === b.id);
+            return (
+              <p key={b.id}>
+                <button className="btn" onClick={() => access.set({ trust: identity(b), ask: false })}>
+                  {trust === identity(b) ? "✓ Trusted" : "I control this model"} · {b.model} · {b.baseUrl}
+                </button>
+                <br />
+                <small>
+                  {b.label}
+                  {writer?.id === b.id && " · Writer"} ·{" "}
+                  {status ? (status.ok ? "Reachable" : status.detail) : "Connection unknown"}
+                </small>
+              </p>
+            );
+          })}
+          {settings && !local.length && (
+            <p>Set a model name and loopback address in Settings to enable local use.</p>
+          )}
+          <p>
+            <button className="btn" disabled={checking} onClick={() => void refresh()}>
+              {checking ? "Checking…" : settings ? "Check connections" : "Retry settings"}
+            </button>
+          </p>
+          {problem && <p role="alert">{problem}</p>}
+          {settings && !settings.offline && (
             <button className="btn caution" onClick={() => access.set({ ask: !ask })}>
               {ask ? "Return to Local only" : "Allow cloud requests with individual approval"}
             </button>
           )}
-          <p>Cloud prompts may include manuscript text, notes and style rules. Keep Local only on for proprietary work.</p>
+          <p>
+            Cloud prompts may include manuscript text, notes and style rules. Keep Local only on for proprietary
+            work.
+          </p>
           <button className="btn" onClick={() => control.current?.close()}>
             Done
           </button>
@@ -136,8 +197,12 @@ export function Privacy() {
             <pre tabIndex={0}>{pending.content}</pre>
           )}
           <label>
-            <input type="checkbox" defaultChecked={false} onChange={(e) => check(e.target.checked ? pending.id : "")} /> I have
-            checked the content and can share it externally.
+            <input
+              type="checkbox"
+              defaultChecked={false}
+              onChange={(e) => check(e.target.checked ? pending.id : "")}
+            />{" "}
+            I have checked the content and can share it externally.
           </label>
           <p>
             <button className="btn" onClick={() => void decide(false)}>

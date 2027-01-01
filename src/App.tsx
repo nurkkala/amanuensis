@@ -1,7 +1,7 @@
 import { WriteFind } from "./components/WriteFind";
 import type { TourRequest } from "./lib/discovery";
 import { Help } from "./components/Help";
-import {access} from "./lib/privacy";
+import {access,reviewAccess} from "./lib/privacy";
 import {identity,localCandidate} from "../shared/privacy";
 import {Privacy} from "./components/Privacy";
 import { tally } from "../shared/counts";
@@ -20,7 +20,7 @@ import { CurrentLocation } from "./components/CurrentLocation";
 import { checkSelection, PRESETS, propose, researchSelection, reviewParagraphAtCursor } from "./lib/amanuensis";
 
 import { api } from "./lib/api";
-import { app, backendLabel, editorRef, reportError, type Tab } from "./lib/app";
+import { app, backendLabel, editorRef, reportError, toast, type Tab } from "./lib/app";
 import { useStore } from "./lib/store";
 import { raw } from "./lib/saving";
 import { connectTrace } from "./lib/trace";
@@ -80,7 +80,7 @@ export function App() {
     api
       .settings()
       .then((settings) => app.set({ settings }))
-      .catch(reportError);
+      .catch(() => toast("Could not load model settings. Open Local only to retry."));
     api
       .docs()
       .then((docs) => {
@@ -147,7 +147,7 @@ export function App() {
         app.set((s) => ({ focus: !s.focus }));
       } else if (k === ",") {
         e.preventDefault();
-        app.set({ settingsOpen: true });
+        if(app.get().settings) app.set({ settingsOpen: true }); else reviewAccess();
       }
     };
     window.addEventListener("keydown", onKey);
@@ -280,7 +280,7 @@ function TopBar({ panel, setPanel, contents }: { contents: ContentsState; panel:
       </button>
       <Help browse={docId && view === "write" && !proposing ? () => browseTools(setPanel) : undefined} />
       <Privacy/>{offline&&<strong>Offline</strong>}
-      <button className="icon-btn" onClick={() => app.set({ settingsOpen: true })} title="Settings (⌘,)">
+      <button className="icon-btn" onClick={() => app.get().settings ? app.set({ settingsOpen: true }) : reviewAccess()} title="Settings (⌘,)">
         <Icon name="gear" />
       </button>
       {!focus && view === "write" && docId && (

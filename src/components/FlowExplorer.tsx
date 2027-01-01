@@ -3,10 +3,13 @@ import { ReactFlow, MarkerType, Position, type Edge, type Node } from "@xyflow/r
 import "@xyflow/react/dist/style.css";
 import "../styles/liveFlow.css";
 import { ExecutionBadge, meanings } from "./ExecutionBadge";
+import { FlowModelAccess } from "./FlowModelAccess";
+import { configuredModels } from "../lib/flowModels";
+import { access } from "../lib/privacy";
 import { ExchangeDetails } from "./ExchangeDetails";
 import { profiles, type Execution } from "../lib/execution";
 import { tools, ids, categories, available, searchTools, type CapabilityId } from "../lib/capabilities";
-import { byCategory, explain, relatedTools } from "../lib/flowCatalog";
+import { byCategory, explain, relatedTools, relationships } from "../lib/flowCatalog";
 import {
   executionFor,
   alternativesFor,
@@ -38,8 +41,18 @@ const kindLabels: Record<Box["type"], string> = {
 type Highlight = Box["type"] | Execution;
 const labels: Record<Highlight, string> = { ...kindLabels, ...meanings };
 
-function emphasis(type: Box["type"], kind: Execution, focus: boolean, potential: boolean, highlight?: Highlight) {
-  if (highlight) return highlight === type || highlight === kind ? " lf-hit" : " lf-muted";
+function emphasis(
+  type: Box["type"],
+  kind: Execution,
+  focus: boolean,
+  potential: boolean,
+  highlight?: Highlight,
+  destinations: Execution[] = [],
+) {
+  if (highlight)
+    return highlight === type || highlight === kind || destinations.some((d) => d === highlight)
+      ? " lf-hit"
+      : " lf-muted";
   if (!focus) return "";
   if (kind === "local" || kind === "cloud" || (potential && ["ai", "optional", "research"].includes(kind)))
     return " lf-emphasis";
@@ -52,6 +65,7 @@ function boxHeight(b: Box) {
 }
 function Canvas({
   drawing,
+  destinations,
   highlight,
   focus,
   potential,
@@ -61,6 +75,7 @@ function Canvas({
   active,
   tool,
 }: {
+  destinations: (id?: CapabilityId) => Execution[];
   highlight?: Highlight;
   focus: boolean;
   potential: boolean;
@@ -96,7 +111,7 @@ function Canvas({
                   "nodrag lf-tool" +
                   (b.highlight?.includes(k) ? " lf-peer" : "") +
                   (k === active ? " lf-on" : "") +
-                  emphasis("tool", profiles[k].kind, focus, true, highlight)
+                  emphasis("tool", profiles[k].kind, focus, true, highlight, destinations(k))
                 }
                 title={tools[k].name + " · " + meanings[profiles[k].kind]}
                 key={k}
@@ -111,7 +126,7 @@ function Canvas({
         ) : (
           <button
             type="button"
-            className={"nodrag" + emphasis(b.type, kind, focus, potential, highlight)}
+            className={"nodrag" + emphasis(b.type, kind, focus, potential, highlight, destinations(b.tool))}
             title={kindLabels[b.type] + " · " + b.label + " · " + b.role + " · " + meanings[kind]}
             onClick={() => choose(b)}
             aria-pressed={b.id === selected}
@@ -185,6 +200,8 @@ function Inspector({
 }) {
   const proposal = useStore(app, (s) => s.proposal);
   const tool = box.tool;
+  const groups = tool && box.type === "tool" ? relationships(tool, curriculum) : [];
+  const operations = groups.flatMap((g) => (g.read ? [g.read] : []));
   const op = box.read && explain(box.read, owner);
   const links = box.read
     ? relatedTools(box.read, owner, curriculum)
@@ -222,6 +239,8 @@ function Inspector({
         </p>
       )}
       {tool && box.id !== "route" && <p>{profiles[tool].detail}</p>}
+      {tool && box.type === "tool" && <FlowModelAccess tool={tool} />}
+      {box.id === "optional" && owner && <FlowModelAccess tool={owner} />}
       {op && (
         <>
           <h4>How it works</h4>
@@ -369,8 +388,78 @@ function Inspector({
         </div>
       )}
       {(tool || box.read || entry) && (
-        <details>
+        <details
+          onToggle={({ currentTarget: details }) => {
+            const panel = details.closest(".lf-inspector");
+            if (details.open && panel) {
+              panel.scrollTop += details.getBoundingClientRect().top - panel.getBoundingClientRect().top - 10;
+            }
+          }}
+        >
           <summary>Technical details</summary>
+          {tool && operations.length > 0 && (
+            <>
+              <h4>Local analysis</h4>
+              {tool === "graph" && (
+                <p>
+                  <code>buildAtlas</code> indexes the manuscript locally. It recognizes explicit definitions and
+                  patterns like “<strong>Primary key</strong> is …” in teaching passages. It checks headings, prose
+                  and learning outcomes for known terms and simple plurals, skipping fenced code blocks.
+                </p>
+              )}
+              {tool === "graph" && (
+                <p>
+                  Each matching passage gets one label for the selected term. A definition takes priority over an
+                  explicit requirement. Other mentions count as uses. The index flags passages that come before the
+                  first definition. Informal explanations and synonyms can be missed.
+                </p>
+              )}
+              {operations.map((read) => (
+                <p key={read}>
+                  <code>{read}</code>
+                  <br />
+                  {explain(read, tool).method}
+                </p>
+              ))}
+              <h4>Optional model request</h4>
+              {tool === "graph" && (
+                <p>
+                  Each finding lists passage titles, relationship labels and excerpts, up to 4,000 characters per
+                  finding.
+                </p>
+              )}
+              <p>
+                <code>POST /api/investigate</code> sends the local server your question, focus, offered findings
+                and any included history. The writer first sees the question, focus, history and available
+                operation names. It can request one finding per round. Each later call includes the results already
+                requested.
+              </p>
+              <p>
+                Returns an assessment, a suggested next step and the list of findings read. No web search or
+                manuscript edits.
+              </p>
+            </>
+          )}
+          {tool && box.type === "tool" && !operations.length && (
+            <>
+              <p>
+                {tools[tool].category} · {profiles[tool].access}
+              </p>
+              {groups.length > 0 && (
+                <>
+                  <h4>How the map connects this tool</h4>
+                  <p>These tools share a topic. Following a link on the map only changes the view.</p>
+                  {groups.map((group) => (
+                    <p key={group.name}>
+                      <b>{group.name}</b>
+                      <br />
+                      {group.peers.map((id) => tools[id].name).join(" · ")}
+                    </p>
+                  ))}
+                </>
+              )}
+            </>
+          )}
           {check && op && (
             <p>
               Input · <Cited text={check.focus} />
@@ -383,7 +472,7 @@ function Inspector({
           )}
           {tool && (
             <p>
-              Tool · <code>{tool}</code>
+              Tool ID · <code>{tool}</code>
             </p>
           )}
           {box.read && (
@@ -499,18 +588,24 @@ export function FlowExplorer({
   const matches = filter.trim() ? searchTools(filter, curriculum) : [];
   const total = ids.filter((k) => available(k, curriculum)).length;
   const potential = map || !flow || flow.kind === "route";
+  const settings = useStore(app, (s) => s.settings);
+  const trust = useStore(access, (s) => s.trust);
+  const destinations = (id?: CapabilityId): Execution[] =>
+    map && id ? [...new Set(configuredModels(id, settings, trust).map((r) => r.kind))] : [];
   // Overview category boxes contain actual tool cards. Count those individually,
   // including the selected tool displayed again above its findings.
   const totals = new Map<Highlight, number>();
   const symbols = new Set<Execution>();
-  function countCard(type: Box["type"], execution: Execution) {
-    symbols.add(execution);
+  function countCard(type: Box["type"], execution: Execution, id?: CapabilityId) {
     totals.set(type, (totals.get(type) ?? 0) + 1);
-    totals.set(execution, (totals.get(execution) ?? 0) + 1);
+    for (const symbol of [execution, ...destinations(id)]) {
+      symbols.add(symbol);
+      totals.set(symbol, (totals.get(symbol) ?? 0) + 1);
+    }
   }
   for (const b of drawing.boxes) {
-    if (b.members) b.members.forEach((k) => countCard("tool", profiles[k].kind));
-    else countCard(b.type, executionFor(b));
+    if (b.members) b.members.forEach((k) => countCard("tool", profiles[k].kind, k));
+    else countCard(b.type, executionFor(b), b.tool);
   }
   const highlight = mark && mark !== "ai-focus" && totals.has(mark) ? mark : undefined;
   function legendButton(item: Highlight) {
@@ -519,7 +614,12 @@ export function FlowExplorer({
     return {
       type: "button" as const,
       "aria-pressed": pressed,
-      "aria-current": item === selected.type || item === executionFor(selected) ? ("true" as const) : undefined,
+      "aria-current":
+        item === selected.type ||
+        item === executionFor(selected) ||
+        destinations(selected.tool).some((d) => d === item)
+          ? ("true" as const)
+          : undefined,
       disabled: n === 0,
       title: pressed
         ? "Clear selection"
@@ -662,6 +762,7 @@ export function FlowExplorer({
           )}
           {highlight ? (
             <>
+              {map && ["local", "cloud", "demo"].includes(highlight) ? "Configured for " : ""}
               {labels[highlight]} · {totals.get(highlight)} {totals.get(highlight) === 1 ? "card" : "cards"}{" "}
               selected{" "}
               <button className="lf-link" onClick={() => setMark(undefined)}>
@@ -709,6 +810,7 @@ export function FlowExplorer({
           >
             <div style={{ zoom: factor }}>
               <Canvas
+                destinations={destinations}
                 highlight={highlight}
                 focus={focus}
                 potential={potential}
