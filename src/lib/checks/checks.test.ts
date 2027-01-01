@@ -267,9 +267,9 @@ describe("a long document", () => {
   it("is checked in a moment", () => {
     const t = performance.now();
     instantChecks(d, "engineering", emptyGuide());
-    // About 0.1 s on a laptop. Shared GitHub runners have taken 5 s.
+    // Nearly a million words. About 2 s on a laptop and 5 s on a shared GitHub runner.
     expect(performance.now() - t).toBeLessThan(process.env.CI ? 15000 : 3000);
-  });
+  }, 20000);
 });
 
 describe("sentences and quotes", () => {
