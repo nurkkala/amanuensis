@@ -5,6 +5,10 @@ on:
   pull_request:
 permissions:
   contents: read
+# A new push replaces the run it overtakes.
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 env:
   # Ubuntu's own package is 3.1.3, which lacks functions the exporter calls.
   PANDOC_VERSION: "3.15"
