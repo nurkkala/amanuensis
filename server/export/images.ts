@@ -80,7 +80,8 @@ const safeDecode = (s: string) => {
 
 // ------------------------------------------------------------------ the web
 
-async function fetchImage(src: string, opts: GuardOptions): Promise<Picture> {
+/** Download one image. `guardedFetch` asks the author, unless the address has already been allowed. */
+export async function fetchImage(src: string, opts: GuardOptions): Promise<Picture> {
   try {
     const res = await guardedFetch(src, {
       ...opts,

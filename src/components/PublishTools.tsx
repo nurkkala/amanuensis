@@ -319,7 +319,7 @@ export function Editions(s: Studio) {
               ))}
           </details>
           <div className="prod-box">
-            <Markdown text={content} />
+            <Markdown own text={content} />
           </div>
         </>
       )}

@@ -49,7 +49,7 @@ export function compareCopies(f: CheckFinding) {
                   </button>
                 )}
               </div>
-              {pieces.map((x, n) => ("text" in x ? <Markdown key={n} text={x.text} /> : <Figure key={n} {...x} theme={app.get().theme} />))}
+              {pieces.map((x, n) => ("text" in x ? <Markdown own key={n} text={x.text} /> : <Figure key={n} {...x} theme={app.get().theme} />))}
             </div>
           ))}
         </div>

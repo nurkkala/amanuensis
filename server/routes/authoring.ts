@@ -3,8 +3,9 @@ import express, { Router, type Request, type Response } from "express";
 import { CAPTION_KINDS, CaptionSchema, FigureSchema, MAX_REVISED, type CaptionRequest, type FigureRequest, type StoredImage } from "../../shared/authoring.js";
 import { isFigureLanguage, type FigureLanguage } from "../../shared/figures.js";
 import { copyAsset, readAsset, saveAsset } from "../assets.js";
-import { MAX_IMAGE } from "../export/images.js";
-import { ctxOf, json } from "../http-helpers.js";
+import { fetchImage, MAX_IMAGE, MIME } from "../export/images.js";
+import { abortOnClose, ctxOf, json } from "../http-helpers.js";
+import { approveTogether, withoutAsking } from "../privacy.js";
 import { persona } from "../prompts.js";
 import { captionPrompt, figurePrompt } from "../prompts/authoring.js";
 import { cleanRequests } from "../../shared/studio.js";
@@ -38,20 +39,45 @@ authoring.post("/assets/:id/copy", async (req, res) => {
   }
 });
 
-authoring.get("/assets/:id/*path", async (req, res) => {
-  try {
-    const { mime, data } = await readAsset(req.params.id, ([] as string[]).concat(req.params.path).join("/"));
-    // Even opened on its own, an SVG can run nothing and load nothing.
-    res.set({
+/** Even opened on its own, an SVG can run nothing and load nothing. */
+const sendPicture = (res: Response, mime: string, data: Buffer) =>
+  res
+    .set({
       "content-type": mime,
       "x-content-type-options": "nosniff",
       "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox",
       "cross-origin-resource-policy": "same-origin",
       "cache-control": "private, no-cache",
-    });
-    res.send(data);
+    })
+    .send(data);
+
+authoring.get("/assets/:id/*path", async (req, res) => {
+  try {
+    const { mime, data } = await readAsset(req.params.id, ([] as string[]).concat(req.params.path).join("/"));
+    sendPicture(res, mime, data);
   } catch (err) {
     res.status(404).json({ error: (err as Error).message });
+  }
+});
+
+/**
+ * A picture linked from the web, fetched here so that the page itself never contacts another site.
+ * `unasked` is for the author's own document, and holds only where the tab allows external access.
+ */
+authoring.post("/pictures/web", async (req, res) => {
+  const url = typeof req.body?.url === "string" ? req.body.url : "";
+  if (!/^https?:\/\//i.test(url) || !URL.canParse(url)) return void res.status(400).json({ error: "That isn't the address of a picture on the web." });
+  const signal = abortOnClose(res);
+  let allowed = false;
+  const get = () => {
+    allowed = true;
+    return fetchImage(url, { signal });
+  };
+  try {
+    const picture = await (req.body.unasked === true ? withoutAsking([url], get) : approveTogether("Show this picture from the web", [url], get, signal));
+    sendPicture(res, MIME[picture.type], picture.data);
+  } catch (err) {
+    if (!res.destroyed) res.status(allowed ? 502 : 403).json({ error: (err as Error).message });
   }
 });
 

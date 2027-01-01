@@ -33,13 +33,14 @@ import {workshop} from "./routes/workshop.js";
 import {reviewers} from "../shared/workshop.js";
 const app = express();
 import {offline,isolate} from "./offline.js";
+import { PAGE_POLICY } from "../shared/page-policy.js";
 app.use(localOnly);
+app.use((_req, res, next) => {
+  res.set("Content-Security-Policy", PAGE_POLICY);
+  next();
+});
 if(offline){
  isolate();
- app.use((_req,res,next)=>{
- res.set("Content-Security-Policy","default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; form-action 'none'; base-uri 'none'");
- next();
- });
  const blocked=(_req:express.Request,res:express.Response)=>res.status(403).json({error:"Unavailable in offline mode."});
  app.use(["/api/backends/test","/api/scholarship"],blocked);
  app.put("/api/settings",blocked);

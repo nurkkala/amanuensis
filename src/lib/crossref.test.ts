@@ -37,7 +37,7 @@ describe("pictures", () => {
   it("are found through the server, and only in assets", () => {
     expect(imageUrl("assets/doc/my%20plot.png")).toBe("/api/assets/doc/my%20plot.png");
     expect(imageUrl("./assets/doc/a b.png")).toBe("/api/assets/doc/a%20b.png");
-    expect(imageUrl("https://e.org/a.png")).toBe("https://e.org/a.png");
+    expect(imageUrl("https://e.org/a.png")).toBeNull(); // webPictures.ts waits for the author
     for (const bad of ["/etc/passwd", "file:///a.png", "a.png", "javascript:alert(1)", "data:text/html,x"]) expect(imageUrl(bad)).toBeNull();
   });
 });

@@ -1,7 +1,10 @@
 // Pictures in the document: where the browser finds them, and storing new ones.
 import type { StoredImage } from "../../shared/authoring";
 
-/** `assets/<docId>/name.png` is served by Amanuensis. Null for a file the page can't show. */
+/**
+ * `assets/<docId>/name.png` is served by Amanuensis. Null for a file the page can't show, and for a
+ * picture on the web, which webPictures.ts looks after.
+ */
 export function imageUrl(src: string): string | null {
   const own = /^(?:\.\/)?assets\/([\w-]+)\/([^?#]+)/.exec(src);
   if (own) {
@@ -14,7 +17,7 @@ export function imageUrl(src: string): string | null {
     });
     return `/api/assets/${own[1]}/${name.join("/")}`;
   }
-  return /^(https?:)?\/\//i.test(src) || /^data:image\//i.test(src) ? src : null;
+  return /^data:image\//i.test(src) ? src : null;
 }
 
 /** The document a stored picture belongs to. */
