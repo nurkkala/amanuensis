@@ -26,7 +26,7 @@ import {
 } from "../shared/schemas.js";
 import type { Backend, ChatTurn } from "./backends/types.js";
 import * as P from "./prompts.js";
-import { checkLibraryCitations, libraryEvidence, libraryPrompt } from "./library/evidence.js";
+import { checkLibraryCitations, libraryEvidence, libraryPrompt, type LibraryEvidence } from "./library/evidence.js";
 import { readPage, webSearch, type SearchHit } from "./research/search.js";
 import { normUrl } from "../shared/csl";
 import { interleave, paperEvidence, wantsPapers } from "./scholar/papers";
@@ -37,7 +37,15 @@ import { traceTool } from "./trace.js";
 interface Evidence {
   text: string;
   hits: SearchHit[];
+  /** Why there are no hits, when that is because a search couldn't run: it was blocked, declined or failed. */
+  failed?: string;
 }
+
+/** A search that never ran is not a search that found nothing, so say what happened unless the library can answer. */
+function needEvidence(ev: Evidence, lib: LibraryEvidence) {
+  if (ev.failed && !lib.excerpts.length) throw new Error(`Nothing was checked, because the web search couldn't run. ${ev.failed}`);
+}
+const withCaution = (summary: string, ev: Evidence) => (ev.failed ? `${summary} (The web wasn't searched. ${ev.failed})` : summary);
 
 /**
  * For backends without their own web tools: plan queries with the model, search,
@@ -66,7 +74,10 @@ async function gatherEvidence(backend: Backend, settings: Settings, ctx: DocCont
   }
 
   // Papers and the web at the same time; papers come with their abstracts.
-  const papersFound = papersToo ? Promise.all(queries.map((q) => paperEvidence(q, 3, signal).catch(() => []))) : Promise.resolve([]);
+  const problems: string[] = [];
+  let ran = false;
+  const problem = (err: unknown) => void problems.push((err as Error).message);
+  const papersFound = papersToo ? Promise.all(queries.map((q) => paperEvidence(q, 3, signal).then((found) => ((ran = true), found), (err) => (problem(err), [])))) : Promise.resolve([]);
   const hits: SearchHit[] = [];
   const seen = new Set<string>();
   for (const q of settings.search.provider === "none" ? [] : queries) {
@@ -77,6 +88,7 @@ async function gatherEvidence(backend: Backend, settings: Settings, ctx: DocCont
         t.set({ result: r, raw: r.map((h, i) => `${i + 1}. ${h.title}\n   ${h.url}\n   ${h.snippet}`).join("\n\n") || "(no results)" });
         return r;
       });
+      ran = true;
       for (const hit of found) {
         if (!seen.has(hit.url)) {
           seen.add(hit.url);
@@ -84,6 +96,7 @@ async function gatherEvidence(backend: Backend, settings: Settings, ctx: DocCont
         }
       }
     } catch (err) {
+      problem(err);
       onStatus?.(`Search failed: ${(err as Error).message}`);
     }
   }
@@ -104,6 +117,8 @@ async function gatherEvidence(backend: Backend, settings: Settings, ctx: DocCont
     ),
   );
   const blocks = top.map((hit, i) => `[S${i + 1}] ${hit.title}\nURL: ${hit.url}\n${pages[i] || hit.snippet}`);
+  if (!ran && problems.length)
+    return { text: `The web search couldn't run (${problems[0]}), so nothing was looked up. Say that it didn't happen, not that it came back empty, and rely on your own knowledge only where you are confident.`, hits: [], failed: problems[0] };
   return {
     text: blocks.length
       ? `Evidence gathered from the web (use only these sources and cite them by their exact URL):\n\n${blocks.join("\n\n---\n\n")}`
@@ -158,6 +173,7 @@ export async function factCheck(backend: Backend, settings: Settings, ctx: DocCo
     return { ...data, confidence: fraction(data.confidence), sources: data.sources.length ? lib.ground(data.sources) : sources.slice(0, 5) };
   }
   const ev = await gatherEvidence(backend, settings, ctx, claim, signal);
+  needEvidence(ev, lib);
   const { data } = await backend.generateJson({
     system: P.persona(ctx),
     prompt: P.factCheckPrompt(claim, sentence, libraryPrompt(lib, "sources", ev.text)),
@@ -168,7 +184,7 @@ export async function factCheck(backend: Backend, settings: Settings, ctx: DocCo
     signal,
   });
   const sources = lib.ground(data.sources, (web) => groundSources(web, ev.hits));
-  return { ...data, verdict: sources.length ? data.verdict : "unverifiable" as const, confidence: fraction(data.confidence), sources };
+  return { ...data, summary: withCaution(data.summary, ev), verdict: sources.length ? data.verdict : "unverifiable" as const, confidence: fraction(data.confidence), sources };
 }
 
 /** Models sometimes give confidence as a percentage or on a 1–5 or 1–10 scale. */
@@ -195,6 +211,7 @@ export async function research(backend: Backend, settings: Settings, ctx: DocCon
     return { ...data, findings: data.findings.map((f) => ({ ...f, sources: lib.ground(f.sources) })) };
   }
   const ev = await gatherEvidence(backend, settings, ctx, question ? `${question}\n\n${passage}` : passage, signal);
+  needEvidence(ev, lib);
   const { data } = await backend.generateJson({
     system: P.persona(ctx),
     prompt: P.researchPrompt(passage, question, libraryPrompt(lib, "research", ev.text)),
@@ -204,7 +221,7 @@ export async function research(backend: Backend, settings: Settings, ctx: DocCon
     effort: "medium",
     signal,
   });
-  return { ...data, findings: data.findings.map((f) => ({ ...f, sources: lib.ground(f.sources, (web) => groundSources(web, ev.hits)) })) };
+  return { ...data, summary: withCaution(data.summary, ev), findings: data.findings.map((f) => ({ ...f, sources: lib.ground(f.sources, (web) => groundSources(web, ev.hits)) })) };
 }
 
 export async function docReview(backend: Backend, ctx: DocContext, markdown: string, signal?: AbortSignal, focus="") {
