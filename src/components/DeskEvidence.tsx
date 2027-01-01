@@ -1,3 +1,4 @@
+import { leavingPassage } from "../lib/navigation";
 import { usePassageRanges } from "./usePassageRanges";
 import { Recheck } from "./Recheck";
 import type { FollowUp } from "../lib/recheck";
@@ -88,6 +89,7 @@ export default function DeskEvidence({
                     item={p}
                     jump={(pos) => {
                       close(null);
+                      leavingPassage();
                       editor.chain().focus().setTextSelection(pos).scrollIntoView().run();
                     }}
                   />

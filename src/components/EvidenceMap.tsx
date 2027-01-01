@@ -1,3 +1,5 @@
+import { NavigationArrows, useMapTrail } from "./NavigationArrows";
+import { leavingPassage } from "../lib/navigation";
 import { ToolIntro } from "./ToolIntro";
 import { useEffect, useMemo, useState } from "react";
 import { Background, Controls, Position, ReactFlow, type Node } from "@xyflow/react";
@@ -142,6 +144,15 @@ export default function EvidenceMap({ close,initial="All",pos }: { close: () => 
   const [filter, setFilter] = useState("");
   const [mode, setMode] = useState(initial);
   const [chosen, choose] = useState<Passage>();
+  const navigation = useMapTrail(
+    JSON.stringify([mode, chosen?.pos, chosen?.title]),
+    {label: chosen?.title || mode, mode, chosen, filter},
+    place => {
+      setMode(place.mode);
+      choose(place.chosen);
+      setFilter(place.filter);
+    },
+  );
   useEffect(() => {
     if (!editor) return;
 
@@ -161,6 +172,7 @@ export default function EvidenceMap({ close,initial="All",pos }: { close: () => 
     [editor, refs, research, annos],
   );
   const jump = (pos: number) => {
+    leavingPassage();
     close();
     editor
       ?.chain()
@@ -183,8 +195,9 @@ export default function EvidenceMap({ close,initial="All",pos }: { close: () => 
     <div className="evidence">
       <ToolIntro id={mode==="Preflight"||mode==="Sources"||mode==="Argument"?mode:"All"}/>
       <div className="evidence-tools">
+        <NavigationArrows name="Evidence" state={navigation} />
         {["All", "Review", "Sources", "Structure", "Argument", "Preflight"].map((label, i) => (
-          <button key={label} className="btn btn-small" aria-pressed={mode === label} onClick={() => setMode(label)}>
+          <button key={label} className="btn btn-small" aria-pressed={mode === label} onClick={() => { setMode(label); choose(undefined); }}>
             {label} · {[items, needs, sources, structure, args, problems][i].length}
           </button>
         ))}

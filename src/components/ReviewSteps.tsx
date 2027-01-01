@@ -1,3 +1,4 @@
+import { leavingPassage } from "../lib/navigation";
 import { useMemo, useState } from "react";
 import type { Editor } from "@tiptap/core";
 import { partLevels } from "../../shared/curriculum";
@@ -175,6 +176,7 @@ function Finding({
   function show() {
     if (section) return jumpToSection(section.pos);
     if (!passage) return;
+    leavingPassage();
     editor.commands.setTextSelection(passage);
     editor.view.focus();
     const node = editor.view.domAtPos(editor.state.selection.from).node;

@@ -127,7 +127,7 @@ export const tours: Tour[] = [
   {
     id: "desk",
     group: "Start here",
-    version: 5,
+    version: 6,
     title: "Find your way around the desk",
     steps: [
       step(
@@ -158,6 +158,20 @@ export const tours: Tour[] = [
         click(".contents nav button", lab),
       ),
       step(
+        "Use Back in the top toolbar.",
+        "Return to your starting point",
+        "Back returns to the passage you left. Your writing stays intact. Hover over Forward to see where it will take you.",
+        ".topbar .navigation-arrows",
+        click('.topbar button[aria-label="Back"]'),
+      ),
+      step(
+        "Use Forward to revisit the lab.",
+        "Continue from the lab",
+        "Forward restores the lab. A new jump from an earlier stop starts a different path. Inside a map, its own pair of arrows follows the cards you inspect.",
+        ".current-location",
+        click('.topbar button[aria-label="Forward"]'),
+      ),
+      step(
         "Reopen Contents from the location and pin it.",
         "Keep the outline in view",
         "The colored pills match Write. Green marks practice and amber marks assessments. Pinning keeps the outline open for repeated jumps. The divider adjusts its width.",
@@ -180,7 +194,7 @@ export const tours: Tour[] = [
         ".desk-starters",
       ),
       step(
-        "Choose Help → Browse all tools and search for assessment.",
+        "Open the circled question mark, choose Browse all tools and search for assessment.",
         "Find a specialist tool",
         "Search by what you want to do. Here, searching for assessment shows several ways to check what learners can demonstrate.",
         ".desk-finder",

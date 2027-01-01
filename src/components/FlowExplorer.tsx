@@ -1,3 +1,4 @@
+import { NavigationArrows, useMapTrail } from "./NavigationArrows";
 import { useId, useState, useRef, useLayoutEffect } from "react";
 import { ReactFlow, MarkerType, Position, type Edge, type Node } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
@@ -559,6 +560,20 @@ export function FlowExplorer({
       ? drawing.boxes.find((b) => b.id === (subject ? "group-" + subject : "tool-" + tool))
       : (drawing.boxes.find((b) => b.id === selection) ??
         drawing.boxes.find((b) => b.id === "answer" || b.id === "route"))) ?? drawing.boxes[0];
+  const navigation = useMapTrail(
+    JSON.stringify([map, overview, chosen, subject, selection]),
+    {label: selected?.label || "Live flow", map, overview, chosen, subject, selection, mark, zoom},
+    place => {
+      setMap(place.map);
+      overviewMode(place.overview);
+      choose(place.chosen);
+      pick(place.subject);
+      select(place.selection);
+      setMark(place.mark);
+      scale(place.zoom);
+      search("");
+    },
+  );
   function explore(k: CapabilityId, topic = "") {
     choose(k);
     pick(topic);
@@ -649,6 +664,7 @@ export function FlowExplorer({
   return (
     <section className="live-flow expanded" aria-label="Query flow">
       <header className="lf-header">
+        <NavigationArrows name="Live flow" state={navigation} />
         {directory ? (
           <button className="lf-link" onClick={directory.back}>
             ‹ View as list

@@ -1,3 +1,4 @@
+import { leavingPassage } from "../lib/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Editor } from "@tiptap/core";
 import { Compartment, StateEffect } from "@codemirror/state";
@@ -71,6 +72,7 @@ function Search({
   input: React.RefObject<HTMLInputElement | null>;
   close: () => void;
 }) {
+  const [origin] = useState(() => editor.view.dom.closest(".page-scroll")?.scrollTop);
   const [doc, update] = useState(editor.state.doc);
   const [options, set] = useState(() => {
     const { from, to } = editor.state.selection;
@@ -93,7 +95,10 @@ function Search({
   }
   function finish(select = false) {
     close();
-    if (select && current) editor.commands.setTextSelection({ from: current.from, to: current.to });
+    if (select && current) {
+      leavingPassage(origin);
+      editor.commands.setTextSelection({ from: current.from, to: current.to });
+    }
     editor.view.focus();
   }
   useEffect(() => {

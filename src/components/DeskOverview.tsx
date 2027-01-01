@@ -1,3 +1,4 @@
+import { NavigationArrows, useMapTrail } from "./NavigationArrows";
 import { useState } from "react";
 import { levelName, outcomesLevel } from "../../shared/curriculum";
 import { stages, type Stage } from "../../shared/workshop";
@@ -22,6 +23,16 @@ export default function DeskOverview({ model, id, heading, visit }: Props) {
   const lesson =
     lessons.find((s) => s.key === choice) ??
     (current && subtree(model.steps, current).some((s) => s.heading === heading) ? current : lessons[0]);
+  const navigation = useMapTrail(
+    JSON.stringify([choice, selected, open, excerpt?.key]),
+    {label: lesson?.title || "Learning outcomes", choice: lesson?.key ?? choice, selected, open, excerpt},
+    place => {
+      choose(place.choice);
+      select(place.selected);
+      expand(place.open);
+      read(place.excerpt);
+    },
+  );
   if (!lesson) return <p>Mark a heading as {levelName(level)} to see its learning outcomes here.</p>;
   const outcomes = subtree(model.steps, lesson).flatMap((s) =>
     s.outcomes.map((text, i) => ({ text, heading: s.heading, key: s.key + "-" + i })),
@@ -91,6 +102,7 @@ export default function DeskOverview({ model, id, heading, visit }: Props) {
   return (
     <>
       <div className="atlas-bar">
+        <NavigationArrows name="Learning outcomes" state={navigation} />
         <select
           aria-label={levelName(level) + " for learning outcomes"}
           value={lesson.key}

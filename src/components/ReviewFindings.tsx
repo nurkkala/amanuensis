@@ -1,3 +1,4 @@
+import { leavingPassage } from "../lib/navigation";
 import { useMemo, useState } from "react";
 import type { Editor } from "@tiptap/core";
 import { useDesk } from "./useDesk";
@@ -55,7 +56,9 @@ export default function ReviewFindings({
   );
   const latest = reports.find((r) => r.kind === "docreview");
   function jump(pos: number) {
-    if (pos <= editor.state.doc.content.size) editor.chain().focus().setTextSelection(pos).scrollIntoView().run();
+    if (pos > editor.state.doc.content.size) return;
+    leavingPassage();
+    editor.chain().focus().setTextSelection(pos).scrollIntoView().run();
   }
   function assist(prompt: string, revise: boolean, pos?: number) {
     if (pos !== undefined) jump(pos);

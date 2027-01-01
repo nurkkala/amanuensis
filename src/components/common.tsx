@@ -9,6 +9,7 @@ import { createStore, useStore } from "../lib/store";
 const paths: Record<string, string> = {
   cloud: "M6 19a5 5 0 0 1-.6-10 7 7 0 0 1 13.5 1.1A4.5 4.5 0 0 1 18 19Z",
   chip: "M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3",
+  lock: "M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 5v2",
   question: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM9 9a3 3 0 1 1 4.5 2.6Q12 12 12 14m0 3v.1",
   orbit: "M12 5a8.5 8.5 0 1 0 7 7M10 5q-8 9 0 17M11 22q4-5 3-10M2 13h17M18 1l1.5 3.5L23 6l-3.5 1.5L18 11l-1.5-3.5L13 6l3.5-1.5Z",
   wand: "m3 18 12-12 3 3L6 21zM11 10l3 3M6 2v5M3.5 4.5h5M19 14v6M16 17h6M20 2v2M19 3h2",

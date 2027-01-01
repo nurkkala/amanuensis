@@ -4,6 +4,7 @@ import { access, tabHeaders } from "../lib/privacy";
 import { api } from "../lib/api";
 import { app } from "../lib/app";
 import { useStore } from "../lib/store";
+import { Icon } from "./common";
 import "../styles/privacy.css";
 
 export function Privacy() {
@@ -103,8 +104,11 @@ export function Privacy() {
         title={writer ? writer.model + " · " + state : "Model access"}
         onClick={() => set(true)}
       >
-        {ask ? "⚠ Cloud · ask" : "Local only"}
-        {!ask && state && <span> · {state}</span>}
+        <span className="access-label">
+          {!ask && <Icon name="lock" size={14} />}
+          {ask ? "⚠ Cloud · ask" : "Local only"}
+        </span>
+        {!ask && state && <span className="access-state">{state}</span>}
       </button>
       {open && (
         <dialog aria-label="Model access" className="privacy-dialog" ref={control} onClose={() => set(false)}>

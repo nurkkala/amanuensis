@@ -1,3 +1,4 @@
+import { NavigationArrows, useMapTrail } from "./NavigationArrows";
 import { useMemo, useState } from "react";
 import type { Node } from "@tiptap/pm/model";
 import {useDesk} from "./useDesk";
@@ -85,6 +86,15 @@ function Explore({ model, before, kind, id, heading, visit }: Props & { model: C
   );
   const center = graph?.steps.find((s) => s.key === focus) ?? root;
   const [detail, read] = useState<{ step: Step; outcome?: string }>();
+  const navigation = useMapTrail(
+    JSON.stringify([chosen, focus, detail?.step.key, detail?.outcome]),
+    { label: center?.title || title[kind], chosen: root?.key ?? chosen, focus, detail },
+    place => {
+      choose(place.chosen);
+      inspect(place.focus);
+      read(place.detail);
+    },
+  );
   function preview(step: Step, outcome?: string) {
     choose(root.key);
     read({ step, outcome });
@@ -127,6 +137,7 @@ function Explore({ model, before, kind, id, heading, visit }: Props & { model: C
       {root && (
         <>
           <div className="atlas-bar">
+            <NavigationArrows name={title[kind]} state={navigation} />
             <select
               aria-label={coverage ? "Assessment" : impact ? "Changed section" : "Destination"}
               value={root.key}

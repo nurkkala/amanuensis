@@ -1,11 +1,30 @@
 .privacy-switch {
-  border-radius: 6px;
+  flex: none;
+  display: grid;
+  justify-items: center;
+  border: 1px solid #81b99a;
+  border-radius: 8px;
+  min-height: 34px;
+  line-height: 1.25;
+  cursor: pointer;
   font-weight: 700;
   white-space: nowrap;
   background: #d2f3df;
   color: #154335;
-  padding: 5px 9px;
+  padding: 5px 10px;
   font-size: 12px;
+}
+.privacy-switch:hover {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.access-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.access-state {
+  font-size: 11px;
+  font-weight: 500;
 }
 .privacy-dialog {
   margin: auto;

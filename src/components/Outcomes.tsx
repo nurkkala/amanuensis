@@ -1,3 +1,4 @@
+import { leavingPassage } from "../lib/navigation";
 import { FocusGraph, GraphDetails } from "./FocusGraph";
 import { useMemo, useState } from "react";
 import { stages, type OutcomeLink, type Stage } from "../../shared/workshop";
@@ -94,6 +95,7 @@ export function Outcomes({ id, text, desk, run, send, close,heading,outcome }: W
     const editor = editorRef.current;
     if (!editor) return;
     const pos = sections(editor.state.doc)[e.heading]?.pos ?? 0;
+    leavingPassage();
     editor
       .chain()
       .focus()
@@ -179,6 +181,7 @@ export function Outcomes({ id, text, desk, run, send, close,heading,outcome }: W
                     const ed = editorRef.current;
                     const h = ed && sections(ed.state.doc)[l.heading];
                     if (ed && h) {
+                      leavingPassage();
                       close();
                       ed.chain()
                         .focus()

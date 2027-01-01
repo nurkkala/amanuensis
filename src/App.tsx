@@ -1,3 +1,5 @@
+import { NavigationArrows } from "./components/NavigationArrows";
+import { workspaceNavigation } from "./lib/navigation";
 import { WriteFind } from "./components/WriteFind";
 import type { TourRequest } from "./lib/discovery";
 import { Help } from "./components/Help";
@@ -229,8 +231,16 @@ function showView(view: View) {
   app.set({ preview: view === "preview" });
 }
 
-function TopBar({ panel, setPanel, contents }: { contents: ContentsState; panel: boolean; setPanel: (v: boolean) => void }) {
-  const offline=useStore(app,s=>s.settings?.offline);
+function TopBar({
+  panel,
+  setPanel,
+  contents,
+}: {
+  contents: ContentsState;
+  panel: boolean;
+  setPanel: (v: boolean) => void;
+}) {
+  const offline = useStore(app, (s) => s.settings?.offline);
   const focus = useStore(app, (s) => s.focus);
   const docId = useStore(app, (s) => s.docId);
   const preview = useStore(app, (s) => s.preview);
@@ -239,55 +249,102 @@ function TopBar({ panel, setPanel, contents }: { contents: ContentsState; panel:
   const view: View = markdown ? "markdown" : preview ? "preview" : "write";
   return (
     <div className="topbar">
-      {!focus && (
-        <button className="icon-btn contents-toggle" aria-label={docId ? "Contents" : "Documents"}
-          aria-expanded={contents.open} aria-controls={contents.open ? "desk-contents" : undefined}
-          onClick={contents.toggle} title={(docId ? "Contents" : "Documents") + " (⌘\\)"}>
-          <Icon name="sidebar" />
-        </button>
-      )}
-      {docId && (
-        <div className="segmented view-tabs" role="tablist" aria-label="View">
-          {VIEWS.map((v) => (
-            <button key={v.id} role="tab" aria-selected={view === v.id} className={view === v.id ? "on" : ""} title={v.title} onClick={() => showView(v.id)}>
-              {v.label}
-            </button>
-          ))}
-        </div>
-      )}
-      {docId && view === "write" && (
-        <button className="icon-btn" title="Find in manuscript (⌘F)" aria-label="Find in manuscript" onClick={() => window.dispatchEvent(new Event("am-write-find"))}>
-          <Icon name="search" size={18} />
-        </button>
-      )}
-      {docId && <SaveMark key={docId} />}
-      <span className="grow" />
-      {docId && (
-        <>
-          <button className="icon-btn" onClick={openHistory} title="History: earlier versions">
-            <Icon name="history" />
+      <div className="bar-navigation">
+        {!focus && (
+          <button
+            className="icon-btn contents-toggle"
+            aria-label={docId ? "Contents" : "Documents"}
+            aria-expanded={contents.open}
+            aria-controls={contents.open ? "desk-contents" : undefined}
+            onClick={contents.toggle}
+            title={(docId ? "Contents" : "Documents") + " (⌘\\)"}
+          >
+            <Icon name="sidebar" />
           </button>
-          <button className="icon-btn" title="Export to Word, PDF and more" onClick={() => {
-            void import("./components/ExportDialog").then(m => {
-              if (app.get().docId === docId) return m.openExport(docId);
-              return;
-            }).catch(reportError);
-          }}><Icon name="export" /></button>
-        </>
-      )}
-      <button className={`icon-btn ${focus ? "on" : ""}`} onClick={() => app.set({ focus: !focus })} title="Focus mode (⌘.)">
-        <Icon name="focus" />
-      </button>
-      <Help browse={docId && view === "write" && !proposing ? () => browseTools(setPanel) : undefined} />
-      <Privacy/>{offline&&<strong>Offline</strong>}
-      <button className="icon-btn" onClick={() => app.get().settings ? app.set({ settingsOpen: true }) : reviewAccess()} title="Settings (⌘,)">
-        <Icon name="gear" />
-      </button>
-      {!focus && view === "write" && docId && (
-        <button className={`icon-btn ${panel ? "on" : ""}`} onClick={() => setPanel(!panel)} title="Amanuensis panel">
-          <Icon name="panel" />
-        </button>
-      )}
+        )}
+        {docId && <NavigationArrows state={workspaceNavigation} name="Workspace" disabled={proposing} />}
+        {docId && (
+          <div className="segmented view-tabs" role="tablist" aria-label="View">
+            {VIEWS.map((v) => (
+              <button
+                key={v.id}
+                role="tab"
+                aria-selected={view === v.id}
+                className={view === v.id ? "on" : ""}
+                title={v.title}
+                onClick={() => showView(v.id)}
+              >
+                {v.label}
+              </button>
+            ))}
+          </div>
+        )}
+        {docId && <SaveMark key={docId} />}
+      </div>
+      <div className="bar-actions">
+        {docId && (
+          <div className="bar-group">
+            {view === "write" && (
+              <button
+                className="icon-btn"
+                title="Find in manuscript (⌘F)"
+                aria-label="Find in manuscript"
+                onClick={() => window.dispatchEvent(new Event("am-write-find"))}
+              >
+                <Icon name="search" size={18} />
+              </button>
+            )}
+
+            <button className="icon-btn" onClick={openHistory} title="History: earlier versions">
+              <Icon name="history" />
+            </button>
+            <button
+              className="icon-btn"
+              title="Export to Word, PDF and more"
+              onClick={() => {
+                void import("./components/ExportDialog")
+                  .then((m) => {
+                    if (app.get().docId === docId) return m.openExport(docId);
+                    return;
+                  })
+                  .catch(reportError);
+              }}
+            >
+              <Icon name="export" />
+            </button>
+          </div>
+        )}
+        <div className="bar-group">
+          <button
+            className={`icon-btn ${focus ? "on" : ""}`}
+            onClick={() => app.set({ focus: !focus })}
+            title="Focus mode (⌘.)"
+          >
+            <Icon name="focus" />
+          </button>
+          {!focus && view === "write" && docId && (
+            <button
+              className={`icon-btn ${panel ? "on" : ""}`}
+              onClick={() => setPanel(!panel)}
+              title="Amanuensis panel"
+            >
+              <Icon name="panel" />
+            </button>
+          )}
+        </div>
+        <div className="bar-group">
+          <button
+            className="icon-btn"
+            onClick={() => (app.get().settings ? app.set({ settingsOpen: true }) : reviewAccess())}
+            title="Settings (⌘,)"
+          >
+            <Icon name="gear" />
+          </button>
+          <Help browse={docId && view === "write" && !proposing ? () => browseTools(setPanel) : undefined} />
+        </div>
+        {offline && <strong>Offline</strong>}
+        <Privacy />
+      </div>
     </div>
   );
 }

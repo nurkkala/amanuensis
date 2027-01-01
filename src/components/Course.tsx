@@ -1,3 +1,4 @@
+import { leavingPassage } from "../lib/navigation";
 import {Consequences} from "./Consequences";
 import { FocusGraph, GraphDetails } from "./FocusGraph";
 import { useEffect, useMemo, useState } from "react";
@@ -19,6 +20,7 @@ function Passage({ step, id, close, text }: Pick<WorkshopProps, "id" | "close" |
     const editor = editorRef.current;
     if (!editor || id !== sync.id || text !== currentMarkdown()) return toast("Reopen Trace to refresh the manuscript.");
     const h = sections(editor.state.doc)[step.heading];
+    leavingPassage();
     close();
     editor
       .chain()

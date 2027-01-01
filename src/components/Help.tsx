@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Icon } from "./common";
 import "../styles/help.css";
 
 const Manual = lazy(() => import("./Manual"));
@@ -30,7 +31,9 @@ export function Help({ browse }: { browse?: () => void }) {
   return (
     <>
       <button
-        className="btn btn-small btn-ghost"
+        className="icon-btn"
+        title="Help"
+        aria-label="Help"
         popoverTarget="help-menu"
         onClick={(e) => {
           const r = e.currentTarget.getBoundingClientRect();
@@ -40,7 +43,7 @@ export function Help({ browse }: { browse?: () => void }) {
           });
         }}
       >
-        Help
+        <Icon name="question" />
       </button>
       <div id="help-menu" popover="auto" ref={menu}>
         <button

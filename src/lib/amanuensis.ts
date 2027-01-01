@@ -1,3 +1,4 @@
+import { leavingPassage } from "./navigation";
 import {access} from "./privacy";
 import {identity,localCandidate} from "../../shared/privacy";
 import { closeHistory } from "@tiptap/pm/history";
@@ -774,6 +775,7 @@ export function jumpTo(quote: string) {
   const editor = ed();
   const r = findQuote(quote);
   if (!r) return toast("Couldn't find that passage; it may have changed.");
+  leavingPassage();
   editor.chain().focus().setTextSelection(r).run();
   const dom = editor.view.domAtPos(r.from).node;
   (dom.nodeType === 3 ? dom.parentElement : (dom as HTMLElement))?.scrollIntoView({ block: "center", behavior: "smooth" });

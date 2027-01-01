@@ -1,3 +1,4 @@
+import { leavingPassage } from "./navigation";
 // The outline is the document's own headings: there is no separate outline to keep in
 // sync. A planned section is a heading with a hidden intent note and nothing else yet.
 import type { Editor, JSONContent } from "@tiptap/core";
@@ -103,8 +104,9 @@ export function findSection(title: string): SectionInfo | undefined {
 }
 
 let arrival: Animation | undefined;
-export function jumpToSection(pos: number) {
+export function jumpToSection(pos: number, remember = true) {
   const editor = ed();
+  if (remember && (editor.state.selection.from !== pos + 1 || !editor.state.selection.empty)) leavingPassage();
   // Tiptap’s focus command waits a frame and can steal the next keystroke
   // from the assistant or Contents. Focus the view synchronously instead.
   editor.commands.setTextSelection(pos + 1);

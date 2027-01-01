@@ -1,3 +1,4 @@
+import { NavigationArrows, useMapTrail } from "./NavigationArrows";
 import { Cited, StepPill } from "./Cited";
 import { Recheck } from "./Recheck";
 import type { FollowUp } from "../lib/recheck";
@@ -16,11 +17,12 @@ type Props = {
   follow?: FollowUp;
   index: AtlasIndex;
   initial: string;
+  onQuery?: (query: string) => void;
   visit: (step: Step) => void;
   close?: () => void;
 };
 
-export default function DeskGraph({ index, initial, visit, close, follow }: Props) {
+export default function DeskGraph({ index, initial, visit, close, follow, onQuery }: Props) {
   function lookup(query: string) {
     const q = query.toLowerCase().trim();
     return {
@@ -32,7 +34,19 @@ export default function DeskGraph({ index, initial, visit, close, follow }: Prop
     ...lookup(initial),
     prior: undefined as FollowUp | undefined,
   }));
-  function set(value: string) {
+  const [destination, arrive] = useState<string | null>(initial);
+  const navigation = useMapTrail(
+    JSON.stringify(destination),
+    {label: term || "Concepts", query, destination, prior},
+    place => {
+      arrive(place.destination);
+      onQuery?.(place.query);
+      select({...lookup(place.query), prior: place.prior});
+    },
+  );
+  function set(value: string, typing = false) {
+    arrive(typing ? null : value);
+    onQuery?.(value);
     select({ ...lookup(value), prior: follow });
   }
   const matches = index.terms;
@@ -74,12 +88,13 @@ export default function DeskGraph({ index, initial, visit, close, follow }: Prop
   return (
     <section aria-label="Concept connections" className="desk-graph">
       <div className="atlas-bar">
+        <NavigationArrows name="Concept" state={navigation} />
         <input
           type="search"
           aria-label="Find a concept"
           placeholder="Find a concept"
           value={query}
-          onChange={(e) => set(e.target.value)}
+          onChange={(e) => set(e.target.value, true)}
         />
         {!close && (
           <button

@@ -10,9 +10,45 @@
   --accent-soft: #1d3a36;
 }
 .writing-desk .topbar {
-  height: 54px;
-  padding-inline: 14px;
+  height: auto;
+  min-height: 54px;
+  padding: 5px 12px;
   border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.bar-navigation,
+.bar-actions,
+.bar-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.bar-actions {
+  margin-left: auto;
+  justify-content: flex-end;
+  gap: 5px 12px;
+}
+.bar-group + .bar-group {
+  border-left: 1px solid var(--line);
+  padding-left: 10px;
+}
+@container (max-width: 790px) {
+  .topbar .icon-btn { width: 28px; }
+  .topbar .view-tabs button { padding-inline: 7px; }
+  .bar-actions { column-gap: 6px; }
+  .bar-group + .bar-group { padding-left: 5px; }
+}
+@container (max-width: 655px) {
+  .topbar .bar-navigation { flex: 1 0 100%; }
+  .topbar .bar-actions { flex-grow: 1; }
+  .bar-actions .privacy-switch { margin-left: auto; }
+}
+@container (max-width: 373px) {
+  .topbar .icon-btn { width: 26px; }
+  .topbar .view-tabs button { padding-inline: 5px; }
+  .bar-actions { column-gap: 2px; }
+  .bar-group + .bar-group { padding-left: 2px; }
 }
 .writing-desk .page {
   padding-top: 52px;
@@ -672,3 +708,29 @@
 }
 .desk-recheck > p { max-height: 32vh; overflow: auto; }
 .desk-reader select { font: inherit; color: inherit; background: inherit; }
+
+.navigation-arrows {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 1px;
+}
+.writing-desk .navigation-arrows button {
+  display: grid;
+  place-items: center;
+  color: var(--ink-2);
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  padding: 0;
+}
+.writing-desk .navigation-arrows button:hover:enabled {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.writing-desk .navigation-arrows button:disabled {
+  opacity: .32;
+  cursor: default;
+}

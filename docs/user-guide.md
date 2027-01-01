@@ -92,6 +92,18 @@ Progress belongs to this browser at this app address. Anyone sharing the same br
 
 ## The writing desk
 
+![The toolbar starts with Contents, Back, Forward and the view tabs. Local only is at the right edge.](images/writing-toolbar.png)
+
+The toolbar groups **Contents**, **Back**, **Forward** and the three writing views on the left. The next controls are **Find**, **History** and **Export**, followed by **Focus mode** and the **Amanuensis panel**. The gear opens Settings. The circled question mark opens Help, where you can find both manuals, tours and the tool directory. The button at the right shows your model access policy. The toolbar wraps when space is tight.
+
+### Retrace your steps
+
+Jump from Contents to a lab, then follow a heading citation to its definition. Click **Back** in the main toolbar to return to the lab. **Forward** takes you to the definition again. Hover over either arrow to see the destination. Following a new link after going back clears Forward. A gray arrow means there is no stop in that direction. Finish the current revision to re-enable navigation.
+
+The arrows also follow changes between Write, Markdown and Preview, and visits to sidebar tools. Find adds a stop when you choose **Select match**. Typing and scrolling leave the trail alone. Your edits stay in place, and revisiting a tool never resubmits a question. For earlier versions of the manuscript, open **History**.
+
+Live Flow, Connections, learning outcomes, course pathways and the evidence map have their own arrows. Use those to retrace choices inside the open map. Closing the map ends that trail. The workspace trail lasts until you reload or switch documents.
+
 ### Start with the passage
 
 Put the cursor in a lesson in *Relational Database Design*. Look for **Am I introducing too much at once?** in the right panel. Choose it to open **Concept load**. From a lesson heading, the heatmap starts at the teaching passage with the highest estimated load in that lesson. From a topic it stays on the topic. Select a dark tile, check the new terms, and decide whether one of them deserves a worked example. If the desk has already flagged a cluster of new terms, choose **Explore concept load** in that observation.
@@ -114,7 +126,7 @@ This browser remembers the pin. Closing the column hides it for this session. Ch
 
 ### Find text in Write
 
-Click the **magnifying glass** beside the view tabs or press **⌘F**. Select a short phrase first to search for it immediately. Find searches the open manuscript, including headings, table cells and code examples. It skips sidebar answers and hidden heading attributes.
+Click the **magnifying glass** in the toolbar or press **⌘F**. Select a short phrase first to search for it immediately. Find searches the open manuscript, including headings, table cells and code examples. It skips sidebar answers and hidden heading attributes.
 
 Try “primary key” in the sample course. Yellow highlights show all matches. The orange highlight and the location below the filters identify the current one. Use **Match case**, **Whole words** or **Headings only** to narrow the search. **Enter** or **⌘G** moves forward. Hold **Shift** to go back. The arrows wrap around the manuscript.
 

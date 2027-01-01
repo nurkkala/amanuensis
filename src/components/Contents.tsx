@@ -158,13 +158,14 @@ function Tree({ editor, navigate }: { editor: Editor; navigate: () => void }) {
           ref={active ? here : null}
           aria-current={active ? "location" : undefined}
           onClick={() => {
+            const fromPreview = app.get().preview;
             app.set({ preview: false });
             if (q) {
               search("");
               set({});
             }
             navigate();
-            requestAnimationFrame(() => jumpToSection(h.pos));
+            requestAnimationFrame(() => jumpToSection(h.pos, !fromPreview));
           }}
         >
           {pill && (

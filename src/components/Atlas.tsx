@@ -1,3 +1,4 @@
+import { NavigationArrows, useMapTrail } from "./NavigationArrows";
 import { useMemo, useRef, useState } from "react";
 import { levelName, levelsAboveOutcomes, outcomesLevel } from "../../shared/curriculum";
 import { buildAtlas, normalizeTerm, subtree, type AtlasIndex, type Hit } from "../lib/atlas";
@@ -117,7 +118,6 @@ function Explorer({
   const [picked, choose] = useState(initial ?? "");
   const [mode, display] = useState("Concepts");
   const [filter, filterBy] = useState("All");
-  const [trail, visit] = useState<string[]>([]);
   const [preview, show] = useState<Hit>();
   const [report, review] = useState("");
   const q = normalizeTerm(query);
@@ -140,8 +140,20 @@ function Explorer({
     filterBy("All");
     display("Concepts");
   }
-  function focus(next: string, back = false) {
-    visit(back ? trail.slice(0, -1) : [...trail, term].filter(Boolean));
+  const navigation = useMapTrail(
+    JSON.stringify([picked, mode, preview?.step.key]),
+    {label: term || "Concepts", query, picked, mode, preview, filter},
+    place => {
+      search(place.query);
+      choose(place.picked);
+      retain?.(place.picked || place.query);
+      display(place.mode);
+      show(place.preview);
+      filterBy(place.filter);
+      review("");
+    },
+  );
+  function focus(next: string) {
     search("");
     choose(next);
     retain?.(next);
@@ -196,6 +208,7 @@ function Explorer({
   return (
     <section className="atlas" aria-label="Concept explorer">
       <div className="atlas-bar">
+        <NavigationArrows name="Atlas" state={navigation} />
         <strong>{scope === "library" ? "Library connections" : "Concept map"}</strong>
       </div>
       <div className="atlas-bar">
@@ -208,7 +221,6 @@ function Explorer({
             search(e.target.value);
             retain?.(e.target.value);
             choose("");
-            visit([]);
             reset();
           }}
         />
@@ -217,11 +229,6 @@ function Explorer({
             <option key={t}>{t}</option>
           ))}
         </select>
-        {!!trail.length && (
-          <button className="btn btn-small" onClick={() => focus(trail.at(-1)!, true)}>
-            ← {trail.at(-1)}
-          </button>
-        )}
       </div>
       {!q && nearby.length > 0 && (
         <div className="atlas-bar">

@@ -1,3 +1,5 @@
+import { leavingPassage } from "../lib/navigation";
+import { useWorkspaceNavigation } from "./useWorkspaceNavigation";
 import { queryFlow } from "../lib/queryFlow";
 import { Cited, CitationContext, useCitations } from "./Cited";
 import { useChatScroll } from "./useChatScroll";
@@ -61,7 +63,7 @@ type Props = {
   send: typeof sendChat;
   stop: () => void;
 };
-type View =
+export type CompanionView =
   | { kind: "investigation"; target: InvestigationTarget; key: string; follow?: FollowUp }
   | { kind: "findings" }
   | { kind: "review"; replyId: string }
@@ -211,7 +213,7 @@ export default function Companion({ editor, id, send, stop }: Props) {
     (!ranges.Selection || ranges.Selection.every((r) => activity.pos <= r.from && r.to <= activity.end))
       ? activity
       : undefined;
-  const [view, show] = useState<View>(conversation);
+  const [view, show] = useState<CompanionView>(conversation);
   const mergeItems = useMemo(() => {
     if (view.kind !== "combine") return [];
     if (view.unit === "lessons") return model.lessons;
@@ -227,6 +229,7 @@ export default function Companion({ editor, id, send, stop }: Props) {
   const [web, includeWeb] = useState(false);
   const [choice, choose] = useState("");
   const [threadId, begin] = useState("");
+  useWorkspaceNavigation(editor, id, view, show, threadId, begin);
   const [privateOpened, openPrivate] = useState(false);
 
   const [snapshot, update] = useState(() => (sync.id === id ? currentMarkdown() : ""));
@@ -928,7 +931,14 @@ export default function Companion({ editor, id, send, stop }: Props) {
                 <>
                   <h2>Connections</h2>
                   <Suspense fallback={<Spinner />}>
-                    <Graph key={view.key} follow={view.follow} initial={view.term} index={index} visit={visit} />
+                    <Graph
+                      key={view.key}
+                      follow={view.follow}
+                      initial={view.term}
+                      onQuery={(term) => show({ ...view, term })}
+                      index={index}
+                      visit={visit}
+                    />
                   </Suspense>
                 </>
               )
@@ -1022,14 +1032,10 @@ export default function Companion({ editor, id, send, stop }: Props) {
                 <div className="row">
                   {note ? (
                     <button
-                      onClick={() =>
-                        editor
-                          .chain()
-                          .focus()
-                          .setTextSelection({ from: note.from, to: note.to })
-                          .scrollIntoView()
-                          .run()
-                      }
+                      onClick={() => {
+                        leavingPassage();
+                        editor.chain().focus().setTextSelection({ from: note.from, to: note.to }).scrollIntoView().run();
+                      }}
                     >
                       Show passage
                     </button>
