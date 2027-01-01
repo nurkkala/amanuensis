@@ -68,6 +68,9 @@ export async function get(service: Service, url: string, opts: { accept?: string
   if (hit && Date.now() - hit.at < DAY) return hit.body;
   const name = NAMES[service];
 
+  // Before queueing, so that a lookup nobody approves never holds up the ones behind it.
+  await publicWeb("Scholarly lookup", url, opts.signal);
+
   // Wait for our turn. The queue moves on whether or not a request succeeds.
   const before = queues.get(service) ?? Promise.resolve();
   let release = () => {};
@@ -75,7 +78,6 @@ export async function get(service: Service, url: string, opts: { accept?: string
     service,
     before.then(() => new Promise<void>((r) => (release = r))),
   );
-  await publicWeb("Scholarly lookup",url,opts.signal);
   const timeout = AbortSignal.timeout(opts.timeoutMs ?? 20_000);
   const signal = opts.signal ? AbortSignal.any([opts.signal, timeout]) : timeout;
   try {
