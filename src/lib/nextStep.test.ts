@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { laterKey, nextPlace, nextStep, type Situation } from "./nextStep";
+import {
+  laterKey,
+  nextPlace,
+  nextStep,
+  problem,
+  sectionsChecked,
+  type Situation,
+} from "./nextStep";
 
 const calm: Situation = {
   typing: false,
@@ -83,4 +90,45 @@ describe("the next place", () => {
     expect(at(0, [], [12, 22], [laterKey("review", "B")])?.title).toBe("C"));
   it("starts at the first section from above every heading", () =>
     expect(at(-1, [], [2])?.title).toBe("A"));
+});
+
+it("counts a section as checked once it is read and no mistake is waiting", () => {
+  const headings = [
+    { title: "A", pos: 0 },
+    { title: "B", pos: 10 },
+    { title: "C", pos: 20 },
+    { title: "Empty", pos: 30 },
+  ];
+  const r = (from: number) => ({ from, to: from + 2 });
+  expect(
+    sectionsChecked(headings, 40, [r(2), r(12), r(22)], [r(22)], [r(13)]),
+  ).toEqual({ done: 1, total: 3 });
+});
+
+describe("what interrupts the author", () => {
+  const note = (from: number, to: number, severity: string) => ({
+    from,
+    to,
+    suggestion: { severity },
+  });
+  const claim = (from: number, to: number, checkworthiness: string) => ({
+    from,
+    to,
+    claim: { checkworthiness },
+  });
+  it("is a mistake, never a smaller idea", () => {
+    expect(problem(note(0, 9, "important"), [])).toBe("mistake");
+    expect(problem(note(0, 9, "suggest"), [])).toBeUndefined();
+  });
+  it("is also a suggestion about a whole statement marked for checking", () => {
+    expect(problem(note(0, 50, "suggest"), [claim(0, 50, "high")])).toBe(
+      "doubt",
+    );
+    expect(
+      problem(note(0, 20, "suggest"), [claim(0, 50, "high")]),
+    ).toBeUndefined();
+    expect(
+      problem(note(0, 50, "suggest"), [claim(0, 50, "low")]),
+    ).toBeUndefined();
+  });
 });

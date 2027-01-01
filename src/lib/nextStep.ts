@@ -82,3 +82,46 @@ export function nextPlace(
   }
   return undefined;
 }
+
+/** How many sections have been read as they stand and have no mistake waiting. Headings without text don't count. */
+export function sectionsChecked(
+  headings: Heading[],
+  size: number,
+  paragraphs: Range[],
+  unreviewed: Range[],
+  mistakes: Range[],
+) {
+  let done = 0,
+    total = 0;
+  headings.forEach(({ pos }, i) => {
+    const end = headings[i + 1]?.pos ?? size;
+    const here = (r: Range) => overlaps(r, pos, end);
+    if (!paragraphs.some(here)) return;
+    total++;
+    if (!unreviewed.some(here) && !mistakes.some(here)) done++;
+  });
+  return { done, total };
+}
+
+type Note = Range & {
+  suggestion?: { severity: string };
+  claim?: { checkworthiness: string };
+};
+
+/**
+ * Why a note deserves an interruption, if it does. A model can call a false statement a mere suggestion,
+ * so a suggestion about a whole statement that it also marked for checking counts as a doubt.
+ */
+export function problem(
+  note: Note,
+  notes: Note[],
+): "mistake" | "doubt" | undefined {
+  if (!note.suggestion) return undefined;
+  if (note.suggestion.severity === "important") return "mistake";
+  const covers = (c: Range) =>
+    Math.min(c.to, note.to) - Math.max(c.from, note.from) >=
+    0.8 * (c.to - c.from);
+  return notes.some((n) => n.claim?.checkworthiness === "high" && covers(n))
+    ? "doubt"
+    : undefined;
+}

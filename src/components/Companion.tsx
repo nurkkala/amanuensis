@@ -52,6 +52,7 @@ import "../styles/desk.css";
 
 import { followTopic, type FollowUp } from "../lib/recheck";
 import type { InvestigationTarget } from "./Investigation";
+const SectionMap = lazy(() => import("./SectionMap"));
 const LiveFlow = lazy(() => import("./LiveFlow"));
 const Investigation = lazy(() => import("./Investigation"));
 const Findings = lazy(() => import("./ReviewFindings"));
@@ -795,34 +796,12 @@ export default function Companion({ editor, id, send, stop, progress }: Props) {
   }
   const [live, setLive] = useState(() => localStorage.getItem("am-live-flow") === "on");
   const reviewing = useStore(reviewProgress, (s) => !!s.manual || s.phase === "error");
-  const curious = [
-    reminder && {
-      text: reminder.related
-        ? "You revised “" + reminder.changed!.title + "”. It may no longer fit."
-        : "You were in “" + reminder.last!.title + "”.",
-      label: reminder.related ? "Check “" + reminder.related.title + "”" : "Return to where you left off",
-      go: () => {
-        finishResume(true);
-        visit((reminder.related ?? reminder.last)!);
-      },
-    },
-    elsewhere && {
-      text: "It also appears in “" + elsewhere.step.title + "”.",
-      label: "Follow “" + localTerm + "”",
-      go: () => graph(),
-    },
-    lastThread?.thread && {
-      text: lastThread.content.slice(0, 65),
-      label: "Resume the last conversation",
-      go: () => begin(lastThread.thread!),
-    },
-  ].filter((c) => !!c);
   const title = focusSection?.title || meta.title || "Untitled";
   const citations = useCitations(id, doc, meta);
   const location = focusSection && citations.locations.find((h) => h.pos === focusSection.pos);
   return (
     <CitationContext.Provider value={citations}>
-      <header className="companion-head">
+      <header className={"companion-head" + (nextLayout ? " quiet" : "")}>
         <Icon name="nib" size={19} /> Amanuensis
         <span className="grow" />
         <button
@@ -852,7 +831,7 @@ export default function Companion({ editor, id, send, stop, progress }: Props) {
         )}
       </header>
       <div
-        className="desk-input"
+        className={"desk-input" + (nextLayout ? " quiet" : "")}
         hidden={
           ((view.kind === "private" || view.kind === "combine" || view.kind === "review") && !p) ||
           (!!p && p.status !== "streaming" && !p.refine)
@@ -862,7 +841,7 @@ export default function Companion({ editor, id, send, stop, progress }: Props) {
           <textarea
             id="workspace-ask"
             aria-label="Ask Amanuensis"
-            placeholder={p ? "Refine this proposal…" : "How can I help?"}
+            placeholder={p ? "Refine this proposal…" : nextLayout ? "Or ask for anything else…" : "How can I help?"}
             ref={area}
             value={input}
             rows={2}
@@ -881,7 +860,7 @@ export default function Companion({ editor, id, send, stop, progress }: Props) {
             }}
           />
           <div className="row">
-            {!p && !local && (
+            {!p && !local && !nextLayout && (
               <select aria-label="Passage to include" value={scope} onChange={(e) => choose(e.target.value)}>
                 {usePrevious && blocks && <option value={scope}>Previous passage</option>}
                 {!blocks && (
@@ -950,7 +929,7 @@ export default function Companion({ editor, id, send, stop, progress }: Props) {
             </button>
           </div>
         )}
-        <div className="desk-prompt-meta">
+        <div className="desk-prompt-meta" hidden={nextLayout}>
           <small>
             {p
               ? "Refine the proposed wording"
@@ -995,7 +974,7 @@ export default function Companion({ editor, id, send, stop, progress }: Props) {
         </div>
       </div>
       {(!nextLayout || (reviewing && (view.kind !== "conversation" || !!thread.length || !!p))) && progress}
-      {live && (
+      {live && !nextLayout && (
         <Suspense fallback={<small>Opening live flow…</small>}>
           <LiveFlow
             title={title}
@@ -1184,7 +1163,7 @@ export default function Companion({ editor, id, send, stop, progress }: Props) {
                     choose("");
                   }}
                 >
-                  New conversation
+                  {nextLayout ? "‹ Back to the next step" : "New conversation"}
                 </button>
               </div>
             )}
@@ -1196,17 +1175,15 @@ export default function Companion({ editor, id, send, stop, progress }: Props) {
               headings={model.headings}
               heading={focusHeading}
               title={title}
-              location={location}
-              scope={blocks && ranges[scope] ? scope : preferred}
-              ranges={blocks ?? ranges[preferred]}
               selected={scope === "Selection"}
-              notes={notes}
               concern={concern && { text: concern.text, go: () => visit(concern.step) }}
-              choices={choicesHere}
-              curious={curious}
               prepare={prepare}
-              runTool={(k) => runTool(k, undefined, focusHeading >= 0 ? { heading: focusHeading } : undefined)}
             />
+            {here && (
+              <Suspense fallback={null}>
+                <SectionMap model={localCourse} here={here} visit={visit} expand={() => runTool("path", undefined, { heading: focusHeading })} />
+              </Suspense>
+            )}
             <button className="desk-back sidebar-switch" onClick={switchSidebar}>
               Prototype · switch to the old sidebar
             </button>
