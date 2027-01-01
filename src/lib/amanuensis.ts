@@ -4,10 +4,11 @@ import { EditorialQueue } from "./editorial";
 import { closeHistory } from "@tiptap/pm/history";
 import { PRESETS } from "./presets";
 import type { Editor } from "@tiptap/core";
+import type { Node as PMNode } from "@tiptap/pm/model";
 import { capital, counted, inWords } from "../../shared/counts";
 import type { FactCheck, Source } from "../../shared/schemas";
 import { annoState, dispatchAnno, textAt, type Annotation } from "../editor/annotations";
-import { allBlocks, blockText, locate, reviewableBlocks, surroundings, textBefore, trimNext, trimOverlap, type BlockText } from "../editor/textmap";
+import { allBlocks, anchor, blockText, locate, reviewableBlocks, surroundings, textBefore, trimNext, trimOverlap, type BlockText } from "../editor/textmap";
 import { api, stream } from "./api";
 import { app, bumpActivity, documentSignal, docContext, editorRef, rememberSources, toast, type Proposal, type ResearchItem } from "./app";
 import { isLibraryUrl } from "../../shared/library";
@@ -17,6 +18,7 @@ import { citeSource } from "./references";
 import { allowed, noteChoice } from "./checkup";
 import { authorText } from "./models";
 import { acceptedChange, changedSentences, dismissal, sentences, touches, unsettled } from "./settled";
+import { dropped, listLost, type Detail } from "./rewrite";
 import { uid } from "./store";
 export { PRESETS,presetsFor,type Preset } from "./presets";
 // Amanuensis itself: watches the document, reviews settled paragraphs, checks
@@ -82,7 +84,7 @@ class Watcher {
       // Read again: the author may have decided something while the review was under way.
       for (const s of unsettled(allowed(result.suggestions), current.text, app.get().accepted, app.get().dismissed)) {
         if (s.severity !== "important" && !fresh(s.quote)) continue;
-        const r = locate(current, s.quote);
+        const r = range(anchor(current, s.quote));
         if (r) annos.push({ id: uid(), ...r, text: textAt(editor, r.from, r.to), type: "suggestion", suggestion: s, author: result.author, createdAt: now });
       }
       const watch = app.get().settings?.watch;
@@ -91,7 +93,7 @@ class Watcher {
       const autoFactCheck = edited && watch?.autoFactCheck && access.get().ask;
       const checks: string[] = [];
       for (const c of result.claims) {
-        const r = fresh(c.quote) && locate(current, c.quote);
+        const r = fresh(c.quote) && range(anchor(current, c.quote));
         if (!r) continue;
         const cached = this.facts.get(c.claim);
         const anno: Annotation = {
@@ -185,6 +187,8 @@ export function confirmClaim(id: string, confirmed: boolean) {
   });
 }
 
+const range = (a: { from: number; to: number } | null) => a && { from: a.from, to: a.to };
+
 // ------------------------------------------------------------------ actions
 
 function ed(): Editor {
@@ -253,12 +257,51 @@ function settle(editor: Editor, a: Annotation, edit: () => void) {
   if (kept.length) dispatchAnno(editor, { type: "add", annos: kept });
 }
 
+/** Why the words a note quotes can't be replaced where the note is, or null if they can. */
+export function unplaced(editor: Editor, a: Annotation): "changed" | "ambiguous" | "splits" | null {
+  const quote = (a.suggestion ?? a.claim)?.quote ?? "";
+  if (a.to > editor.state.doc.content.size || textAt(editor, a.from, a.to) !== a.text) return "changed";
+  // Selected by the author: the range is what they chose.
+  if (a.claim && quote === a.text) return null;
+  const $at = editor.state.doc.resolve(a.from);
+  const block = $at.depth ? blockText($at.node(1), $at.before(1)) : null;
+  if (!block) return "changed";
+  const inside = [...block.map.keys()].filter((i) => block.map[i] >= a.from && block.map[i] < a.to);
+  const source = inside.map((i) => block.text[i]).join("");
+  if (source === quote) return null;
+  const at = anchor({ ...block, text: source, map: inside.map((i) => block.map[i]) }, quote);
+  return at ? (at.kind === "found" ? "splits" : at.kind) : "changed";
+}
+
+export const UNPLACED = {
+  ambiguous: "These words occur here more than once. Change the right ones yourself.",
+  splits: "These words are part of a formula, citation or other item. Open it to change them.",
+};
+
+const isMarkup = (text: string) => /[$*`_[\]]/.test(text);
+
+/** What a replacement for a note's words would take out of the text: links, citations, formulas. */
+export function lostBy(editor: Editor, a: Annotation, replacement: string): Detail[] {
+  const { state } = editor;
+  const { tr } = state;
+  const markup = isMarkup(replacement);
+  // Plain text keeps a link that it is typed inside; Markdown takes the place of what was there.
+  if (markup) tr.replaceWith(a.from, a.to, state.schema.text("x"));
+  else if (replacement) tr.insertText(replacement, a.from, a.to);
+  else tr.delete(a.from, a.to);
+  const before = selectionMarkdown(editor, a.from, a.to);
+  const after = tr.mapping.map(a.to) > a.from ? sliceMarkdown(editor, tr.doc, a.from, tr.mapping.map(a.to)) : "";
+  return dropped(before, markup ? `${after}\n\n${replacement}` : after);
+}
+
 export function applySuggestion(a: Annotation) {
   const editor = ed();
   const s = a.suggestion;
   if (!s) return;
-  if (textAt(editor, a.from, a.to) !== a.text) return toast("That text has changed since the suggestion was made.");
-  const markup = /[$*`_[\]]/.test(s.replacement);
+  const why = unplaced(editor, a);
+  if (why === "changed") return toast("That text has changed since the suggestion was made.");
+  if (why) return toast(UNPLACED[why]);
+  const markup = isMarkup(s.replacement);
   settle(editor, a, () => {
     if (markup) {
       editor.chain().focus().insertContentAt({ from: a.from, to: a.to }, s.replacement, { contentType: "markdown" }).run();
@@ -322,6 +365,8 @@ export function applyCorrection(a: Annotation) {
   const correction = a.fact?.result?.correction;
   if (!correction) return;
   const editor = ed();
+  const why = unplaced(editor, a);
+  if (why) return toast(why === "changed" ? "That text has changed since the claim was checked." : UNPLACED[why]);
   // The correction rewrites the claim's sentence; replace the claim's span.
   settle(editor, a, () => editor.chain().focus().insertContentAt({ from: a.from, to: a.to }, withLibraryCitations(correction), { contentType: "markdown" }).run());
 }
@@ -420,6 +465,12 @@ export function appendToParagraph(text: string, anchor: { from: number; to: numb
 
 let proposalCtl: AbortController | null = null;
 
+/** The top-level block that a position is in, or else the one before it (the first, at the very start). */
+function blockBeside(doc: PMNode, pos: number): PMNode | null {
+  const $pos = doc.resolve(Math.min(pos, doc.content.size));
+  return $pos.depth ? $pos.node(1) : ($pos.nodeBefore ?? $pos.nodeAfter);
+}
+
 export async function propose(instruction: string, label: string, opts: { onApplied?: Proposal["onApplied"]; replace?: boolean; range?: { from: number; to: number }; insertAt?: number; finish?: (text: string) => string; backend?: string; /** Whole blocks to work on, together, in place of the selection. */ blocks?: { from: number; to: number }[] } = {}) {
   const editor = ed();
   const runs = opts.blocks;
@@ -442,7 +493,7 @@ export async function propose(instruction: string, label: string, opts: { onAppl
       to,
       replace,
       insertAt: opts.insertAt,
-      insertionDoc: !replace ? editor.state.doc : undefined,
+      beside: replace ? undefined : blockBeside(editor.state.doc, opts.insertAt ?? to),
       onApplied: opts.onApplied,
       blocks: !!runs?.length,
       also: runs && runs.length > 1 ? runs.slice(1) : undefined,
@@ -533,10 +584,10 @@ export function showVersion(at: number) {
 /** Where the words of a matching change are now: once in the document, and outside the passage being rewritten. */
 export function placeElsewhere(old: string, p: { from: number; to: number; also?: { from: number; to: number }[] }) {
   const found = allBlocks(ed().state.doc).flatMap((b) => {
-    const r = locate(b, old);
-    return r ? [{ ...r, again: b.text.indexOf(old, b.text.indexOf(old) + 1) >= 0 }] : [];
+    const r = anchor(b, old);
+    return r ? [r] : [];
   });
-  return found.length === 1 && !found[0].again && [p, ...(p.also ?? [])].every((r) => found[0].to <= r.from || found[0].from >= r.to) ? found[0] : null;
+  return found.length === 1 && found[0].kind === "found" && [p, ...(p.also ?? [])].every((r) => found[0].to <= r.from || found[0].from >= r.to) ? range(found[0]) : null;
 }
 
 /** Look for places that should change along with the rewrite. */
@@ -569,14 +620,15 @@ export function keepElsewhere(index: number, keep: boolean, text?: string) {
   if (p?.elsewhere) patchProposal(p.id, { elsewhere: { ...p.elsewhere, edits: p.elsewhere.edits.map((e, i) => (i === index ? { ...e, keep, new: text ?? e.new } : e)) } });
 }
 
-export function selectionMarkdown(editor: Editor, from: number, to: number) {
+export const selectionMarkdown = (editor: Editor, from: number, to: number) => sliceMarkdown(editor, editor.state.doc, from, to);
+
+function sliceMarkdown(editor: Editor, doc: PMNode, from: number, to: number): string {
+  const plain = () => doc.textBetween(from, to, "\n", "\uFFFC");
   try {
-    const slice = editor.state.doc.slice(from, to);
-    const json = { type: "doc", content: slice.content.toJSON() ?? [] };
-    const md = editor.markdown?.serialize(json);
-    return md?.trim() || textAt(editor, from, to);
+    const json = { type: "doc", content: doc.slice(from, to).content.toJSON() ?? [] };
+    return editor.markdown?.serialize(json)?.trim() || plain();
   } catch {
-    return textAt(editor, from, to);
+    return plain();
   }
 }
 
@@ -590,8 +642,11 @@ export function acceptProposal(how: "replace" | "insert") {
 /** Commit exactly this change. The caller advances or closes the review. */
 export function applyProposal(p: Proposal, how: "replace" | "insert") {
   const editor = ed();
-  if (how === "insert" && p.insertionDoc && !editor.state.doc.eq(p.insertionDoc))
-    return toast("The manuscript changed. Choose a new insertion point and try again.");
+  if (how === "insert" && p.beside !== undefined) {
+    // The place follows edits elsewhere. An edit right here may have made the new text unfit.
+    const now = blockBeside(editor.state.doc, p.insertAt ?? p.to);
+    if (p.beside ? !now?.eq(p.beside) : now) return toast("The text at the insertion point changed. Choose a new insertion point and try again.");
+  }
   if (how === "replace" && p.original !== undefined) {
     if ([p,...(p.also??[])].some(r=>r.to>editor.state.doc.content.size)) return toast("The passage moved. Select it again.");
     const current = [p, ...(p.also ?? [])].map(r => selectionMarkdown(editor, r.from, r.to)).join("\n\n");
@@ -735,8 +790,17 @@ export function jumpTo(quote: string) {
 
 /** Replace an outcome's wording in the document with a measurable rewrite. */
 export function rewriteOutcome(outcome: string, rewrite: string) {
-  const r = findQuote(outcome);
-  if (!r || r.from === r.to) return toast("Couldn't find that outcome in the text; copy the new wording instead.");
-  ed().chain().focus().insertContentAt(r, rewrite).run();
-  toast("Outcome reworded.");
+  const editor = ed();
+  const blocks = allBlocks(editor.state.doc);
+  const q = outcome.trim().replace(/^["“]|["”]$/g, "");
+  const places = (quote: string) => blocks.flatMap((b) => anchor(b, quote) ?? []);
+  const exact = places(q);
+  const found = exact.length ? exact : places(q.replace(/[`*_]/g, ""));
+  if (!found.length) return toast("Couldn't find that outcome in the text; copy the new wording instead.");
+  if (found.length > 1 || found[0].kind !== "found") return toast("Those words are in the text more than once, or inside a formula or citation. Copy the new wording instead.");
+  const { from, to } = found[0];
+  const was = selectionMarkdown(editor, from, to);
+  editor.chain().focus().insertContentAt({ from, to }, rewrite).run();
+  const lost = dropped(was, rewrite);
+  toast(lost.length ? `Outcome reworded without its ${listLost(lost)}. ⌘Z undoes it.` : "Outcome reworded.");
 }

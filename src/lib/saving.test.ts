@@ -166,3 +166,25 @@ it("keeps a conflict draft across A → B → A and a clean flush", async () => 
   dropDraft(draftsFor("a")[0]);
   vi.restoreAllMocks();
 });
+
+it("keeps what was typed since in the history when a draft is restored", async () => {
+  const { draftsFor, putDraft } = await import("./drafts");
+  const { safety, useDraft } = await import("./saving");
+  disk.text = "On file\n";
+  disk.kept = [];
+  putDraft({ docId: "doc", session: "before", markdown: "Recovered\n", base: "old", seq: 9, at: Date.now() });
+  const e = mount();
+  await openDocument(e, "doc");
+  e.commands.insertContentAt(1, "Typed since. ");
+  const { safetyApi } = await import("./safety-api");
+  // And still typing while the version is stored.
+  const keep = vi.spyOn(safetyApi, "keep").mockImplementationOnce(async () => {
+    e.commands.insertContentAt(1, "Even now. ");
+    return { id: "1" };
+  });
+  await useDraft(safety.get().recovery!);
+  expect(disk.text).toBe("Recovered\n");
+  expect(disk.kept).toContain("Even now. Typed since. On file\n");
+  expect(draftsFor("doc")).toEqual([]);
+  keep.mockRestore();
+});

@@ -70,15 +70,41 @@ export function allBlocks(doc: PMNode): BlockText[] {
   return out;
 }
 
-/** Document range of `quote` inside the block, or null if it isn't there. */
-export function locate(bt: BlockText, quote: string, near = 0): { from: number; to: number } | null {
-  if (!quote) return null;
-  let idx = bt.text.indexOf(quote, near);
-  if (idx < 0) idx = bt.text.indexOf(quote);
-  if (idx < 0) return null;
-  const from = bt.map[idx];
-  const last = bt.map[idx + quote.length - 1];
-  return { from, to: last + 1 };
+const span = (bt: BlockText, at: number, length: number) => ({ from: bt.map[at], to: bt.map[at + length - 1] + 1 });
+
+/** Where `quote` first occurs in the block, to show it. To change it, ask `anchor`. */
+export function locate(bt: BlockText, quote: string): { from: number; to: number } | null {
+  const at = quote ? bt.text.indexOf(quote) : -1;
+  return at < 0 ? null : span(bt, at, quote.length);
+}
+
+export interface Anchored {
+  /**
+   * `found`: exactly these words. `ambiguous`: they occur more than once, somewhere in this range.
+   * `splits`: they are part of a formula, citation or the like, and the range is all of it.
+   */
+  kind: "found" | "ambiguous" | "splits";
+  from: number;
+  to: number;
+}
+
+const inWord = (a: string | undefined, b: string | undefined) => !!a && !!b && /[\p{L}\p{N}]/u.test(a) && /[\p{L}\p{N}]/u.test(b);
+
+/** The place a quote stands for, and whether it can be replaced there. Null if it isn't in the block. */
+export function anchor(bt: BlockText, quote: string): Anchored | null {
+  const { text, map } = bt;
+  const all: number[] = [];
+  for (let at = quote ? text.indexOf(quote) : -1; at >= 0; at = text.indexOf(quote, at + 1)) all.push(at);
+  if (!all.length) return null;
+  // "use" means the word, when there is one, and not the end of "because".
+  const words = all.filter((at) => !inWord(text[at - 1], text[at]) && !inWord(text[at + quote.length - 1], text[at + quote.length]));
+  const places = words.length ? words : all;
+  const at = places[0];
+  const end = places.at(-1)! + quote.length;
+  const range = { from: map[at], to: map[end - 1] + 1 };
+  if (places.length > 1) return { kind: "ambiguous", ...range };
+  // All the characters of a formula's source share its position.
+  return { kind: map[at - 1] === map[at] || map[end - 1] === map[end] ? "splits" : "found", ...range };
 }
 
 /** Plain text of the blocks just before `pos`, for context. */

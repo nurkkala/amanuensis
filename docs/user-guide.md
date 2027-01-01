@@ -268,6 +268,8 @@ While the assistant writes, scroll up to reread an earlier paragraph. The reply 
 | “Draft an exercise for this lesson.” | Inspect a proposed addition. **Insert draft** places it at the cursor. |
 | “Would a learner know how to start this lab?” | Get an editorial answer. Ask follow-up questions in the same conversation. |
 
+You can keep writing while a draft is prepared. It goes where you asked for it, even if text elsewhere has changed. If the paragraph it belongs beside has changed, Amanuensis asks you to choose a new insertion point and keeps the draft open.
+
 When you return, **Last visit** can take you to your earlier passage or suggest a related lab or assessment after a lesson edit. The time updates as you write. Hover over it or focus it with Tab to see the exact local date, time and time zone. The bookmark stays in this browser. Dismiss it to keep writing. The desk checks for opposing statements and conflicting numbers locally. Compare the original words before deciding whether a difference matters.
 
 Try “Move the explanation of candidate keys into Lesson 1 and update the affected exercises.” Review the request before choosing **Generate plan**. This includes the whole manuscript. **Refine this plan** sends the previous plan with the original manuscript and your follow-up. Choose **Apply** for each edit you want in the combined preview. Check both ends of a move before choosing **Save previewed changes**.
@@ -366,7 +368,9 @@ Use **Earlier**, **Later**, the slider or **Play history**. The comparison below
 
 Your document is saved a moment after you stop typing. The status bar says where things stand: **Saved**, **Edited**, **Saving…**, or, if a save fails, **Not saved, trying again**. At the top left of the page, a small dot shows while something is unsaved, and a check mark appears briefly when it has been saved; the browser tab has the same dot before the document's title. The dot turns red if a save fails. Amanuensis keeps trying until it succeeds. ⌘S saves at once. Opening a document without editing it never changes the file.
 
-If you close the tab with something unsaved, Amanuensis sends a last save and also keeps the text in this browser. If that save didn't get through, a bar offers the text the next time you open the document: **Restore them**, **Compare** or **Discard**. (What you discard is still kept in History.)
+You can switch documents without waiting for a save. The document you're leaving stays on screen and takes what you type until the next one is ready. If the last words can't be saved, they are offered when you open that document again. If the next document can't be opened, the one you were in stays open.
+
+If you close the tab with something unsaved, Amanuensis sends a last save and also keeps the text in this browser. If that save didn't get through, a bar offers the text the next time you open the document: **Restore them**, **Compare** or **Discard**. (What you discard is still kept in History. So is the text that **Restore them** replaces, with anything you typed since opening the document.)
 
 ### When a document changes elsewhere
 
@@ -573,6 +577,8 @@ See [@fig:rig; @fig:flow], [@tbl:delays], [@eq:delay] and [@sec:methods].
 
 Amanuensis opens Markdown and Pandoc files and saves only what you change. A paragraph, list or table you haven't touched is written back exactly as it was, including its line breaks and spacing. When you do edit a block, Amanuensis keeps its style (bullet characters, `_` or `*`, code fences, wrapped lines) and doesn't add backslashes to prices, `snake_case`, `&` or `[ ]`.
 
+Text typed straight after a formula or a citation stays apart from it. Pandoc doesn't read `$x$7` as a formula, and `@key7` cites something else, so the file has `$x$&#55;` and `@{key}7`. The editor shows both as you typed them.
+
 A file that mixes Windows and Unix line endings keeps each as it is. A block you edit is saved with Unix ones.
 
 Files must be UTF-8. Amanuensis lists a file in another encoding, such as Latin-1, but refuses to open it or save over it, since that would damage accents and other characters. The message names the file. Save it as UTF-8 in another editor, then open it again.
@@ -642,7 +648,7 @@ Click the background or quoted text of a suggestion or claim to select the exact
 
 The reviewer can leave two kinds of notes.
 
-- **Suggestions**, underlined in the text and listed under **Annotations**: clarity, correctness, concision, terminology, structure, evidence and more. Each card explains why. **Make this change** applies the change; **Dismiss** removes it, and Amanuensis won't suggest the same thing again. Hover over a card to see the passage it refers to; click underlined text to see its card. **Reply** lets you disagree, ask why, or ask for other wording: Amanuensis answers on the card, and may change its suggestion or agree to withdraw it. The conversation is kept with the document's other notes.
+- **Suggestions**, underlined in the text and listed under **Annotations**: clarity, correctness, concision, terminology, structure, evidence and more. Each card explains why. **Make this change** applies the change; **Dismiss** removes it, and Amanuensis won't suggest the same thing again. Hover over a card to see the passage it refers to; click underlined text to see its card. **Reply** lets you disagree, ask why, or ask for other wording: Amanuensis answers on the card, and may change its suggestion or agree to withdraw it. The conversation is kept with the document's other notes. When a change would take out a link, citation, formula or the like, the card names it under **Missing from the new text** first. A suggestion about words that occur more than once in the paragraph, or that are only part of a formula or citation, says so and leaves the change to you.
 - **Factual claims** for you to check. Opening a document and using **Review now** do not start web research. For edits, automatic checks require the fact-check setting and permission to ask for external access. Each external request needs approval. A checked claim gets a verdict (Supported, Partly supported, Disputed, Refuted or Unverifiable), sources with short quotes, and suggested wording where needed. **Use this wording** replaces the claim; **Cite** next to a source adds it to your references and inserts a citation. A claim checked without finding a source is always Unverifiable. If a search couldn't run, for example because **Local only** blocked it, the note says so instead of giving a verdict, unless your library has something to judge by. A page is listed once, with every passage quoted from it, so the number of entries is the number of separate pages. Once a source is cited, its entry shrinks to one line marked **✓ Cited**; click that to see the passages again. ⌘Z, or deleting the citation, brings the whole entry back. Citing a source again in the same spot adds nothing; elsewhere in the document, it gets the same number.
 
 If you already know a claim is correct, choose **I confirm this claim** beside **Check this claim** in the card or in the Evidence map. **Author confirmed** records your decision and time in the document’s notes without contacting a model or searching the web. It removes the outstanding question from **Review findings**. It adds no citation or independent verdict. The claim remains under **Annotations** and **Evidence map → All**. Choose **Undo confirmation** to reopen it. Editing the marked words clears the confirmation.

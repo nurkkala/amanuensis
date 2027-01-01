@@ -51,4 +51,7 @@ export function comparable(before: string, after: string): boolean {
   return same / Math.max(1, Math.min(before.length, after.length)) > 0.3;
 }
 
-export const DETAIL_NAME: Record<Detail["kind"], string> = { citation: "citation", reference: "reference", link: "link", label: "label", footnote: "footnote", image: "image", equation: "equation" };
+const DETAIL_NAME: Record<Detail["kind"], string> = { citation: "citation", reference: "reference", link: "link", label: "label", footnote: "footnote", image: "image", equation: "equation" };
+
+/** "link [docs](http://a.b), citation [@key]", shortened. */
+export const listLost = (lost: Detail[]) => lost.map((d) => `${DETAIL_NAME[d.kind]} ${d.source.length > 60 ? `${d.source.slice(0, 57)}…` : d.source}`).join(", ");

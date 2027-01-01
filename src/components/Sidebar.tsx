@@ -1,6 +1,6 @@
 import { tally } from "../../shared/counts";
 import { docLevel, levelName, levels, levelWord, plural, type Level } from "../../shared/curriculum";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { WRITING_MODES, type WritingMode } from "../../shared/schemas";
 import { api, call, type DocInfo } from "../lib/api";
 import { app, reportError } from "../lib/app";
@@ -26,9 +26,12 @@ export function Sidebar({ onCurrent }: { onCurrent: () => void }) {
     if (saveState === "saved") refresh();
   }, [saveState]);
 
+  // Saving the open document can take a while: the last one clicked is the one to open.
+  const asked = useRef("");
   const open = async (id: string) => {
+    asked.current = id;
     if (id === docId) return onCurrent();
-    if (!(await readyToLeave())) return;
+    if (!(await readyToLeave()) || asked.current !== id) return;
     app.set({ docId: id });
     localStorage.setItem("am-doc", id);
   };

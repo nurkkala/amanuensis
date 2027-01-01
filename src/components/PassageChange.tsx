@@ -9,7 +9,7 @@ import { insertAfter, selectionMarkdown } from "../lib/amanuensis";
 import { editorRef, toast } from "../lib/app";
 import { withLibraryCitations } from "../lib/library";
 import { describe, placePassage, type Change, type Placement } from "../lib/passage";
-import { comparable, DETAIL_NAME, dropped } from "../lib/rewrite";
+import { comparable, dropped, listLost } from "../lib/rewrite";
 import { keepBefore } from "../lib/saving";
 import { Markdown, openDialog } from "./common";
 import { DiffView } from "./DiffView";
@@ -218,7 +218,7 @@ export function Changes({ editor, doc, changes, close, sectionPreview }: { secti
             </> : p.state === "open" && ((sectionPreview || (p.before && comparable(p.before, p.after))) ? <DiffView before={p.before} after={p.after} /> : <Markdown text={p.after} />)}
             {p.state === "open" && p.lost.length > 0 && (
               <p className="small passage-lost">
-                <b>Missing from the new text:</b> {p.lost.map((d) => `${DETAIL_NAME[d.kind]} ${d.source.slice(0, 60)}`).join(", ")}
+                <b>Missing from the new text:</b> {listLost(p.lost)}
               </p>
             )}
           </section>

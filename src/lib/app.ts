@@ -2,6 +2,7 @@ import type { ElsewhereEdit } from "../../shared/rewrite";
 import { assessmentOf, docLevel, kindWord, levelOf, setHierarchy } from "../../shared/curriculum";
 import { parseAttrs } from "./pandoc";
 import type { Editor } from "@tiptap/core";
+import type { Node as PMNode } from "@tiptap/pm/model";
 import { backendIdFor, type Alignment, type Author, type BackendStatus, type DocContext, type DocReview, type Research, type Role, type Settings, type Source } from "../../shared/schemas";
 import { isLibraryUrl } from "../../shared/library";
 import type { CitationRun } from "./citationCheck";
@@ -34,7 +35,8 @@ export interface Proposal {
   status: "streaming" | "done" | "error";
   error?: string;
   onApplied?: (p: Proposal) => void;
-  insertionDoc?: Editor["state"]["doc"];
+  /** For text that is added: the block it goes in or after, as it was when asked. */
+  beside?: PMNode | null;
   /** Where the result goes: replace the range, or insert at `to`. */
   from: number;
   to: number;

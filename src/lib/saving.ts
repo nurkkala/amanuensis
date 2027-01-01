@@ -11,13 +11,12 @@ import type { PandocManager } from "../editor/markdown/manager";
 import { joinFrontMatter, splitFrontMatter } from "./doc";
 import { capture, placeAnnos, restore, saveAnnos } from "./docstate";
 import { DocSync, type Theirs } from "./docsync";
-import {renewSession} from "./session";
+import { documentSignal, endVisit } from "./session";
 import { draftsFor, dropDraft, landed, putDraft, type Draft } from "./drafts";
 import { flatten, relocate } from "./reanchor";
 import { safetyApi } from "./safety-api";
 import { createStore, uid } from "./store";
 
-let session = uid() + uid();
 /** How often to look for outside changes while the window is in view. */
 const LOOK_EVERY = 2500;
 /** Browsers let a closing page send at most 64 KB in all. */
@@ -28,7 +27,6 @@ export const safety = createStore<{ conflict: Theirs | null; recovery: Draft | n
 /** True while a document is being put in the editor, so that isn't taken for an edit. */
 let placing = false;
 export const isPlacing = () => placing;
-let draftKept = true;
 
 /**
  * The file's text while it's edited as Markdown, or null. It is what gets saved, exactly as typed;
@@ -38,45 +36,170 @@ export const raw = createStore<{ text: string | null }>({ text: null });
 /** The raw text that the editor has. */
 let settled = "";
 
-export const currentMarkdown = () => {
-  const { text } = raw.get();
-  if (text !== null) return text;
-  return editorText();
-};
-const editorText = () => {
-  const editor = editorRef.current;
-  return editor ? joinFrontMatter(app.get().meta, editor.getMarkdown()) : "";
-};
+export const currentMarkdown = () => raw.get().text ?? editorText();
+const editorText = (editor = editorRef.current) => (editor ? joinFrontMatter(app.get().meta, editor.getMarkdown()) : "");
 
-export const sync = new DocSync({
-  get session() { return session; },
-  content: currentMarkdown,
-  put: (id, req) => safetyApi.save(id, req),
-  rev: safetyApi.rev,
-  load: safetyApi.load,
-  onState: (saveState) => {
-    if (app.get().saveState !== saveState) app.set({ saveState });
-  },
-  onConflict: (conflict) => safety.set({ conflict }),
-  onError: reportError,
-  apply: (markdown) => {
-    showInPlace(markdown, false);
-    // The closing page's last save has turned up: nothing left to recover.
-    const { recovery } = safety.get();
-    if (recovery?.markdown === markdown) {
-      dropDraft(recovery);
-      safety.set({ recovery: null });
+/**
+ * A document that is open, with everything that belongs to it alone: the editor it is in, its saving,
+ * its notes, the watcher's attention and the signal that cancels its requests. It owns what is on
+ * screen until `dispose`, which hands over in one step: there is no moment when typing has no owner.
+ */
+class OpenDocument {
+  /** Marks this visit's saves and drafts. Unresolved drafts from an earlier visit must survive clean flushes in this one. */
+  readonly key = uid() + uid();
+  readonly sync: DocSync;
+  draftKept = true;
+  /** What is known of the stored notes; null if they couldn't be read, and then they aren't written. */
+  notes: { rev: string; saved: string; pending: Promise<void> } | null = null;
+  private notesTimer: ReturnType<typeof setTimeout> | undefined;
+  private signal = documentSignal();
+
+  constructor(
+    readonly id: string,
+    readonly editor: Editor,
+  ) {
+    this.sync = new DocSync({
+      session: this.key,
+      content: () => raw.get().text ?? editorText(editor),
+      put: (docId, req) => safetyApi.save(docId, req),
+      rev: safetyApi.rev,
+      load: safetyApi.load,
+      onState: (saveState) => {
+        if (app.get().saveState !== saveState) app.set({ saveState });
+      },
+      onConflict: (conflict) => safety.set({ conflict }),
+      onError: reportError,
+      apply: (markdown) => {
+        showInPlace(markdown, false);
+        // The closing page's last save has turned up: nothing left to recover.
+        const { recovery } = safety.get();
+        if (recovery?.markdown === markdown) {
+          dropDraft(recovery);
+          safety.set({ recovery: null });
+        }
+      },
+      draft: (docId, d) => {
+        if (d) this.draftKept = putDraft({ docId, session: this.key, at: Date.now(), ...d });
+        else {
+          this.draftKept = true;
+          dropDraft({ docId, session: this.key });
+        }
+      },
+      keepOwn: (docId, markdown) => safetyApi.keep(docId, "outside", markdown),
+    });
+  }
+
+  /** Watch the text, for as long as this visit lasts. */
+  watch() {
+    this.signal = documentSignal();
+    watcher.attach(this.editor);
+  }
+
+  /** Its text couldn't be saved, or the file changed elsewhere. */
+  get stuck() {
+    return this.sync.state === "conflict" || this.sync.state === "error";
+  }
+
+  /** Save what can be saved. Throws if there is text that can be neither saved nor kept in the browser. */
+  async save() {
+    if (!(await this.sync.flush()) && this.sync.id && !this.draftKept)
+      throw new Error("This document has unsaved changes that couldn't be kept anywhere. Save it before opening another.");
+    await this.saveNotes();
+  }
+
+  /**
+   * Keep what was typed since the last save as a draft, and send it without waiting for an answer.
+   * False if the browser wouldn't take the draft: then the text is only safe here.
+   */
+  sendLast(): boolean {
+    const { id, key, sync } = this;
+    const send = sync.leaving();
+    if (send)
+      remember(
+        id,
+        safetyApi.save(id, send.req).then(
+          (result) => {
+            if (result.ok) dropDraft({ docId: id, session: key });
+          },
+          () => {}, // the draft stays, and is offered when the document is next opened
+        ),
+      );
+    return this.draftKept || !sync.dirty();
+  }
+
+  scheduleNotes() {
+    if (placing || !this.notes) return;
+    clearTimeout(this.notesTimer);
+    this.notesTimer = setTimeout(() => void this.saveNotes(), 1500);
+  }
+
+  async saveNotes(init?: RequestInit, room = Infinity): Promise<void> {
+    clearTimeout(this.notesTimer);
+    const { id, key, notes, editor } = this;
+    if (!notes || editor.isDestroyed) return;
+    const text = notesText(editor);
+    if (text === notes.saved) return notes.pending;
+    if (new Blob([text]).size > room) return;
+    notes.saved = text;
+    notes.pending = notes.pending.then(async () => {
+      try {
+        const result = await safetyApi.saveState(id, JSON.parse(text), notes.rev, key, init);
+        if (result.conflict) {
+          toast("Another tab changed the notes. Your copy is in " + result.copy + ". Reopen the document and use Trace → Notes to merge.");
+        } else notes.rev = result.rev;
+      } catch (error) {
+        if (notes.saved === text) notes.saved = "";
+        reportError(error);
+      }
+    });
+    return notes.pending;
+  }
+
+  /** Let go of the document, sending on what isn't saved yet unless it is to be discarded. */
+  dispose({ discard = false, keepVisit = false } = {}) {
+    if (current !== this) return;
+    if (!discard) {
+      this.sendLast();
+      remember(this.id, this.saveNotes());
     }
-  },
-  draft: (docId, d) => {
-    if (d) draftKept = putDraft({ docId, session, at: Date.now(), ...d });
-    else {
-      draftKept = true;
-      dropDraft({ docId, session });
-    }
-  },
-  keepOwn: (id, markdown) => safetyApi.keep(id, "outside", markdown),
+    clearTimeout(this.notesTimer);
+    watcher.detach();
+    this.sync.stop();
+    current = null;
+    sync = closed;
+    raw.set({ text: null });
+    safety.set({ conflict: null, recovery: null });
+    if (!keepVisit) endVisit(this.signal);
+  }
+}
+
+/** The document in the editor. */
+let current: OpenDocument | null = null;
+/** Stands in while no document is open: it has nothing to save. */
+const closed = new DocSync({
+  session: "",
+  content: () => "",
+  put: () => Promise.reject(new Error("No document is open")),
+  rev: async () => null,
+  load: () => Promise.reject(new Error("No document is open")),
+  onState: () => {},
+  onConflict: () => {},
+  onError: () => {},
+  apply: () => {},
+  draft: () => {},
+  keepOwn: async () => {},
 });
+/** The open document's saving. */
+export let sync = closed;
+
+/** Last saves still on their way, by document. Opening one again waits for them before it loads the file. */
+const partings = new Map<string, Promise<unknown>>();
+function remember(id: string, work: Promise<unknown>) {
+  const all: Promise<unknown> = Promise.all([partings.get(id), work]).finally(() => {
+    if (partings.get(id) === all) partings.delete(id);
+  });
+  partings.set(id, all);
+}
 
 export const saveNow = () => sync.flush();
 
@@ -189,7 +312,7 @@ function showInPlace(markdown: string, undoable: boolean) {
   });
   watcher.attach(editor);
   shown?.(editor);
-  scheduleNotes();
+  current?.scheduleNotes();
 }
 
 function change(state: EditorState, next: PMNode): Transaction | null {
@@ -215,69 +338,89 @@ export const onShown = (f: (editor: Editor) => void) => (shown = f);
 // ------------------------------------------------------------------ opening and closing
 
 let opening = 0;
+/** The document being opened, until it is. */
+let wanted: string | null = null;
 
-/** The last save of an editor that has gone, which the next one waits for before it loads the file. */
-let parting: Promise<unknown> = Promise.resolve();
-
-/**
- * The editor is going away with a document open. Let go of the document while its text can still be
- * read: a new editor starts empty, and must never be taken for the document and saved over it.
- */
+/** The editor is going away with a document open: keep its text while it can still be read. */
 export function releaseDocument() {
-  renewSession();
   opening++;
-  if (!sync.id) return;
-  watcher.detach();
-  const notes = flushNotes();
-  const send = sync.leaving();
-  if (send) {
-    const kept = { docId: send.id, session };
-    parting = safetyApi.save(send.id, send.req).then(
-      result => { if (result.ok) dropDraft(kept); },
-      () => {}, // the draft stays, and is offered when the page is next loaded
-    );
-  }
-  parting = Promise.all([parting, notes]);
-  notesFor = null;
-  sync.stop();
-  raw.set({ text: null });
+  wanted = null;
+  if (current) current.dispose();
+  else endVisit(documentSignal());
 }
 
-/** Load a document into the editor. False if another was asked for meanwhile. */
+/** Close the open document without saving it. */
+export const abandonDocument = () => current?.dispose({ discard: true });
+
+/** Have `id` in the editor: load it, or if it's still there, drop whatever was to take its place. */
+export async function showDocument(editor: Editor, id: string): Promise<boolean> {
+  if (current?.id !== id || current.editor !== editor) return openDocument(editor, id);
+  opening++;
+  wanted = null;
+  current.watch();
+  return true;
+}
+
+/**
+ * Load a document into the editor. False if another was asked for meanwhile. Until the new text is
+ * there to be shown, the last document stays open and takes what is typed.
+ */
 export async function openDocument(editor: Editor, id: string): Promise<boolean> {
   const turn = ++opening;
-  await parting;
-  if (turn !== opening) return false;
-  await closeDocument();
-  if (turn !== opening) return false;
+  wanted = id;
+  const stale = () => turn !== opening || editor.isDestroyed;
+  try {
+    await partings.get(id);
+    if (stale()) return false;
+    for (;;) {
+      await current?.save();
+      if (stale()) return false;
+      const loaded = await read(id, stale);
+      if (stale()) return false;
+      // Typed while this one loaded. The same document must be read again with it in the file;
+      // another needs only its last words on their way, or saved if there's nowhere to keep them.
+      if (current?.id === id && current.sync.dirty() && !current.stuck) continue;
+      if (current && !current.sendLast()) continue;
+      show(editor, id, turn, loaded);
+      return true;
+    }
+  } finally {
+    if (turn === opening) wanted = null;
+  }
+}
+
+async function read(id: string, stale: () => boolean) {
   // Notes are a bonus: failing to read them must not stop the document from opening.
   const [first, notes] = await Promise.all([safetyApi.load(id), safetyApi.state(id).catch(() => null)]);
   let doc = first;
-  let drafts = draftsFor(id);
   // Just reloaded: the last save, sent as the page closed, may still be on its way.
-  for (let i = 0; i < 12 && drafts.some((d) => d.sent && Date.now() - d.at < 10_000 && !landed(d, doc)); i++) {
+  for (let i = 0; i < 12 && !stale() && draftsFor(id).some((d) => d.sent && Date.now() - d.at < 10_000 && !landed(d, doc)); i++) {
     await new Promise((r) => setTimeout(r, 120));
     doc = await safetyApi.load(id);
   }
-  if (turn !== opening || editor.isDestroyed) return false;
-  for (const d of drafts) if (landed(d, doc)) dropDraft(d);
-  drafts = drafts.filter((d) => !landed(d, doc));
+  return { doc, notes };
+}
 
-  // Unresolved drafts from a previous visit must survive clean flushes in this one.
-  session = uid() + uid();
-  draftKept = true;
+/** Put a loaded document in the place of the open one, in one step. */
+function show(editor: Editor, id: string, turn: number, { doc, notes }: Awaited<ReturnType<typeof read>>) {
+  if (current?.stuck && current.sync.dirty()) toast("That document has unsaved changes. They'll be offered when you open it again.");
+  current?.dispose({ keepVisit: current.id === id });
+  const drafts = draftsFor(id).filter((d) => {
+    if (!landed(d, doc)) return true;
+    dropDraft(d);
+    return false;
+  });
+  const opened = (current = new OpenDocument(id, editor));
+  sync = opened.sync;
   showFresh(editor, doc.markdown);
   sync.begin(id, doc.rev);
-  notesFor = null;
   if (notes) {
     place(() => {
       const { annos, ...rest } = restore(notes.state, editor.state.doc);
       app.set(rest);
       if (annos.length) dispatchAnno(editor, { type: "add", annos });
     });
-    notesFor = id;
-    notesVersion = { session, rev: notes.rev, pending: Promise.resolve() };
-    lastNotes = notesText(editor);
+    opened.notes = { rev: notes.rev, saved: notesText(editor), pending: Promise.resolve() };
   }
   safety.set({ recovery: drafts[0] ?? null });
   // showFresh already positioned the cursor. A deferred Tiptap focus can steal
@@ -290,57 +433,41 @@ export async function openDocument(editor: Editor, id: string): Promise<boolean>
     editor.view.focus();
     editor.commands.scrollIntoView();
   });
-  watcher.attach(editor);
-  return true;
-}
-
-/** Save and let go of the open document. If it can't be saved, its text is kept as a draft. */
-export async function closeDocument() {
-  if (!sync.id) return;
-  if (!(await sync.flush()) && sync.id) {
-    // Neither saved nor stored: this is the only copy, so ask to keep it as a last resort.
-    if (!draftKept) throw new Error("This document has unsaved changes that couldn't be kept anywhere. Save it before opening another.");
-    toast("That document has unsaved changes. They'll be offered when you open it again.");
-  }
-  await flushNotes();
-  watcher.detach();
-  notesFor = null;
-  sync.stop();
-  raw.set({ text: null });
-  safety.set({ recovery: null });
+  opened.watch();
 }
 
 /** May the author leave this document? Says why not. */
 export async function readyToLeave(): Promise<boolean> {
-  if (!sync.id || (await sync.flush()) || draftKept) return true;
+  if (!sync.id || (await sync.flush()) || !current || current.draftKept) return true;
   toast("This document isn't saved yet, so it's staying open.");
   return false;
 }
 
 /** Move a document to the trash, the open one with its latest edits and no save left to revive it. */
 export async function deleteDocument(id: string, trash: (id: string) => Promise<unknown>) {
+  const doc = current?.id === id ? current : null;
   // Unsaved text left in the browser goes along, rather than turning up in a new document of the same name.
   for (const d of draftsFor(id)) {
-    if (id === sync.id && d.session === session) continue;
+    if (d.session === doc?.key) continue;
     await safetyApi.keep(id, "draft", d.markdown);
     dropDraft(d);
   }
-  if (id !== sync.id) return void (await trash(id));
-  if (!(await sync.flush())) await safetyApi.keep(id, "mine", currentMarkdown());
-  await flushNotes();
-  sync.pause(true);
+  if (doc) {
+    if (!(await doc.sync.flush())) await safetyApi.keep(id, "mine", currentMarkdown());
+    await doc.saveNotes();
+    doc.sync.pause(true);
+  }
   try {
     await trash(id);
   } catch (err) {
-    sync.pause(false);
+    doc?.sync.pause(false);
     throw err;
   }
-  watcher.detach();
-  notesFor = null;
-  opening++;
-  sync.stop();
-  dropDraft({ docId: id, session });
-  safety.set({ recovery: null });
+  // It isn't to be opened after all. Another that is being opened still is.
+  if (wanted === id) opening++;
+  if (!doc) return;
+  doc.dispose({ discard: true });
+  dropDraft({ docId: id, session: doc.key });
 }
 
 // ------------------------------------------------------------------ edits
@@ -348,7 +475,7 @@ export async function deleteDocument(id: string, trash: (id: string) => Promise<
 /** After every change to the editor's document, by the author or by Amanuensis. */
 export function onEditorTransaction(tr: Transaction) {
   if (tr.docChanged) followEdits(tr);
-  scheduleNotes();
+  current?.scheduleNotes();
 }
 
 /** Research cards and an open proposal point at places in the text: move them with it. */
@@ -405,10 +532,14 @@ export const useTheirs = () => {
   return sync.useTheirs((mine) => safetyApi.keep(id!, "mine", mine));
 };
 
-/** Put a recovered draft in the document. The file's own text stays in the history. */
+/** Put a recovered draft in the document. The file's own text, and anything typed since, stay in the history. */
 export async function useDraft(d: Draft) {
   if (sync.id !== d.docId) return;
   await safetyApi.keep(d.docId, "restore");
+  for (let kept = ""; sync.id === d.docId && sync.dirty() && kept !== currentMarkdown(); ) {
+    kept = currentMarkdown();
+    await safetyApi.keep(d.docId, "restore", kept);
+  }
   if (sync.id !== d.docId) return;
   showInPlace(d.markdown, true);
   safety.set({ recovery: null });
@@ -423,64 +554,32 @@ export async function discardDraft(d: Draft) {
 
 // ------------------------------------------------------------------ notes, chat and research
 
-let notesFor: string | null = null;
-let lastNotes = "";
-let notesVersion = { session, rev: "", pending: Promise.resolve() };
-let notesTimer: ReturnType<typeof setTimeout> | undefined;
-
 function notesText(editor: Editor) {
   const { research, chat, seen, dismissed, accepted, reviewCache } = app.get();
   return JSON.stringify(capture(editor.state.doc, { annos: annoState(editor).annos, research, chat, seen, dismissed, accepted, reviewCache }));
 }
 
-function scheduleNotes() {
-  if (placing || !notesFor) return;
-  clearTimeout(notesTimer);
-  notesTimer = setTimeout(() => void flushNotes(), 1500);
-}
-
-async function flushNotes(init?: RequestInit, room = Infinity): Promise<void> {
-  clearTimeout(notesTimer);
-  const editor = editorRef.current;
-  if (!notesFor || !editor || editor.isDestroyed) return;
-  const id = notesFor;
-  const text = notesText(editor);
-  const version = notesVersion;
-  if (text === lastNotes) return version.pending;
-  if (new Blob([text]).size > room) return;
-  lastNotes = text;
-  version.pending = version.pending.then(async () => {
-    try {
-      const result = await safetyApi.saveState(id, JSON.parse(text), version.rev, version.session, init);
-      if (result.conflict) {
-        toast("Another tab changed the notes. Your copy is in " + result.copy + ". Reopen the document and use Trace → Notes to merge.");
-      } else version.rev = result.rev;
-    } catch (error) {
-      if (version === notesVersion && lastNotes === text) lastNotes = "";
-      reportError(error);
-    }
-  });
-  return version.pending;
-}
-
 // ------------------------------------------------------------------ watching the window and the file
 
 function lastWords(e?: Event) {
+  const doc = current;
+  if (!doc) return;
+  const { sync } = doc;
   const send = sync.leaving();
   let room = LAST_WORDS;
   if (send) {
     const size = new Blob([JSON.stringify(send.req)]).size;
     if (size <= room) {
       room -= size;
-      if (draftKept) draftKept = putDraft({ docId: send.id, session, markdown: send.req.markdown, base: send.req.base ?? null, seq: send.req.seq!, at: Date.now(), sent: true });
+      if (doc.draftKept) doc.draftKept = putDraft({ docId: send.id, session: doc.key, markdown: send.req.markdown, base: send.req.base ?? null, seq: send.req.seq!, at: Date.now(), sent: true });
       void safetyApi.save(send.id, send.req, { keepalive: true }).then(
         () => sync.check(),
         () => {},
       );
-    } else if (!draftKept) e?.preventDefault(); // too long to send, nowhere to keep it: let the browser ask
+    } else if (!doc.draftKept) e?.preventDefault(); // too long to send, nowhere to keep it: let the browser ask
   }
-  if (sync.conflict && !draftKept) e?.preventDefault();
-  void flushNotes({ keepalive: true }, room - 500);
+  if (sync.conflict && !doc.draftKept) e?.preventDefault();
+  void doc.saveNotes({ keepalive: true }, room - 500);
 }
 
 /** Start listening; returns a function that stops. */
@@ -496,13 +595,13 @@ export function watchWindow() {
     if (document.visibilityState === "visible") back();
     else {
       void sync.flush();
-      void flushNotes();
+      void current?.saveNotes();
     }
   };
   let prev = app.get();
   const unsubscribe = app.subscribe(() => {
     const now = app.get();
-    if (now.research !== prev.research || now.chat !== prev.chat || now.seen !== prev.seen || now.dismissed !== prev.dismissed || now.accepted !== prev.accepted || now.reviewCache !== prev.reviewCache) scheduleNotes();
+    if (now.research !== prev.research || now.chat !== prev.chat || now.seen !== prev.seen || now.dismissed !== prev.dismissed || now.accepted !== prev.accepted || now.reviewCache !== prev.reviewCache) current?.scheduleNotes();
     prev = now;
   });
   const timer = setInterval(look, LOOK_EVERY);
@@ -534,12 +633,13 @@ export async function applyManuscript(id:string,expected:string,next:string){
 }
 
 export async function combineNotes(id:string,incoming:unknown){
- const editor=editorRef.current;
- if(!editor||id!==notesFor)throw Error("Reopen the document to load its notes.");
- const version=notesVersion;
- await flushNotes();
+ const doc=current;
+ const version=doc?.notes;
+ if(!doc||!version||id!==doc.id)throw Error("Reopen the document to load its notes.");
+ const {editor}=doc;
+ await doc.saveNotes();
  const latest=await safetyApi.state(id);
- if(version!==notesVersion||notesFor!==id||latest.rev!==version.rev)throw Error("Another tab changed the notes. Reopen the document first.");
+ if(current!==doc||latest.rev!==version.rev)throw Error("Another tab changed the notes. Reopen the document first.");
  const other=restore(incoming,editor.state.doc);
  function union<T>(a:T[],b:T[],key:(item:T)=>string){
   const known=new Set(a.map(key));
@@ -550,7 +650,7 @@ export async function combineNotes(id:string,incoming:unknown){
  const annos=union(existing,other.annos,byId).slice(existing.length);
  if(annos.length)dispatchAnno(editor,{type:"add",annos});
  app.set(s=>({research:union(s.research,other.research,byId),chat:union(s.chat,other.chat,byId),seen:union(s.seen,other.seen,x=>x.url),dismissed:union(s.dismissed,other.dismissed,x=>x),accepted:union(s.accepted,other.accepted,x=>JSON.stringify(x))}));
- await flushNotes();
+ await doc.saveNotes();
  const saved=await safetyApi.state(id);
- if(version!==notesVersion||notesFor!==id||JSON.stringify(saved.state)!==notesText(editor))throw Error("Could not confirm merged notes. The copy is still available.");
+ if(current!==doc||JSON.stringify(saved.state)!==notesText(editor))throw Error("Could not confirm merged notes. The copy is still available.");
 }
