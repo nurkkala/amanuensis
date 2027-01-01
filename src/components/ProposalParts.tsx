@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { editProposal, findElsewhere, keepElsewhere, pickForProposal, showVersion } from "../lib/amanuensis";
 import { app, type Proposal } from "../lib/app";
-import { DETAIL_NAME, comparable, dropped, unknownCitations } from "../lib/rewrite";
+import { comparable, dropped, listLost, unknownCitations } from "../lib/rewrite";
 import { useStore } from "../lib/store";
 import { Ago } from "./Ago";
 import { ModelPicker } from "./ModelPicker";
@@ -62,7 +62,7 @@ export function ProposalWarnings({ p }: { p: Proposal }) {
   const lost = useMemo(() => (p.status === "done" && p.original !== undefined ? dropped(p.original, p.text) : []), [p.status, p.original, p.text]);
   const unknown = useMemo(() => (p.status === "done" && p.versions ? unknownCitations(p.original ?? "", p.text, references.map((r) => r.id)) : []), [p.status, p.original, p.text, p.versions, references]);
   if (!lost.length && !unknown.length && !p.refineError) return null;
-  const list = lost.map((d) => `${DETAIL_NAME[d.kind]} ${d.source.length > 60 ? `${d.source.slice(0, 57)}…` : d.source}`).join(", ");
+  const list = listLost(lost);
   return (
     <div className="proposal-warnings" role="status">
       {lost.length > 0 && (

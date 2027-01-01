@@ -195,4 +195,68 @@ describe("the watcher", async () => {
     applySuggestion({ id: "n", ...find(editor, "two"), text: "two", type: "suggestion", suggestion: tip("two", "2"), createdAt: 0 });
     expect(annoState(editor).annos.some((a) => a.id === "c")).toBe(false);
   });
+
+  describe("a suggestion whose words can't simply be replaced", async () => {
+    const { createElement } = await import("react");
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const { SuggestionCard } = await import("../components/cards");
+    /** Review `text`, then make the one change suggested. Gives the card as it was, and the text after. */
+    const change = async (text: string, suggestion: Suggestion) => {
+      watcher.detach();
+      app.set({ reviewCache: undefined });
+      editor.commands.setContent(text, { contentType: "markdown" });
+      dispatchAnno(editor, { type: "clear" });
+      replies(suggestion);
+      watcher.attach(editor);
+      await wait();
+      const [anno] = annoState(editor).annos;
+      const card = renderToStaticMarkup(createElement(SuggestionCard, { anno }));
+      applySuggestion(anno);
+      return { card, now: editor.getMarkdown().trim() };
+    };
+    it.each([
+      ["the inside of a formula", "The area is $x^2$ here.", tip("x^2", "x^3"), "part of a formula"],
+      ["the start of a formula", "The area is $x^2$ here.", tip("is $x", "was $x"), "part of a formula"],
+      ["a citation's key", "As shown by [@smith, p. 4].", tip("smith", "jones"), "part of a formula"],
+      ["words that occur twice", "Big data needs Big plans.", tip("Big", "Large"), "more than once"],
+    ])("isn't applied to %s", async (_what, text, suggestion, why) => {
+      const { card, now } = await change(text, suggestion);
+      expect(now).toBe(text);
+      expect(card).toContain(why);
+      expect(card).not.toContain("Make this change");
+    });
+    it.each([
+      ["words around a whole formula", "The area is $x^2$ here.", tip("is $x^2$ here", "here is $x^2$"), "The area here is $x^2$."],
+      ["a word that is also part of another", "Just because we use it.", tip("use", "need"), "Just because we need it."],
+      ["a word inside a link", "See [the docs](http://a.b) now.", tip("docs", "manual"), "See [the manual](http://a.b) now."],
+    ])("is applied to %s, with no warning", async (_what, text, suggestion, after) => {
+      const { card, now } = await change(text, suggestion);
+      expect(now).toBe(after);
+      expect(card).toContain("Make this change");
+      expect(card).not.toContain("Missing");
+    });
+    it("warns that a link or a citation would go", async () => {
+      const link = await change("See [the docs](http://a.b) for more.", tip("See the docs for", "Look for"));
+      expect(link.card).toContain("Missing from the new text:</b> link [the docs](http://a.b)");
+      expect(link.card).toContain("Make this change");
+      const cite = await change("It rose fast [@smith].", tip("fast [@smith]", "quickly"));
+      expect(cite.card).toContain("citation [@smith]");
+      expect(cite.now).toBe("It rose quickly.");
+    });
+  });
+
+  it("only rewords an outcome, or makes a matching change, where the words are whole and occur once", async () => {
+    const { placeElsewhere, rewriteOutcome } = await import("./amanuensis");
+    const text = "Know $x$ well.\n\nSort lists. Sort lists.\n\nRead maps.";
+    editor.commands.setContent(text, { contentType: "markdown" });
+    rewriteOutcome("x", "y");
+    rewriteOutcome("Sort lists.", "Order lists.");
+    expect(editor.getMarkdown().trim()).toBe(text);
+    rewriteOutcome("Read maps.", "Draw maps.");
+    expect(editor.getMarkdown()).toContain("Draw maps.");
+    const nowhere = { from: 0, to: 0 };
+    expect(placeElsewhere("x", nowhere)).toBeNull();
+    expect(placeElsewhere("Sort", nowhere)).toBeNull();
+    expect(placeElsewhere("Draw", nowhere)).not.toBeNull();
+  });
 });

@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { sections } from "../lib/outline";
 import { open } from "./markdown/testing";
-import { blockText, locate, reviewableBlocks, surroundings } from "./textmap";
+import { anchor, blockText, locate, reviewableBlocks, surroundings } from "./textmap";
 
 const md = `# One {#sec:one}
 <!-- intent: start -->
@@ -40,4 +40,25 @@ describe("text for the AI", () => {
   it("keeps sections and their notes", () => {
     expect(sections(e.state.doc).map((s) => [s.title, s.level, s.intent])).toEqual([["One", 1, "start"], ["Two", 2, ""]]);
   });
+});
+
+describe("anchoring a quote that is to be replaced", () => {
+  const at = (text: string, quote: string) => {
+    const e = open(text);
+    const r = anchor(reviewableBlocks(e.state.doc)[0], quote);
+    return r && { kind: r.kind, text: e.state.doc.textBetween(r.from, r.to, "\n", "\uFFFC") };
+  };
+  it.each([
+    ["One $x^2$ here.", "here", { kind: "found", text: "here" }],
+    ["One $x^2$ here.", "$x^2$ here", { kind: "found", text: "\uFFFC here" }],
+    ["One $x^2$ here.", "x^2", { kind: "splits", text: "\uFFFC" }],
+    ["One $x^2$ here.", "One $x", { kind: "splits", text: "One \uFFFC" }],
+    ["See [@key, p. 4] now.", "key", { kind: "splits", text: "\uFFFC" }],
+    ["See [@key, p. 4] now.", "4] now", { kind: "splits", text: "\uFFFC now" }],
+    ["Big data and Big plans.", "Big", { kind: "ambiguous", text: "Big data and Big" }],
+    ["The x in $x$.", "x", { kind: "ambiguous", text: "x in \uFFFC" }],
+    ["Just because we use it.", "use", { kind: "found", text: "use" }],
+    ["One here.", "two", null],
+    ["One here.", "", null],
+  ])("in “%s”, “%s”", (text, quote, expected) => expect(at(text, quote)).toEqual(expected));
 });

@@ -1,8 +1,11 @@
+import { useMemo } from "react";
 import { Ago } from "./Ago";
 import { NoteReply } from "./NoteReply";
 import type { Author, Source } from "../../shared/schemas";
 import type { Annotation } from "../editor/annotations";
-import { confirmClaim, applyCorrection, applySuggestion, citeAfterAnno, dismiss, focusAnno, watcher } from "../lib/amanuensis";
+import { confirmClaim, applyCorrection, applySuggestion, citeAfterAnno, dismiss, focusAnno, lostBy, unplaced, UNPLACED, watcher } from "../lib/amanuensis";
+import { editorRef } from "../lib/app";
+import { listLost } from "../lib/rewrite";
 import { authorText } from "../lib/models";
 import { isLibraryUrl } from "../../shared/library";
 import { onePerPage, type SourcePage } from "../lib/sources";
@@ -63,8 +66,24 @@ function selectPassage(anno: Annotation, event: React.MouseEvent<HTMLDivElement>
   focusAnno(anno);
 }
 
+/** Whether a note's words can be replaced, and what to know before doing so. */
+function useChange(anno: Annotation, replacement: string | undefined) {
+  const editor = editorRef.current;
+  const block = editor && anno.to <= editor.state.doc.content.size ? editor.state.doc.resolve(anno.from).parent : null;
+  return useMemo(() => {
+    if (!editor || !block || !replacement) return { can: !!replacement, warning: null };
+    const why = unplaced(editor, anno);
+    if (why) return { can: false, warning: why === "changed" ? null : UNPLACED[why] };
+    const lost = lostBy(editor, anno, replacement);
+    return { can: true, warning: lost.length ? <><b>Missing from the new text:</b> {listLost(lost)}</> : null };
+    // The note itself is a new object after every edit anywhere.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editor, block, anno.text, replacement]);
+}
+
 export function SuggestionCard({ anno, onDone }: { anno: Annotation; onDone?: () => void }) {
   const s = anno.suggestion!;
+  const { can, warning } = useChange(anno, s.replacement);
   return (
     <div className={`card card-suggestion k-${s.kind} sev-${s.severity}`} onClick={(e) => selectPassage(anno, e)}>
       <div className="card-head">
@@ -85,8 +104,9 @@ export function SuggestionCard({ anno, onDone }: { anno: Annotation; onDone?: ()
         </button>
       )}
       <p className="card-text">{s.explanation}</p>
+      {warning && <p className="small passage-lost">{warning}</p>}
       <div className="card-actions">
-        {s.replacement ? (
+        {can ? (
           <button className="btn btn-small btn-primary" onClick={() => (applySuggestion(anno), onDone?.())}>
             Make this change
           </button>
@@ -105,6 +125,7 @@ export function ClaimCard({ anno }: { anno: Annotation }) {
   const c = anno.claim!;
   const f = anno.fact;
   const r = f?.result;
+  const { can, warning } = useChange(anno, r?.correction);
   return (
     <div className={`card card-claim ${r ? `v-${r.verdict}` : ""}`} onClick={(e) => selectPassage(anno, e)}>
       <div className="card-head">
@@ -159,9 +180,10 @@ export function ClaimCard({ anno }: { anno: Annotation }) {
             <div className="correction">
               <div className="small muted">Suggested wording</div>
               <div>{r.correction}</div>
-              <button className="btn btn-small" onClick={() => applyCorrection(anno)}>
+              {warning && <p className="small passage-lost">{warning}</p>}
+              {can && <button className="btn btn-small" onClick={() => applyCorrection(anno)}>
                 Use this wording
-              </button>
+              </button>}
             </div>
           )}
           {!r.sources.length && <p className="muted">Model assessment only. No sources were verified.</p>}
