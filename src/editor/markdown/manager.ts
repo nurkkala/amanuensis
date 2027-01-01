@@ -3,7 +3,7 @@ import { commands, type AnyExtension, type Editor, type JSONContent } from "@tip
 import { Markdown, MarkdownManager } from "@tiptap/markdown";
 import type { Node as PMNode, Schema } from "@tiptap/pm/model";
 import { Marked, type Token, type Tokens } from "marked";
-import { captionParts, headingAttrs, installPandoc, REPLACED } from "./lexer";
+import { captionParts, escapeOpeners, escapePipes, headingAttrs, installPandoc, REPLACED, splitRow } from "./lexer";
 import { atomSource, protectLines, renderInline, type InlineEnv, type Mk } from "./serialize";
 import { imageSource, rawKind } from "./nodes";
 export { plainKey,align } from "./alignment";
@@ -294,6 +294,8 @@ export class PandocManager extends MarkdownManager {
       case "list":
         return this.list(t as Tokens.List & AnyToken);
       case "table":
+        // Text beyond the last column has no cell to go in, and would be lost with the next edit.
+        if (t.surplus) return this.rawBlock(stripEnd(t.raw));
         return this.table(t as Tokens.Table & AnyToken);
       case "paragraph":
       case "text": {
@@ -690,9 +692,8 @@ export class PandocManager extends MarkdownManager {
         const text = (c.content ?? [])
           .map((b) => (b.type === "paragraph" ? renderInline(b.content ?? [], this.env, { oneLine: true }) : this.block(b).replace(/\n+/g, " ")).trim())
           .filter(Boolean)
-          .join("<br>")
-          .replace(/(\\*)\|/g, (_, s: string) => `${s}\\|`);
-        return [text, ...Array.from({ length: (c.attrs?.colspan ?? 1) - 1 }, () => "")];
+          .join("<br>");
+        return [escapePipes(text), ...Array.from({ length: (c.attrs?.colspan ?? 1) - 1 }, () => "")];
       });
     const header = rows[0]?.content?.some((c) => c.type === "tableHeader") ? rows.shift()! : null;
     const body = rows.map(cellsOf);
@@ -705,7 +706,10 @@ export class PandocManager extends MarkdownManager {
     const alignOf = (c: string) => (/^\s*:-*:\s*$/.test(c) ? "center" : /^\s*:/.test(c) ? "left" : /:\s*$/.test(c) ? "right" : null);
     const keepDelims = oldCells.length === count && oldCells.every((c, i) => alignOf(c) === aligns[i]);
     const width = (i: number) => (keepDelims ? oldCells[i].trim().length - (/^\s/.test(oldCells[i]) ? 0 : 2) : Math.max(3, ...[head, ...body].map((r) => (r[i] ?? "").length)));
-    const line = (cells: string[]) => {
+    const line = (cells: string[]): string => {
+      // `$5` in one cell and `10$` in the next would be read as one formula.
+      const read = splitRow(`| ${cells.join(" | ")} |`);
+      if (read.length !== cells.length || read.some((c, i) => c !== cells[i].trim())) cells = cells.map(escapeOpeners);
       const padded = Array.from({ length: count }, (_, i) => (cells[i] ?? "").padEnd(width(i)));
       return outer ? `| ${padded.join(" | ")} |` : padded.join(" | ").trimEnd();
     };

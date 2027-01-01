@@ -172,6 +172,58 @@ const CAPTION = new RegExp(`^${CAPTION_START}`, "u");
 /** A caption straight after a pipe table's last row, with no blank line between. */
 const CAPTION_IN_TABLE = new RegExp(String.raw`^([^\n]*\n[^\n]*(?:\n(?![ \t]*\n)[^\n]*?)*?\n)${CAPTION_START}(?=[^\n|]*\S)[^\n|]*(?:\n|$)`, "u");
 
+/** A pipe table's header row and the row of dashes under it. */
+const TABLE_START = /^ *[^\n ][^\n]*\n {0,3}(?=[^\n]*-)[-:| \t]+(?:\n|$)/;
+export const isPipeTable = (source: string) => TABLE_START.test(source) && source.includes("|");
+const CODE_SPAN = /^(`+)(?!`)[^\n]*?[^`\n]\1(?!`)/;
+const TAG = /^<(?:!--[\s\S]*?-->|\/?[A-Za-z][\w:-]*(?:\s(?:"[^"]*"|'[^']*'|[^<>"'|])*)?\/?>)/;
+
+/** How far what starts here reaches, when a table row is split: code, math, a tag or an escape is one piece. */
+function rowPiece(src: string): number {
+  switch (src[0]) {
+    case "`":
+      return CODE_SPAN.exec(src)?.[0].length ?? 1;
+    case "$":
+      return (DISPLAY_IN_TEXT.exec(src) ?? INLINE_MATH.exec(src))?.[0].length ?? 1;
+    case "<":
+      return TAG.exec(src)?.[0].length ?? 1;
+    case "\\":
+      return rawTex(src)?.length ?? 2;
+    default:
+      return 1;
+  }
+}
+
+/** Rewrite the characters of a table row that stand alone: not part of code, math, a tag or an escape. */
+function mapLoose(row: string, change: (c: string, at: number) => string): string {
+  let out = "";
+  for (let i = 0; i < row.length; ) {
+    const size = /[`$<\\]/.test(row[i]) ? rowPiece(row.slice(i)) : 1;
+    out += size === 1 ? change(row[i], i) : row.slice(i, i + size);
+    i += size;
+  }
+  return out;
+}
+
+/** Split a pipe table's row into its cells where Pandoc does: a pipe inside code or math isn't a border. */
+export function splitRow(line: string): string[] {
+  const row = line.trim();
+  const borders: number[] = [];
+  mapLoose(row, (c, at) => {
+    if (c === "|") borders.push(at);
+    return c;
+  });
+  const cells = [...borders, row.length].map((end, i) => row.slice(i ? borders[i - 1] + 1 : 0, end).trim());
+  if (borders[0] === 0) cells.shift();
+  if (borders.length && borders.at(-1) === row.length - 1) cells.pop();
+  return cells;
+}
+
+/** Text for a table cell: its pipes escaped, except where Pandoc reads them as part of code or math. */
+export const escapePipes = (cell: string) => mapLoose(cell, (c) => (c === "|" ? "\\|" : c));
+/** Escape what could open code, math or a tag here and close it in the next cell. */
+export const escapeOpeners = (cell: string) => mapLoose(cell, (c) => (/[`$<]/.test(c) ? `\\${c}` : c));
+
 /** Take a table caption apart: `: Words {#tbl:x}`. Null if the text doesn't start like one. */
 export function captionParts(source: string): { prefix: string; text: string; attrs: string | null } | null {
   const prefix = CAPTION.exec(source)?.[0];
@@ -317,9 +369,35 @@ export function installPandoc(instance: Marked) {
       del(src) {
         return src.startsWith("~~") && !src.startsWith("~~~") ? false : (undefined as unknown as false);
       },
+      // Marked splits rows at every pipe. Show it the table without the ones that aren't
+      // borders, then read the cells from the text itself.
       table(src) {
-        const cut = CAPTION_IN_TABLE.exec(src);
-        return cut ? (Tokenizer.prototype.table.call(this, cut[1]) ?? false) : false;
+        if (!TABLE_START.test(src)) return false;
+        const text = (CAPTION_IN_TABLE.exec(src)?.[1] ?? src).split(/\n[ \t]*(?=\n)/, 1)[0];
+        const lines = text.split("\n");
+        const plain = lines.map((l) => {
+          const borders = new Set<number>();
+          mapLoose(l, (c, at) => (c === "|" && borders.add(at), c));
+          return l.replace(/\|/g, (c, at: number) => (borders.has(at) ? c : "\ue000"));
+        });
+        const queue = this.lexer.inlineQueue;
+        const queued = queue.length;
+        const token = Tokenizer.prototype.table.call(this, plain.join("\n"));
+        queue.length = queued;
+        if (!token) {
+          const { state } = this.lexer;
+          if (state.rejectedTable && plain.join("\n").startsWith(state.rejectedTable)) state.rejectedTable = text.slice(0, state.rejectedTable.length);
+          return undefined as unknown as false;
+        }
+        const row = (line: string, header: boolean) => {
+          const cells = splitRow(line);
+          if (cells.slice(token.align.length).some(Boolean)) Object.assign(token, { surplus: true });
+          return token.align.map((align, i) => ({ text: cells[i] ?? "", tokens: this.lexer.inline(cells[i] ?? ""), header, align }));
+        };
+        token.raw = text.slice(0, token.raw.length);
+        token.header = row(lines[0], true);
+        token.rows = token.rows.map((_, i) => row(lines[i + 2], false));
+        return token;
       },
       // A comment with text after it on the same line is part of a paragraph.
       html(src) {

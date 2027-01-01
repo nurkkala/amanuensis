@@ -3,6 +3,7 @@
 import { Extension, InputRule, Mark, Node, mergeAttributes } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
 import { citationNode } from "../citation";
+import { isPipeTable } from "./lexer";
 
 const dataAttr = (name: string, extra: object = {}) => ({
   default: null as string | null,
@@ -69,6 +70,7 @@ export function rawKind(source: string): string {
   if (s.startsWith(":::")) return /^:{3,}\s*$/.test(s) ? "End of block" : "Block";
   if (s.startsWith("\\")) return "LaTeX";
   if (s.startsWith("+") || /^[^\n]*\n?[ \t]*-+[ \t]+-/.test(s) || /^-{3,}[^\n]*\n[\s\S]*-{3,}\s*$/.test(s)) return s.startsWith("---\n") ? "Metadata" : "Table";
+  if (isPipeTable(s)) return "Table";
   if (s.startsWith("|")) return "Line block";
   if (/^\[[^\]]+\]:/.test(s)) return "Link target";
   if (/\n\s*[:~]\s/.test(s)) return "Definitions";

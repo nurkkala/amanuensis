@@ -602,6 +602,12 @@ In `{#opening .unnumbered section-role=Prologue}`, `#opening` is a stable refere
 
 Pandoc attributes such as `{#sec:intro}`, `{#fig:setup width=80%}` and `{.python #lst:mean}` are kept on headings, images, equations and code blocks. See [Figures, tables and equations](#figures-tables-and-equations).
 
+### Pipes in tables
+
+A formula or code in a table cell can contain a pipe, as in `$|x|$` or `` `a|b` ``. Amanuensis splits the row where Pandoc does, so these stay whole. Inside code and math a backslash before a pipe is part of the text: `` `a\|b` `` shows the backslash, here and in exports. Anywhere else in a cell, Amanuensis writes a pipe you type as `\|`.
+
+A table with text beyond its last column appears as source, since that text has no column to go in. Correct the row in the source, and it becomes a table again when you next open the document.
+
 ### Raw Markdown
 
 Anything else (HTML, comments, LaTeX, `:::` blocks, definition lists, grid tables, line blocks) appears as its source, in small type. You can edit it in place, and it is saved exactly as you type it. Press ⌘↵ to leave a raw block, or type `/raw` and choose **Raw Markdown** to start one. Text between `:::` lines is edited as usual.
