@@ -224,6 +224,87 @@ describe("blocks", () => {
   });
 });
 
+describe("pipes inside a table cell", () => {
+  const table = (...rows: string[]) => `| k | v |\n|---|---|\n${rows.join("\n")}\n`;
+  it.each(["$|x|$", "$\\|x\\|$", "$$|x|$$", "`a|b`", "`a\\|b`", "a \\| b", "\\text{a|b} x", '<span title="a|b">q</span>'])("%s survives an edit elsewhere in its row", (cell) => {
+    const md = table(`| norm | ${cell} |`);
+    const e = open(md);
+    expect(types(e)[0]).toBe("table");
+    typeAfter(e, "norm", "Z");
+    expect(e.getMarkdown()).toBe(md.replace("norm", "normZ"));
+  });
+  it("in the header too", () => {
+    const md = "| norm | $|x|$ |\n|------|-------|\n| a | b |\n";
+    const e = open(md);
+    expect(types(e)[0]).toBe("table");
+    typeAfter(e, "norm", "Z");
+    expect(e.getMarkdown()).toBe(md.replace("norm", "normZ"));
+  });
+  it("a row with more cells than the table has columns stays as source", () => {
+    const md = table("| a | b | and more |");
+    const e = open(md);
+    expect(types(e)[0]).toBe("rawBlock");
+    typeAfter(e, "| a", "Z");
+    expect(e.getMarkdown()).toBe(md.replace("| a", "| aZ"));
+  });
+  it("text typed in two cells never joins them into one formula or code", () => {
+    for (const sign of ["$", "`"]) {
+      const e = open(table("| one | two |"));
+      typeAfter(e, "one", ` ${sign}5`);
+      typeAfter(e, "two", ` 10${sign}`);
+      const again = open(e.getMarkdown());
+      const cells: string[] = [];
+      again.state.doc.child(0).child(1).forEach((c) => void cells.push(c.textContent));
+      expect(cells).toEqual([`one ${sign}5`, `two 10${sign}`]);
+    }
+  });
+  it("a stray backtick in one cell doesn't pair up with code in the next", () => {
+    const e = open(table("| one | `a|b` |"));
+    typeAfter(e, "one", "`");
+    expect(e.getMarkdown()).toBe(table("| one\\` | `a|b` |"));
+  });
+});
+
+describe("the closing line of a fenced block", () => {
+  it.each([
+    ["a list", "- one\n- last"],
+    ["a numbered list", "1. one\n\n   more\n2. last"],
+    ["a list in a list", "- one\n  - last"],
+    ["a quotation", "> one\n> last"],
+    ["a list in a quotation", "> - one\n> - last"],
+    ["a table", "| a | b |\n|---|---|\n| 1 | last |"],
+  ])("isn't taken into %s before it", (_, inner) => {
+    const md = `::: note\n${inner}\n:::\n\nAfter.\n`;
+    const e = open(md);
+    typeAfter(e, "last", "Z");
+    expect(e.getMarkdown()).toBe(md.replace("last", "lastZ"));
+    expect(e.state.doc.child(2).textContent).toBe(":::");
+  });
+  it("still belongs to the list when the block is inside an item", () => {
+    const md = "- ::: note\n  - one\n  - last\n  :::\n- two\n";
+    const e = open(md);
+    typeAfter(e, "last", "Z");
+    expect(e.getMarkdown()).toBe(md.replace("last", "lastZ"));
+  });
+});
+
+describe("mixed line endings", () => {
+  const md = "# One\r\n\r\nFirst\r\nwrapped.\n\n- a\r\n- b\n\n\r\n```\r\ncode\r\n```\r\rOld Mac.\n\nLast.\r\n";
+  it("come back as they were", () => {
+    const e = open(md);
+    expect(types(e)).toEqual(["heading", "paragraph", "bulletList", "codeBlock", "paragraph", "paragraph"]);
+    expect(e.getMarkdown()).toBe(md);
+  });
+  it.each(["One", "wrapped", "code", "Old", "Last"])("an edit at “%s” leaves the other blocks as they were", (word) => {
+    const e = open(md);
+    typeAfter(e, word, "Z");
+    const blocks = ["# One", "First\r\nwrapped.", "- a\r\n- b", "```\r\ncode\r\n```", "Old Mac.", "Last."];
+    const changed = blocks.find((b) => b.includes(word))!;
+    // The edited block itself is written with plain line endings.
+    expect(e.getMarkdown()).toBe(md.replace(changed, changed.replace(/\r\n/g, "\n").replace(word, `${word}Z`)));
+  });
+});
+
 describe("editing never brings back stale source", () => {
   const md = "# H\nfirst __para__ here\n\n\n\nsecond para\n\n* item\n* item\n\nthird";
 

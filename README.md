@@ -128,3 +128,7 @@ npm run benchmark  # 500 synthetic manuscripts
 - `src/lib/checks/`: the whole-document checks that need no AI.
 
 The [authoring and teaching tools](docs/user-guide.md#authoring-and-teaching-tools) cover coordinated revisions, learner profiles, experiments, publications and backups. See the [product roadmap](docs/roadmap.md) for curriculum priorities and the nine follow-up ideas.
+
+## License
+
+[MIT](LICENSE)
