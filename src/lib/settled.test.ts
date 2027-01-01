@@ -83,13 +83,16 @@ describe("the watcher", async () => {
     vi.useFakeTimers();
     vi.stubGlobal("fetch", async () => new Response("{}", { headers: { "content-type": "application/json" } }));
     review.mockReset().mockResolvedValue({ suggestions: [], claims: [] });
-    app.set({ accepted: [], dismissed: [] });
+    app.set({ accepted: [], dismissed: [], reviewCache: undefined, settings: {
+      roles: {watcher:"demo"}, backends: [{id:"demo",kind:"demo"}],
+      watch: {mode:"pauses",delayMs:2500,autoFactCheck:false},
+    } as import("../../shared/schemas").Settings });
     editor = open("Start.");
     editorRef.current = editor;
     watcher.attach(editor);
     editor.on("update", () => watcher.onEdit());
     replies(tip("utilize", "use"), tip("at the same time", "simultaneously"));
-    editor.commands.setContent(`${FIRST}\n\nEnd.`, { contentType: "markdown" });
+    editor.commands.setContent(`${FIRST}\n\n# End`, { contentType: "markdown" });
     editor.commands.setTextSelection(editor.state.doc.content.size - 1);
     await wait();
   });
@@ -97,6 +100,70 @@ describe("the watcher", async () => {
     watcher.detach();
     editor.destroy();
     vi.useRealTimers();
+  });
+
+  it("reviews identical paragraphs independently", async () => {
+    watcher.detach();
+    app.set({ reviewCache: undefined });
+    review.mockClear();
+    editor.commands.setContent(FIRST + "\n\n" + FIRST, { contentType: "markdown" });
+    replies(tip("utilize", "use"));
+    replies(tip("utilize", "use"));
+    watcher.attach(editor);
+    await wait();
+    expect(review).toHaveBeenCalledTimes(2);
+    expect(notes()).toEqual(["utilize", "utilize"]);
+    expect(new Set(annoState(editor).annos.map(a => a.from)).size).toBe(2);
+  });
+
+  it("clips the review to a selection without marking the surrounding paragraph complete", async () => {
+    watcher.detach();
+    app.set({ reviewCache: undefined });
+    review.mockClear();
+    watcher.attach(editor);
+    watcher.queue.pause();
+    watcher.queue.now("Selection", [find(editor, "two cores")]);
+    await wait();
+    expect(review.mock.calls.map(args => args[1])).toEqual(["two cores"]);
+    expect(app.get().reviewCache).toBeUndefined();
+    watcher.queue.resume();
+    await wait();
+    expect(review.mock.calls[1][1]).toEqual(FIRST);
+  });
+
+  it("aborts on revoked trust and refuses a remote Watcher even with external prompts enabled", async () => {
+    const { access } = await import("./privacy");
+    const { identity } = await import("../../shared/privacy");
+    const { reviewProgress } = await import("./editorial");
+    const settings = app.get().settings!;
+    const b = { ...settings.backends[0], kind: "ollama" as const, model: "local", baseUrl: "http://localhost:11434" };
+    review.mockClear();
+    let finish!: () => void;
+    review.mockImplementationOnce(() => new Promise(resolve => {
+      finish = () => resolve({ suggestions: [tip("two", "2")], claims: [] });
+    }));
+    try {
+      app.set({settings:{...settings,backends:[b]}});
+      await wait();
+      expect(reviewProgress.get().phase).toBe("blocked");
+      access.set({trust: identity(b), ask:true});
+      await wait();
+      expect(review).toHaveBeenCalledTimes(1);
+      const signal = review.mock.calls[0][4];
+      access.set({trust:""});
+      expect(signal.aborted).toBe(true);
+      finish();
+      const remote = {...b,baseUrl:"https://example.org"};
+      app.set({settings:{...settings,backends:[remote]}});
+      access.set({trust:identity(remote)});
+      await wait();
+      expect(notes()).not.toContain("two");
+      expect(reviewProgress.get().phase).toBe("blocked");
+      expect(review).toHaveBeenCalledTimes(1);
+    } finally {
+      access.set({trust:"", ask:false});
+      app.set({settings});
+    }
   });
 
   it("doesn't review a paragraph again for its own suggestion", async () => {

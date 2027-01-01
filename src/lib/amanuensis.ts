@@ -1,6 +1,6 @@
 import { leavingPassage } from "./navigation";
 import {access} from "./privacy";
-import {identity,localCandidate} from "../../shared/privacy";
+import { EditorialQueue } from "./editorial";
 import { closeHistory } from "@tiptap/pm/history";
 import { PRESETS } from "./presets";
 import type { Editor } from "@tiptap/core";
@@ -9,7 +9,7 @@ import type { FactCheck, Source } from "../../shared/schemas";
 import { annoState, dispatchAnno, textAt, type Annotation } from "../editor/annotations";
 import { allBlocks, blockText, locate, reviewableBlocks, surroundings, textBefore, trimNext, trimOverlap, type BlockText } from "../editor/textmap";
 import { api, stream } from "./api";
-import { app, bumpActivity, documentSignal, docContext, editorRef, rememberSources, reportError, toast, type Proposal, type ResearchItem } from "./app";
+import { app, bumpActivity, documentSignal, docContext, editorRef, rememberSources, toast, type Proposal, type ResearchItem } from "./app";
 import { isLibraryUrl } from "../../shared/library";
 import { keepBefore } from "./saving";
 import { citeLibrarySource, wantsLibrary, withLibraryCitations } from "./library";
@@ -17,52 +17,42 @@ import { citeSource } from "./references";
 import { allowed, noteChoice } from "./checkup";
 import { authorText } from "./models";
 import { acceptedChange, changedSentences, dismissal, sentences, touches, unsettled } from "./settled";
-import { hash, uid } from "./store";
+import { uid } from "./store";
 export { PRESETS,presetsFor,type Preset } from "./presets";
 // Amanuensis itself: watches the document, reviews settled paragraphs, checks
 // claims, researches, and turns the author's requests into proposals.
 
-const MIN_CHARS = 40;
-const SETTLED = /[.!?:;)\]"'”’]\s*$/;
-
 class Watcher {
   private editor: Editor | null = null;
-  private reviewed = new Set<string>();
-  /** Sentences that a review has read, so that a second look keeps to what has changed. */
   private read = new Set<string>();
-  private inflight = new Map<string, AbortController>();
-  private timer: ReturnType<typeof setTimeout> | undefined;
-  private lastEdit = 0;
   private facts = new Map<string, FactCheck>();
   private factQueue: string[] = [];
   private factsRunning = 0;
+  readonly queue = new EditorialQueue(
+    (block, locate, signal, force, edited) => this.review(block, locate, signal, force, edited),
+    () => this.read.clear(),
+  );
 
-  /** Call when a document is loaded: what's already there counts as reviewed. */
   attach(editor: Editor) {
     this.editor = editor;
-    this.abortAll();
+    this.factQueue = [];
     this.facts.clear();
-    this.reviewed.clear();
     this.read.clear();
-    for (const b of reviewableBlocks(editor.state.doc)) this.reviewed.add(hash(b.text));
+    this.queue.attach(editor);
   }
 
   detach() {
-    this.abortAll();
+    this.queue.detach();
+    this.factQueue = [];
     this.editor = null;
   }
 
-  /** Run an edit of Amanuensis's own (a suggestion accepted, a spelling made consistent) without having the changed paragraphs reviewed again. */
+  onEdit() { this.queue.onEdit(); }
+  onSelection() { this.queue.onSelection(); }
+
   keepReviewed(edit: () => void) {
-    const blocks = () => (this.editor ? reviewableBlocks(this.editor.state.doc).map((b) => b.text) : []);
-    const before = blocks();
-    edit();
-    const after = blocks();
-    if (after.length !== before.length) return;
-    after.forEach((text, i) => {
-      if (text === before[i] || !this.reviewed.has(hash(before[i]))) return;
-      this.reviewed.add(hash(text));
-      if (sentences(before[i]).some((s) => this.read.has(s.text))) this.markRead(text);
+    this.queue.keepReviewed(edit, (before, after) => {
+      if (sentences(before).some((s) => this.read.has(s.text))) this.markRead(after);
     });
   }
 
@@ -70,83 +60,22 @@ class Watcher {
     for (const s of sentences(text)) this.read.add(s.text);
   }
 
-  private abortAll() {
-    this.inflight.forEach((c) => c.abort());
-    this.inflight.clear();
-    this.factQueue = [];
-    clearTimeout(this.timer);
-  }
-
-  private get settings() {
-    const s=app.get().settings;
-    const b=s?.backends.find(b=>b.id===s.roles.watcher);
-    if(s&&b&&b.kind!=="demo"&&(!localCandidate(b)||identity(b)!==access.get().trust))return {...s.watch,mode:"off" as const};
-    if(s&&!access.get().ask)return {...s.watch,autoFactCheck:false};
-    return app.get().settings?.watch ?? { mode: "pauses" as const, delayMs: 2500, autoFactCheck: true };
-  }
-
-  onEdit() {
-    this.lastEdit = Date.now();
-    this.schedule();
-  }
-
-  onSelection() {
-    this.schedule(400);
-  }
-
-  private schedule(delay = this.settings.delayMs) {
-    clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.tick(), delay);
-  }
-
-  private tick() {
-    const editor = this.editor;
-    const { mode, delayMs } = this.settings;
-    if (!editor || mode === "off") return;
-    if (Date.now() - this.lastEdit < delayMs * 0.8) return this.schedule(delayMs);
-
-    const blocks = reviewableBlocks(editor.state.doc);
-    const present = new Set(blocks.map((b) => hash(b.text)));
-    // Stop paying for reviews of text that has since changed.
-    for (const [h, ctl] of this.inflight) {
-      if (!present.has(h)) {
-        ctl.abort();
-        this.inflight.delete(h);
-      }
-    }
-    const { from } = editor.state.selection;
-    for (const b of blocks) {
-      if (this.inflight.size >= 2) break;
-      const h = hash(b.text);
-      if (this.reviewed.has(h) || this.inflight.has(h) || b.text.trim().length < MIN_CHARS) continue;
-      const inside = from > b.pos && from < b.end;
-      const settled = !inside || SETTLED.test(b.text) || mode === "active";
-      if (settled) void this.review(b, h);
-    }
-  }
-
-  /** Review one block now. */
-  async review(b: BlockText, h = hash(b.text), force = false) {
+  private async review(b: BlockText, find: () => BlockText | undefined, signal: AbortSignal, force: boolean, edited: boolean) {
     const editor = this.editor;
     if (!editor) return;
-    if (force) this.inflight.get(h)?.abort();
-    const ctl = new AbortController();
-    this.inflight.set(h, ctl);
-    const signal = AbortSignal.any([ctl.signal, documentSignal()]);
     bumpActivity("reviewing", 1);
     try {
       const before = textBefore(editor.state.doc, b.pos);
       // Asked for by the author, it's a full review; otherwise a second look keeps to what has changed.
-      const changed = force ? null : changedSentences(b.text, this.read);
+      const changed = force || !edited ? null : changedSentences(b.text, this.read);
       const { accepted, dismissed } = app.get();
       const settled = { dismissed: dismissed.filter(item=>!item.startsWith("desk:")).slice(-30), accepted: accepted.slice(-30).map(({ was, now }) => ({ was, now })), changed: changed?.map((s) => s.text) };
       const result = await api.review(docContext(), b.text, before, settled, signal);
       if (signal.aborted || this.editor !== editor) return;
       // Find the block again: it may have moved, or changed (then it'll be reviewed again).
-      const current = reviewableBlocks(editor.state.doc).find((x) => hash(x.text) === h);
-      this.reviewed.add(h);
-      this.markRead(b.text);
+      const current = find();
       if (!current) return;
+      this.markRead(b.text);
       const now = Date.now();
       const annos: Annotation[] = [];
       const fresh = (quote: string) => !changed || touches(current.text, quote, changed);
@@ -156,7 +85,11 @@ class Watcher {
         const r = locate(current, s.quote);
         if (r) annos.push({ id: uid(), ...r, text: textAt(editor, r.from, r.to), type: "suggestion", suggestion: s, author: result.author, createdAt: now });
       }
-      const { mode, autoFactCheck } = this.settings;
+      const watch = app.get().settings?.watch;
+      const mode = watch?.mode;
+      // Neither opening a document nor requesting an editorial pass starts web research.
+      const autoFactCheck = edited && watch?.autoFactCheck && access.get().ask;
+      const checks: string[] = [];
       for (const c of result.claims) {
         const r = fresh(c.quote) && locate(current, c.quote);
         if (!r) continue;
@@ -173,7 +106,7 @@ class Watcher {
         };
         annos.push(anno);
         const worth = c.checkworthiness === "high" || (mode === "active" && c.checkworthiness === "medium");
-        if (!cached && autoFactCheck && worth) this.queueFact(anno.id);
+        if (!cached && autoFactCheck && worth) checks.push(anno.id);
       }
       if (changed) {
         // Notes on the sentences that haven't changed still stand.
@@ -184,13 +117,12 @@ class Watcher {
         dispatchAnno(editor, { type: "remove", ids: gone.map((a) => a.id) });
         dispatchAnno(editor, { type: "add", annos: annos.filter((n) => n.type !== "suggestion" || !standing.some((a) => a.from < n.to && a.to > n.from)) });
       } else dispatchAnno(editor, { type: "add", annos, replaceRange: { from: current.pos, to: current.end } });
+      // Duplicate ranges retain their existing annotation and author decision.
+      const added = annoState(editor).annos;
+      for (const id of checks) if (added.some((a) => a.id === id)) this.queueFact(id);
       this.pumpFacts();
-    } catch (err) {
-      if (!signal.aborted) reportError(err);
     } finally {
-      if (this.inflight.get(h) === ctl) this.inflight.delete(h);
       bumpActivity("reviewing", -1);
-      this.schedule(800);
     }
   }
 
@@ -242,6 +174,17 @@ class Watcher {
 
 export const watcher = new Watcher();
 
+export function confirmClaim(id: string, confirmed: boolean) {
+  const editor = editorRef.current;
+  const a = editor && annoState(editor).annos.find((a) => a.id === id);
+  if (!editor || !a?.claim || (confirmed && a.fact && a.fact.status !== "error")) return;
+  dispatchAnno(editor, {
+    type: "update",
+    id,
+    patch: { confirmedAt: confirmed ? Date.now() : undefined, ...(confirmed && { fact: undefined }) },
+  });
+}
+
 // ------------------------------------------------------------------ actions
 
 function ed(): Editor {
@@ -256,7 +199,7 @@ function blockAt(pos: number): BlockText | undefined {
 export function reviewParagraphAtCursor() {
   const b = blockAt(ed().state.selection.from);
   if (!b) return toast("Put the cursor in a paragraph first.");
-  void watcher.review(b, hash(b.text), true);
+  watcher.queue.now("Paragraph", [{from:b.pos,to:b.end}]);
   app.set({ tab: "margin" });
 }
 

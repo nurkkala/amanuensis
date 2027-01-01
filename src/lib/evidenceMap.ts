@@ -30,6 +30,8 @@ export interface Passage {
   kind: string;
   links: Link[];
   claimId?: string;
+  confirmedAt?: number;
+  canConfirm?: boolean;
   summary?: string;
   attention: boolean;
 }
@@ -114,19 +116,22 @@ export function evidenceMap(
     if (!a.claim) continue;
     const result = a.fact?.result;
     const links = sources(result?.sources ?? a.previousFact?.sources ?? [], !result);
+    const confirmed = !!a.confirmedAt && !a.fact;
     const kind = result
       ? links.length
         ? result.verdict.replaceAll("_", " ")
         : "No sources"
-      : (a.fact?.status ?? (a.previousFact ? "Wording changed" : "Unchecked claim"));
+      : confirmed ? "Author confirmed" : (a.fact?.status ?? (a.previousFact ? "Wording changed" : "Unchecked claim"));
     out.push({
       kind,
       pos: a.from,
       title: a.text,
       claimId: a.id,
+      confirmedAt: a.confirmedAt,
+      canConfirm: !a.fact || a.fact.status === "error",
       summary: result?.summary,
       links,
-      attention: !links.length || result?.verdict !== "supported",
+      attention: !confirmed && (!links.length || result?.verdict !== "supported"),
     });
   }
   for (const item of research) {

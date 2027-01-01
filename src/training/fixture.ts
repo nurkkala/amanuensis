@@ -117,6 +117,15 @@ export function respond(path: string, init?: RequestInit) {
   }
   if (path === doc + "/state" && init?.method === "PUT") return json({ conflict: false, rev: "example" });
   if (path === "/api/settings") return json(settings);
+  if (path === "/api/review" && tour === "editorial-notes") {
+    const {passage}=JSON.parse(String(init?.body));
+    return json({ suggestions: passage.includes("The courier") ? [{
+      kind:"clarity", severity:"suggest", quote:"The courier", replacement:"The gallery’s courier",
+      explanation:"Identifying the gallery here can help readers picture who is waiting.",
+    }] : [], claims: passage.includes("Two prints match.") ? [{
+      quote: "Two prints match.", claim: "Two prints match.", checkworthiness: "high",
+    }] : [] });
+  }
   if (path === "/api/docs" && tour === "first") {
     if (init?.method === "POST") {
       const { title, mode, level } = JSON.parse(String(init.body));

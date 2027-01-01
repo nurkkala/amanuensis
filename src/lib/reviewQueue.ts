@@ -40,7 +40,7 @@ export function reviewQueue(
       );
   for (const f of checks) add(f.author ? "AI checks" : "Checks", f.title, f.detail, f.places[0]?.from);
   for (const a of annotations) {
-    if (a.withdrawn) continue;
+    if (a.withdrawn || (a.claim && a.confirmedAt && !a.fact)) continue;
     add(
       a.suggestion ? "Suggestion" : "Claim",
       a.text,

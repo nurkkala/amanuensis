@@ -19,7 +19,7 @@ const KIND_INFO: Record<BackendKind, { name: string; blurb: string; fields: ("mo
 };
 
 const ROLE_INFO: Record<Role, { name: string; blurb: string }> = {
-  watcher: { name: "Watcher", blurb: "Reads each paragraph as you pause. Runs often, so a fast or local model works well." },
+  watcher: { name: "Watcher", blurb: "Reviews the open manuscript and follows edits. Choose a local model you control or Demo." },
   researcher: { name: "Researcher", blurb: "Fact-checks claims and finds evidence on the web." },
   writer: { name: "Writer", blurb: "Rewrites, drafts, chats and reviews the whole document." },
   figures: { name: "Figures", blurb: "Draws and changes diagrams and illustrations, and designs charts." },
@@ -152,8 +152,8 @@ export function SettingsDialog() {
               {draft.watch.mode === "off"
                 ? "Nothing runs unless you ask."
                 : draft.watch.mode === "pauses"
-                  ? "Reviews a paragraph once you've paused and it reads as finished (or you've moved on). Checks high-priority claims."
-                  : "Reviews every changed paragraph after each pause, even mid-sentence, and checks more claims. Uses the most tokens."}
+                  ? "Starts with the open manuscript, then reviews finished paragraphs after a pause or when you move on."
+                  : "Starts with the open manuscript, then reviews edits after each pause, even mid-sentence. Uses the most tokens."}
             </p>
             <div className="row">
               <label className="field">

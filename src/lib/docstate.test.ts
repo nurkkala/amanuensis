@@ -108,6 +108,15 @@ describe("notes file", () => {
     expect(restore({ research: [{ id: "r", kind: "research", title: "", passage: "", anchor: null, status: "done" }] }, d).research).toEqual([]);
   });
 
+  it("keeps author confirmations when trimming a large automatic review", () => {
+    const confirmed = claim(d, "boils", 0, { confirmedAt: 20 });
+    const notes = Array.from({ length: 400 }, (_, i) => ({ ...claim(d, "stand"), id: String(i) }));
+    const saved = capture(d, live({ annos: [confirmed, ...notes], reviewCache: { model: "local", keys: ["a"] } }));
+    expect(saved.annos).toHaveLength(400);
+    expect(saved.annos.find(a => a.id === confirmed.id)?.confirmedAt).toBe(20);
+    expect(saved.reviewCache).toBeUndefined();
+  });
+
   it("stays within its size, keeping the newest", () => {
     const chat = Array.from({ length: 100 }, (_, i) => ({ id: String(i), role: "user" as const, content: "x".repeat(1000) }));
     const out = bound(capture(d, live({ chat, dismissed: ["keep me"] })), 20_000);

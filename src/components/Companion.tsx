@@ -1,3 +1,4 @@
+import { ReviewNow } from "./EditorialProgress";
 import { leavingPassage } from "../lib/navigation";
 import { useWorkspaceNavigation } from "./useWorkspaceNavigation";
 import { queryFlow } from "../lib/queryFlow";
@@ -58,6 +59,7 @@ const Private = lazy(() => import("./PrivateUnit").then((m) => ({ default: m.Pri
 const Evidence = lazy(() => import("./DeskEvidence"));
 const Graph = lazy(() => import("./DeskGraph"));
 type Props = {
+  progress: React.ReactNode;
   editor: Editor;
   id: string;
   send: typeof sendChat;
@@ -197,7 +199,7 @@ function Turn({ m }: { m: ChatMessage }) {
   );
 }
 
-export default function Companion({ editor, id, send, stop }: Props) {
+export default function Companion({ editor, id, send, stop, progress }: Props) {
   const meta = useStore(app, (s) => s.meta);
   const messages = useStore(app, (s) => s.chat);
   const running = useStore(traceStore, (s) => s.entries.some((entry) => entry.status === "running"));
@@ -765,6 +767,7 @@ export default function Companion({ editor, id, send, stop }: Props) {
   const [live, setLive] = useState(() => localStorage.getItem("am-live-flow") === "on");
   const title = current?.title || meta.title;
   const citations = useCitations(id, doc, meta);
+  const location = current && citations.locations.find((h) => h.pos === current.pos);
   return (
     <CitationContext.Provider value={citations}>
       <header className="companion-head">
@@ -796,6 +799,7 @@ export default function Companion({ editor, id, send, stop }: Props) {
           </button>
         )}
       </header>
+      {progress}
       {live && (
         <Suspense fallback={<small>Opening live flow…</small>}>
           <LiveFlow
@@ -1001,7 +1005,21 @@ export default function Companion({ editor, id, send, stop }: Props) {
           </>
         ) : (
           <>
-            <small>In this passage</small>
+            <small className="passage-location">
+              In this passage
+              {location && (
+                <button
+                  type="button"
+                  className="heading-cite"
+                  data-section-tone={location.tone}
+                  aria-label={"Go to " + location.label + " — " + title}
+                  title={"Show “" + title + "” in Write"}
+                  onClick={() => jumpToSection(location.pos)}
+                >
+                  <span>{location.label}</span>
+                </button>
+              )}
+            </small>
             <h2>{title}</h2>
             {observing ? (
               <section className="desk-thought">
@@ -1224,6 +1242,7 @@ export default function Companion({ editor, id, send, stop }: Props) {
                 ))}
               </select>
             )}
+            {!p && !local && <ReviewNow scope={scope} ranges={blocks} />}
             <span className="grow" />
             {thinking ? (
               <button className="btn btn-small" onClick={p ? closeProposal : stop}>

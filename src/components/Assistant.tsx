@@ -1,3 +1,4 @@
+import { EditorialProgress } from "./EditorialProgress";
 import { ToolIntro } from "./ToolIntro";
 import { loadUsage, usageStore } from "../lib/usage";
 import { ResearchTab } from "./ResearchTab";
@@ -69,12 +70,13 @@ export function Assistant({ hidden = false }: { hidden?: boolean }) {
   const editor = useEditorTick();
   const annos = editor ? annoState(editor).annos : [];
   const title = TABS.find((t) => t.id === tab && t.id !== "chat")?.label;
+  const progress = hidden ? null : <EditorialProgress count={annos.length} open={tab === "margin"} />;
   return (
     <aside hidden={hidden} className="assistant companion" aria-label="Amanuensis">
       <Suspense fallback={<Spinner />}>
         <div className="companion-body" hidden={!!title}>
           {editor && id && (
-            <Companion key={id} editor={editor} id={id} send={sendChat} stop={() => chatCtl?.abort()} />
+            <Companion progress={!title && progress} key={id} editor={editor} id={id} send={sendChat} stop={() => chatCtl?.abort()} />
           )}
         </div>
       </Suspense>
@@ -101,6 +103,7 @@ export function Assistant({ hidden = false }: { hidden?: boolean }) {
               title
             )}
           </header>
+          {progress}
           <Suspense fallback={<Spinner />}>
             {(tab === "scenes" ||
               tab === "checks" ||
@@ -210,7 +213,7 @@ function Margin({ annos }: { annos: Annotation[] }) {
           <p>
             {mode === "off"
               ? "Watching is off. Use Review paragraph, or turn watching on in Settings."
-              : "Write freely. When you pause after a paragraph, Amanuensis reads it and leaves suggestions here and underlined in the text. Factual claims get checked against the web."}
+              : "The Watcher reads near your cursor first. Suggestions and factual claims appear here and in the text. You can confirm a claim yourself or ask for a check."}
           </p>
           <p className="muted small">
             Select text for Improve, Check and Research. Type / for blocks, equations and drafting. ⌘K asks

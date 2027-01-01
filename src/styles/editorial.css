@@ -1,0 +1,80 @@
+.editorial-progress {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  padding: 5px 14px;
+  gap: 3px 10px;
+  font-size: 12px;
+  color: var(--ink-2);
+  border-top: 1px solid var(--line);
+  background: var(--wash);
+  font-variant-numeric: tabular-nums;
+}
+.companion .editorial-progress {
+  border-top: none;
+  border-bottom: 1px solid var(--line);
+  padding: 8px 20px;
+  background: color-mix(in srgb, var(--accent-soft) 55%, var(--wash));
+}
+.editorial-progress .editorial-open,
+.editorial-progress strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 600 14px/1.4 var(--sans);
+}
+.editorial-progress b {
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--paper);
+  min-width: 21px;
+  padding: 2px 6px;
+  text-align: center;
+  font-size: 12px;
+}
+.editorial-count {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.companion .editorial-progress > :first-child { margin-right: auto; }
+.companion .editorial-count {
+  order: 1;
+  width: 100%;
+}
+.companion .editorial-count progress { flex: 1; }
+.companion .review-detail {
+  order: 2;
+  flex-basis: 100%;
+}
+.companion .editorial-progress[data-phase="done"] .review-detail {
+  order: 0;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.editorial-progress progress {
+  accent-color: var(--accent);
+  width: clamp(56px, 7vw, 110px);
+  height: 7px;
+}
+.review-detail {
+  flex: 1 1 130px;
+  min-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.editorial-progress button,
+.desk-compose .review-now {
+  cursor: pointer;
+  color: var(--accent);
+  background: none;
+  border: none;
+  padding: 3px 1px;
+  font: 550 12px/1.4 var(--sans);
+}
+.editorial-progress button:hover,
+.desk-compose .review-now:hover { text-decoration: underline; }
+.desk-compose .review-now:disabled { opacity: .5; cursor: default; }
+@media print { .editorial-progress { display: none; } }

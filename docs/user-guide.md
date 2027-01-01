@@ -106,6 +106,8 @@ Live Flow, Connections, learning outcomes, course pathways and the evidence map 
 
 ### Start with the passage
 
+**In this passage** follows the cursor. The pill beside it matches the heading in Write. Click the pill to center the heading and flash it yellow, even if another section has the same title. Use **Back** to return to your reading position. The passage selector beneath the prompt controls how much text to include in a request.
+
 Put the cursor in a lesson in *Relational Database Design*. Look for **Am I introducing too much at once?** in the right panel. Choose it to open **Concept load**. From a lesson heading, the heatmap starts at the teaching passage with the highest estimated load in that lesson. From a topic it stays on the topic. Select a dark tile, check the new terms, and decide whether one of them deserves a worked example. If the desk has already flagged a cluster of new terms, choose **Explore concept load** in that observation.
 
 Move to a lab. Start with **Are my students ready for this lab?** Move to an assessment to check whether it measures the intended outcome. Select a few words to work on just that selection. A blank page offers drafting and outlining.
@@ -607,18 +609,30 @@ Fields Amanuensis doesn't use, such as `author`, `bibliography` or `tags`, stay 
 
 ## While you write
 
-When you pause after finishing a paragraph, Amanuensis reads it and may leave:
+### Editorial notes
+
+With watching enabled, opening a manuscript starts a paragraph-by-paragraph review. It uses Demo or a confirmed local **Watcher**. If you see **Confirm local Watcher access**, choose **Review model access**. Confirm only a model you control. Confirmation starts the review even before you type.
+
+Amanuensis reads near your cursor first. Move elsewhere and it will give nearby paragraphs priority after the current one. It skips headings, code blocks and tables during background review. Click **Editorial notes** at the top of the sidebar to open all annotations. Its badge counts notes. The progress bar counts paragraphs read, including those with no suggestions. If you close the sidebar, progress and controls move below Write. Reopening the same saved document with the same model reuses completed work.
+
+- **Pause** holds your place. **Resume** continues. **Cancel** ends the current request and stops background reading until you resume watching. Completed notes stay available. After an error, choose **Retry**.
+- For a fresh reading, choose a scope beneath the prompt and click **Review now**. This works even with **Watching off**. Selecting a few words limits the target to those words. The local reviewer also receives context, including preceding text. Editing ends a manual pass so it cannot leave notes on stale text.
+- **Annotations** opens the findings. To try it on a practice copy, take the tour **Review a passage before making edits**.
+
+The reviewer can leave two kinds of notes.
 
 - **Suggestions**, underlined in the text and listed under **Annotations**: clarity, correctness, concision, terminology, structure, evidence and more. Each card explains why. **Make this change** applies the change; **Dismiss** removes it, and Amanuensis won't suggest the same thing again. Hover over a card to see the passage it refers to; click underlined text to see its card. **Reply** lets you disagree, ask why, or ask for other wording: Amanuensis answers on the card, and may change its suggestion or agree to withdraw it. The conversation is kept with the document's other notes.
-- **Factual claims**, checked against the web automatically. Each gets a verdict (Supported, Partly supported, Disputed, Refuted or Unverifiable), sources with short quotes, and suggested wording where needed. **Use this wording** replaces the claim; **Cite** next to a source adds it to your references and inserts a citation. A page is listed once, with every passage quoted from it, so the number of entries is the number of separate pages. Once a source is cited, its entry shrinks to one line marked **✓ Cited**; click that to see the passages again. ⌘Z, or deleting the citation, brings the whole entry back. Citing a source again in the same spot adds nothing; elsewhere in the document, it gets the same number.
+- **Factual claims** for you to check. Opening a document and using **Review now** do not start web research. For edits, automatic checks require the fact-check setting and permission to ask for external access. Each external request needs approval. A checked claim gets a verdict (Supported, Partly supported, Disputed, Refuted or Unverifiable), sources with short quotes, and suggested wording where needed. **Use this wording** replaces the claim; **Cite** next to a source adds it to your references and inserts a citation. A page is listed once, with every passage quoted from it, so the number of entries is the number of separate pages. Once a source is cited, its entry shrinks to one line marked **✓ Cited**; click that to see the passages again. ⌘Z, or deleting the citation, brings the whole entry back. Citing a source again in the same spot adds nothing; elsewhere in the document, it gets the same number.
+
+If you already know a claim is correct, choose **I confirm this claim** beside **Check this claim** in the card or in the Evidence map. **Author confirmed** records your decision and time in the document’s notes without contacting a model or searching the web. It removes the outstanding question from **Review findings**. It adds no citation or independent verdict. The claim remains under **Annotations** and **Evidence map → All**. Choose **Undo confirmation** to reopen it. Editing the marked words clears the confirmation.
 
 The bottom of every card says which AI produced it, for example "Suggested by Claude Code CLI · claude-opus-5-6". A claim found by one AI and checked by another names both. Research, document reviews, alignment checks and outline proposals are labeled the same way.
 
 At the lower right, the card says how long ago it was made, such as "a minute ago". Point at that for the exact date and time, in your time zone. A claim that has been checked gives both times. Chat replies, rewrites, figure versions and the details in Activity show it too. Research, reviews, chat replies and figures made before Amanuensis kept the time don't have one.
 
-It only reviews a paragraph once it reads as finished (it ends with punctuation, or you've moved on), and only paragraphs you've changed: opening a document doesn't trigger reviews of everything in it. If you edit a paragraph while it's being reviewed, that review is canceled and redone.
+As you write, **Watching on pauses** waits for punctuation or for you to move on from the edited paragraph. If you change the text under review, Amanuensis discards the outdated answer and reviews the new wording after a pause.
 
-**What you decide stays decided.** Changes you accept from a card don't set off another review. When you edit a paragraph that has already been reviewed, the next review comments only on the sentences you changed, plus outright errors in the rest. No review will undo a change you accepted, rework its wording as a matter of taste, or repeat a suggestion you dismissed. To have a whole paragraph read afresh, use **Review paragraph**; your decisions still hold there. They're kept with the document's other notes.
+**What you decide stays decided.** Changes you accept from a card don't set off another review. When you edit a paragraph that has already been reviewed, the next review comments only on the sentences you changed, plus outright errors in the rest. No review will undo a change you accepted, rework its wording as a matter of taste, or repeat a suggestion you dismissed. For a fresh look, choose the paragraph in the passage selector and click **Review now**. Your decisions still hold there. They're kept with the document's other notes.
 
 The watching mode is in the status bar; click it to cycle through:
 

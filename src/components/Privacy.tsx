@@ -125,6 +125,9 @@ export function Privacy() {
             Lock external access and clear trust
           </button>
           <h3>Local models</h3>
+          {settings && settings.watch.mode !== "off" && local.some(b => b.id === settings.roles.watcher) && (
+            <p>Confirming the Watcher starts a local review of the open manuscript. It begins near your cursor. Pause or cancel in Editorial notes.</p>
+          )}
           {!settings && <p role="alert">Model settings are unavailable. Retry to load the list.</p>}
           {local.map((b) => {
             const status = statuses.find((s) => s.id === b.id);
@@ -136,7 +139,7 @@ export function Privacy() {
                 <br />
                 <small>
                   {b.label}
-                  {writer?.id === b.id && " · Writer"} ·{" "}
+                  {writer?.id === b.id && " · Writer"}{settings?.roles.watcher === b.id && " · Watcher"} ·{" "}
                   {status ? (status.ok ? "Reachable" : status.detail) : "Connection unknown"}
                 </small>
               </p>

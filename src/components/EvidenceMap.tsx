@@ -8,7 +8,7 @@ import "../styles/evidence.css";
 import { parseLibraryUrl } from "../../shared/library";
 import { Preflight } from "./Preflight";
 import { annoState } from "../editor/annotations";
-import { watcher } from "../lib/amanuensis";
+import { confirmClaim, watcher } from "../lib/amanuensis";
 import { app, editorRef, reportError } from "../lib/app";
 import { checkStore, refresh } from "../lib/checkup";
 import { checkCitations } from "../lib/citationCheck";
@@ -68,6 +68,11 @@ export function Graph({ item, jump, theme }: { item: Passage; jump: (pos: number
             onClick={() => watcher.checkNow(item.claimId!)}
           >
             Check claim
+          </button>
+        )}
+        {item.claimId && (item.confirmedAt || item.canConfirm) && (
+          <button className="btn btn-small" onClick={() => confirmClaim(item.claimId!, !item.confirmedAt)}>
+            {item.confirmedAt ? "Undo confirmation" : "I confirm this claim"}
           </button>
         )}
         <span className="grow" />

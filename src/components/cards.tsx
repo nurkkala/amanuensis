@@ -2,7 +2,7 @@ import { Ago } from "./Ago";
 import { NoteReply } from "./NoteReply";
 import type { Author, Source } from "../../shared/schemas";
 import type { Annotation } from "../editor/annotations";
-import { applyCorrection, applySuggestion, citeAfterAnno, dismiss, focusAnno, watcher } from "../lib/amanuensis";
+import { confirmClaim, applyCorrection, applySuggestion, citeAfterAnno, dismiss, focusAnno, watcher } from "../lib/amanuensis";
 import { authorText } from "../lib/models";
 import { isLibraryUrl } from "../../shared/library";
 import { onePerPage, type SourcePage } from "../lib/sources";
@@ -105,11 +105,21 @@ export function ClaimCard({ anno }: { anno: Annotation }) {
       <div className="quote" onClick={() => focusAnno(anno)}>
         {c.claim}
       </div>
-      {anno.previousFact && !r && <p className="muted">The wording changed. Check the revised claim again.</p>}
-      {!f && (
+      {anno.confirmedAt && (
+        <div className="card-actions">
+          <strong>Author confirmed</strong>
+          <Ago at={anno.confirmedAt} />
+          <button className="btn btn-small" onClick={() => confirmClaim(anno.id, false)}>Undo confirmation</button>
+        </div>
+      )}
+      {anno.previousFact && !r && !anno.confirmedAt && <p className="muted">The wording changed. Check the revised claim again.</p>}
+      {!f && !anno.confirmedAt && (
         <div className="card-actions">
           <button className="btn btn-small btn-primary" onClick={() => watcher.checkNow(anno.id)}>
             <Icon name="search" size={14} /> Check this claim
+          </button>
+          <button className="btn btn-small" title="Record your judgment locally without a search" onClick={() => confirmClaim(anno.id, true)}>
+            I confirm this claim
           </button>
           <span className="muted small">{c.checkworthiness} priority</span>
         </div>
@@ -125,6 +135,7 @@ export function ClaimCard({ anno }: { anno: Annotation }) {
           <button className="btn btn-small" onClick={() => watcher.checkNow(anno.id)}>
             Retry
           </button>
+          {!anno.confirmedAt && <button className="btn btn-small" onClick={() => confirmClaim(anno.id, true)}>I confirm this claim</button>}
         </div>
       )}
       {r && (

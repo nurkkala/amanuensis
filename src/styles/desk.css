@@ -734,3 +734,14 @@
   opacity: .32;
   cursor: default;
 }
+
+.desk-log > .passage-location {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.passage-location .heading-cite {
+  text-transform: none;
+  letter-spacing: normal;
+}

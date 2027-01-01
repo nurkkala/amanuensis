@@ -12,7 +12,14 @@ import { hash } from "./store";
 type SavedAnno = Omit<Annotation, "from" | "to" | "text"> & { anchor: Anchor };
 type SavedResearch = Omit<ResearchItem, "anchor"> & { anchor: Anchor | null };
 
+const reviewCache = z.object({
+  model: z.string().max(64),
+  keys: z.array(z.string().max(64)).max(10000),
+});
+export type ReviewCache = z.infer<typeof reviewCache>;
+
 export interface SavedState {
+  reviewCache?: ReviewCache;
   v: 1;
   /** Fingerprint of the text the anchors were taken from. */
   textHash: string;
@@ -25,6 +32,7 @@ export interface SavedState {
 }
 
 export interface LiveState {
+  reviewCache?: ReviewCache;
   annos: Annotation[];
   research: ResearchItem[];
   chat: ChatMessage[];
@@ -48,6 +56,7 @@ export function capture(doc: PMNode, live: LiveState): SavedState {
   return bound({
     v: 1,
     textHash: hash(flat.text),
+    reviewCache: live.reviewCache,
     annos: saveAnnos(live.annos, flat),
     research: live.research.map(({ anchor, ...r }) => ({ ...r, anchor: anchor && anchorFor(flat, anchor.from, anchor.to) })),
     chat: live.chat,
@@ -60,8 +69,15 @@ export function capture(doc: PMNode, live: LiveState): SavedState {
 /** Keep the newest of everything, then drop the oldest of the largest until it fits. */
 export function bound(s: SavedState, limit = LIMIT): SavedState {
   // Research is kept newest first; the other lists newest last.
-  const out = { ...s, annos: s.annos.slice(-400), research: s.research.slice(0, 40), chat: s.chat.slice(-200), seen: s.seen.slice(-300), dismissed: s.dismissed.slice(-300), accepted: s.accepted.slice(-300) };
+  // Keep author decisions ahead of automatic notes when pruning large reviews.
+  const prioritized = s.annos.filter(a => a.confirmedAt);
+  const annos = prioritized.length && s.annos.length > 400
+    ? [...s.annos.filter(a => !a.confirmedAt), ...prioritized].slice(-400)
+    : s.annos.slice(-400);
+  const out = { ...s, annos, research: s.research.slice(0, 40), chat: s.chat.slice(-200), seen: s.seen.slice(-300), dismissed: s.dismissed.slice(-300), accepted: s.accepted.slice(-300) };
   const size = (v: unknown) => JSON.stringify(v).length;
+  // A completion record must never outlive notes discarded to fit the limit.
+  if (out.annos.length !== s.annos.length || size(out) > limit) delete out.reviewCache;
   for (let guard = 0; guard < 60 && size(out) > limit; guard++) {
     const largest = (["annos", "research", "chat", "seen", "dismissed", "accepted"] as const).reduce((a, b) => (size(out[b]) > size(out[a]) ? b : a));
     const list = out[largest] as unknown[];
@@ -83,6 +99,7 @@ const SavedAnnoSchema = z
     anchor: Range,
     suggestion: SuggestionSchema.loose().optional(),
     claim: ClaimSchema.loose().optional(),
+    confirmedAt: z.number().int().positive().max(8640000000000000).optional().catch(undefined),
     previousFact: FactCheckSchema.optional().catch(undefined),
     fact: z.looseObject({ status: z.string(), error: z.string().optional(), result: FactCheckSchema.loose().optional() }).optional().catch(undefined),
     thread: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string() })).optional().catch(undefined),
@@ -158,6 +175,7 @@ export function restore(raw: unknown, doc: PMNode): LiveState {
     }));
     return {
       annos: placeAnnos(saved, doc, unchanged),
+      reviewCache: reviewCache.safeParse(s.reviewCache).data,
       research: good<SavedResearch>(SavedResearchSchema, s.research).flatMap((r) => {
         const anchor = r.anchor && reanchor(flat, r.anchor, unchanged);
         if (r.status === "running") return [{ ...r, anchor, status: "error" as const, error: INTERRUPTED }];

@@ -85,6 +85,7 @@ export interface ChatMessage {
 }
 
 export interface AppState {
+  reviewCache?: import("./docstate").ReviewCache;
   settings: Settings | null;
   statuses: BackendStatus[];
   docId: string | null;

@@ -1,3 +1,4 @@
+import { EditorialProgress } from "./components/EditorialProgress";
 import { NavigationArrows } from "./components/NavigationArrows";
 import { workspaceNavigation } from "./lib/navigation";
 import { WriteFind } from "./components/WriteFind";
@@ -204,6 +205,7 @@ export function App() {
           {preview && <Suspense fallback={null}><Preview docId={docId!} /></Suspense>}
           {markdown && <MarkdownView />}
         </div>
+        {docId && !showPanel && <EditorialProgress reveal={() => setPanel(true)} />}
         <StatusBar contents={contents} />
       </main>
       {docId && <Assistant hidden={!showPanel}/>}

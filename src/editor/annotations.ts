@@ -15,6 +15,8 @@ export interface Annotation {
   type: "suggestion" | "claim";
   suggestion?: Suggestion;
   claim?: Claim;
+  /** The author's local decision applies only to this exact wording. */
+  confirmedAt?: number;
   previousFact?: FactCheck;
   fact?: { status: FactStatus; result?: FactCheck & { author?: Author }; error?: string };
   /** What the author and Amanuensis have said about the suggestion. */
@@ -54,7 +56,7 @@ function classes(a: Annotation, s: AnnoState) {
   if (a.type === "claim") {
     c.push("am-claim");
     const v = a.fact?.result?.verdict;
-    c.push(v ? `am-v-${v}` : `am-f-${a.fact?.status ?? "idle"}`);
+    c.push(v ? `am-v-${v}` : `am-f-${a.fact?.status ?? (a.confirmedAt ? "confirmed" : "idle")}`);
   }
   if (a.id === s.activeId) c.push("am-active");
   if (a.id === s.hoverId) c.push("am-hover");
@@ -81,9 +83,9 @@ function apply(tr: Transaction, prev: AnnoState): AnnoState {
         const text = rangeText(tr, a.from, a.to);
         if (text === a.text) return [a];
         const previousFact = a.fact?.result ?? a.previousFact;
-        if (!previousFact || !a.claim || !text.trim()) return [];
+        if ((!previousFact && !a.confirmedAt) || !a.claim || !text.trim()) return [];
         // Keep the evidence for comparison, never the old verdict on new wording.
-        return [{ ...a, text, claim: { ...a.claim, quote: text, claim: text }, previousFact, fact: undefined }];
+        return [{ ...a, text, claim: { ...a.claim, quote: text, claim: text }, previousFact, confirmedAt: undefined, fact: undefined }];
       });
     changed = true;
   }

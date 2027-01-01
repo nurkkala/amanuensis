@@ -14,7 +14,8 @@ export async function guardedRequest(url: string, options: RequestInit) {
   const { ask, trust } = access.get();
   const headers = new Headers(options.headers);
   headers.set("x-tab", access.get().tab);
-  if (ask) headers.set("x-cloud", "ask");
+  // A stale server-side Watcher assignment must never turn a local pass into a cloud request.
+  if (ask && url !== "/api/review") headers.set("x-cloud", "ask");
   if (trust) headers.set("x-local-model", trust);
   access.set((s) => ({ active: s.active + 1 }));
   try {

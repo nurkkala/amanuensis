@@ -1090,6 +1090,10 @@ button:is(:hover, :focus-visible) > .location-pill,
   text-decoration-style: dotted;
   --c: var(--c-evidence);
 }
+.am-claim.am-f-confirmed {
+  --c: var(--ink-3);
+  text-decoration-thickness: 1px;
+}
 .am-claim.am-f-checking,
 .am-claim.am-f-queued {
   animation: checking 1.6s ease-in-out infinite;
