@@ -72,3 +72,21 @@ it("keeps sections whose titles only start with such a word", () => {
 it("removes comments that run across paragraphs and headings", () => {
   expect(student("# Task\n\nTry it. <!-- Check:\n\n## Result\n\nSecret. -->\n\nAfter.")).toBe("# Task\n\nTry it. \n\nAfter.");
 });
+it("removes blocks and code samples marked as private", () => {
+  const blocks = [
+    "::: {.solution}\nSecret.\n\n## Inside\n\nSecret.\n:::",
+    "::: solution\nSecret.\n\n:::: {.note}\nSecret.\n::::\n\nSecret.\n:::",
+    "::: {.note .instructor}\n```\n:::\n```\nSecret.\n:::",
+    "```{.sql .solution}\nSELECT 'Secret';\n```",
+    "1. Try it.\n\n   ``` {.python .answer}\n   Secret\n   ```",
+    "::: {.solution}\nSecret, and never closed.",
+  ];
+  for (const block of blocks) {
+    const text = student("# Task\n\nTry it.\n\n" + block + (block.includes("never") ? "" : "\n\nAfter."));
+    expect(text, block).not.toMatch(/Secret|Inside/);
+    if (!block.includes("never")) expect(text, block).toMatch(/Try it\.\s+(?:1\. Try it\.\s+)?After\.$/);
+  }
+  const kept = "::: {.note}\nRead this.\n:::\n\n```\n::: {.solution}\n```\n\n```{.sql}\nSELECT 1;\n```";
+  expect(student("# Task\n\n" + kept)).toBe("# Task\n\n" + kept);
+  expect(edition("# Task\n\n" + blocks[0], "Instructor")).toContain("Secret.");
+});

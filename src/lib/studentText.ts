@@ -1,4 +1,5 @@
 import { marked, type Token, type Tokens } from "marked";
+import { parseAttrs } from "./pandoc";
 
 /** Fenced and inline code, and escaped characters that would otherwise open it. */
 const code =
@@ -7,6 +8,40 @@ const commentOrCode = new RegExp("<!--[^]*?-->|" + code.source, "gm");
 
 /** Remove HTML comments, except those shown as part of a code sample. */
 export const withoutComments = (text: string) => text.replace(commentOrCode, (s) => (s.startsWith("<!--") ? "" : s));
+
+export const isPrivate = (classes: string[]) => classes.some((c) => ["instructor", "answer", "solution", "teacher", "key"].includes(c));
+
+/** Remove `::: {.solution}` blocks, with any headings and blocks inside them. One left open runs to the end. */
+export function withoutPrivateBlocks(text: string) {
+  let fence = "",
+    depth = 0,
+    from = 0;
+  return text
+    .split("\n")
+    .filter((line) => {
+      const gone = from > 0;
+      const mark = /^[ \t>]*(?:(?:[-*+]|\d+[.)])[ \t]+)*(`{3,}(?=[^`]*$)|~{3,})(.*)$/.exec(line);
+      if (fence) {
+        if (mark?.[1].startsWith(fence) && !mark[2].trim()) fence = "";
+        return !gone;
+      }
+      if (mark) {
+        fence = mark[1];
+        return !gone;
+      }
+      const div = /^ {0,3}:{3,}[ \t]*(.*?)[\s:]*$/.exec(line)?.[1];
+      if (div === undefined) return !gone;
+      if (div) {
+        depth++;
+        const classes = div.startsWith("{") ? parseAttrs(div).classes : [div];
+        if (!from && isPrivate(classes)) from = depth;
+        return !from;
+      }
+      if (depth && depth-- === from) from = 0;
+      return !gone;
+    })
+    .join("\n");
+}
 
 const kind =
   "((?:(?:correct|model|sample|suggested|expected) )?(?:answer keys?|answers?|solutions?)|(?:instructor|teacher|teaching) notes?)";
@@ -58,6 +93,7 @@ function answerLines(lines: string[]) {
     else if (written.length > 1) answerLines(content).forEach((gone, i) => gone && remove(from + i, from + i + 1));
   };
   blocks.forEach(({ token, from, to }, i): void => {
+    if (token.type === "code" && isPrivate(parseAttrs(/\{.*\}/.exec(token.lang ?? "")?.[0]).classes)) remove(from, to);
     if (drop[from] || token.type === "code" || token.type === "heading") return;
     if (token.type === "blockquote") return inside(lines.slice(from, to).map((l) => l.replace(/^ {0,3}> ?/, "")), from);
     if (token.type === "list") {

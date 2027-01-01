@@ -7,7 +7,7 @@ import { readFrontMatter, writeFrontMatter } from "./frontmatter";
 import { computeDocument } from "../../shared/quantities";
 import type { Plan } from "../../shared/production";
 import { hash } from "./store";
-import { privateTitle, withoutAnswers, withoutComments } from "./studentText";
+import { isPrivate, privateTitle, withoutAnswers, withoutComments, withoutPrivateBlocks } from "./studentText";
 
 export type Part = {
   index: number;
@@ -135,14 +135,15 @@ export function minutes(book: Book, p: Part) {
 export const editions = ["Instructor", "Student", "Self-paced", "Accelerated", "Accessible", "LMS"] as const;
 export function edition(markdown: string, mode: string) {
   // Comments go first, since one can contain headings.
-  const book = partition(withoutComments(computeDocument(markdown)));
   const teacher = mode === "Instructor";
+  const source = withoutComments(computeDocument(markdown));
+  const book = partition(teacher ? source : withoutPrivateBlocks(source));
   let skip = 0;
   return book.parts
     .map((p) => {
       if (p.index < skip) return "";
       const restricted =
-        p.classes.some((c) => ["instructor", "answer", "solution", "teacher", "key"].includes(c)) ||
+        isPrivate(p.classes) ||
         privateTitle(p.title);
       if (
         (!teacher && restricted) ||
