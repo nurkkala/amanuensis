@@ -50,6 +50,12 @@ export function findTerm(text: string, terms: string[]) {
 // Show the named target before sending. If it's missing the send button
 // stays disabled until the author chooses an available passage.
 export function namedScope(text: string) {
+  if (
+    /^(?:please )?(?:review|critique|assess|evaluate|give (?:me )?(?:a )?(?:review of|feedback on)) (?:my|the|this) (?:whole |entire )(?:manuscript|document|course|book)\b/i.test(
+      text.trim(),
+    )
+  )
+    return "Document";
   const match = text.match(
     /\b(?:this|the current|the whole|the entire) (selection|paragraph|section|topic|lesson|unit|manuscript|document)\b/i,
   );
@@ -84,13 +90,17 @@ export function localTask(text: string) {
     .replace(/^(?:please )?(?:(?:show|open|view|check|trace|map|graph|visualize)(?: me)? (?:the |my )?)?/, "")
     .replace(/[.?!]+$/, "");
   if (/^(?:replay(?: (?:passage |lesson )?history)?|manuscript time travel|time travel)$/.test(query)) return "Replay";
-  if (/^(?:contradictions?|contradiction detection|find contradictions|conflicting claims)$/.test(query))return "Contradictions";
-  if (/^(?:experiments|live calculations|living computational documents?)$/.test(query))return "Experiments";
-  if (/^(?:evidence propagation|table changes|changed numbers)$/.test(query))return "Changes";
-  if (/^(?:(?:editorial )?round ?table|debate)$/.test(query))return "Debate";
+  if (/^(?:contradictions?|contradiction detection|find contradictions|conflicting claims)$/.test(query))
+    return "Contradictions";
+  if (/^(?:experiments|live calculations|living computational documents?)$/.test(query)) return "Experiments";
+  if (/^(?:evidence propagation|table changes|changed numbers)$/.test(query)) return "Changes";
+  if (/^(?:(?:editorial )?round ?table|debate)$/.test(query)) return "Debate";
   if (/^(?:concept load|(?:cognitive load ?)?heat ?map|cognitive load)$/.test(query)) return "Concept load";
   if (/^(?:assessment quality(?: analysis)?|assess this assessment)$/.test(query)) return "Assessment quality";
-  if (/^(?:(?:simulate|try|attempt) (?:a |this |the )?(?:lab|exercise)|(?:adversarial )?student simulation)$/.test(query)) return "Try a lab";
+  if (
+    /^(?:(?:simulate|try|attempt) (?:a |this |the )?(?:lab|exercise)|(?:adversarial )?student simulation)$/.test(query)
+  )
+    return "Try a lab";
   if (/^(?:curriculum debugger|debug (?:the |my )?(?:course|curriculum))$/.test(query)) return "Debug";
   if (/^(?:canvas|what[- ]if(?: curriculum)? planning|lesson sequence)$/.test(query)) return "Canvas";
   if (

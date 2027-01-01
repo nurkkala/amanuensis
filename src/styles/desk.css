@@ -515,3 +515,26 @@
   display: block;
   margin-top: 6px;
 }
+
+.desk-reply-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 22px;
+  margin-block: 14px;
+}
+.desk-reply-actions .desk-back {padding-block: 6px; margin: 0}
+.review-steps {
+  display: grid;
+  gap: 14px;
+  margin-block: 14px;
+  font-size: 14px;
+}
+.review-steps > * {min-width: 0}
+.review-steps > .desk-back { margin: 0 }
+.review-steps .input {width: 100%; max-width: 100%}
+.review-steps textarea {margin-top: 6px; resize: vertical; line-height: 1.45}
+.review-steps .review-target {padding: 12px; background: var(--paper); border-radius: 8px}
+.review-steps .review-target p {font: 16px/1.4 var(--serif)}
+.review-steps .desk-reply-actions, .review-steps > p, .review-steps h2 {margin: 0}
+.review-steps small {color:var(--ink-2)}

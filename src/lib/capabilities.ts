@@ -120,8 +120,8 @@ export const tools: Record<CapabilityId, ReturnType<typeof tool>> = {
     "Improve",
     "Review manuscript",
     "What’s missing from this manuscript?",
-    "Prepare a request for three improvements to the whole manuscript. Check the scope before sending.",
-    "asking-for-help",
+    "Check the whole manuscript scope before sending. Work through the reply one suggestion at a time.",
+    "work-through-a-manuscript-review",
     { target: ".desk-input", access: model, words: "overall feedback suggestions" },
   ),
   checks: tool(

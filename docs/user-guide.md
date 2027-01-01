@@ -108,6 +108,18 @@ Each question has a tool name and an access label. **Local** opens an analysis o
 
 You can also type “Is this lesson too dense?” or “Where might a student get overwhelmed?” in the assistant. When the label reads **Open locally · Concept load**, Enter opens the heatmap. Check the label before sending other wording. If you want a discussion, try “Please explain how to spread these terms over two lessons.”
 
+### Work through a manuscript review
+
+Choose **Review manuscript** from **Browse all tools → Improve**, check **Whole manuscript** and send your request. The reply is advice. Your draft stays as written.
+
+1. Under the reply, choose **Work through suggestions**. For a saved review, open **Conversation history**, expand the conversation and choose **Continue conversation**. You can use the original reply without requesting another review.
+2. Choose one suggestion. Edit **What should change?** to explain what you want to keep or change. A long answer can split imperfectly. The original remains in the conversation.
+3. Choose **Go to** when the review names a recognizable heading, choose a section from the list, or select text in Write. With no selection, a chosen section targets its own body, excluding the heading and subsections. Clicking in a paragraph targets just that paragraph. Check the displayed passage before proceeding.
+4. Edit by hand and choose **Mark done**, or choose **Preview revision** to request a comparison. **Discard** leaves the passage alone. **Apply revision** changes it and marks the suggestion done. Use **Reopen** to reconsider a completed item. Completion is recorded with the saved reply. Undoing a text edit leaves that record intact.
+5. If several sections must change together, choose **Plan changes across sections**. Check what will be included before requesting the plan.
+
+The review does not make the whole manuscript the automatic target for “Apply that suggestion.” Outside this workflow, **Revise paragraph** uses the paragraph at the cursor. **Revise section** includes its subsections. Always check the passage selector before sending.
+
 ### Ask for a change
 
 **Revise paragraph** prepares a request. Review the wording and passage before pressing Enter or clicking the up arrow. If you see **Nothing sent**, choose **Review model access**. Confirm **I control this model** only if you know the named server runs offline under your control. Choose **Done**. Your request and passage are still there. Press Enter to send when ready. Reloading clears the confirmation. Local searches and graphs work without it.
@@ -123,7 +135,7 @@ You can also type “Is this lesson too dense?” or “Where might a student ge
 | “Where do I introduce primary keys?” | A local graph connects the term to passages that define or use it. Follow a node to its section or choose **Expand**. |
 | “What supports this claim?” | Inspect saved sources and existing checks for the passage. |
 | “Rewrite this paragraph for a novice.” | Read the proposed changes. Refine the wording in conversation, edit the proposal yourself, discard it or choose **Apply revision**. |
-| “Do what you just suggested.” | Review a replacement for the passage you discussed, even if you moved the cursor. If it changed, choose the target again. |
+| “Do what you just suggested.” | For a passage, review a replacement even if you moved the cursor. If the passage changed or the review covered the whole document, choose a target. |
 | “Actually, combine those two lessons.” | Choose two or more lessons. **Preview merge** shows what will replace the first and remove the others. You can also combine paragraphs or sections. Intervening passages stay in place. |
 | “Draft an exercise for this lesson.” | Inspect a proposed addition. **Insert draft** places it at the cursor. |
 | “Would a learner know how to start this lab?” | Get an editorial answer. Ask follow-up questions in the same conversation. |

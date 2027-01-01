@@ -197,6 +197,13 @@ export function respond(path: string, init?: RequestInit) {
         "Simulated attempt · I can identify the two prints, but I need to check which information on the slip distinguishes them. I would ask for the work number before shipping.",
     });
   }
+  if (path === "/api/chat" && tour === "quick-review") {
+    const text =
+      "1. **Two prints called Low Tide** — Ask the reader which print to send before you explain the mistake.\n\n2. **Field kit** — List the materials needed before the first lab.";
+    return new Response("data: " + JSON.stringify({ type: "text", text }) + '\n\ndata: {"type":"done"}\n\n', {
+      headers: { "content-type": "text/event-stream" },
+    });
+  }
   if (path === "/api/transform") {
     const { selection, instruction } = JSON.parse(String(init?.body));
     const reply = selection.replace(

@@ -73,6 +73,10 @@ The **Revise paragraph** shortcut fills in a request and preserves the selected 
 
 Ordinary questions can include the passage, document description, outline, library excerpts, and as many as three earlier exchanges. A rewrite can include surrounding prose and part of the previous reply. A follow-up such as “Do what you suggested” checks a saved [fingerprint](#glossary) at the original positions. If the passage no longer matches, the desk asks for a new target.
 
+For a whole-document reply, **Work through suggestions** reads the saved Markdown locally. The [suggestion parser](../../src/lib/reviewSteps.ts) looks for peer headings, list items or separate paragraphs. A unique title match offers navigation. The [review panel](../../src/components/ReviewSteps.tsx) shows one editable instruction and a passage. A section target ends before its first subsection and excludes the heading and initial purpose note. With no explicit target the panel can use a paragraph at the cursor. A generic follow-up cannot inherit the previous document-wide range.
+
+Preview sends the chosen instruction, the passage, nearby prose and document context through the ordinary rewrite path. A coordinated plan requires its own request. Completion indices are saved with the assistant reply on manual completion or application of an edit. Undo operates on the manuscript independently of this record. Neither marking a suggestion done nor locating a passage calls a model.
+
 ![An external rewrite needs a release decision before the provider receives text. Applying the reply is another decision.](diagrams/approval.svg)
 
 The editor shows additions and deletions. For a merge it checks each original passage again, applies changes from the end of the document toward the beginning, and places the combined text at the first passage. Working backward preserves all earlier positions. The author can undo the operation in one step. See [src/components/Companion.tsx · submit](../../src/components/Companion.tsx), [src/lib/deskIntent.ts](../../src/lib/deskIntent.ts), and [src/lib/amanuensis.ts · acceptProposal](../../src/lib/amanuensis.ts).

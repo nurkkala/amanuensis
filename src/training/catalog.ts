@@ -908,7 +908,7 @@ for (const id of ids) {
   const destination = item.target!;
   tours.push({
     id: tourFor(id),
-    version: 1,
+    version: id === "review" ? 2 : 1,
     title: item.question,
     group: "Quick tours",
     steps: [
@@ -926,6 +926,45 @@ for (const id of ids) {
         click(".tool-categories strong", item.category),
       ),
       step("Open " + item.name + ".", item.name, item.description, destination, click(target)),
+      ...(id === "review"
+        ? [
+            step(
+              "Send the practice request for a whole manuscript review.",
+              "Choose a starting point",
+              "The reviewer suggests two improvements. Work through suggestions lets you act on one while keeping the other for later.",
+              find(".desk-reply-actions button", "Work through suggestions"),
+              send,
+            ),
+            step(
+              "Open Work through suggestions.",
+              "Make the suggestion your own",
+              "Edit the instruction if you like. The reviewer named the opening, so the desk offers a shortcut to it. You can also select your own passage.",
+              ".review-steps textarea",
+              click(".desk-reply-actions button", "Work through suggestions"),
+            ),
+            step(
+              "Go to the suggested section.",
+              "Check the passage",
+              "Read the opening in Write. The preview will cover this section’s own text. You can also edit by hand and choose Mark done.",
+              ".review-target",
+              click(".review-steps button", "Go to"),
+            ),
+            step(
+              "Preview the first change.",
+              "Decide whether to keep it",
+              "The new question invites the reader to choose a print. Compare it with the original before deciding whether to apply the change.",
+              ".desk-revision .diff-view",
+              click(".review-steps button", "Preview revision"),
+            ),
+            step(
+              "Apply the change in the practice copy.",
+              "Continue at your own pace",
+              "The first suggestion is done. You can tackle the second, revisit the first or return to the conversation.",
+              ".review-steps",
+              click(".desk-revision button", "Apply revision"),
+            ),
+          ]
+        : []),
     ],
   });
 }

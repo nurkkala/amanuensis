@@ -36,6 +36,7 @@ import { commands, runTool } from "./DeskCommands";
 import { DiffView } from "./DiffView";
 import { PassageButtons } from "./PassageChange";
 import { RevisionChoices } from "./RevisionChoices";
+import { ReviewSteps } from "./ReviewSteps";
 import DeskCombine from "./DeskCombine";
 import { trace } from "./openTrace";
 import { stamp, savedPassage, localConcern, wordingChoices } from "../lib/deskContext";
@@ -53,6 +54,7 @@ type Props = {
   stop: () => void;
 };
 type View =
+  | { kind: "review"; replyId: string }
   | { kind: "combine"; unit: string; ask: string }
   | { kind: "path" | "coverage" | "impact" }
   | { kind: "conversation" | "overview" | "history" | "evidence" | "private" }
@@ -196,7 +198,12 @@ export default function Companion({ editor, id, send, stop }: Props) {
     if (view.unit === "paragraphs") return model.paragraphs;
     return model.headings.map((h) => ({ from: h.pos, to: h.end, title: h.title }));
   }, [model, view]);
-  const [input, type] = useState("");
+  const draft = useState("");
+  const [refinement, refine] = useState("");
+  useEffect(() => {
+    if (!p) refine("");
+  }, [p]);
+  const [input, type] = view.kind === "review" && p ? ([refinement, refine] as const) : draft;
   const [web, includeWeb] = useState(false);
   const [choice, choose] = useState("");
   const [threadId, begin] = useState("");
@@ -216,6 +223,8 @@ export default function Companion({ editor, id, send, stop }: Props) {
   const thread = threadId ? messages.filter((m) => m.thread === threadId) : [];
   const latest = thread.at(-1);
   const previous = thread.at(-2);
+  const review = view.kind === "review" ? thread.find((m) => m.id === view.replyId) : undefined;
+  const wholeReply = previous?.target?.scope === "Document";
   const plan = coordinated(input);
   const task = plan ? "Revisions" : localTask(input);
   const match = !p && !task ? questionFor(input, curriculum) : undefined;
@@ -223,13 +232,17 @@ export default function Companion({ editor, id, send, stop }: Props) {
   const following = request.kind === "follow" && !task;
   const saved = useMemo(
     () =>
-      following && latest?.role === "assistant" && !latest.error && !latest.streaming && !latest.applied
+      following && !wholeReply && latest?.role === "assistant" && !latest.error && !latest.streaming && !latest.applied
         ? savedPassage(doc, previous)
         : undefined,
-    [following, latest, previous, doc],
+    [following, wholeReply, latest, previous, doc],
   );
   const usePrevious = following && !choice && !namedScope(input);
-  const scope = choice || namedScope(input) || (usePrevious ? "Previous passage" : "") || (input && held) || preferred;
+  const inferred = (input && held) || preferred;
+  const scope =
+    choice ||
+    namedScope(input) ||
+    (usePrevious ? "Previous passage" : inferred === "Document" && request.kind === "revise" ? "Passage" : inferred);
   const blocks = usePrevious ? saved?.blocks : ranges[scope];
   const lastThread = messages.findLast((m) => m.thread && m.role === "user");
   const dismissed = useStore(app, (s) => s.dismissed);
@@ -417,7 +430,7 @@ export default function Companion({ editor, id, send, stop }: Props) {
         includeWeb(false);
         if (action === "review")
           return prepare(
-            "Read this manuscript as a critical reader. Suggest the three most valuable improvements and point to specific passages.",
+            "Read this manuscript as a critical reader. Suggest the three most valuable improvements as a numbered list. For each, quote the exact section title, explain the problem, and recommend one concrete change.",
             "Document",
           );
         if (action === "draft") return prepare("Draft a paragraph introducing ");
@@ -629,9 +642,24 @@ export default function Companion({ editor, id, send, stop }: Props) {
             </Suspense>
           </div>
         )}
+        {review && (
+          <div hidden={!!p}>
+            <button className="desk-back" onClick={() => show(conversation)}>
+              ‹ Back to conversation
+            </button>
+            <ReviewSteps
+              key={review.id}
+              reply={review}
+              editor={editor}
+              headings={model.headings}
+              ranges={ranges}
+              applied={applied}
+            />
+          </div>
+        )}
         {p ? (
           <Revision p={p} />
-        ) : view.kind === "private" ? null : view.kind !== "conversation" ? (
+        ) : view.kind === "private" || view.kind === "review" ? null : view.kind !== "conversation" ? (
           <>
             <button className="desk-back" onClick={() => show(conversation)}>
               ‹ Back to conversation
@@ -687,14 +715,23 @@ export default function Companion({ editor, id, send, stop }: Props) {
           </>
         ) : thread.length > 0 ? (
           <>
-            {thread.map((m) => (
-              <Turn m={m} key={m.id} />
+            {thread.map((m, i) => (
+              <div key={m.id}>
+                <Turn m={m} />
+                {!busy &&
+                  m.role === "assistant" &&
+                  !m.applied &&
+                  !m.error &&
+                  m.content &&
+                  thread[i - 1]?.target?.scope === "Document" && (
+                    <div className="desk-reply-actions">
+                      <button className="btn btn-small" onClick={() => show({ kind: "review", replyId: m.id })}>
+                        Work through suggestions
+                      </button>
+                    </div>
+                  )}
+              </div>
             ))}
-            {!busy && validReply && previous?.target && (
-              <button className="desk-back" onClick={() => prepare("Apply that suggestion.")}>
-                Preview a revision
-              </button>
-            )}
             {!busy && note?.suggestion?.severity === "important" && (
               <details>
                 <summary>One concern in this section</summary>
@@ -710,15 +747,22 @@ export default function Companion({ editor, id, send, stop }: Props) {
               </details>
             )}
             {!busy && (
-              <button
-                className="desk-back"
-                onClick={() => {
-                  begin("");
-                  choose("");
-                }}
-              >
-                New conversation
-              </button>
+              <div className="desk-reply-actions">
+                {validReply && previous?.target && !wholeReply && (
+                  <button className="desk-back" onClick={() => prepare("Apply that suggestion.")}>
+                    Preview a revision
+                  </button>
+                )}
+                <button
+                  className="desk-back"
+                  onClick={() => {
+                    begin("");
+                    choose("");
+                  }}
+                >
+                  New conversation
+                </button>
+              </div>
             )}
           </>
         ) : (
@@ -871,7 +915,8 @@ export default function Companion({ editor, id, send, stop }: Props) {
       <div
         className="desk-input"
         hidden={
-          ((view.kind === "private" || view.kind === "combine") && !p) || (!!p && p.status !== "streaming" && !p.refine)
+          ((view.kind === "private" || view.kind === "combine" || view.kind === "review") && !p) ||
+          (!!p && p.status !== "streaming" && !p.refine)
         }
       >
         {!p && !local && (!blocks || input.trim()) && (
@@ -880,7 +925,9 @@ export default function Companion({ editor, id, send, stop }: Props) {
               ? "Ask for a suggestion first, or describe the change."
               : !blocks
                 ? usePrevious
-                  ? "Earlier passage unavailable or changed. Choose a target below."
+                  ? wholeReply
+                    ? "Choose Work through suggestions or select a specific passage below."
+                    : "Earlier passage unavailable or changed. Choose a target below."
                   : "Select the intended passage to continue."
                 : usePrevious
                   ? saved?.scope + " · " + saved?.title
