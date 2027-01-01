@@ -4,7 +4,7 @@ import path from "node:path";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import type { BackendConfig, StreamEvent } from "../../shared/schemas.js";
 import { fakeCommand, liveServer } from "../live-server.js";
-import { ClaudeCliBackend } from "./cli.js";
+import { ClaudeCliBackend, CodexCliBackend } from "./cli.js";
 
 const dir = mkdtempSync(path.join(tmpdir(), "am-cli-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -90,4 +90,21 @@ setInterval(() => {}, 1000);`,
       await server.close();
     }
   }, 20_000);
+});
+
+describe("an answer that stops before its end", () => {
+  const says = (...events: object[]) => `process.stdin.resume().on("end", () => { for (const e of ${JSON.stringify(events)}) console.log(JSON.stringify(e)); });`;
+  const part = { type: "stream_event", event: { type: "content_block_delta", delta: { type: "text_delta", text: "Half an" } } };
+  const message = { type: "item.completed", item: { type: "agent_message", text: "Half an" } };
+
+  it("is an error from Claude Code", async () => {
+    const ask = (name: string, ...events: object[]) => text(new ClaudeCliBackend(config(fakeCommand(dir, name, says(...events)))).streamText(request("Hi")));
+    await expect(ask("claude-cut", part)).rejects.toThrow("before the answer was finished");
+    expect(await ask("claude-whole", part, { type: "result", result: "Half an" })).toBe("Half an");
+  });
+  it("is an error from Codex", async () => {
+    const ask = (name: string, ...events: object[]) => text(new CodexCliBackend({ ...config(fakeCommand(dir, name, says(...events))), kind: "codex-cli" }).streamText(request("Hi")));
+    await expect(ask("codex-cut", message)).rejects.toThrow("before the answer was finished");
+    expect(await ask("codex-whole", message, { type: "turn.completed" })).toBe("Half an");
+  });
 });

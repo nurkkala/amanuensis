@@ -10,7 +10,7 @@ import { extractJson, strictJsonSchema, validate } from "../json.js";
 import { startGroup } from "../subprocess.js";
 import { currentTrace } from "../trace.js";
 import { claudeWindows, codexWindows, noteLimits } from "../usage.js";
-import { lines } from "./http.js";
+import { cutOff, lines } from "./http.js";
 import { transcript, type Backend, type JsonRequest, type JsonResult, type StreamRequest } from "./types.js";
 
 // An empty working directory, so the CLIs don't pick up project files or instructions.
@@ -189,6 +189,7 @@ export class ClaudeCliBackend implements Backend {
     const proc = run(this.cmd, args, transcript(req.messages), req.signal);
     let streamed = false;
     let finalText = "";
+    let finished = false;
     for await (const line of proc.stdout) {
       let msg: any;
       try {
@@ -216,10 +217,12 @@ export class ClaudeCliBackend implements Backend {
         if (model) currentTrace()?.set({ model });
         if (msg.is_error) throw new Error(`claude: ${msg.result ?? "unknown error"}`);
         finalText = msg.result ?? "";
+        finished = true;
       }
     }
     const { code, stderr } = await proc.done;
     if (code !== 0 && !finalText) throw new Error(`claude exited with code ${code}: ${stderr.trim().slice(-500)}`);
+    if (!finished) throw cutOff("claude");
     if (!streamed && finalText) yield { type: "text", text: finalText };
   }
 
@@ -287,6 +290,7 @@ export class CodexCliBackend implements Backend {
     const model = this.config.model || codexDefault();
     if (model) currentTrace()?.set({ model });
     let yielded = false;
+    let finished = false;
     try {
       for await (const line of proc.stdout) {
         let ev: any;
@@ -301,13 +305,15 @@ export class CodexCliBackend implements Backend {
         } else if (ev.type === "item.completed" && item.type === "agent_message" && typeof item.text === "string") {
           yield { type: "text", text: (yielded ? "\n\n" : "") + item.text };
           yielded = true;
-        } else if (ev.type === "turn.completed" && ev.usage) {
-          recordCodexUsage(ev.usage);
+        } else if (ev.type === "turn.completed") {
+          finished = true;
+          if (ev.usage) recordCodexUsage(ev.usage);
         } else if (ev.type === "error" || ev.type === "turn.failed") {
           throw new Error(`codex: ${ev.message ?? ev.error?.message ?? "failed"}`);
         }
       }
       const { code, stderr } = await proc.done;
+      if (yielded && !finished) throw cutOff("codex");
       if (!yielded) {
         let text = "";
         try {

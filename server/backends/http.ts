@@ -40,6 +40,9 @@ export async function* lines(body: ReadableStream<Uint8Array>): AsyncIterable<st
   if (buffer.trim()) yield buffer;
 }
 
+/** For a stream that ends without its provider's own end marker: what came is only part of the answer. */
+export const cutOff = (who: string) => new Error(`${who} stopped before the answer was finished. Try again.`);
+
 function trimSlash(url: string) {
   return url.replace(/\/+$/, "");
 }
@@ -146,6 +149,7 @@ export class OllamaBackend implements Backend {
     }, true);
     if (!res.ok || !res.body) throw await failure(res, "Ollama");
     let content = "";
+    let finished = false;
     const t = currentTrace();
     for await (const line of lines(res.body)) {
       const chunk = JSON.parse(line) as { message?: { content?: string; thinking?: string }; error?: string; done?: boolean; prompt_eval_count?: number; eval_count?: number };
@@ -155,11 +159,13 @@ export class OllamaBackend implements Backend {
         content += chunk.message.content;
         t?.output(chunk.message.content);
       }
+      if (chunk.done) finished = true;
       if (chunk.done && chunk.prompt_eval_count !== undefined) {
         t?.set({ usage: { input: chunk.prompt_eval_count, output: chunk.eval_count ?? 0, cached: 0 } });
         if (chunk.prompt_eval_count >= room - 64) t?.note(`The prompt filled the ${room}-token context window, so Ollama may have dropped its beginning.`);
       }
     }
+    if (!finished) throw cutOff("Ollama");
     return { data: validate(req.schema, extractJson(content)), sources: [], model: this.config.model };
   }
 
@@ -179,6 +185,7 @@ export class OllamaBackend implements Backend {
     }, true);
     if (!res.ok || !res.body) throw await failure(res, "Ollama");
     let thinking = false;
+    let finished = false;
     for await (const line of lines(res.body)) {
       currentTrace()?.raw(line + "\n");
       const chunk = JSON.parse(line) as { message?: { content?: string; thinking?: string }; error?: string; done?: boolean; prompt_eval_count?: number; eval_count?: number };
@@ -188,8 +195,10 @@ export class OllamaBackend implements Backend {
         yield { type: "status", text: "Thinking…" };
       }
       if (chunk.message?.content) yield { type: "text", text: chunk.message.content };
+      if (chunk.done) finished = true;
       if (chunk.done && chunk.eval_count !== undefined) currentTrace()?.set({ usage: { input: chunk.prompt_eval_count ?? 0, output: chunk.eval_count, cached: 0 } });
     }
+    if (!finished) throw cutOff("Ollama");
   }
 
   async health() {
@@ -310,16 +319,22 @@ export class OpenAICompatBackend implements Backend {
     if (res.status === 400 || res.status === 422) res = await start({});
     if (!res.ok || !res.body) throw await failure(res, this.config.label);
     const think = new ThinkFilter();
+    let finished = false; // [DONE], or a reason for finishing from servers that don't send it
     for await (const line of lines(res.body)) {
       currentTrace()?.raw(line + "\n");
       if (!line.startsWith("data:")) continue;
       const data = line.slice(5).trim();
-      if (data === "[DONE]") break;
-      const chunk = JSON.parse(data) as { usage?: OpenAIUsage | null; choices?: { delta?: { content?: string } }[] };
+      if (data === "[DONE]") {
+        finished = true;
+        break;
+      }
+      const chunk = JSON.parse(data) as { usage?: OpenAIUsage | null; choices?: { delta?: { content?: string }; finish_reason?: string | null }[] };
+      if (chunk.choices?.[0]?.finish_reason) finished = true;
       recordOpenAIUsage(chunk.usage);
       const text = think.push(chunk.choices?.[0]?.delta?.content ?? "");
       if (text) yield { type: "text", text };
     }
+    if (!finished) throw cutOff(this.config.label);
   }
 
   async health() {
