@@ -1,3 +1,4 @@
+import { Cited, StepPill } from "./Cited";
 import { Recheck } from "./Recheck";
 import type { FollowUp } from "../lib/recheck";
 import { conceptAnswer } from "../lib/investigations";
@@ -123,7 +124,7 @@ export default function DeskGraph({ index, initial, visit, close, follow }: Prop
       ) : term && arcs.length ? (
         <>
           <p>
-            {answer.answer} {answer.next}
+            <Cited text={answer.answer + " " + answer.next} />
           </p>
           <ConceptMap key={term} compact={!close} term={term} arcs={arcs} />
           <small>Follow a section to read it. Arrows point from the section to the term it defines or uses.</small>
@@ -169,6 +170,7 @@ export default function DeskGraph({ index, initial, visit, close, follow }: Prop
                   }}
                 >
                   <b>
+                    <StepPill step={h.step} />
                     {h.step.title} · {h.relation}
                   </b>
                   {h.snippet}

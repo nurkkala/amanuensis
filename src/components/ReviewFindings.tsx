@@ -12,7 +12,7 @@ import { checkStore } from "../lib/checkup";
 import { evidenceMap } from "../lib/evidenceMap";
 import { reviewQueue } from "../lib/reviewQueue";
 import { ReviewQueue, useDecisions } from "./ReviewQueue";
-import { Markdown } from "./common";
+import { Cited } from "./Cited";
 import "../styles/workspace.css";
 
 import { requestReview, projectText } from "../lib/workspace";
@@ -110,7 +110,7 @@ export default function ReviewFindings({
       {latest && (
         <article>
           <small>{latest.title}</small>
-          {latest.review ? <Markdown text={latest.review.overall} /> : latest.error || "Reading…"}
+          {latest.review ? <Cited text={latest.review.overall} markdown /> : latest.error || "Reading…"}
         </article>
       )}
       <ReviewQueue {...{ id, rows: queue, states, update, jump, assist, target: "" }} />

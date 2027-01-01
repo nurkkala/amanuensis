@@ -81,12 +81,14 @@ function renderMath(html: string) {
     });
 }
 
+export function markdownHtml(text: string) {
+  const raw = marked.parse(text, { async: false }) as string;
+  const clean = DOMPurify.sanitize(renderMath(raw), { ADD_ATTR: ["target"] });
+  return clean.replace(/<a /g, '<a target="_blank" rel="noopener noreferrer" ');
+}
+
 export function Markdown({ text, className }: { text: string; className?: string }) {
-  const html = useMemo(() => {
-    const raw = marked.parse(text, { async: false }) as string;
-    const clean = DOMPurify.sanitize(renderMath(raw), { ADD_ATTR: ["target"] });
-    return clean.replace(/<a /g, '<a target="_blank" rel="noopener noreferrer" ');
-  }, [text]);
+  const html = useMemo(() => markdownHtml(text), [text]);
   return <div className={`md ${className ?? ""}`} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 

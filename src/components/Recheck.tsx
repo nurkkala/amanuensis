@@ -1,3 +1,4 @@
+import { Cited } from "./Cited";
 import { useEffect, useRef, useState } from "react";
 import type { Packet } from "../../shared/investigation";
 import { compareFindings, type FollowUp } from "../lib/recheck";
@@ -36,7 +37,11 @@ export function Recheck({ version, items, links, follow, facts, next, gaps, why 
       {follow && (
         <>
           <strong>{follow.question}</strong>
-          {reply && <p style={{ whiteSpace: "pre-wrap" }}>{reply}</p>}
+          {reply && (
+            <p style={{ whiteSpace: "pre-wrap" }}>
+              <Cited text={reply} />
+            </p>
+          )}
         </>
       )}
       {(version !== opening.version || topic === "changes" || added.length > 0 || removed.length > 0) && (
@@ -50,11 +55,13 @@ export function Recheck({ version, items, links, follow, facts, next, gaps, why 
               <summary>What changed?</summary>
               {removed.map((s, i) => (
                 <p key={"r" + i}>
-                  {lost} · {s}
+                  {lost} · <Cited text={s} />
                 </p>
               ))}
               {added.map((s, i) => (
-                <p key={"a" + i}>New · {s}</p>
+                <p key={"a" + i}>
+                  New · <Cited text={s} />
+                </p>
               ))}
             </details>
           ) : (

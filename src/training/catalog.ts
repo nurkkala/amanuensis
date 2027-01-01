@@ -225,7 +225,7 @@ export const tours: Tour[] = [
   {
     id: "concepts",
     group: "Writing and revision",
-    version: 2,
+    version: 3,
     title: "Follow a concept to its definition",
     steps: [
       step(
@@ -247,6 +247,12 @@ export const tours: Tour[] = [
         "Follow each arrow from a passage to the concept. Defines marks an explanation. Uses marks a passage that relies on it.",
         ".companion .atlas-map",
         send,
+      ),
+      step(
+        "Find the location beside the heading in the answer.",
+        "Read a heading citation",
+        "The pill beside “Put candidate keys on trial” matches Write. It puts the definition in Unit 1, Lesson 1, Topic 2. Click a pill to jump to the highlighted heading.",
+        ".companion .desk-graph p .heading-cite",
       ),
       step(
         "Expand the graph to see the surrounding passages.",

@@ -402,3 +402,38 @@ test("Write keeps the exact selection visible while the author works in the prom
   await main.getByText("Other words.").click();
   await expect(highlight).toHaveCount(0);
 });
+
+test("heading citations match Write in replies, history and local answers without changing chat content", async ({
+  page,
+  request,
+}) => {
+  const { id } = await (await request.post("/api/samples/gallery", { data: {} })).json();
+  const title = "Put candidate keys on trial";
+  const response = "Compare **" + title + "** with “Start with one row”.";
+  await page.route("**/api/chat", (r) => r.fulfill(event(response)));
+  await page.goto("/?doc=" + id);
+  const ask = page.locator("#workspace-ask");
+  const heading = page.locator(".ProseMirror h3").filter({ hasText: title }).first();
+  const label = await heading.locator(".section-pill").innerText();
+  expect(label.replaceAll("\u2009", "")).toBe("U1·L1·Topic 2");
+  await ask.fill("Which passages should I compare?");
+  await ask.press("Enter");
+  const side = page.locator(".companion");
+  const pill = side.locator(".heading-cite").first();
+  await expect(side.locator(".desk-answer .heading-cite")).toHaveCount(2);
+  await expect(pill).toHaveText(label);
+  await pill.click();
+  await expect(heading).toHaveCSS("background-color", "rgb(255, 234, 82)");
+  await expect(heading).toBeInViewport();
+  const sent = page.waitForRequest("**/api/chat");
+  await ask.fill("Tell me more about the comparison.");
+  await ask.press("Enter");
+  expect((await sent).postDataJSON().messages[1].content).toBe(response);
+  await side.getByText("New conversation", { exact: true }).click();
+  await side.getByTitle("Conversation history").click();
+  await side.locator("summary").first().click();
+  await expect(pill).toHaveText(label);
+  await ask.fill("Where do I introduce primary keys?");
+  await ask.press("Enter");
+  await expect(side.locator(".desk-graph .heading-cite").first()).toHaveText(label);
+});

@@ -13,7 +13,7 @@ import { access, needsConfirmation, reviewAccess } from "../lib/privacy";
 import type { Range } from "../lib/workspace";
 import type { sendChat } from "./Assistant";
 import { useChatScroll } from "./useChatScroll";
-import { Markdown } from "./common";
+import { Cited, LocationTitle } from "./Cited";
 import { trace } from "./openTrace";
 
 type Props = {
@@ -227,13 +227,31 @@ function Finding({
         <small>Where</small>
         {resolved ? (
           <>
-            {item.where && <strong>{item.where}</strong>}
+            {item.where && (
+              <strong>
+                <Cited text={item.where} />
+              </strong>
+            )}
             {item.quote && <blockquote>{item.quote}</blockquote>}
             {!item.quote && !item.where && <span>Original review</span>}
           </>
         ) : source ? (
           <div className="review-target">
-            <strong>{label}</strong>
+            <strong>
+              {section ? (
+                <LocationTitle {...section} />
+              ) : (
+                <>
+                  {target ? "Selection" : "Quoted passage"}
+                  {owner && (
+                    <>
+                      {" "}
+                      · <LocationTitle {...owner} />
+                    </>
+                  )}
+                </>
+              )}
+            </strong>
             {!!prerequisites.length && (
               <div className="review-prerequisites">
                 <small>Prerequisites</small>
@@ -258,7 +276,11 @@ function Finding({
           </div>
         ) : (
           <>
-            {item.where && <strong>{item.where}</strong>}
+            {item.where && (
+              <strong>
+                <Cited text={item.where} />
+              </strong>
+            )}
             {item.quote && <blockquote>{item.quote}</blockquote>}
             <p>
               {target
@@ -308,13 +330,17 @@ function Finding({
       {item.what && (
         <div>
           <strong>What</strong>
-          <div>{item.what}</div>
+          <div>
+            <Cited text={item.what} />
+          </div>
         </div>
       )}
       {item.why && (
         <div>
           <strong>Why</strong>
-          <div>{item.why}</div>
+          <div>
+            <Cited text={item.why} />
+          </div>
         </div>
       )}
       {!resolved && (
@@ -364,7 +390,7 @@ function Finding({
                       (m.role === "user" ? (
                         <strong>{m.content.split("\n\n").at(-1)}</strong>
                       ) : (
-                        <Markdown text={m.content} />
+                        <Cited text={m.content} markdown />
                       ))}
                   </div>
                 ))}

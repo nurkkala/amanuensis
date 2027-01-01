@@ -1,3 +1,4 @@
+import { Cited, StepPill } from "./Cited";
 import { usePassageRanges } from "./usePassageRanges";
 import { Recheck } from "./Recheck";
 import type { FollowUp } from "../lib/recheck";
@@ -195,8 +196,14 @@ function Findings({
   }
   return (
     <>
-      {mode !== "readiness" && <strong>{focus}</strong>}
-      <p>{report.answer}</p>
+      {mode !== "readiness" && (
+        <strong>
+          <Cited text={focus} />
+        </strong>
+      )}
+      <p>
+        <Cited text={report.answer} />
+      </p>
       <Recheck
         version={report}
         follow={follow}
@@ -234,12 +241,18 @@ function Findings({
           <summary>What to check ({gaps.length})</summary>
           <ul>
             {gaps.map((g, i) => (
-              <li key={i}>{g}</li>
+              <li key={i}>
+                <Cited text={g} />
+              </li>
             ))}
           </ul>
         </details>
       )}
-      {follow?.topic !== "next" && <p>{report.next}</p>}
+      {follow?.topic !== "next" && (
+        <p>
+          <Cited text={report.next} />
+        </p>
+      )}
       {report.inspect && (
         <button className="passage-link" onClick={() => trace(report.inspect!, root.heading)}>
           {report.inspect === "Outcomes" ? "Inspect outcome links" : "Inspect concept load"}
@@ -323,6 +336,7 @@ function Findings({
             {findings.map((f, i) => (
               <button className="passage-link" key={i} onClick={() => void visitStep(f.step)}>
                 <b>
+                  <StepPill step={f.step} />
                   {f.step.title} · {f.label}
                   {f.inferred ? " · Inferred" : ""}
                 </b>

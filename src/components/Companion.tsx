@@ -1,3 +1,4 @@
+import { Cited, CitationContext, useCitations } from "./Cited";
 import { useChatScroll } from "./useChatScroll";
 import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import type { Editor } from "@tiptap/core";
@@ -152,7 +153,13 @@ function Turn({ m }: { m: ChatMessage }) {
     <article className="desk-answer">
       {chatParts(m.content, m.streaming).map(({ kind, text }, i) => (
         <div key={i}>
-          {kind === "outline" ? <pre>{text}</pre> : <Markdown text={text} />}
+          {kind === "outline" ? (
+            <pre>{text}</pre>
+          ) : kind === "text" ? (
+            <Cited text={text} markdown />
+          ) : (
+            <Markdown text={text} />
+          )}
           {kind === "insert" && !m.streaming && !m.error && (
             <PassageButtons text={text.trim()} streaming={false} previewOnly />
           )}
@@ -685,8 +692,9 @@ export default function Companion({ editor, id, send, stop }: Props) {
     includeWeb(false);
   }
   const title = current?.title || meta.title;
+  const citations = useCitations(id, doc, meta);
   return (
-    <>
+    <CitationContext.Provider value={citations}>
       <header className="companion-head">
         <Icon name="nib" size={19} /> Amanuensis
         <span className="grow" />
@@ -840,7 +848,9 @@ export default function Companion({ editor, id, send, stop }: Props) {
             {!busy && note?.suggestion?.severity === "important" && (
               <details>
                 <summary>One concern in this section</summary>
-                <p>{note.suggestion.explanation}</p>
+                <p>
+                  <Cited text={note.suggestion.explanation} />
+                </p>
                 <button
                   className="btn btn-small"
                   onClick={() =>
@@ -897,7 +907,9 @@ export default function Companion({ editor, id, send, stop }: Props) {
                     "Purpose"
                   )}
                 </small>
-                <p>{thought}</p>
+                <p>
+                  <Cited text={thought} />
+                </p>
                 <div className="row">
                   {note ? (
                     <button
@@ -1157,7 +1169,7 @@ export default function Companion({ editor, id, send, stop }: Props) {
           <p>Writer · {backendLabel("writer")}</p>
         </details>
       </div>
-    </>
+    </CitationContext.Provider>
   );
 }
 

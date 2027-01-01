@@ -1,3 +1,4 @@
+import { Cited } from "./Cited";
 import { useEffect, useState } from "react";
 import type { Packet, Interpretation, ReadName } from "../../shared/investigation";
 import { app, backendLabel, documentSignal } from "../lib/app";
@@ -83,7 +84,9 @@ function Reader({ question, focus, facts }: Packet) {
       {thread.map((turn, i) => (
         <div key={i} role="status">
           <strong>{turn.question}</strong>
-          <p style={{ whiteSpace: "pre-wrap" }}>{turn.answer}</p>
+          <p style={{ whiteSpace: "pre-wrap" }}>
+            <Cited text={turn.answer} />
+          </p>
           <small>Reads · {turn.used.join(" → ")}</small>
         </div>
       ))}

@@ -807,7 +807,8 @@ select.input {
 .of-parts .level-label {
   display: none;
 }
-.section-pill {
+.section-pill,
+.heading-cite {
   margin: 0 0.5em 0 0;
   padding: 0;
   border: 0;
@@ -817,7 +818,8 @@ select.input {
   cursor: pointer;
   user-select: none;
 }
-.section-pill span {
+.section-pill span,
+.heading-cite > span {
   display: inline-block;
   padding: 0.08em 0.55em;
   border-radius: 99px;
@@ -828,6 +830,7 @@ select.input {
   background: color-mix(in srgb, var(--accent) 16%, var(--paper));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
 }
+.heading-cite:is(:hover, :focus-visible) > span,
 .section-pill:hover span,
 .section-pill:focus-visible span,
 .picked .section-pill span {
@@ -3095,7 +3098,7 @@ button.kind-chip:hover {
 [data-section-tone="instructor"] { --accent: light-dark(#7436a0, #d6aaff); }
 [data-section-tone="practice"] { --accent: light-dark(#17623e, #85dbab); }
 [data-section-tone="assessment"] { --accent: light-dark(#854900, #ffc465); }
-:is(.section-pill, .kind-chip)[data-section-tone] { --accent-ink: light-dark(white, #14171d); }
+:is(.section-pill, .heading-cite, .kind-chip)[data-section-tone] { --accent-ink: light-dark(white, #14171d); }
 
 .chat-jump {
   position: relative;
