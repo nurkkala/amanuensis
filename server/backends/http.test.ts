@@ -53,3 +53,16 @@ describe("an answer that stops before its end", () => {
     expect(await stream(openai, [delta("A whole"), delta(" answer", "stop")])).toEqual({ text: "A whole answer" });
   });
 });
+
+describe("text that looks like the start of a thinking tag", () => {
+  it("is kept when the answer ends with it", async () => {
+    const end = "data: [DONE]";
+    expect(await stream(openai, [delta("significant at p "), delta("<0.05"), end])).toEqual({ text: "significant at p <0.05" });
+    expect(await stream(openai, [delta("a <"), delta("", "stop")])).toEqual({ text: "a <" });
+    expect((await stream(openai, [delta("p <0.05")])).text).toBe("p <0.05"); // even when the rest is missing
+  });
+  it("still leaves thinking out", async () => {
+    expect(await stream(openai, [delta("<thi"), delta("nk>Hmm, 1 <"), delta(" 2</think>Yes"), "data: [DONE]"])).toEqual({ text: "Yes" });
+    expect(await stream(openai, [delta("Yes<think>still going"), delta("", "length")])).toEqual({ text: "Yes" });
+  });
+});

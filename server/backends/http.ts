@@ -334,6 +334,8 @@ export class OpenAICompatBackend implements Backend {
       const text = think.push(chunk.choices?.[0]?.delta?.content ?? "");
       if (text) yield { type: "text", text };
     }
+    const rest = think.end();
+    if (rest) yield { type: "text", text: rest };
     if (!finished) throw cutOff(this.config.label);
   }
 
@@ -393,6 +395,10 @@ export function stripThinking(text: string) {
 class ThinkFilter {
   private inside = false;
   private pending = "";
+  /** What was held back in case it began a tag, now that nothing can follow it. */
+  end(): string {
+    return this.inside ? "" : this.pending;
+  }
   push(text: string): string {
     this.pending += text;
     let out = "";
