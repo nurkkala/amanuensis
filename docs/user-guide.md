@@ -268,6 +268,8 @@ While the assistant writes, scroll up to reread an earlier paragraph. The reply 
 | “Draft an exercise for this lesson.” | Inspect a proposed addition. **Insert draft** places it at the cursor. |
 | “Would a learner know how to start this lab?” | Get an editorial answer. Ask follow-up questions in the same conversation. |
 
+You can keep writing while a draft is prepared. It goes where you asked for it, even if text elsewhere has changed. If the paragraph it belongs beside has changed, Amanuensis asks you to choose a new insertion point and keeps the draft open.
+
 When you return, **Last visit** can take you to your earlier passage or suggest a related lab or assessment after a lesson edit. The time updates as you write. Hover over it or focus it with Tab to see the exact local date, time and time zone. The bookmark stays in this browser. Dismiss it to keep writing. The desk checks for opposing statements and conflicting numbers locally. Compare the original words before deciding whether a difference matters.
 
 Try “Move the explanation of candidate keys into Lesson 1 and update the affected exercises.” Review the request before choosing **Generate plan**. This includes the whole manuscript. **Refine this plan** sends the previous plan with the original manuscript and your follow-up. Choose **Apply** for each edit you want in the combined preview. Check both ends of a move before choosing **Save previewed changes**.

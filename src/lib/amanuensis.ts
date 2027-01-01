@@ -465,6 +465,12 @@ export function appendToParagraph(text: string, anchor: { from: number; to: numb
 
 let proposalCtl: AbortController | null = null;
 
+/** The top-level block that a position is in, or else the one before it (the first, at the very start). */
+function blockBeside(doc: PMNode, pos: number): PMNode | null {
+  const $pos = doc.resolve(Math.min(pos, doc.content.size));
+  return $pos.depth ? $pos.node(1) : ($pos.nodeBefore ?? $pos.nodeAfter);
+}
+
 export async function propose(instruction: string, label: string, opts: { onApplied?: Proposal["onApplied"]; replace?: boolean; range?: { from: number; to: number }; insertAt?: number; finish?: (text: string) => string; backend?: string; /** Whole blocks to work on, together, in place of the selection. */ blocks?: { from: number; to: number }[] } = {}) {
   const editor = ed();
   const runs = opts.blocks;
@@ -487,7 +493,7 @@ export async function propose(instruction: string, label: string, opts: { onAppl
       to,
       replace,
       insertAt: opts.insertAt,
-      insertionDoc: !replace ? editor.state.doc : undefined,
+      beside: replace ? undefined : blockBeside(editor.state.doc, opts.insertAt ?? to),
       onApplied: opts.onApplied,
       blocks: !!runs?.length,
       also: runs && runs.length > 1 ? runs.slice(1) : undefined,
@@ -636,8 +642,11 @@ export function acceptProposal(how: "replace" | "insert") {
 /** Commit exactly this change. The caller advances or closes the review. */
 export function applyProposal(p: Proposal, how: "replace" | "insert") {
   const editor = ed();
-  if (how === "insert" && p.insertionDoc && !editor.state.doc.eq(p.insertionDoc))
-    return toast("The manuscript changed. Choose a new insertion point and try again.");
+  if (how === "insert" && p.beside !== undefined) {
+    // The place follows edits elsewhere. An edit right here may have made the new text unfit.
+    const now = blockBeside(editor.state.doc, p.insertAt ?? p.to);
+    if (p.beside ? !now?.eq(p.beside) : now) return toast("The text at the insertion point changed. Choose a new insertion point and try again.");
+  }
   if (how === "replace" && p.original !== undefined) {
     if ([p,...(p.also??[])].some(r=>r.to>editor.state.doc.content.size)) return toast("The passage moved. Select it again.");
     const current = [p, ...(p.also ?? [])].map(r => selectionMarkdown(editor, r.from, r.to)).join("\n\n");
