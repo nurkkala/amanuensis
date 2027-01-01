@@ -4,7 +4,8 @@ import { headingCitations, decorateCitations } from "../lib/headingCitations";
 import { jumpToSection } from "../lib/outline";
 import type { Step } from "../lib/course";
 import type { Node as PMNode } from "@tiptap/pm/model";
-import { markdownHtml } from "./common";
+import { pictureClick } from "../lib/webPictures";
+import { useMarkdownHtml } from "./common";
 
 export function useCitations(id: string, doc: PMNode, meta: Parameters<typeof partLevels>[0]) {
   return useMemo(() => ({ id, ...headingCitations(doc, partLevels(meta)) }), [id, doc, meta]);
@@ -13,7 +14,8 @@ export const CitationContext = createContext<ReturnType<typeof useCitations> | n
 
 export function Cited({ text, markdown = false }: { text: string; markdown?: boolean }) {
   const index = useContext(CitationContext);
-  const html = useMemo(() => (markdown ? markdownHtml(text) : null), [markdown, text]);
+  const made = useMarkdownHtml(markdown ? text : "");
+  const html = markdown ? made : null;
   const render = useCallback(
     (node: HTMLElement | null) => {
       if (!node) return;
@@ -23,7 +25,7 @@ export function Cited({ text, markdown = false }: { text: string; markdown?: boo
     },
     [index, text, html],
   );
-  return markdown ? <div className="md" ref={render} /> : <span ref={render} />;
+  return markdown ? <div className="md" onClick={pictureClick} ref={render} /> : <span ref={render} />;
 }
 
 // A supporting passage already has a button, and can identify a repeated title by position.

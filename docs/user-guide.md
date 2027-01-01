@@ -442,6 +442,8 @@ Paste a picture, or drop a file into the text. You can also type `/image` to cho
 
 If you allow cloud requests, the pictures in your documents load by themselves. Either way, Amanuensis's server fetches them, without your browser's cookies. It refuses addresses on this computer or your local network, and files that aren't one of the types above.
 
+**Pictures in Amanuensis's replies never load by themselves**, even with cloud requests allowed. A model can write any address, and the address can carry words from your document to the site it names. Check the whole address before you choose **Show this picture**.
+
 Click a picture for its size buttons: **Small**, **Medium**, **Full** and **Natural**. Or drag the blue square in its corner. Exports use the same width.
 
 **Alt text** describes a picture for people who can't see it. Without it, the caption is read out.

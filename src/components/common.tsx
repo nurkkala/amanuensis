@@ -2,7 +2,9 @@ import DOMPurify from "dompurify";
 import katex from "katex";
 import { marked } from "marked";
 import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { access } from "../lib/privacy";
 import { createStore, useStore } from "../lib/store";
+import { loadOwnPicture, pictureClick, pictureNotice, SHOW_PICTURE, webPictures } from "../lib/webPictures";
 
 // ------------------------------------------------------------------ icons
 
@@ -90,15 +92,65 @@ function renderMath(html: string) {
     });
 }
 
-export function markdownHtml(text: string) {
-  const raw = marked.parse(text, { async: false }) as string;
-  const clean = DOMPurify.sanitize(renderMath(raw), { ADD_ATTR: ["target"] });
-  return clean.replace(/<a /g, '<a target="_blank" rel="noopener noreferrer" ');
+/** CSS that may fetch something, in a style or an SVG attribute. An escape could hide the word. */
+const LOADS = /\\|url\(|image|src\(/i;
+
+/** The address of a picture on another site, however it was written. */
+function elsewhere(src: string): string | null {
+  try {
+    const url = new URL(src, location.href);
+    return /^https?:$/.test(url.protocol) && url.origin !== location.origin ? url.href : null;
+  } catch {
+    return null;
+  }
 }
 
-export function Markdown({ text, className }: { text: string; className?: string }) {
-  const html = useMemo(() => markdownHtml(text), [text]);
-  return <div className={`md ${className ?? ""}`} dangerouslySetInnerHTML={{ __html: html }} />;
+/**
+ * Safe HTML that asks no other site for anything. The address of a picture can carry the author's
+ * own words away, so one on the web is a notice until the author chooses to see it.
+ */
+export function markdownHtml(text: string, pictures = webPictures.get(), offline = access.get().offline) {
+  const raw = marked.parse(text, { async: false }) as string;
+  // The parsed page is never on show, so nothing in it loads while it is being cleaned.
+  const body = DOMPurify.sanitize(renderMath(raw), {
+    RETURN_DOM: true,
+    FORBID_TAGS: ["style", "video", "audio", "source", "track", "image", "feimage"],
+    FORBID_ATTR: ["srcset", "poster", "background"],
+  });
+  if (!body) return "";
+  for (const el of body.querySelectorAll("[src]:not(img)")) el.removeAttribute("src");
+  for (const el of body.querySelectorAll("[style], svg, svg *")) {
+    for (const { name, value } of [...el.attributes]) if (LOADS.test(value)) el.removeAttribute(name);
+  }
+  for (const img of body.querySelectorAll("img")) {
+    const address = elsewhere(img.getAttribute("src") ?? "");
+    if (!address) continue;
+    const state = pictures[address];
+    if (state?.is === "shown") img.setAttribute("src", state.url);
+    else img.replaceWith(pictureNotice(address, img.alt, { state, offline, doc: body.ownerDocument }));
+  }
+  for (const a of body.querySelectorAll("a")) {
+    a.setAttribute("target", "_blank");
+    a.setAttribute("rel", "noopener noreferrer");
+  }
+  return body.innerHTML;
+}
+
+/** `own`: the author's document, whose pictures load by themselves outside Local only. A model's never do. */
+export function useMarkdownHtml(text: string, own = false) {
+  const pictures = useStore(webPictures, (s) => s);
+  const { ask, offline } = useStore(access, (s) => s);
+  const html = useMemo(() => markdownHtml(text, pictures, offline), [text, pictures, offline]);
+  useEffect(() => {
+    if (!own || !ask || !html.includes(SHOW_PICTURE)) return;
+    for (const el of new DOMParser().parseFromString(html, "text/html").querySelectorAll(`[${SHOW_PICTURE}]`)) loadOwnPicture(el.getAttribute(SHOW_PICTURE)!);
+  }, [html, own, ask]);
+  return html;
+}
+
+export function Markdown({ text, className, own }: { text: string; className?: string; own?: boolean }) {
+  const html = useMarkdownHtml(text, own);
+  return <div className={`md ${className ?? ""}`} onClick={pictureClick} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
 export function MathPreview({ latex, display }: { latex: string; display: boolean }) {

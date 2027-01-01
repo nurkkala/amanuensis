@@ -102,6 +102,15 @@ Last words.[^1]
 /** Long enough for a picture to have been asked for. */
 const settle = (page: Page) => page.waitForTimeout(700);
 
+const event = (text: string) => ({ contentType: "text/event-stream", body: `data: ${JSON.stringify({ type: "text", text })}\n\ndata: {"type":"done"}\n\n` });
+
+async function askFor(page: Page, reply: string) {
+  await page.route("**/api/chat", (r) => r.fulfill(event(reply)));
+  await page.locator("#workspace-ask").fill("Which picture would help?");
+  await page.locator("#workspace-ask").press("Enter");
+  await expect(page.locator(".desk-answer").last()).toContainText("Last words");
+}
+
 test.describe("in Local only", () => {
   test("opening, writing in and pointing at a document loads nothing from the web", async ({ page, site, hits }) => {
     await open(page, everything(site, "editor"));
@@ -144,6 +153,15 @@ test.describe("in Local only", () => {
     expect(hits).toEqual([]);
   });
 
+  test("the editions tool loads nothing from the web", async ({ page, site, hits }) => {
+    await open(page, "---\ntitle: Pictures\nmode: curriculum\n---\n\n" + everything(site, "editions"), "curriculum");
+    hits.length = 0;
+    await openTool(page, "Editions");
+    await expect(page.locator(".production .prod-box").first()).toContainText("Last words");
+    await settle(page);
+    expect(hits).toEqual([]);
+  });
+
   test("a diagram or an illustration loads nothing from the web", async ({ page, site, hits }) => {
     const at = (n: string) => site.at("diagram-" + n);
     await open(
@@ -157,6 +175,13 @@ test.describe("in Local only", () => {
     await settle(page);
     await page.locator(".fig-area").last().hover();
     await page.locator(".fig-area").last().getByRole("button", { name: "Edit" }).click();
+    await settle(page);
+    expect(hits).toEqual([]);
+  });
+
+  test("a model's reply loads nothing from the web", async ({ page, site, hits }) => {
+    await open(page, "# Reply\n\nLast words.");
+    await askFor(page, everything(site, "reply"));
     await settle(page);
     expect(hits).toEqual([]);
   });
@@ -231,6 +256,32 @@ test("a picture that can't be fetched says why", async ({ page, hits }) => {
   await approve(page, "http://127.0.0.1:9/inside.png");
   await expect(page.locator(".ProseMirror figure.fig")).toContainText("Refusing to read a local-network address.");
   expect(hits).toEqual([]);
+});
+
+test("a picture in a model's reply waits for the author, even with cloud requests allowed", async ({ page, site, hits }) => {
+  await open(page, "# Reply\n\nLast words.");
+  await allowCloud(page);
+  // The address is how private words would leave, so all of it is on show.
+  const address = site.at("reply.png?words=" + "private".repeat(12));
+  await askFor(page, `![Look](${address})\n\nLast words.`);
+  const notice = page.locator(".desk-answer .web-picture");
+  await expect(notice).toContainText(address);
+  await settle(page);
+  expect(hits).toEqual([]);
+  await notice.getByRole("button", { name: "Show this picture" }).click();
+  await expect(warning(page)).toContainText(address);
+  await settle(page);
+  expect(hits).toEqual([]);
+  await approve(page, address);
+  await expect(page.locator(".desk-answer img")).toHaveAttribute("src", /^blob:/);
+  expect(hits).toHaveLength(1);
+});
+
+test("with cloud requests allowed, an edition shows the document's pictures", async ({ page, site }) => {
+  await open(page, `---\ntitle: Pictures\nmode: curriculum\n---\n\n${ONE(site, "edition.png")}`, "curriculum");
+  await allowCloud(page);
+  await openTool(page, "Editions");
+  await expect(page.locator(".production .prod-box img").first()).toHaveAttribute("src", /^blob:/);
 });
 
 test.describe("offline", () => {

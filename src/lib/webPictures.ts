@@ -52,8 +52,7 @@ export function watchPictures(run: () => void) {
 export const SHOW_PICTURE = "data-show-picture";
 
 /** What stands in for a picture that hasn't been fetched. `doc` may be a document that is never on show. */
-export function pictureNotice(address: string, alt = "", doc = document): HTMLElement {
-  const state = webPictures.get()[address];
+export function pictureNotice(address: string, alt = "", { state = webPictures.get()[address], offline = access.get().offline, doc = document } = {}): HTMLElement {
   const part = (tag: string, cls: string, text: string) => {
     const e = doc.createElement(tag);
     e.className = cls;
@@ -63,7 +62,7 @@ export function pictureNotice(address: string, alt = "", doc = document): HTMLEl
   const notice = part("span", "web-picture", "");
   const words = state?.is === "loading" ? "Fetching the picture…" : state?.is === "failed" ? `The picture couldn't be shown: ${state.why}` : "Picture on the web, not loaded";
   notice.append(part("span", "web-picture-words", words + (alt && !state ? `: ${alt}` : "")), " ", part("span", "web-picture-address", address));
-  if (state?.is !== "loading" && !access.get().offline) {
+  if (state?.is !== "loading" && !offline) {
     const button = part("button", "web-picture-show", "Show this picture");
     button.setAttribute("type", "button");
     button.setAttribute(SHOW_PICTURE, address);
