@@ -69,3 +69,6 @@ it("keeps sections whose titles only start with such a word", () => {
   for (const title of ["Answer the questions", "Solution architecture", "Solutions of linear equations", "Solution-focused design"])
     expect(student("# Unit\n\n## " + title + "\n\nRead this."), title).toContain(title + "\n\nRead this.");
 });
+it("removes comments that run across paragraphs and headings", () => {
+  expect(student("# Task\n\nTry it. <!-- Check:\n\n## Result\n\nSecret. -->\n\nAfter.")).toBe("# Task\n\nTry it. \n\nAfter.");
+});

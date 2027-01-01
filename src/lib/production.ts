@@ -134,7 +134,8 @@ export function minutes(book: Book, p: Part) {
 }
 export const editions = ["Instructor", "Student", "Self-paced", "Accelerated", "Accessible", "LMS"] as const;
 export function edition(markdown: string, mode: string) {
-  const book = partition(computeDocument(markdown));
+  // Comments go first, since one can contain headings.
+  const book = partition(withoutComments(computeDocument(markdown)));
   const teacher = mode === "Instructor";
   let skip = 0;
   return book.parts
@@ -151,7 +152,7 @@ export function edition(markdown: string, mode: string) {
         skip = p.end;
         return "";
       }
-      let text = withoutComments(p.text);
+      let text = p.text;
       if (!teacher) text = withoutAnswers(text);
       if (mode === "Self-paced" && book.lessons.includes(p))
         text += "\n\n> Before you continue, explain the main idea in your own words and identify one question.\n\n";
