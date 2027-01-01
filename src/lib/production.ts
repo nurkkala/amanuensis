@@ -7,7 +7,7 @@ import { readFrontMatter, writeFrontMatter } from "./frontmatter";
 import { computeDocument } from "../../shared/quantities";
 import type { Plan } from "../../shared/production";
 import { hash } from "./store";
-import { withoutAnswers, withoutComments } from "./studentText";
+import { privateTitle, withoutAnswers, withoutComments } from "./studentText";
 
 export type Part = {
   index: number;
@@ -142,7 +142,7 @@ export function edition(markdown: string, mode: string) {
       if (p.index < skip) return "";
       const restricted =
         p.classes.some((c) => ["instructor", "answer", "solution", "teacher", "key"].includes(c)) ||
-        /^(?:answer key|answers?|solutions?|instructor notes?|teaching notes?)\b/i.test(p.title);
+        privateTitle(p.title);
       if (
         (!teacher && restricted) ||
         (mode === "Accelerated" && p.classes.includes("optional")) ||

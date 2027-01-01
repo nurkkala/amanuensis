@@ -61,3 +61,11 @@ it("removes answers inside a question list or a quotation", () => {
   const plain = "- The answer: read on.\n- Solutions\n- Answers vary.\n\n> Answer all three.";
   expect(student("# Quiz\n\n" + plain)).toBe("# Quiz\n\n" + plain);
 });
+it("removes answer sections whose headings are formatted, numbered or named for an exercise", () => {
+  for (const title of ["**Answers**", "*Answer key*", "3.2 Solutions", "Quiz answers", "Exercise 2 solution", "Model answers", "Instructor guide: Lab", "Answers and explanations", "Solution: use a join", "Answers to exercises 1–3", "Instructor notes — Joins", "Answer key for the quiz"])
+    expect(student("# Quiz\n\nWhy?\n\n## " + title + "\n\nSecret.\n\n## Next\n\nRead on."), title).toBe("# Quiz\n\nWhy?\n\n## Next\n\nRead on.");
+});
+it("keeps sections whose titles only start with such a word", () => {
+  for (const title of ["Answer the questions", "Solution architecture", "Solutions of linear equations", "Solution-focused design"])
+    expect(student("# Unit\n\n## " + title + "\n\nRead this."), title).toContain(title + "\n\nRead this.");
+});

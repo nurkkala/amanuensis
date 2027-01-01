@@ -98,3 +98,17 @@ export function withoutAnswers(text: string) {
   const drop = answerLines(lines);
   return lines.filter((_, i) => !drop[i]).join("\n");
 }
+
+const work = String.raw`(?:question|exercise|problem|quiz(?:ze)?|test|exam|lab|task|assignment|homework)`;
+const answerTitle = new RegExp(
+  `^(?:${work}(?:\\s+\\d+)?\\s+)?(?:(?:correct|model|sample|suggested|expected)\\s+)?(?:answers?|solutions?)` +
+    `(?:\\s*$|\\s*[:.(–—]|\\s+-\\s|\\s+\\d|\\s+(?:and|&)\\s|\\s+(?:to|for)\\s+(?:the\\s+)?${work}s?\\b)`,
+  "i",
+);
+const teacherTitle = /^(?:\w+\s+)?answer key\b|^(?:(?:instructor|teacher)(?:['’]?s)?\s+(?:notes?|guide|key|answers?|solutions?)|teaching notes?)\b/i;
+
+/** A heading that names an answer section. Others, such as "Solution architecture", are left for the author to check. */
+export function privateTitle(title: string) {
+  const plain = title.replace(/[*_`]/g, "").replace(/^\s*\d+(?:\.\d+)*[.):]?\s+/, "").trim();
+  return answerTitle.test(plain) || teacherTitle.test(plain);
+}
