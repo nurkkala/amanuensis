@@ -10,7 +10,7 @@ import { useStore } from "../lib/store";
 import { confirmDialog, Icon, openDialog } from "./common";
 import { openTrash } from "./TrashDialog";
 
-export function Sidebar() {
+export function Sidebar({ onCurrent }: { onCurrent: () => void }) {
   const docId = useStore(app, (s) => s.docId);
   const saveState = useStore(app, (s) => s.saveState);
   const title = useStore(app, (s) => s.meta.title);
@@ -27,7 +27,8 @@ export function Sidebar() {
   }, [saveState]);
 
   const open = async (id: string) => {
-    if (id === docId || !(await readyToLeave())) return;
+    if (id === docId) return onCurrent();
+    if (!(await readyToLeave())) return;
     app.set({ docId: id });
     localStorage.setItem("am-doc", id);
   };
@@ -80,12 +81,14 @@ export function Sidebar() {
       {docs.length > 5 && <input className="input input-small" placeholder="Filter…" value={q} onChange={(e) => setQ(e.target.value)} />}
       <nav className="doc-list">
         {shown.map((d) => (
-          <div key={d.id} className={`doc-item ${d.id === docId ? "on" : ""}`} onClick={() => open(d.id)}>
-            <div className="doc-item-title">{d.id === docId ? title || "Untitled" : d.title}</div>
-            <div className="doc-item-meta">
-              {d.mode[0]?.toUpperCase() + d.mode.slice(1)} · {tally(d.words, "word")}
-            </div>
-            <button className="icon-btn subtle doc-del" onClick={(e) => (e.stopPropagation(), remove(d))} aria-label={`Delete ${d.title}`}>
+          <div key={d.id} className={`doc-item ${d.id === docId ? "on" : ""}`}>
+            <button className="doc-open" onClick={() => open(d.id)} aria-current={d.id === docId ? "page" : undefined}>
+              <span className="doc-item-title">{d.id === docId ? title || "Untitled" : d.title}</span>
+              <span className="doc-item-meta">
+                {d.mode[0]?.toUpperCase() + d.mode.slice(1)} · {tally(d.words, "word")}
+              </span>
+            </button>
+            <button className="icon-btn subtle doc-del" onClick={() => remove(d)} aria-label={`Delete ${d.title}`}>
               <Icon name="trash" size={13} />
             </button>
           </div>

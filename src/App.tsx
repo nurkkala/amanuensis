@@ -15,7 +15,8 @@ import { askAmanuensis, EditorPane, saveNow } from "./components/EditorPane";
 import { openHistory } from "./components/HistoryDialog";
 import { studio } from "./lib/studio/open";
 import { hideMarkdown, MarkdownView, showMarkdown } from "./components/MarkdownView";
-import { Sidebar } from "./components/Sidebar";
+import { useContents, type ContentsState } from "./components/useContents";
+import { CurrentLocation } from "./components/CurrentLocation";
 import { checkSelection, PRESETS, propose, researchSelection, reviewParagraphAtCursor } from "./lib/amanuensis";
 
 import { api } from "./lib/api";
@@ -43,12 +44,13 @@ export function App() {
   const settingsOpen = useStore(app, s => s.settingsOpen);
   const theme = useStore(app, (s) => s.theme);
   const focus = useStore(app, (s) => s.focus);
-  const sidebar = useStore(app, (s) => s.sidebar);
   const docId = useStore(app, (s) => s.docId);
   const preview = useStore(app, (s) => s.preview) && !!docId;
   const markdown = useStore(raw, (s) => s.text !== null) && !!docId;
   const tab = useStore(app, (s) => s.tab);
   const writing = !preview && !markdown;
+  const [loaded, setLoaded] = useState(false);
+  const contents = useContents(docId, focus || !loaded);
   const [training, openTours] = useState<TourRequest>();
   useEffect(()=>{
     const show=(e:Event)=>openTours((e as CustomEvent<TourRequest>).detail??{});
@@ -85,9 +87,9 @@ export function App() {
         const last = new URLSearchParams(location.search).get("doc") ?? localStorage.getItem("am-doc");
         const pick = docs.find((d) => d.id === last) ?? docs[0];
         if (pick) app.set({ docId: pick.id });
-        else app.set({sidebar:true});
       })
-      .catch(reportError);
+      .catch(reportError)
+      .finally(() => setLoaded(true));
     connectTrace(); // keeps the count of calls in progress current
   }, []);
 
@@ -143,9 +145,6 @@ export function App() {
       } else if (k === ".") {
         e.preventDefault();
         app.set((s) => ({ focus: !s.focus }));
-      } else if (k === "\\") {
-        e.preventDefault();
-        app.set((s) => ({ sidebar: !s.sidebar }));
       } else if (k === ",") {
         e.preventDefault();
         app.set({ settingsOpen: true });
@@ -187,25 +186,23 @@ export function App() {
   // Another document opens for writing.
   useEffect(() => app.set({ preview: false }), [docId]);
 
-  useEffect(() => {
-    localStorage.setItem("am-desk-sidebar", sidebar ? "1" : "0");
-  }, [sidebar]);
-
-  const showSidebar = sidebar && !focus;
   return (
-    <div className={`app writing-desk ${showSidebar ? "with-sidebar" : ""} ${showPanel ? "with-panel" : ""} ${focus ? "focus" : ""}`} style={columnStyle(widths)}>
-      {showSidebar && (docId ? <Suspense fallback={<aside />}><Contents key={docId}/></Suspense> : <Sidebar />)}
+    <div className={`app writing-desk ${contents.docked ? "with-sidebar" : ""} ${showPanel ? "with-panel" : ""} ${focus ? "focus" : ""}`} style={columnStyle(widths)}>
+      {contents.drawer && <div className="contents-shade" aria-hidden="true" onClick={contents.close} />}
+      {contents.open && <Suspense fallback={contents.docked ? <aside /> : null}>
+        <Contents key={docId} state={contents} />
+      </Suspense>}
       <main className="main">
-        {showSidebar && <ColumnGrip side="left" column="side" label="Width of contents" />}
+        {contents.docked && docId && <ColumnGrip side="left" column="side" label="Width of contents" />}
         {showPanel && <ColumnGrip side="right" column="panel" label="Width of the side panel" />}
-        <TopBar panel={panel} setPanel={setPanel} />
+        <TopBar panel={panel} setPanel={setPanel} contents={contents} />
         {writing && docId && <WriteFind key={docId} />}
         <div className={`stage ${writing ? "" : "previewing"}`}>
           <EditorPane />
           {preview && <Suspense fallback={null}><Preview docId={docId!} /></Suspense>}
           {markdown && <MarkdownView />}
         </div>
-        <StatusBar />
+        <StatusBar contents={contents} />
       </main>
       {docId && <Assistant hidden={!showPanel}/>}
       {settingsOpen && <Suspense fallback={null}><SettingsDialog /></Suspense>}
@@ -232,10 +229,9 @@ function showView(view: View) {
   app.set({ preview: view === "preview" });
 }
 
-function TopBar({ panel, setPanel }: { panel: boolean; setPanel: (v: boolean) => void }) {
+function TopBar({ panel, setPanel, contents }: { contents: ContentsState; panel: boolean; setPanel: (v: boolean) => void }) {
   const offline=useStore(app,s=>s.settings?.offline);
   const focus = useStore(app, (s) => s.focus);
-  const sidebar = useStore(app, (s) => s.sidebar);
   const docId = useStore(app, (s) => s.docId);
   const preview = useStore(app, (s) => s.preview);
   const markdown = useStore(raw, (s) => s.text !== null);
@@ -244,7 +240,9 @@ function TopBar({ panel, setPanel }: { panel: boolean; setPanel: (v: boolean) =>
   return (
     <div className="topbar">
       {!focus && (
-        <button className="icon-btn" onClick={() => app.set({ sidebar: !sidebar })} title="Contents">
+        <button className="icon-btn contents-toggle" aria-label={docId ? "Contents" : "Documents"}
+          aria-expanded={contents.open} aria-controls={contents.open ? "desk-contents" : undefined}
+          onClick={contents.toggle} title={(docId ? "Contents" : "Documents") + " (⌘\\)"}>
           <Icon name="sidebar" />
         </button>
       )}
@@ -316,7 +314,9 @@ function SaveMark() {
   return <span className={`save-mark ${stuck ? "stuck" : ""}`} title={stuck ? "Not saved" : "Not saved yet"} />;
 }
 
-function StatusBar() {
+function StatusBar({ contents }: { contents: ContentsState }) {
+  const preview = useStore(app, (s) => s.preview);
+  const focus = useStore(app, (s) => s.focus);
   const words = useStore(app, (s) => s.words);
   const save = useStore(app, (s) => s.saveState);
   const activity = useStore(app, (s) => s.activity);
@@ -337,7 +337,8 @@ function StatusBar() {
   };
   return (
     <div className="statusbar">
-      {!markdown && <span>{tally(words, "word")}</span>}
+      {!markdown && !preview && !focus && <CurrentLocation key={docId} contents={contents} />}
+      {!markdown && <span className="word-count">{tally(words, "word")}</span>}
       <span className={`save save-${save}`}>{save === "saved" ? "Saved" : save === "saving" ? "Saving…" : save === "dirty" ? "Edited" : save === "conflict" ? "Not saved: changed elsewhere" : "Not saved, trying again"}</span>
       <span className="grow" />
       <ModelWarning />

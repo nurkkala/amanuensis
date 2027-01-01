@@ -11,6 +11,7 @@ test("Live flow distinguishes suggestions, local findings and the model's actual
   });
   await page.goto("/?doc=" + id);
   const title = "Test the curator";
+  await page.getByRole("button", { name: "Contents", exact: true }).click();
   await page.getByLabel("Find a passage").fill(title);
   await page.locator(".contents nav button").filter({ hasText: title }).first().click();
   const graph = page.locator(".live-flow");

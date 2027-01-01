@@ -100,6 +100,18 @@ Move to a lab. Start with **Are my students ready for this lab?** Move to an ass
 
 The desk shows at most one observation and two or three starting points. **Dismiss** clears the observation. If the desk is quiet, it may occasionally offer a tool you haven’t used. Choose **Show me an example** to watch it on a practice copy. Turn off **Occasional tool tips** at the bottom of **Browse all tools** to stop these suggestions. Passage observations remain available.
 
+### Navigate with Contents
+
+Click the **Contents** icon at the top left or press **⌘\\**. The drawer opens over the page. Search for a heading or words from a passage. Choose a result to close the drawer and jump to the highlighted heading. **Esc** or a click outside closes the drawer without moving your cursor.
+
+Each heading in Contents carries the same pill as in Write. Blue marks the document structure, green marks practice, amber marks assessments, and purple marks instructor material. Gray marks named sections such as Prologue. Click the pill or title to jump to the heading.
+
+The location at the bottom left of Write follows the cursor. For example, **U2 L2 Lab 1** means the first lab in Unit 2, Lesson 2. Click the location to toggle Contents. Choose **Documents** inside Contents to create or switch manuscripts.
+
+When reorganizing a document, choose **Pin contents** beside Documents. The outline stays open as a resizable column while you jump between sections. Drag a heading above or below another heading at the same depth to move it with its subsections. Undo with ⌘Z.
+
+This browser remembers the pin. Closing the column hides it for this session. Choose **Unpin contents** to return to a drawer that starts closed. Narrow windows always use the drawer and restore your pin when you widen the window.
+
 ### Find text in Write
 
 Click the **magnifying glass** beside the view tabs or press **⌘F**. Select a short phrase first to search for it immediately. Find searches the open manuscript, including headings, table cells and code examples. It skips sidebar answers and hidden heading attributes.
@@ -183,8 +195,6 @@ The review does not make the whole manuscript the automatic target for “Apply 
 
 **Revise paragraph** prepares a request. Review the wording and passage before pressing Enter or clicking the up arrow. If you see **Nothing sent**, choose **Review model access**. Confirm **I control this model** only if you know the named server runs offline under your control. Choose **Done**. Your request and passage are still there. Press Enter to send when ready. Reloading clears the confirmation. Local searches and graphs work without it.
 
-**Contents** on the left follows the heading at the cursor. Open **Documents** to create or switch manuscripts. Search for a title or words from a passage, then choose a matching section. Drag a heading above or below another heading at the same depth to move it together with its subsections. Undo with ⌘Z.
-
 **Write** in the center. Select a phrase for **Ask**, **Revise** or **Evidence**. Select a whole section by clicking its numbered badge. **Document details** below the title opens the writing mode, purpose, audience and style notes.
 
 **Amanuensis** stays beside the manuscript. Press ⌘K and write a request. The label below the box shows how the desk interpreted it. Check the passage selector before sending. Use Shift-Enter for another line.
@@ -237,9 +247,9 @@ Choose **Help → Browse all tools**. Search by words like “sources”, “cha
 
 **To change the width of a column**, drag the line between it and the editor. Double-click the line to go back to the usual width. The widths are remembered in this browser.
 
-The bar above the page has, on the left, the document list button and three views of the document: **Write**, [**Markdown**](#the-markdown-view) and [**Preview**](#previewing). On the right are [History](#history), [Export](#exporting), focus mode, [Settings](#settings-and-ai-backends) and the panel button.
+The bar above the page starts with **Contents** and three document views, **Write**, [**Markdown**](#the-markdown-view) and [**Preview**](#previewing). On the right are [History](#history), [Export](#exporting), focus mode, [Settings](#settings-and-ai-backends) and the panel button.
 
-The status bar at the bottom shows the word count, whether the document is saved, and whether Amanuensis is watching.
+The status bar at the bottom of Write shows your location, the word count, whether the document is saved, and whether Amanuensis is watching.
 
 ---
 
@@ -263,7 +273,7 @@ Under the title, **Document details** opens three fields Amanuensis takes into a
 
 ### Try the sample course
 
-Choose **New sample course** at the bottom of the document sidebar. Amanuensis opens an editable copy of [Relational Database Design](../examples/relational-design/README.md). The original stays in the repository. Choose the button again for a clean copy with a new name. Existing edits stay in the earlier copy.
+Open **Contents → Documents** and choose **New sample course** at the bottom of the list. Amanuensis opens an editable copy of [Relational Database Design](../examples/relational-design/README.md). The original stays in the repository. Choose the button again for a clean copy with a new name. Existing edits stay in the earlier copy.
 
 1. In **Unit 1**, find **U1 L1 Lab 1** and decide which *Low Tide* to ship. **Form** marks a formative check and **Sum** marks a graded assessment.
 2. Open **Learning outcomes → Expand graph**. Choose **Review links and gaps** for the full matrix. Each of the eight learning outcomes has links to two topics, an exercise, a lab and both assessments. Follow a link to the passage it supports.
@@ -1321,7 +1331,7 @@ Settings are saved in `data/settings.json`, readable only by you. Keys are maske
 | ⌘. | Focus mode |
 | ⌘/ | Markdown view, and back to writing |
 | ⌘⌥P | Preview, and back to writing |
-| ⌘\\ | Show or hide documents |
+| ⌘\\ | Toggle Contents or the document library |
 | ⌘⌥B | Behind the scenes, and back to the previous view |
 | ⌘⇧P | Open Help → Browse all tools in Write |
 | ⌘, | Settings |

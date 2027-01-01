@@ -4,6 +4,7 @@ import { strFromU8, unzipSync } from "fflate";
 
 test("fresh sample courses have independent coverage and a student-only SQLite kit", async ({ page, request }) => {
   await page.goto("/");
+  await page.getByRole("button", { name: "Contents", exact: true }).click();
   await page.locator(".book-switch").click();
   const created = page.waitForResponse("**/api/samples/gallery");
   await page.getByRole("button", { name: "New sample course" }).click();

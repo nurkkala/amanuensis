@@ -20,6 +20,7 @@ test("the writing desk traces terms locally, previews edits and ignores retired 
   await expect(aside.getByText("Browse all tools", { exact: true })).toHaveCount(0);
   await expect(page.getByText("Evidence map", { exact: true })).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
+  await page.getByRole("button", { name: "Contents", exact: true }).click();
   await expect(page.getByLabel("Find a passage")).toBeVisible();
   await shot("open");
   await page.getByLabel("Find a passage").fill("Put candidate keys on trial");
@@ -45,6 +46,7 @@ test("the writing desk traces terms locally, previews edits and ignores retired 
   await aside.getByText("Expand ↗").click();
   await page.locator(".modal-body .atlas-map").getByRole("button", { name: "Put candidate keys on trial" }).click();
   await aside.getByText("‹ Back to conversation").click();
+  await page.getByRole("button", { name: "Contents", exact: true }).click();
   await page
     .locator(".contents")
     .getByRole("button", { name: /Learning outcomes/ })
@@ -197,6 +199,8 @@ test("dragging a heading moves its body, and undo restores it", async ({ page, r
     },
   });
   await page.goto("/?doc=" + id);
+  await page.locator(".contents-toggle").click();
+  await page.getByRole("button", { name: "Pin contents", exact: true }).click();
   const rows = page.locator(".leaf");
   const a = rows.filter({ hasText: "First" });
   const b = rows.filter({ hasText: "Second" });

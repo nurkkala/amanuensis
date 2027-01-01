@@ -638,9 +638,19 @@ select.input {
   overflow: auto;
   margin: 0 -4px;
 }
+.doc-open {
+  width: 100%;
+  padding: 8px 10px;
+  text-align: left;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: inherit;
+  cursor: pointer;
+}
+.doc-open span {display: block}
 .doc-item {
   position: relative;
-  padding: 8px 10px;
   margin: 1px 4px;
   border-radius: 8px;
   cursor: pointer;
@@ -670,7 +680,7 @@ select.input {
   top: 8px;
   opacity: 0;
 }
-.doc-item:hover .doc-del {
+.doc-item:is(:hover, :focus-within) .doc-del {
   opacity: 1;
 }
 .sidebar-foot {
@@ -819,7 +829,8 @@ select.input {
   user-select: none;
 }
 .section-pill span,
-.heading-cite > span {
+.heading-cite > span,
+.location-pill {
   display: inline-block;
   padding: 0.08em 0.55em;
   border-radius: 99px;
@@ -830,6 +841,7 @@ select.input {
   background: color-mix(in srgb, var(--accent) 16%, var(--paper));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
 }
+button:is(:hover, :focus-visible) > .location-pill,
 .heading-cite:is(:hover, :focus-visible) > span,
 .section-pill:hover span,
 .section-pill:focus-visible span,
@@ -3098,7 +3110,7 @@ button.kind-chip:hover {
 [data-section-tone="instructor"] { --accent: light-dark(#7436a0, #d6aaff); }
 [data-section-tone="practice"] { --accent: light-dark(#17623e, #85dbab); }
 [data-section-tone="assessment"] { --accent: light-dark(#854900, #ffc465); }
-:is(.section-pill, .heading-cite, .kind-chip)[data-section-tone] { --accent-ink: light-dark(white, #14171d); }
+:is(.section-pill, .heading-cite, .kind-chip, .location-pill)[data-section-tone] { --accent-ink: light-dark(white, #14171d); }
 
 .chat-jump {
   position: relative;

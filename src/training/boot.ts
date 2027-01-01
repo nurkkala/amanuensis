@@ -5,7 +5,7 @@ export const trainingFrame =
   typeof window !== "undefined" && window.frameElement?.hasAttribute("data-am-training") === true;
 
 if (trainingFrame) {
-  const memory = new Map<string, string>([["am-desk-sidebar", "1"]]);
+  const memory = new Map<string, string>();
   const storage: Storage = {
     get length() {
       return memory.size;

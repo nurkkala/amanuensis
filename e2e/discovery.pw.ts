@@ -21,6 +21,7 @@ test("the sidebar follows the current passage and routes plain questions without
     ["Resolve the packing slip", "readiness"],
     ["Accession policy", "Assessment quality"],
   ]) {
+    await page.getByRole("button", { name: "Contents", exact: true }).click();
     await page.getByLabel("Find a passage").fill(title);
     await page.locator(".contents nav").getByRole("button", { name: title }).first().click();
     await expect(page.locator(".desk-starters button").first()).toHaveAttribute("data-starter", id);

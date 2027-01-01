@@ -84,6 +84,88 @@
   margin-left: auto;
   font-size: 17px;
 }
+.contents-shade {
+  position: fixed;
+  inset: 0;
+  background: rgb(20 24 25 / 16%);
+  z-index: 60;
+}
+.writing-desk .contents-drawer {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 61;
+  width: min(88vw, clamp(300px, var(--side-w, 330px), 420px));
+  box-shadow: var(--shadow);
+}
+.contents-header {
+  display: flex;
+  align-items: center;
+  flex: 0 0 54px;
+  padding-right: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.contents-header > strong {
+  padding-left: 16px;
+  margin-right: auto;
+}
+.contents-header .book-switch {
+  flex: 1;
+  padding: 0 10px 0 16px;
+  gap: 6px;
+  border: none;
+  margin-right: 4px;
+}
+.contents-pin[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.contents {
+  container-type: inline-size;
+}
+@container (max-width: 220px) {
+  .contents-header .book-switch {
+    padding-inline: 10px 4px;
+    margin-right: 0;
+  }
+  .contents-header .book-switch span { display: none; }
+  .contents nav { padding-inline: 6px; }
+  .contents .leaf {
+    --outline-indent: 6px;
+    grid-template-columns: 16px minmax(0, 1fr);
+  }
+  .contents .desk-find { margin-inline: 9px; }
+  .contents .course-index { padding-inline: 10px; }
+}
+.statusbar .current-location {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  max-width: 39%;
+  flex-shrink: 1;
+  font: inherit;
+  color: var(--ink-2);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.current-location strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.current-location span {
+  min-width: 0;
+  flex-shrink: 100;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@container (max-width: 650px) {
+  .current-location span {display: none}
+}
+@container (max-width: 455px) {
+  .statusbar:has(.current-location) .word-count {display: none}
+}
 .course-index {
   border-bottom: 0;
   border-top: 1px solid var(--line);
@@ -127,7 +209,7 @@
 }
 .leaf {
   display: grid;
-  grid-template-columns: 20px 1fr;
+  grid-template-columns: 20px minmax(0, 1fr);
   align-items: center;
   border-radius: 7px;
   margin-bottom: 1px;
@@ -137,10 +219,17 @@
 }
 .leaf button:last-child {
   font: 480 13px/1.42 var(--sans);
-  padding: 8px 6px 9px 1px;
+  padding: 7px 6px 8px 1px;
   overflow-wrap: anywhere;
 }
-.leaf small,
+.leaf .location-pill {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+  margin-bottom: 3px;
+}
 .desk-log > small,
 .desk-thought small,
 .desk-revision > small {
@@ -162,8 +251,7 @@
 .leaf.current {
   background: var(--accent-soft);
 }
-.leaf.current button,
-.leaf.current small {
+.leaf.current button {
   color: var(--accent);
   font-weight: 650;
 }
@@ -375,15 +463,6 @@
   }
   .writing-desk .sidebar {
     display: flex;
-  }
-  .writing-desk > .sidebar {
-    position: fixed;
-    top: 54px;
-    bottom: 0;
-    left: 0;
-    z-index: 20;
-    width: min(80vw, 300px);
-    box-shadow: var(--shadow);
   }
   .writing-desk .topbar {
     overflow-x: auto;

@@ -11,6 +11,7 @@ test("check lab preparation locally, inspect optional reads, then preview, inser
   });
   await page.goto("/?doc=" + id);
   const title = "Test the curator";
+  await page.getByRole("button", { name: "Contents", exact: true }).click();
   await page.getByLabel("Find a passage").fill(title);
   await page.locator(".contents nav button").filter({ hasText: title }).first().click();
   await page.locator('[data-starter="readiness"]').click();
@@ -62,6 +63,7 @@ test("typed local questions about writing, alignment and impact keep the author 
   const { id } = await (await request.post("/api/samples/gallery", { data: {} })).json();
   await page.goto("/?doc=" + id);
   const ask = page.locator("#workspace-ask");
+  await page.getByRole("button", { name: "Contents", exact: true }).click();
   await page.getByLabel("Find a passage").fill("Two artists, one name");
   await page.locator(".contents nav button").filter({ hasText: "Two artists, one name" }).first().click();
   await expect(page.locator(".companion h2")).toContainText("Two artists, one name");

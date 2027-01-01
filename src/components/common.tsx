@@ -18,6 +18,7 @@ const paths: Record<string, string> = {
   trash: "M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3",
   panel: "M4 4h16v16H4zM15 4v16",
   sidebar: "M4 4h16v16H4zM9 4v16",
+  pin: "M8 3h8l-1 7 4 4v1H5v-1l4-4-1-7zM12 15v6",
   focus: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5",
   sparkle: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3ZM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z",
   book: "M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14ZM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5",

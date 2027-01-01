@@ -106,7 +106,6 @@ export interface AppState {
   /** Showing the finished document in place of the editor. */
   preview: boolean;
   theme: "light" | "dark";
-  sidebar: boolean;
   words: number;
   toast: string;
 }
@@ -130,7 +129,6 @@ export const app = createStore<AppState>({
   focus: false,
   preview: false,
   theme: (localStorage.getItem("am-theme") as "light" | "dark") ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"),
-  sidebar: (localStorage.getItem("am-desk-sidebar") ?? (typeof window !== "undefined" && window.innerWidth > 900 ? "1" : "0")) === "1",
   words: 0,
   toast: "",
 });

@@ -42,7 +42,7 @@ export const tours: Tour[] = [
   {
     id: "first",
     group: "Start here",
-    version: 1,
+    version: 2,
     title: "Build your first course",
     steps: [
       step(
@@ -119,6 +119,7 @@ export const tours: Tour[] = [
         "Check what the desk recognized",
         "The outcome belongs to the lesson. “Missing confirmed links” means we haven’t linked the experiment to it yet. Try Trace a learning outcome to see how those links work.",
         ".desk-outcome",
+        click(".contents-toggle"),
         click(".course-index"),
       ),
     ],
@@ -126,7 +127,7 @@ export const tours: Tour[] = [
   {
     id: "desk",
     group: "Start here",
-    version: 4,
+    version: 5,
     title: "Find your way around the desk",
     steps: [
       step(
@@ -134,6 +135,13 @@ export const tours: Tour[] = [
         "Meet the gallery",
         "Two prints have the same title. Which one should the courier take? We’ll find the lab that asks students to solve this puzzle, then see how the assistant follows us there.",
         ".ProseMirror h1",
+      ),
+      step(
+        "Open Contents from the top left.",
+        "Open the outline",
+        "Contents opens over the page. Pin it to keep it alongside your manuscript while reorganizing lessons. We’ll leave it unpinned for a quick jump.",
+        ".contents-header",
+        click(".contents-toggle"),
       ),
       step(
         "Search Contents for “Resolve the packing slip”.",
@@ -145,9 +153,25 @@ export const tours: Tour[] = [
       step(
         "Open the matching lab in Write.",
         "Jump straight to the lab",
-        "Select the result. Write centers the lab and flashes yellow. U1 L1 Lab 1 means the first lab in Unit 1, Lesson 1.",
-        find(".ProseMirror h3", lab),
+        "The drawer closes. Write centers the lab and flashes yellow. The location at the foot of Write follows the cursor. Click it to reopen Contents.",
+        ".current-location",
         click(".contents nav button", lab),
+      ),
+      step(
+        "Reopen Contents from the location and pin it.",
+        "Keep the outline in view",
+        "The colored pills match Write. Green marks practice and amber marks assessments. Pinning keeps the outline open for repeated jumps. The divider adjusts its width.",
+        ".contents .leaf.current",
+        click(".current-location"),
+        click(".contents-pin"),
+      ),
+      step(
+        "Unpin Contents and close the drawer.",
+        "Go back to writing",
+        "Unpin returns to the temporary drawer. Close it with the ×, Escape or a click outside. A pinned outline returns after a reload until you unpin it.",
+        ".contents-toggle",
+        click(".contents-pin"),
+        click(".close-contents"),
       ),
       step(
         "Look at how the assistant follows the passage.",
@@ -204,7 +228,7 @@ export const tours: Tour[] = [
   {
     id: "live-flow",
     group: "Writing and revision",
-    version: 1,
+    version: 2,
     title: "See how an answer is built",
     steps: [
       step(
@@ -218,6 +242,7 @@ export const tours: Tour[] = [
         "See the possibilities",
         "Dashed arrows show tools available for this passage. Moving from a lesson to a lab changes the suggestions.",
         ".live-flow",
+        click(".contents-toggle"),
         type(".desk-find input", "Test the curator"),
         click(".contents nav button", "Test the curator"),
         click(".flow-toggle"),
@@ -353,20 +378,21 @@ export const tours: Tour[] = [
   {
     id: "outcomes",
     group: "Curriculum",
-    version: 2,
+    version: 3,
     title: "Trace a learning outcome",
     steps: [
       step(
         "",
         "Start with one lesson",
         "Students must defend their choice of a key. We’ll trace that promise from the Learning outcomes button in Contents to the lab where they practice it.",
-        ".course-index",
+        ".contents-toggle",
       ),
       step(
         "Open Learning outcomes from Contents.",
         "Check the promise",
         "This outcome asks students to defend a primary key. Look for more than an exercise that asks them to name one.",
         ".desk-outcome",
+        click(".contents-toggle"),
         click(".course-index"),
       ),
       step(
@@ -492,7 +518,7 @@ export const tours: Tour[] = [
   {
     id: "readiness",
     group: "Curriculum",
-    version: 3,
+    version: 4,
     title: "Check preparation before a lab",
     steps: [
       step(
@@ -506,6 +532,7 @@ export const tours: Tour[] = [
         "Start with the task",
         "The task has no Requires line. Look for clues in the lesson that introduces the associative table.",
         find(".ProseMirror h3", "Test the curator"),
+        click(".contents-toggle"),
         type(".desk-find input", "Test the curator"),
         click(".contents nav button", "Test the curator"),
       ),
