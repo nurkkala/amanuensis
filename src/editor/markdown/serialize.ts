@@ -2,6 +2,7 @@
 // would otherwise read it as syntax, so prices, snake_case and [ ] stay as they are.
 import type { JSONContent } from "@tiptap/core";
 import type { Token } from "marked";
+import { citationAtStart, parseCitation } from "../../lib/pandoc";
 import { citationSource } from "../citation";
 import { imageSource } from "./nodes";
 
@@ -52,6 +53,8 @@ interface Out {
   candidates: number[];
   /** Characters that must be read as syntax. */
   syntax: number[];
+  /** Formulas and citations whose meaning depends on the character after them. */
+  open: { from: number; to: number; cites: boolean }[];
 }
 
 const SPECIAL = /[\\`*_[\]~<&$@^=!{|]/;
@@ -141,7 +144,32 @@ function leaf(out: Out, n: JSONContent, env: InlineEnv, marks: Mk[], opts: Inlin
     else out.text += marker ? (marker.startsWith("<") ? marker : `${marker}\n`) : "  \n";
     return;
   }
+  const from = out.text.length;
   out.text += atomSource(n.type ?? "", n.attrs ?? {}) ?? env.renderOther(n);
+  const cites = n.type === "citation";
+  if (cites ? !/[\]}]$/.test(out.text) : n.type === "inlineMath" && !n.attrs?.display) out.open.push({ from, to: out.text.length, cites });
+}
+
+/**
+ * Keep formulas and citations apart from text that would change them: `$x$7` isn't a formula, and
+ * `@key7` cites something else. The digit becomes an entity, and the key goes in braces.
+ */
+function separate(out: Out) {
+  const edits: { at: number; cut: number; put: string }[] = [];
+  for (const { from, to, cites } of out.open) {
+    if (!cites) {
+      if (/\d/.test(out.text[to] ?? "")) edits.push({ at: to, cut: 1, put: `&#${out.text.charCodeAt(to)};` });
+      continue;
+    }
+    const keyOf = (source: string | null) => source && parseCitation(source)?.items[0].key;
+    const source = out.text.slice(from, to);
+    if (keyOf(citationAtStart(out.text.slice(from))) === keyOf(source)) continue;
+    edits.push({ at: from + source.indexOf("@") + 1, cut: 0, put: "{" }, { at: to, cut: 0, put: "}" });
+  }
+  const moved = (i: number) => edits.reduce((n, e) => (e.at <= i ? n + e.put.length - e.cut : n), i);
+  out.candidates = out.candidates.map(moved);
+  out.syntax = out.syntax.map(moved);
+  for (const e of edits.reverse()) out.text = out.text.slice(0, e.at) + e.put + out.text.slice(e.at + e.cut);
 }
 
 const outerMarks = (n: JSONContent) => ((n.marks ?? []) as Mk[]).filter((m) => !LEAF_MARKS.has(m.type));
@@ -299,8 +327,9 @@ function escapeMinimal(out: Out, env: InlineEnv): string {
 
 export function renderInline(nodes: JSONContent[], env: InlineEnv, opts: InlineOptions = {}): string {
   const list = trimMarks(nodes).filter((n) => n.type !== "text" || n.text);
-  const out: Out = { text: "", candidates: [], syntax: [] };
+  const out: Out = { text: "", candidates: [], syntax: [], open: [] };
   run(out, list, env, [], opts, { before: "", after: "" });
+  separate(out);
   return escapeMinimal(out, env);
 }
 

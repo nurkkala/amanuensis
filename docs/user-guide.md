@@ -573,6 +573,8 @@ See [@fig:rig; @fig:flow], [@tbl:delays], [@eq:delay] and [@sec:methods].
 
 Amanuensis opens Markdown and Pandoc files and saves only what you change. A paragraph, list or table you haven't touched is written back exactly as it was, including its line breaks and spacing. When you do edit a block, Amanuensis keeps its style (bullet characters, `_` or `*`, code fences, wrapped lines) and doesn't add backslashes to prices, `snake_case`, `&` or `[ ]`.
 
+Text typed straight after a formula or a citation stays apart from it. Pandoc doesn't read `$x$7` as a formula, and `@key7` cites something else, so the file has `$x$&#55;` and `@{key}7`. The editor shows both as you typed them.
+
 A file that mixes Windows and Unix line endings keeps each as it is. A block you edit is saved with Unix ones.
 
 Files must be UTF-8. Amanuensis lists a file in another encoding, such as Latin-1, but refuses to open it or save over it, since that would damage accents and other characters. The message names the file. Save it as UTF-8 in another editor, then open it again.
