@@ -1,7 +1,7 @@
 // The finished document, in place of the editor: the web page that Export would make.
 import { useEffect, useRef, useState } from "react";
 import { capital, counted } from "../../shared/counts";
-import type { ExportInfo, ExportLook, ExportOptions, ExportWarning } from "../../shared/export";
+import { PANDOC_MINIMUM, type ExportInfo, type ExportLook, type ExportOptions, type ExportWarning } from "../../shared/export";
 import { app, editorRef } from "../lib/app";
 import { exportApi, previewDocument, saveBeforeExport } from "../lib/export";
 import { useStore } from "../lib/store";
@@ -50,7 +50,7 @@ export function Preview({ docId }: { docId: string }) {
       .then((i) => {
         if (gone) return;
         setInfo(i);
-        if (!i.pandoc || i.pandoc.tooOld) throw new Error(`Preview needs Pandoc 3 or newer, a free converter. Get it from pandoc.org (on a Mac with Homebrew: brew install pandoc), then try again.`);
+        if (!i.pandoc || i.pandoc.tooOld) throw new Error(`Preview needs Pandoc ${PANDOC_MINIMUM} or newer, a free converter. Get it from pandoc.org (on a Mac with Homebrew: brew install pandoc), then try again.`);
         setOpts(i.options);
       })
       .catch((err: Error) => !gone && (setError(err.message), setBusy(false)));

@@ -4,6 +4,9 @@ import { z } from "zod";
 export const EXPORT_FORMATS = ["docx", "pdf", "latex", "html", "text", "markdown"] as const;
 export type ExportFormat = (typeof EXPORT_FORMATS)[number];
 
+/** The oldest release the exporter works with. */
+export const PANDOC_MINIMUM = "3.6.1";
+
 export const EXPORT_LOOKS = ["clean", "manuscript", "handout"] as const;
 export type ExportLook = (typeof EXPORT_LOOKS)[number];
 

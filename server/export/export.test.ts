@@ -11,12 +11,16 @@ import { fetchImage, identify, isPrivateAddress, readLocalImage } from "./images
 import { ASSETS, checkStyle, checkTemplate, listStyles, styleFile } from "./library.js";
 import { choosePdfEngine, exportDocument, fileName, inspect, nameHeadings, readArgs, READER, stripNotes, writeArgs } from "./pipeline.js";
 import { sanitiseSvg, svgSize } from "./svg.js";
-import { chromeArgs, findPandoc } from "./tools.js";
+import { chromeArgs, findPandoc, pandocTooOld } from "./tools.js";
 import { readWarnings } from "./warnings.js";
 import { readZip, writeZip } from "./zip.js";
 
 const pandoc = await findPandoc();
 const withPandoc = describe.skipIf(!pandoc || pandoc.tooOld);
+it("knows which Pandoc releases are too old", () => {
+  expect(["2.19", "3.1.3", "3.6", "0"].every(pandocTooOld)).toBe(true);
+  expect(["3.6.1", "3.6.1.1", "3.7", "3.15", "4.0"].some(pandocTooOld)).toBe(false);
+});
 const options = (o: Partial<ExportOptions> = {}) => ExportOptionsSchema.parse(o);
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 

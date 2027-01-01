@@ -2,7 +2,7 @@ import { ToolIntro } from "./ToolIntro";
 import { capital, counted } from "../../shared/counts";
 import { levelName, outcomesLevel } from "../../shared/curriculum";
 import { useEffect, useRef, useState } from "react";
-import type { ExportFormat, ExportInfo, ExportLook, ExportOptions, ExportResult } from "../../shared/export";
+import { PANDOC_MINIMUM, type ExportFormat, type ExportInfo, type ExportLook, type ExportOptions, type ExportResult } from "../../shared/export";
 import { downloadExport, exportApi, exportDocument, saveBeforeExport } from "../lib/export";
 import { Icon, openDialog, Spinner } from "./common";
 
@@ -120,7 +120,7 @@ function ExportBody({ docId, close }: { docId: string; close: () => void }) {
 
         {noPandoc && (
           <p className="export-notice">
-            {info.pandoc ? `This needs Pandoc 3 or newer, and version ${info.pandoc.version} is installed.` : "This needs Pandoc, a free converter that isn't installed yet."} Get it from{" "}
+            {info.pandoc ? `This needs Pandoc ${PANDOC_MINIMUM} or newer, and version ${info.pandoc.version} is installed.` : "This needs Pandoc, a free converter that isn't installed yet."} Get it from{" "}
             <a href="https://pandoc.org/installing.html" target="_blank" rel="noopener noreferrer">
               pandoc.org
             </a>{" "}
