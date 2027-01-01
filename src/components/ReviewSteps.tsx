@@ -1,5 +1,8 @@
 import { useMemo, useState } from "react";
 import type { Editor } from "@tiptap/core";
+import { partLevels } from "../../shared/curriculum";
+import { numberHeadings } from "../lib/numbering";
+import { reviewTarget } from "../lib/reviewTarget";
 import { app, backendLabel, toast, type ChatMessage, type Proposal } from "../lib/app";
 import { propose, selectionMarkdown } from "../lib/amanuensis";
 import { jumpToSection, type SectionInfo } from "../lib/outline";
@@ -37,6 +40,12 @@ export function ReviewSteps({ reply, editor, headings, ranges, applied }: Props)
   const trust = useStore(access, (s) => s.trust);
   const accessNeeded = needsConfirmation(settings, "writer", undefined, trust);
   const { doc } = editor.state;
+  const meta = useStore(app, (s) => s.meta);
+  const labels = useMemo(() => numberHeadings(doc, partLevels(meta)), [doc, meta]);
+  function headingTitle(h: SectionInfo) {
+    const number = labels.get(h.pos);
+    return number && number !== h.title ? number + " — " + h.title : h.title;
+  }
   const match = useMemo(() => mentionedHeading(items[at] ?? "", headings), [items, at, headings]);
   const index =
     target?.doc === doc &&
@@ -55,8 +64,20 @@ export function ReviewSteps({ reply, editor, headings, ranges, applied }: Props)
       ? { from: bodyStart, to: section.bodyEnd }
       : undefined;
   const passage = selected ? (selected.length === 1 ? selected[0] : undefined) : section ? body : paragraph;
-  const label = selected ? "Selection" : section ? "Section text · " + section.title : "Current paragraph";
-  const excerpt = passage && doc.textBetween(passage.from, passage.to, " ").trim();
+  const owner = passage && headings.findLast((h) => h.pos <= passage.from && h.end >= passage.to);
+  const location = owner ? headingTitle(owner) : "";
+  const scope = selected ? "Selection" : section ? "Section text" : "Current paragraph";
+  const label = location ? (section && !selected ? location : scope + " · " + location) : scope;
+  const from = passage?.from;
+  const to = passage?.to;
+  const source = useMemo(
+    () =>
+      from !== undefined && to !== undefined && editor.state.doc === doc && doc.textBetween(from, to, " ").trim()
+        ? selectionMarkdown(editor, from, to)
+        : "",
+    [editor, doc, from, to],
+  );
+  const { html, prerequisites } = useMemo(() => reviewTarget(source, meta.mode === "curriculum"), [source, meta.mode]);
   function go(i: number) {
     choose(undefined);
     select(i);
@@ -87,7 +108,7 @@ export function ReviewSteps({ reply, editor, headings, ranges, applied }: Props)
   function preview() {
     if (
       !passage ||
-      !excerpt ||
+      !source ||
       !text.trim() ||
       editor.state.doc !== doc ||
       sync.id !== app.get().docId ||
@@ -95,7 +116,7 @@ export function ReviewSteps({ reply, editor, headings, ranges, applied }: Props)
     )
       return;
     if (accessNeeded) return reviewAccess();
-    if (selectionMarkdown(editor, passage.from, passage.to).length > 120000) return toast("Select a shorter passage.");
+    if (source.length > 120000) return toast("Select a shorter passage.");
     const instruction =
       "Revise only the supplied passage to address this review suggestion. Preserve unrelated material.\n\n" +
       text.trim();
@@ -140,7 +161,7 @@ export function ReviewSteps({ reply, editor, headings, ranges, applied }: Props)
       <p>Choose a section or select text in Write. You can make the edit yourself and mark it done.</p>
       {match !== undefined && index !== match && (
         <button className="desk-back" onClick={() => locate(match)}>
-          Go to “{headings[match].title}” →
+          Go to “{meta.mode === "curriculum" ? headingTitle(headings[match]) : headings[match].title}” →
         </button>
       )}
       {!!headings.length && (
@@ -153,27 +174,34 @@ export function ReviewSteps({ reply, editor, headings, ranges, applied }: Props)
           <option value={-1}>Use cursor or selection</option>
           {headings.map((h, i) => (
             <option value={i} key={i}>
-              {i + 1}. {h.title}
+              {headingTitle(h)}
             </option>
           ))}
         </select>
       )}
-      {excerpt ? (
+      {source ? (
         <div className="review-target">
           <strong>{label}</strong>
-          <p>
-            {excerpt.slice(0, 180)}
-            {excerpt.length > 180 ? "…" : ""}
-          </p>
-          {excerpt.length > 180 && (
-            <details>
-              <summary>Read the full target</summary>
-              <p>{excerpt}</p>
+          {!!prerequisites.length && (
+            <div className="review-prerequisites">
+              <small>Prerequisites</small>
+              <ul>
+                {prerequisites.map((term, i) => (
+                  <li key={i}>{term}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {html && (
+            <details key={from + "-" + to} open={source.length <= 180}>
+              <summary>Passage to revise</summary>
+              <div className="md review-body" dangerouslySetInnerHTML={{ __html: html }} />
             </details>
           )}
           <small>
-            {section && !selected ? "Heading and subsections stay unchanged. " : ""}Preview with{" "}
-            {backendLabel("writer")} · includes nearby text and the document outline.
+            {section && !selected ? "Heading and subsections stay unchanged. " : ""}
+            {!!prerequisites.length && "Prerequisites are included in the request. "}
+            Preview with {backendLabel("writer")} · includes nearby text and the document outline.
           </small>
         </div>
       ) : (
@@ -194,7 +222,7 @@ export function ReviewSteps({ reply, editor, headings, ranges, applied }: Props)
       <div className="desk-reply-actions">
         <button
           className="btn btn-primary btn-small"
-          disabled={!excerpt || !text.trim() || !!accessNeeded}
+          disabled={!source || !text.trim() || !!accessNeeded}
           onClick={preview}
         >
           Preview revision

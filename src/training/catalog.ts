@@ -908,7 +908,7 @@ for (const id of ids) {
   const destination = item.target!;
   tours.push({
     id: tourFor(id),
-    version: id === "review" ? 2 : 1,
+    version: id === "review" ? 3 : 1,
     title: item.question,
     group: "Quick tours",
     steps: [
@@ -945,9 +945,10 @@ for (const id of ids) {
             step(
               "Go to the suggested section.",
               "Check the passage",
-              "Read the opening in Write. The preview will cover this section’s own text. You can also edit by hand and choose Mark done.",
+              "Check the section name and expand Passage to revise to read the original with its formatting. You can also edit by hand and choose Mark done.",
               ".review-target",
               click(".review-steps button", "Go to"),
+              click(".review-target summary"),
             ),
             step(
               "Preview the first change.",

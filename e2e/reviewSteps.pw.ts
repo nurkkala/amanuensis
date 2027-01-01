@@ -113,3 +113,76 @@ test("ordinary paragraph review actions have separate hit areas and keep the pas
   await expect(page.getByLabel("Passage to include")).toHaveValue("Previous passage");
   await expect(page.locator(".scope-title")).toContainText("Paragraph");
 });
+
+test("review preserves the lab's Write label, prerequisites, table, steps and self-check", async ({
+  page,
+  request,
+}) => {
+  const { id } = await (
+    await request.post("/api/docs", { data: { mode: "curriculum", level: "course", title: "Scheduling" } })
+  ).json();
+  const markdown = `---
+title: Scheduling
+mode: curriculum
+curriculum-level: course
+---
+
+## Scheduling {.unit}
+
+### Concurrency {.lesson}
+
+#### Trace a schedule {.lab}
+
+Requires: Concurrency, Parallelism, Speedup
+
+Use the trace to compare the work on both cores.
+
+| Time (ms) | Core 1 | Core 2 |
+| --- | --- | --- |
+| 0–2 | A | Idle |
+| 2–3 | Switch | Idle |
+
+1. Mark the active intervals.
+2. Classify this schedule.
+3. Compute speedup.
+
+**Self-check.** Only one core runs work.
+
+#### Check the result {.assessment .formative}
+
+Leave this assessment alone.`;
+  await request.put("/api/docs/" + id, { data: { markdown } });
+  let sent = "";
+  await page.route("**/api/chat", (r) => r.fulfill(event("1. In **Trace a schedule**, explain the switch.")));
+  await page.route("**/api/transform", (r) => {
+    sent = r.request().postDataJSON().selection;
+    return r.fulfill(event(sent));
+  });
+  await page.goto("/?doc=" + id);
+  const field = page.locator("#workspace-ask");
+  await field.fill("Review my entire document.");
+  await field.press("Enter");
+  await page.getByRole("button", { name: "Work through suggestions" }).click();
+  const name = "U1 L1 Lab 1 — Trace a schedule";
+  await page.getByRole("button", { name: "Go to “" + name + "” →" }).click();
+  const panel = page.locator(".review-target");
+  await expect(panel.locator("strong").first()).toHaveText(name);
+  await expect(page.getByLabel("Section to revise").locator("option:checked")).toHaveText(name);
+  await expect(panel.locator(".review-prerequisites li")).toHaveText(["Concurrency", "Parallelism", "Speedup"]);
+  const body = panel.locator(".review-body");
+  await expect(body).toBeHidden();
+  await panel.getByText("Passage to revise").click();
+  await expect(body.getByRole("columnheader")).toHaveText(["Time (ms)", "Core 1", "Core 2"]);
+  await expect(body.locator("tbody tr")).toHaveCount(2);
+  await expect(body.locator("ol li")).toHaveCount(3);
+  await expect(body.locator("strong")).toHaveText("Self-check.");
+  await expect(body).not.toContainText("Requires:");
+  await expect(body).not.toContainText("Leave this assessment");
+  expect(sent).toBe("");
+  await page.getByRole("button", { name: "Preview revision", exact: true }).click();
+  await expect(page.locator(".desk-revision")).toContainText(name);
+  await expect.poll(() => sent).toContain("Requires: Concurrency, Parallelism, Speedup");
+  expect(sent).toContain("| Time (ms)");
+  expect(sent).toContain("**Self-check.**");
+  expect(sent).not.toContain("Leave this assessment");
+});

@@ -75,6 +75,8 @@ Ordinary questions can include the passage, document description, outline, libra
 
 For a whole-document reply, **Work through suggestions** reads the saved Markdown locally. The [suggestion parser](../../src/lib/reviewSteps.ts) looks for peer headings, list items or separate paragraphs. A unique title match offers navigation. The [review panel](../../src/components/ReviewSteps.tsx) shows one editable instruction and a passage. A section target ends before its first subsection and excludes the heading and initial purpose note. With no explicit target the panel can use a paragraph at the cursor. A generic follow-up cannot inherit the previous document-wide range.
 
+The panel gets its compact title from the same [heading counters](../../src/lib/numbering.ts) as Write. The [target renderer](../../src/lib/reviewTarget.ts) parses the passage Markdown locally. It separates standalone curriculum prerequisite paragraphs for display, keeps examples inside code and quotations in place, escapes raw HTML and represents images by their labels. Expanding the passage makes no model call. The original range and its Markdown, including prerequisites, remain the source for the proposed replacement.
+
 Preview sends the chosen instruction, the passage, nearby prose and document context through the ordinary rewrite path. A coordinated plan requires its own request. Completion indices are saved with the assistant reply on manual completion or application of an edit. Undo operates on the manuscript independently of this record. Neither marking a suggestion done nor locating a passage calls a model.
 
 ![An external rewrite needs a release decision before the provider receives text. Applying the reply is another decision.](diagrams/approval.svg)
