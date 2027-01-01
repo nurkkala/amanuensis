@@ -51,3 +51,13 @@ it("keeps student text that only mentions answers", () => {
   for (const text of passages.slice(0, 5)) expect(student("# Task\n\n" + text)).toBe("# Task\n\n" + text);
   expect(student("# Task\n\n" + passages[5])).toContain("2. What next?");
 });
+it("removes answers inside a question list or a quotation", () => {
+  const quiz = "1. Why?\n\n   a) x\n\n   b) y\n\n   **Answer:** b. Because.\n\n   ```js\n   answer: 42\n   ```\n\n2. How?\n   - **Answers**\n     - Secret.\n   - Work alone.\n\n3. When?";
+  expect(student("# Quiz\n\n" + quiz)).toBe(
+    "# Quiz\n\n1. Why?\n\n   a) x\n\n   b) y\n\n\n   ```js\n   answer: 42\n   ```\n\n2. How?\n   - Work alone.\n\n3. When?",
+  );
+  expect(student("# Quiz\n\n> **Solution**\n>\n> Secret.\n>\n> Secret too.\n\nAfter.")).toBe("# Quiz\n\n\nAfter.");
+  expect(student("# Quiz\n\n> Why?\n>\n> Answer: Secret.\n>\n> Think first.")).toBe("# Quiz\n\n> Why?\n>\n>\n> Think first.");
+  const plain = "- The answer: read on.\n- Solutions\n- Answers vary.\n\n> Answer all three.";
+  expect(student("# Quiz\n\n" + plain)).toBe("# Quiz\n\n" + plain);
+});

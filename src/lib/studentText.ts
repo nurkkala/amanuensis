@@ -1,4 +1,4 @@
-import { marked, type Token } from "marked";
+import { marked, type Token, type Tokens } from "marked";
 
 /** Fenced and inline code, and escaped characters that would otherwise open it. */
 const code =
@@ -50,8 +50,27 @@ function answerLines(lines: string[]) {
     return token.type === "space" ? [] : [{ token, from, to: from + token.raw.trim().split("\n").length }];
   });
   const remove = (from: number, to: number) => drop.fill(true, from, to);
-  blocks.forEach(({ token, from, to }, i) => {
+  // A list item or quotation that opens with an answer label is an answer as a whole.
+  const inside = (content: string[], from: number): void => {
+    const written = content.filter((l) => l.trim());
+    // A single word, such as "Solutions" in a list of topics, labels nothing.
+    if (written.length && labelOn(written[0], written.length > 1)) remove(from, from + content.length);
+    else if (written.length > 1) answerLines(content).forEach((gone, i) => gone && remove(from + i, from + i + 1));
+  };
+  blocks.forEach(({ token, from, to }, i): void => {
     if (drop[from] || token.type === "code" || token.type === "heading") return;
+    if (token.type === "blockquote") return inside(lines.slice(from, to).map((l) => l.replace(/^ {0,3}> ?/, "")), from);
+    if (token.type === "list") {
+      let start = from;
+      for (const item of (token as Tokens.List).items) {
+        const own = lines.slice(start, Math.min(to, start + item.raw.replace(/\n$/, "").split("\n").length));
+        const marker = /^\s*(?:[-*+]|\d+[.)])(?: {1,4}(?! )| |\t|$)/.exec(own[0])?.[0].length ?? 0;
+        const indent = new RegExp(`^ {0,${marker}}`);
+        inside(own.map((l, i) => (i ? l.replace(/^\t/, "    ").replace(indent, "") : l.slice(marker))), start);
+        start += own.length;
+      }
+      return;
+    }
     const own = lines.slice(from, to);
     const at = own.findIndex((l) => labelOn(l, own.length === 1));
     if (at < 0) return;
