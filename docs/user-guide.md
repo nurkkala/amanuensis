@@ -575,6 +575,8 @@ Amanuensis opens Markdown and Pandoc files and saves only what you change. A par
 
 A file that mixes Windows and Unix line endings keeps each as it is. A block you edit is saved with Unix ones.
 
+Files must be UTF-8. Amanuensis lists a file in another encoding, such as Latin-1, but refuses to open it or save over it, since that would damage accents and other characters. The message names the file. Save it as UTF-8 in another editor, then open it again.
+
 ### The Markdown view
 
 Choose **Markdown** at the top of the page (⌘/) to see the file itself and edit it: the front matter, the hidden purpose notes, the figures' source, everything. It opens at the place you were writing, and **Write** takes you back to the place you've moved to.
