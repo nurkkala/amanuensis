@@ -6,11 +6,15 @@ import { quantities } from "../../shared/quantities";
 export function pack(files: Record<string, Uint8Array>) {
   return new Blob([new Uint8Array(zipSync(files))], { type: "application/zip" });
 }
+const fileName = (lang = "") => /\bfile=([\w-]+\.[\w-]+)$/.exec(lang)?.[1];
+/** The code fences that become starter files, as written. */
+export const starterFences = (text: string) =>
+  marked.lexer(text).flatMap((t) => (t.type === "code" && fileName(t.lang) ? [t.raw] : []));
 export function starters(text: string) {
   const files: Record<string, Uint8Array> = {};
   for (const t of marked.lexer(text)) {
     if (t.type !== "code") continue;
-    const name = /\bfile=([\w-]+\.[\w-]+)$/.exec(t.lang ?? "")?.[1];
+    const name = fileName(t.lang);
     if (!name) continue;
     if (Object.hasOwn(files, name)) throw Error("Repeated file name " + name);
     files[name] = strToU8(t.text + "\n");

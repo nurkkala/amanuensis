@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { edition } from "./production";
+import { answersLeft } from "./studentText";
 
 const student = (markdown: string) => edition(markdown, "Student");
 
@@ -89,4 +90,35 @@ it("removes blocks and code samples marked as private", () => {
   const kept = "::: {.note}\nRead this.\n:::\n\n```\n::: {.solution}\n```\n\n```{.sql}\nSELECT 1;\n```";
   expect(student("# Task\n\n" + kept)).toBe("# Task\n\n" + kept);
   expect(edition("# Task\n\n" + blocks[0], "Instructor")).toContain("Secret.");
+});
+it("points out text that may still hold an answer", () => {
+  const unsure = [
+    "a) x b) y **Answer: b**",
+    "The correct answer is b.",
+    "**Solution** Use a join.",
+    "## Solution architecture\n\nRead this.",
+    "## Marking scheme\n\nTwo points.",
+    "| Question | Answer |\n|--|--|\n| 1 | b |",
+    "<details><summary>Show answer</summary>b</details>",
+    "The result is [42]{.answer}.",
+    "Note.[^1]\n\n[^1]: Answer: b",
+    "```sql file=solution.sql\nSELECT 1;\n```",
+    "```python\n# Solution\nx = 1\n```",
+    "<!-- answer b",
+  ];
+  for (const text of unsure) expect(answersLeft(student("# Task\n\n" + text)), text).toHaveLength(1);
+  const plain = "Answer: ____\n\nAnswer all questions. Choose the correct answer. Explain your solution.\n\n## Answer the questions\n\n```yaml\nanswer: 42\n```\n\nPrint `answer: 42`.";
+  expect(answersLeft(student("# Task\n\n" + plain))).toEqual([]);
+});
+it("reports text it kept next to an answer, or removed after an open block", () => {
+  const notes = (text: string) => {
+    const found: string[] = [];
+    edition("# Task\n\n" + text, "Student", (passage) => found.push(passage));
+    return found;
+  };
+  expect(notes("**Solution**\n\nFirst, join.\n\nThen, count.")).toEqual(["Kept after an answer: Then, count."]);
+  expect(notes("Answer: use a join.\n\n```sql\nSELECT 1;\n```")).toEqual(["Kept after an answer: ```sql"]);
+  expect(notes("::: {.solution}\nSecret.\n\nAfter.")).toEqual(["Removed to the end, because this block is never closed: ::: {.solution}"]);
+  expect(notes("1. Why?\n\n**Answer:** b\n\n2. How?\n\n**Answer:** c\n\nDone.")).toEqual([]);
+  expect(notes("**Answers**\n\n1. b\n2. c")).toEqual([]);
 });

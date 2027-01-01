@@ -133,11 +133,12 @@ export function minutes(book: Book, p: Part) {
   return { all: Number(explicit?.[1]) || reading + activities, estimate: reading + activities, explicit: !!explicit };
 }
 export const editions = ["Instructor", "Student", "Self-paced", "Accelerated", "Accessible", "LMS"] as const;
-export function edition(markdown: string, mode: string) {
+/** `unsure` is told about each passage the author should check before sharing the result. */
+export function edition(markdown: string, mode: string, unsure?: (passage: string) => void) {
   // Comments go first, since one can contain headings.
   const teacher = mode === "Instructor";
   const source = withoutComments(computeDocument(markdown));
-  const book = partition(teacher ? source : withoutPrivateBlocks(source));
+  const book = partition(teacher ? source : withoutPrivateBlocks(source, unsure));
   let skip = 0;
   return book.parts
     .map((p) => {
@@ -154,7 +155,7 @@ export function edition(markdown: string, mode: string) {
         return "";
       }
       let text = p.text;
-      if (!teacher) text = withoutAnswers(text);
+      if (!teacher) text = withoutAnswers(text, unsure);
       if (mode === "Self-paced" && book.lessons.includes(p))
         text += "\n\n> Before you continue, explain the main idea in your own words and identify one question.\n\n";
       if (mode === "Accessible")
@@ -172,8 +173,8 @@ export function edition(markdown: string, mode: string) {
 }
 
 /** Filter the edition before numbering so omitted sections leave no gaps. */
-export function publishedEdition(markdown: string, mode: string) {
+export function publishedEdition(markdown: string, mode: string, unsure?: (passage: string) => void) {
   const { data } = readFrontMatter(markdown);
   const parts = partLevels({ mode: String(data.mode ?? ""), level: String(data["curriculum-level"] ?? "") });
-  return nameHeadings(edition(markdown, mode), parts);
+  return nameHeadings(edition(markdown, mode, unsure), parts);
 }

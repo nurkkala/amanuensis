@@ -1,6 +1,7 @@
 import { liveDocument } from "../lib/liveDocument";
 import { Bank } from "./Bank";
-import { starters } from "../lib/resources";
+import { starterFences, starters } from "../lib/resources";
+import { answersLeft } from "../lib/studentText";
 import { CodeLab } from "./CodeLab";
 import { DiffView } from "./DiffView";
 import { useEffect, useMemo, useState } from "react";
@@ -170,7 +171,7 @@ export function Materials(s: Studio) {
           </button>
           <button
             className="btn"
-            onClick={() => s.run(async () => download(active.name + ".zip", starters(edition(active.body, "Student"))))}
+            onClick={() => s.run(async () => downloadStarters(active))}
           >
             Download starter files
           </button>
@@ -192,24 +193,47 @@ export function Materials(s: Studio) {
     </>
   );
 }
+/** Ask before sharing a student copy that may hold answers. */
+const mayShare = (passages: string[]) =>
+  !passages.length ||
+  window.confirm(
+    "This student copy may contain answers:\n\n" +
+      passages.slice(0, 5).join("\n") +
+      (passages.length > 5 ? `\nand ${passages.length - 5} more` : "") +
+      "\n\nDownload it anyway?",
+  );
+function downloadStarters(item: Entry) {
+  const passages: string[] = [];
+  const text = edition(item.body, "Student", (p) => /\bfile=/.test(p) && passages.push(p));
+  const files = starters(text);
+  if (mayShare([...passages, ...answersLeft(starterFences(text).join("\n"))])) download(item.name + ".zip", files);
+}
 export function Editions(s: Studio) {
   const [mode, set] = useState<string>("Student"),
     [selected, pick] = useState<string[]>([]);
   const [adapt, setAdapt] = useState<{ basis: string; body: string }>();
   const base = useMemo(() => {
     try {
-      let result = publishedEdition(s.text, mode);
-      for (const item of s.items.filter((i) => selected.includes(i.id))) result += "\n\n" + edition(item.body, mode);
-      return { body: result };
+      const notes: string[] = [];
+      const unsure = (passage: string) => notes.push(passage);
+      let result = publishedEdition(s.text, mode, unsure);
+      for (const item of s.items.filter((i) => selected.includes(i.id)))
+        result += "\n\n" + edition(item.body, mode, unsure);
+      return { body: result, notes };
     } catch (e) {
-      return { error: String(e), body: "" };
+      return { error: String(e), body: "", notes: [] };
     }
   }, [s.text, mode, selected, s.items]);
   const content = adapt?.basis === stamp(base.body + mode) ? adapt.body : base.body;
-  const publish = (body: string, name: string) =>
-    s.run(async () =>
-      download(name + (mode === "LMS" ? ".zip" : ".md"), mode === "LMS" ? await lmsPackage(body) : body),
-    );
+  const check = useMemo(
+    () => (mode === "Instructor" ? [] : [...new Set([...base.notes, ...answersLeft(content)])]),
+    [content, base, mode],
+  );
+  const publish = (body: string, name: string, passages: string[]) =>
+    s.run(async () => {
+      if (!mayShare(passages)) return;
+      download(name + (mode === "LMS" ? ".zip" : ".md"), mode === "LMS" ? await lmsPackage(body) : body);
+    });
   return (
     <>
       <p>
@@ -243,6 +267,16 @@ export function Editions(s: Studio) {
         <p role="alert">{base.error}</p>
       ) : (
         <>
+          {check.length > 0 && (
+            <div role="alert">
+              <p>Check these passages for answers before sharing. Mark private ones in the manuscript.</p>
+              <ul>
+                {check.map((passage) => (
+                  <li key={passage}>{passage}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           {["Self-paced", "Accelerated", "Accessible"].includes(mode) && (
             <button
               className="btn"
@@ -268,7 +302,7 @@ export function Editions(s: Studio) {
           >
             Save edition
           </button>
-          <button className="btn btn-primary" onClick={() => publish(content, mode)}>
+          <button className="btn btn-primary" onClick={() => publish(content, mode, check)}>
             Download preview
           </button>
           <details>
@@ -277,7 +311,7 @@ export function Editions(s: Studio) {
               .filter((i) => i.kind === "Edition" && i.name === mode)
               .map((i) => (
                 <p key={i.id}>
-                  <button className="btn" onClick={() => publish(i.body, i.name)}>
+                  <button className="btn" onClick={() => publish(i.body, i.name, mode === "Instructor" ? [] : answersLeft(i.body))}>
                     Download · {new Date(i.at).toLocaleString()}
                   </button>
                   {i.stamp !== stamp(s.text) && "Source changed"}

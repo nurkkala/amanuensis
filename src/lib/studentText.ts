@@ -9,14 +9,19 @@ const commentOrCode = new RegExp("<!--[^]*?-->|" + code.source, "gm");
 /** Remove HTML comments, except those shown as part of a code sample. */
 export const withoutComments = (text: string) => text.replace(commentOrCode, (s) => (s.startsWith("<!--") ? "" : s));
 
+/** Told about a passage the author should check. */
+type Unsure = (passage: string) => void;
+const brief = (text: string) => text.trim().split("\n")[0].slice(0, 120);
+
 export const isPrivate = (classes: string[]) => classes.some((c) => ["instructor", "answer", "solution", "teacher", "key"].includes(c));
 
 /** Remove `::: {.solution}` blocks, with any headings and blocks inside them. One left open runs to the end. */
-export function withoutPrivateBlocks(text: string) {
+export function withoutPrivateBlocks(text: string, unsure?: Unsure) {
   let fence = "",
     depth = 0,
-    from = 0;
-  return text
+    from = 0,
+    opening = "";
+  const kept = text
     .split("\n")
     .filter((line) => {
       const gone = from > 0;
@@ -34,13 +39,18 @@ export function withoutPrivateBlocks(text: string) {
       if (div) {
         depth++;
         const classes = div.startsWith("{") ? parseAttrs(div).classes : [div];
-        if (!from && isPrivate(classes)) from = depth;
+        if (!from && isPrivate(classes)) {
+          from = depth;
+          opening = line;
+        }
         return !from;
       }
       if (depth && depth-- === from) from = 0;
       return !gone;
     })
     .join("\n");
+  if (from) unsure?.("Removed to the end, because this block is never closed: " + brief(opening));
+  return kept;
 }
 
 const kind =
@@ -76,7 +86,7 @@ function numberOf(token: Token) {
 }
 
 /** Which lines hold labeled answers. Blocks are read whole, so code is never cut in the middle. */
-function answerLines(lines: string[]) {
+function answerLines(lines: string[], unsure?: Unsure) {
   const drop = lines.map(() => false);
   let line = 0;
   const blocks = marked.lexer(lines.join("\n")).flatMap((token) => {
@@ -90,7 +100,7 @@ function answerLines(lines: string[]) {
     const written = content.filter((l) => l.trim());
     // A single word, such as "Solutions" in a list of topics, labels nothing.
     if (written.length && labelOn(written[0], written.length > 1)) remove(from, from + content.length);
-    else if (written.length > 1) answerLines(content).forEach((gone, i) => gone && remove(from + i, from + i + 1));
+    else if (written.length > 1) answerLines(content, unsure).forEach((gone, i) => gone && remove(from + i, from + i + 1));
   };
   blocks.forEach(({ token, from, to }, i): void => {
     if (token.type === "code" && isPrivate(parseAttrs(/\{.*\}/.exec(token.lang ?? "")?.[0]).classes)) remove(from, to);
@@ -119,19 +129,26 @@ function answerLines(lines: string[]) {
     const more = () => next < blocks.length && !["heading", "hr"].includes(blocks[next].token.type);
     // Without a blank line between them, the next block is part of the answer.
     while (more() && blocks[next].from === blocks[next - 1].to) take();
-    if (!bare) return;
+    const keep = () => unsure?.("Kept after an answer: " + brief(blocks[next].token.raw));
+    if (!bare) {
+      // A code sample, table or new list can belong to the answer. Numbered questions carry on from before.
+      const following = more() && blocks[next].token;
+      if (following && ["code", "table", "list"].includes(following.type) && numberOf(following) < 2) keep();
+      return;
+    }
     // "Answer:" can be a blank for the student, followed by the next question.
     const several = /s$|key$/i.test(name);
     if (next === i + 1 && more() && (several || numberOf(blocks[next].token) < 2)) take();
     while (several && more() && numberOf(blocks[next].token) > 1) take();
+    if (next > i + 1 && more() && numberOf(blocks[next].token) < 2) keep();
   });
   return drop;
 }
 
 /** Remove the answers and teaching notes that the author labeled in the text itself. */
-export function withoutAnswers(text: string) {
+export function withoutAnswers(text: string, unsure?: Unsure) {
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
-  const drop = answerLines(lines);
+  const drop = answerLines(lines, unsure);
   return lines.filter((_, i) => !drop[i]).join("\n");
 }
 
@@ -147,4 +164,36 @@ const teacherTitle = /^(?:\w+\s+)?answer key\b|^(?:(?:instructor|teacher)(?:['â€
 export function privateTitle(title: string) {
   const plain = title.replace(/[*_`]/g, "").replace(/^\s*\d+(?:\.\d+)*[.):]?\s+/, "").trim();
   return answerTitle.test(plain) || teacherTitle.test(plain);
+}
+
+const answerWord = String.raw`(?:answers?(?: keys?)?|solutions?)`;
+const hints = [
+  new RegExp(`\\b${answerWord}(?:\\*\\*|__)?\\s*:(?![\\s\\\\_.*]*_)`, "i"),
+  /\bcorrect (?:answer|choice|option|response)s? (?:is|are|was|were)\b/i,
+  new RegExp(`^[\\s>]*(?:(?:[-*+]|\\d+[.)])\\s+)*(?:\\*\\*|__)(?:\\w+ )?${answerWord}\\b`, "i"),
+  new RegExp(`^ {0,3}#{1,6}\\s+(?!answer (?:the|these|this|each|every|all|in|with)\\b)(?:${answerWord}\\b|.*\\b${answerWord}\\W*(?:\\{.*)?$)`, "i"),
+  /^ {0,3}#{1,6}\s.*\b(?:(?:mark|marking|grading|scoring) (?:notes?|guide|scheme|key)|instructors?|teachers?)\b/i,
+  new RegExp(`\\|\\s*(?:\\*\\*)?(?:correct )?${answerWord}(?:\\*\\*)?\\s*\\|`, "i"),
+  new RegExp(`<summary[^>]*>[^<]*\\b${answerWord}\\b`, "i"),
+  /\{[^{}\n]*\.(?:instructor|answer|solution|teacher|key)\b[^{}\n]*\}|class="[^"]*\b(?:instructor|answer|solution|teacher)\b/,
+  /<!--/,
+];
+const codeHints = [
+  /^[ \t>]*(?:`{3,}|~{3,}).*\bfile=\S*(?:answer|solution)/i,
+  new RegExp(`^\\s*(?:#|//|--|/\\*|<!--)\\s*${answerWord}\\s*(?::|\\*/|-->|$)`, "i"),
+];
+
+/** Lines of a finished student text that may still hold answers, for the author to check. */
+export function answersLeft(text: string) {
+  const found = new Set<string>();
+  const check = (part: string, patterns: RegExp[]) => {
+    for (const line of part.split("\n")) if (patterns.some((p) => p.test(line))) found.add(brief(line));
+  };
+  const prose = text.replace(new RegExp(code.source, "gm"), (sample) => {
+    if (!/^[ \t]*(?:`{3}|~{3})/.test(sample)) return "`code`";
+    check(sample, codeHints);
+    return "";
+  });
+  check(prose, hints);
+  return [...found];
 }

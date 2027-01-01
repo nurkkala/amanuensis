@@ -976,6 +976,16 @@ Type **editorial roundtable** to open Debate. Choose the reading, select roles a
 
 **Editions** produces Instructor, Student, Self-paced, Accelerated, Accessible and LMS versions. Mark private sections with `{.instructor}` or `{.solution}`. The filter excludes the marked heading and all its children in learner editions. Mark optional topics with `{.optional}` to omit them from accelerated delivery. Self-paced mode adds reflection prompts and includes `{.self-paced}` sections. Accessible mode adjusts heading levels and exposes existing image descriptions. Optional AI adaptation sends filtered text with the usual document context. Inspect the preview for unmarked answers, accidental disclosures, missing descriptions and incorrect formatting. Accessibility requires human review.
 
+Every edition except Instructor leaves out answers in these forms:
+
+- Sections, `:::` blocks and code fences marked `.instructor`, `.teacher`, `.solution`, `.answer` or `.key`, such as `::: {.solution}`.
+- Sections titled as answers, such as “Answer key”, “Quiz answers”, “Solution 2” or “Instructor notes”. A title such as “Solution architecture” stays.
+- Text labeled at the start of a line, such as `**Answer:** b`, including inside a list or quotation. Under a label of its own, such as `**Answers**`, the list or paragraph that follows goes too.
+
+An answer line left blank for students, such as `Answer: ____`, stays. Code samples stay whole even when they contain words such as “answer”. HTML comments outside code are removed from every edition.
+
+Amanuensis lists passages above the preview when it cannot tell whether they hold an answer, and asks before you download that edition or a set of starter files. Mark a passage in the manuscript to leave it out. The list cannot catch every disclosure, so read the preview as well. Copies saved earlier are checked again when you download them, but their text does not change. Regenerate them to apply the current rules.
+
 The LMS download is an IMS content package containing a manifest and one sanitized HTML page. It bundles supported local raster images. Remote images, SVG, interactive assets, grade reporting and SCORM tracking are excluded. Import graded items separately from Materials. Verify compatibility in the intended LMS before distribution. Other editions download as Markdown. **Save edition** records a snapshot. Regenerate it after editing the source.
 
 **Persistence.** Back up the Markdown and the hidden `documents/.amanuensis/` directory together. Each manuscript's plans, profiles, materials, experiments, layouts, editions, discussions and document rules are stored in its `production.json`. Also back up `data/editorial.json` and `data/projects/` for global and project rules. **Download records** exports a private JSON copy including instructor material and rules. Private units are excluded from that download and remain in the local sidecar. Keep it separate from student downloads. If another tab has saved a newer version, copy your pending edits, reopen the tool and reconcile the changes.
@@ -1307,6 +1317,8 @@ After an export, the dialog lists anything that didn't come out as written: a ci
 Figures, tables, equations and listings have the numbers you see in the editor, and references to them become links (see [Figures, tables and equations](#figures-tables-and-equations)). With **Numbered sections** off, a reference to a section uses its title.
 
 ### What an export can and can't use
+
+Export writes the whole document, including instructor sections and answers. For a copy to give to students, use **Editions**.
 
 Only images in the document's own images folder can go into an export. Scripts and raw LaTeX in a document are left out, simple HTML such as `<br>` and `<sub>` is converted, and settings in its front matter can't make Pandoc read other files, so it's safe to export a document someone sent you.
 
