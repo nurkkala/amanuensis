@@ -14,7 +14,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { partLevels, type Level } from "../../shared/curriculum.js";
-import type { ExportFormat, ExportOptions, ExportWarning, PdfEngine } from "../../shared/export.js";
+import { PANDOC_MINIMUM, type ExportFormat, type ExportOptions, type ExportWarning, type PdfEngine } from "../../shared/export.js";
 import { addDiagrams, endsWithReferencesHeading, hasCitations, imageSources, makeSafe, nameParts, naturalWidth, placeImages, promoteHeadings, alignColumns, type Block, type MetaValue, type PandocDoc, type PlacedImage } from "./ast.js";
 import { metaInlines, metaList, metaNocite, metaParagraphs, splitDocument, type FrontMatter } from "./frontmatter.js";
 import { finishHtml } from "./html.js";
@@ -270,7 +270,7 @@ export async function exportDocument(job: ExportJob): Promise<Exported> {
 
   const pandoc = opts.format === "markdown" ? null : await findPandoc();
   if (opts.format !== "markdown" && !pandoc) throw new Error("Exporting needs Pandoc, which isn't installed. Get it from pandoc.org/installing.html (on a Mac with Homebrew: brew install pandoc), then try again.");
-  if (pandoc?.tooOld) throw new Error(`Exporting needs Pandoc 3 or newer; this is version ${pandoc.version}. Update it from pandoc.org/installing.html.`);
+  if (pandoc?.tooOld) throw new Error(`Exporting needs Pandoc ${PANDOC_MINIMUM} or newer; this is version ${pandoc.version}. Update it from pandoc.org/installing.html.`);
 
   const dir = await mkdtemp(path.join(os.tmpdir(), "amanuensis-export-"));
   try {

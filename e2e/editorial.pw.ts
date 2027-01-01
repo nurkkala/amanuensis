@@ -3,6 +3,8 @@ import { expect, test, type Page, type APIRequestContext } from "@playwright/tes
 const first = "The first paragraph investigates the significance of surrogate keys.";
 const second = "The second paragraph distinguishes a key from its displayed name.";
 const third = "The final paragraph examines constraints on the referencing column.";
+// Offline mode turns background review off on the server.
+const needsWatching = () => test.skip(process.env.AMANUENSIS_OFFLINE === "1", "Offline mode turns watching off");
 const blank = { suggestions: [], claims: [] };
 
 async function prepare(page: Page, request: APIRequestContext, mode = "pauses") {
@@ -33,6 +35,7 @@ test("a confirmed local review starts at the cursor, reports progress and reuses
   page,
   request,
 }) => {
+  needsWatching();
   const id = await prepare(page, request);
   const seen: string[] = [];
   const other: string[] = [];
@@ -98,6 +101,7 @@ test("pause, retry and cancel prevent background work even with the panel closed
   page,
   request,
 }) => {
+  needsWatching();
   const id = await prepare(page, request);
   let calls = 0;
   let release!: () => void;
@@ -219,6 +223,7 @@ test("author confirmation survives a fresh review and reload, and undo restores 
   page,
   request,
 }) => {
+  needsWatching();
   const id = await prepare(page, request);
   const calls: string[] = [];
   page.on("request", (r) => {
