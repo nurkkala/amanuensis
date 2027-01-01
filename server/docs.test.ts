@@ -232,3 +232,43 @@ it("protects course checkpoints from stale saves and stale comparisons",async()=
  expect(()=>workshop(id,{...save,base:first.checkpointRev})).toThrow("course changed");
  expect(inspect().checkpointRev).toBe(first.checkpointRev);
 });
+
+describe("a file that isn't UTF-8", () => {
+  const bytes = Buffer.from("---\ntitle: Latin\n---\n\nR\u00e9sum\u00e9 ![x](assets/latin/x.png)\n", "latin1");
+  const same = (f: string) => expect(readFileSync(f).equals(bytes)).toBe(true);
+
+  it("is listed, but never opened or saved over", () => {
+    writeFileSync(file("latin"), bytes);
+    expect(docs.listDocs().find((d) => d.id === "latin")?.title).toBe("Latin");
+    expect(() => docs.loadDoc("latin")).toThrow("latin.md isn't UTF-8 text");
+    expect(() => docs.readDoc("latin")).toThrow("latin.md isn't UTF-8 text");
+    const base = docs.currentRev("latin");
+    for (const req of [{ markdown: "x" }, { markdown: "x", base }, { markdown: "x", base, keep: "theirs" as const }])
+      expect(() => docs.saveDoc("latin", req)).toThrow("latin.md isn't UTF-8 text");
+    same(file("latin"));
+    expect(kinds("latin")).toEqual([]);
+  });
+
+  it("is safe if it turns up while the document is open", () => {
+    const rev = make("turned", "one");
+    docs.saveDoc("turned", { markdown: "two", base: rev, session: "s", seq: 1 });
+    writeFileSync(file("turned"), bytes);
+    expect(() => docs.saveDoc("turned", { markdown: "three", base: rev, session: "s", seq: 2 })).toThrow("isn't UTF-8");
+    same(file("turned"));
+  });
+
+  it("goes to the trash and back unchanged, even under another name", () => {
+    writeFileSync(file("latin"), bytes);
+    docs.trashDoc("latin");
+    make("latin", "new one");
+    expect(docs.restoreTrashed(docs.listTrash().find((t) => t.docId === "latin")!.id)).toBe("latin-2");
+    same(file("latin-2"));
+  });
+
+  it("is told apart from UTF-8 text that holds a replacement character or a byte order mark", () => {
+    const text = "\ufeffA \ufffd stays\n";
+    const rev = make("odd", text);
+    expect(docs.loadDoc("odd").markdown).toBe(text);
+    expect(docs.saveDoc("odd", { markdown: `${text}More`, base: rev }).ok).toBe(true);
+  });
+});

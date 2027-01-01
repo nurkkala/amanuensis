@@ -1,6 +1,7 @@
 import { frontMatterFence } from "../shared/frontmatter.js";
 import { documentMoved } from "./document-events.js";
 import { isLevel } from "../shared/curriculum.js";
+import { isUtf8 } from "node:buffer";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, lstatSync } from "node:fs";
 import path from "node:path";
@@ -99,8 +100,15 @@ export function listDocs(): DocInfo[] {
     .sort((a, b) => b.updated - a.updated);
 }
 
+/** A document's text. Bytes that aren't UTF-8 can't be written back, so such a file is refused. */
+function readText(file: string): string {
+  const bytes = readFileSync(file);
+  if (!isUtf8(bytes)) throw new Error(`${path.basename(file)} isn't UTF-8 text. Amanuensis left it unchanged, because saving it would damage some of its characters. Save it as UTF-8 in another editor, then open it again.`);
+  return bytes.toString("utf8");
+}
+
 export function readDoc(id: string): string {
-  return readFileSync(fileFor(id), "utf8");
+  return readText(fileFor(id));
 }
 
 // ------------------------------------------------------------------ revisions and saving
@@ -117,6 +125,7 @@ export function currentRev(id: string): string | null {
     const stamp = `${s.ino}:${s.size}:${s.mtimeNs}:${s.ctimeNs}`;
     const hit = revCache.get(id);
     if (hit?.stamp === stamp) return hit.rev;
+    // Any file will do here: this only tells whether it changed.
     const rev = revision(readFileSync(file, "utf8"));
     revCache.set(id, { stamp, rev });
     return rev;
@@ -141,7 +150,7 @@ export function loadDoc(id: string): LoadedDoc {
 export function saveDoc(id: string, req: SaveRequest): SaveResult {
   if (typeof req.markdown !== "string") throw new Error("The save had no text; nothing was changed.");
   const file = fileFor(id);
-  const current = existsSync(file) ? readFileSync(file, "utf8") : null;
+  const current = existsSync(file) ? readText(file) : null;
   const rev = current === null ? null : revision(current);
   const last = writes.get(id);
   const seqs = last?.seqs ?? new Map<string, number>();
@@ -264,7 +273,8 @@ export function restoreTrashed(trashId: string): string {
   // Images first: if this is interrupted, the document is still in the trash to try again.
   moveIfThere(`${src}.assets`, assetsDir(id));
   moveIfThere(`${src}.sidecar`, sidecarDir(id));
-  if (id !== m[1]) {
+  // A file that isn't UTF-8 keeps its old image links: rewriting it would damage it.
+  if (id !== m[1] && isUtf8(readFileSync(`${src}.md`))) {
     const text = readFileSync(`${src}.md`, "utf8");
     const moved = text.replaceAll(`assets/${m[1]}/`, `assets/${id}/`);
     if (moved !== text) writeFileAtomic(`${src}.md`, moved);

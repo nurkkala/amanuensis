@@ -573,6 +573,10 @@ See [@fig:rig; @fig:flow], [@tbl:delays], [@eq:delay] and [@sec:methods].
 
 Amanuensis opens Markdown and Pandoc files and saves only what you change. A paragraph, list or table you haven't touched is written back exactly as it was, including its line breaks and spacing. When you do edit a block, Amanuensis keeps its style (bullet characters, `_` or `*`, code fences, wrapped lines) and doesn't add backslashes to prices, `snake_case`, `&` or `[ ]`.
 
+A file that mixes Windows and Unix line endings keeps each as it is. A block you edit is saved with Unix ones.
+
+Files must be UTF-8. Amanuensis lists a file in another encoding, such as Latin-1, but refuses to open it or save over it, since that would damage accents and other characters. The message names the file. Save it as UTF-8 in another editor, then open it again.
+
 ### The Markdown view
 
 Choose **Markdown** at the top of the page (⌘/) to see the file itself and edit it: the front matter, the hidden purpose notes, the figures' source, everything. It opens at the place you were writing, and **Write** takes you back to the place you've moved to.
@@ -601,6 +605,12 @@ Type `/footnote` to add a numbered footnote: the cursor moves to the new note at
 In `{#opening .unnumbered section-role=Prologue}`, `#opening` is a stable reference ID, `.unnumbered` exempts the heading from numbering, and `section-role=Prologue` supplies its label. Write hides this line when the role label already conveys the information. Markdown keeps all three attributes. Duplicate ID warnings remain visible.
 
 Pandoc attributes such as `{#sec:intro}`, `{#fig:setup width=80%}` and `{.python #lst:mean}` are kept on headings, images, equations and code blocks. See [Figures, tables and equations](#figures-tables-and-equations).
+
+### Pipes in tables
+
+A formula or code in a table cell can contain a pipe, as in `$|x|$` or `` `a|b` ``. Amanuensis splits the row where Pandoc does, so these stay whole. Inside code and math a backslash before a pipe is part of the text: `` `a\|b` `` shows the backslash, here and in exports. Anywhere else in a cell, Amanuensis writes a pipe you type as `\|`.
+
+A table with text beyond its last column appears as source, since that text has no column to go in. Correct the row in the source, and it becomes a table again when you next open the document.
 
 ### Raw Markdown
 
