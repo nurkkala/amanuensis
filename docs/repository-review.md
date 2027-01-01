@@ -349,13 +349,13 @@ Computer checks, the author's judgments and results from learners look different
 | Subject | Decision |
 |---|---|
 | Graphs | Keep them. Link graph and text in both directions, with the graph open beside the text. |
-| Outcome IDs | Shaped like the location pills, with hyphens: `U1-L2-O4`. Written into the document when the outcome is created. Never changed or reused, even if the lesson moves. |
+| Outcome IDs | The course number, then the location in the style of the pills: `NET-101-U1-L2-O4`. Written into the document when the outcome is created. Never changed or reused, even if the lesson moves. |
 | Outcome level | Lessons only |
 | SQL checks | Release 2 |
 | Comparing offerings | A light improvement loop, low priority |
 | Repository | Public, under the MIT license |
 
-Today an outcome link matches the outcome's exact wording (`sameOutcome` in `src/lib/coverage.ts`), so rewording an outcome breaks its links. Written IDs fix that. An ID can stop matching its pill after a lesson moves. The interface should explain why.
+Today an outcome link matches the outcome's exact wording (`sameOutcome` in `src/lib/coverage.ts`), so rewording an outcome breaks its links. Written IDs fix that. The course number belongs in the document's front matter, and Amanuensis should ask for it before it writes the first ID. A course number can contain hyphens, so the location is read from the right. An ID can stop matching its pill after a lesson moves. The interface should explain why.
 
 ### Releases
 
