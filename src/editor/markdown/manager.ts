@@ -63,6 +63,19 @@ export function pairCaptions<T>(blocks: T[], isTable: (b: T) => boolean, isCapti
 /** Is this raw block a table in one of Pandoc's other forms (grid, multiline, simple)? */
 export const isRawTable = (source: string) => rawKind(source) === "Table";
 
+/** Cut from a text by positions counted with each \r\n as one character. */
+function slicer(original: string): (from: number, to: number) => string {
+  const pairs = [...original.matchAll(/\r\n/g)].map((m, i) => m.index - i);
+  if (!pairs.length) return (from, to) => original.slice(from, to);
+  let passed = 0;
+  const place = (at: number) => {
+    while (passed && pairs[passed - 1] >= at) passed--;
+    while (passed < pairs.length && pairs[passed] < at) passed++;
+    return at + passed;
+  };
+  return (from, to) => original.slice(place(from), place(to));
+}
+
 /** Code fence language: the first word, or the first class of `{.python #id}`. */
 export function fenceLanguage(info: string | null | undefined): string | null {
   if (!info) return null;
@@ -128,7 +141,10 @@ export class PandocManager extends MarkdownManager {
   }
 
   /** Read a whole document, remembering its source. */
-  load(markdown: string): JSONContent {
+  load(original: string): JSONContent {
+    // Marked reads every line ending as \n; what is kept for saving has the file's own.
+    const markdown = original.replace(/\r\n?/g, "\n");
+    const asWritten = slicer(original);
     const layout: Layout = { lead: "", entries: [], inner: new Map() };
     this.links = {};
     this.refs = [];
@@ -152,19 +168,22 @@ export class PandocManager extends MarkdownManager {
     this.markCaptions(parts.map((p) => p.token));
 
     const content: JSONContent[] = [];
+    let end = 0;
     for (const { token, raw } of parts) {
+      const start = end;
+      end += raw.length;
       const source = stripEnd(raw);
-      const after = raw.slice(source.length);
       if (!source.trim()) {
-        if (layout.entries.length) layout.entries.at(-1)!.after += raw;
-        else layout.lead += raw;
+        if (layout.entries.length) layout.entries.at(-1)!.after += asWritten(start, end);
+        else layout.lead += asWritten(start, end);
         continue;
       }
+      const after = asWritten(start + source.length, end);
       let json = this.blocks([token], true);
       const node = json.length === 1 ? this.check(json[0]) : null;
       if (!node || (token.type !== "rawBlock" && !this.faithful(node, source))) json = [this.rawBlock(source)];
       const final = this.toNode(json[0]);
-      layout.entries.push({ key: this.key(final), type: final.type.name, source, refs: this.sources.get(json[0])?.refs ?? [], after });
+      layout.entries.push({ key: this.key(final), type: final.type.name, source: asWritten(start, start + source.length), refs: this.sources.get(json[0])?.refs ?? [], after });
       this.remember(json[0], final, layout.inner);
       content.push(json[0]);
     }

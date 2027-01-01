@@ -288,6 +288,23 @@ describe("the closing line of a fenced block", () => {
   });
 });
 
+describe("mixed line endings", () => {
+  const md = "# One\r\n\r\nFirst\r\nwrapped.\n\n- a\r\n- b\n\n\r\n```\r\ncode\r\n```\r\rOld Mac.\n\nLast.\r\n";
+  it("come back as they were", () => {
+    const e = open(md);
+    expect(types(e)).toEqual(["heading", "paragraph", "bulletList", "codeBlock", "paragraph", "paragraph"]);
+    expect(e.getMarkdown()).toBe(md);
+  });
+  it.each(["One", "wrapped", "code", "Old", "Last"])("an edit at “%s” leaves the other blocks as they were", (word) => {
+    const e = open(md);
+    typeAfter(e, word, "Z");
+    const blocks = ["# One", "First\r\nwrapped.", "- a\r\n- b", "```\r\ncode\r\n```", "Old Mac.", "Last."];
+    const changed = blocks.find((b) => b.includes(word))!;
+    // The edited block itself is written with plain line endings.
+    expect(e.getMarkdown()).toBe(md.replace(changed, changed.replace(/\r\n/g, "\n").replace(word, `${word}Z`)));
+  });
+});
+
 describe("editing never brings back stale source", () => {
   const md = "# H\nfirst __para__ here\n\n\n\nsecond para\n\n* item\n* item\n\nthird";
 
