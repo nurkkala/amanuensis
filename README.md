@@ -114,6 +114,7 @@ npm test           # vitest
 npm run typecheck
 npm run lint
 npm run test:e2e   # production build, isolated demo server and Chrome
+npm run test:e2e:fast  # the same tests in four groups at once
 npm run benchmark  # 500 synthetic manuscripts
 ```
 

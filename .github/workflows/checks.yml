@@ -35,18 +35,37 @@ jobs:
       - run: npm run build
       - run: node e2e/bundle-budget.mjs
       - run: npm run benchmark
-  browser:
-    name: browser (${{ matrix.mode }})
+  changes:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 5
+    outputs:
+      app: ${{ steps.files.outputs.app }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: files
+        name: See whether anything besides documents changed
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # A push to main always runs everything.
+          if [ -n "$BASE" ] && ! git diff --name-only "$BASE...HEAD" | grep -qvE '^(docs/.*\.(md|png|svg)|[^/]*\.md|LICENSE)$'; then
+            echo "app=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "app=true" >> "$GITHUB_OUTPUT"
+          fi
+  browser:
+    name: browser (${{ matrix.mode }} ${{ matrix.shard }}/4)
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - mode: normal
-            offline: "0"
-          - mode: offline
-            offline: "1"
+        mode: [normal, offline]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -61,6 +80,6 @@ jobs:
           sudo dpkg -i "$RUNNER_TEMP/pandoc.deb"
       - run: npx playwright install --with-deps chromium
       - run: npm run build
-      - run: npx playwright test
+      - run: npx playwright test --shard=${{ matrix.shard }}/4
         env:
-          AMANUENSIS_OFFLINE: ${{ matrix.offline }}
+          AMANUENSIS_OFFLINE: ${{ matrix.mode == 'offline' && '1' || '0' }}
